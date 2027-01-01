@@ -783,12 +783,13 @@ jobs:
           refresh_gate = restart_smbd.index("samba_wins_dhcp_refresh_required_for_restart(")
           unlock_storage = restart_smbd.index("file_unlock(storage_lock);")
           after_wins_read = restart_smbd.index(
-              'samba_read_boolean_status("wins_enable", 1, &wins_after_enabled)',
+              'samba_read_boolean_status("wins_enable", 1,',
               unlock_storage)
           assert unlock_storage < after_wins_read < refresh_gate
           assert "if (restart_attempted)" in restart_smbd[unlock_storage:after_wins_read]
           assert "wins_after_state_known = 1;" in restart_smbd[after_wins_read:refresh_gate]
           assert "wins_after_read_errno = errno > 0 ? errno : EIO;" in restart_smbd[after_wins_read:refresh_gate]
+          assert "&wins_after_enabled" in restart_smbd[after_wins_read:refresh_gate]
           assert "wins_after_enabled" in restart_smbd[refresh_gate:]
           assert "samba_wins_dhcp_refresh_required(" not in restart_smbd
           assert "refresh_status = restart_dhcpd();" in restart_smbd

@@ -1,3 +1,13 @@
+## 2027-01-01 — Fix WINS post-state checker token and handoff checkpoint wording
+
+- Base SHA: `0d3e7012248c809f777e222cb33bd12be80ba43f`; resulting commit: THIS COMMIT.
+- Fresh Samba run #53181468004 compiled and ran both C regressions, then stopped in the updated inline source contract. The traceback was at embedded Python line 568: the post-state getter is split over two C source lines, so the exact literal including `&wins_after_enabled` and whitespace did not match. Changed the source check to locate the stable function-call prefix and independently assert the output argument in the relevant span.
+- Fresh AI handoff run #53181467824 reached the documentation checker and failed only because the handoff lacked the literal phrase `Before context exhaustion`. Added that phrase and the required action to the mandatory checkpoint rule.
+- Workflow-size guard #53181467899 PASS on parent `0d3e7012...`. The Samba standalone WINS helper checker was skipped by the inline source-check failure and needs a fresh run.
+- Storage hotplug #53181237289, XY-C1 #53181237335 and process lifecycle #53181237436 on `96f8484...` were still running at last poll; storage daemon start/stop #53181237364 PASS on that parent SHA.
+- No local host tests. No target firmware/TRX/artifact PASS or L4 hardware validation claimed.
+- Next: verify the new exact-head Samba inline/standalone checks and AI docs; reconcile the older in-progress storage/XY-C1/lifecycle runs.
+
 ## 2027-01-01 — Repair Samba WINS and AI handoff checker expectations
 
 - Base SHA: `96f8484a3c6b9e946b1fd769706144b620d25b12`; resulting commit: THIS COMMIT.
