@@ -174,7 +174,7 @@ gpio_btn_instance_lock_acquire(const char *path, int *lock_fd)
 		fstat, flock, close);
 }
 
-static int
+static inline int
 gpio_btn_instance_lock_probe(const char *path, int *locked)
 {
 	return gpio_btn_instance_lock_probe_with_ops(
