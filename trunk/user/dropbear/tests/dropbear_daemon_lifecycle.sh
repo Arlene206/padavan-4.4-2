@@ -79,6 +79,24 @@ kill() {
 }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
+# The procfs inventory can stat a regular file after its execute bit is
+# removed, report ABSENT, and otherwise proceed into storage/key mutation.
+# Reject that unusable daemon image before preparing persistent host keys.
+DROPBEAR_TEST_NONEXEC_BIN="$TEST_ROOT/non-executable-dropbear"
+: > "$DROPBEAR_TEST_NONEXEC_BIN"
+chmod 644 "$DROPBEAR_TEST_NONEXEC_BIN"
+dropbear_bin="$DROPBEAR_TEST_NONEXEC_BIN"
+: > "$TEST_KEYGEN_LOG"
+if func_start >/dev/null 2>&1; then
+	fail "start accepted a non-executable Dropbear image"
+else
+	dropbear_start_status=$?
+fi
+[ "$dropbear_start_status" -eq 127 ] || fail "non-executable Dropbear returned status $dropbear_start_status instead of 127"
+[ ! -e "$DROPBEAR_STORAGE_DIR" ] || fail "non-executable Dropbear created persistent storage"
+[ ! -s "$TEST_KEYGEN_LOG" ] || fail "non-executable Dropbear generated host keys"
+dropbear_bin="$TEST_BIN"
+
 # Owner and hard-link metadata must be checked before a private key is parsed
 # or chmodded: a foreign owner can rewrite its own mode-0600 file.
 DROPBEAR_TEST_KEY_DIR="$TEST_ROOT/key-owner"

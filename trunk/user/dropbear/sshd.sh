@@ -895,6 +895,13 @@ func_start()
 		;;
 	esac
 
+	# A non-executable image can still be stat'ed and therefore look ABSENT to
+	# the procfs identity scan. Reject it before creating storage or host keys.
+	if [ ! -f "$dropbear_bin" ] || [ ! -x "$dropbear_bin" ]; then
+		func_log "Dropbear executable is missing or not executable: $dropbear_bin"
+		return 127
+	fi
+
 	func_storage_dir_prepare || return $?
 	args=$(func_get_extra_args)
 	args_status=$?
