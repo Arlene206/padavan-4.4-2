@@ -1,3 +1,13 @@
+## 2027-01-01 — Align mdev PID 1 contract with the SIGHUP no-op wakeup fix
+
+- Parent main: `325592f1514e69f2a738b991b5e35d9f1334f472`. Exact PID 1 emergency shutdown/wait run `#53107431417` passed on the SIGHUP-ignore commit `325592f1514e69f2a738b991b5e35d9f1334f472`, including GNU89/Werror/ASan/UBSan compilation and execution of both PID 1 policy regressions plus `check_pid1_signal_contract.py` and `check_pid1_emergency_shutdown_wait.py`.
+- The exact mdev security run `#53107431328` failed only in its inline source-contract step (job `164453622876`), with `ValueError: substring not found` at its old locator `init.index("sa.sa_handler = catch_sig_event;")`. This was a stale workflow assertion: production now selects the action inside the event install loop through `pid1_signal_event_disposition()`. All preceding mdev, signal, console, sync-wait, and boot policy C tests and the boot shell regression passed.
+- Updated the mdev workflow's locator to the work-event setup comment and made it assert the new per-event production mapping, SIGHUP `SIG_IGN` policy, and runtime regression. No production code or signal semantics changed in this correction.
+- At checkpoint on exact SHA `325592f1514e69f2a738b991b5e35d9f1334f472`: process lifecycle inventory `#53107431409`, AP/router mode `#53107431385`, MiniUPnP NFQUEUE `#53107431411`, network/lease `#53107431337`, UDP framing `#53107431365`, parser safety `#53107431402`, SSDP bounds `#53107431442`, HTTPD `#53107431392`, DNSMasq `#53107431382`, notification queue `#53107431399`, 802.1x `#53107431347`, RC timezone `#53107431394`, and AI handoff `#53107431414` passed. XY-C1 firmware validation `#53107431342`, Wireless DBDC `#53107431375`, NVRAM transaction audit `#53107431419`, USB storage hotplug `#53107431517`, and process inventory fail-closed `#53107431486` were still in progress at that poll. Recheck exact-source Build/TRX/artifact steps; no firmware L3 or hardware L4 claim is made here.
+- No local firmware build or router hardware test is claimed. The standalone minimal GNU89/ASan/UBSan SIGHUP disposition smoke passed; full repo tests are evidenced only by exact Actions above.
+
+---
+
 ## 2027-01-01 — Ignore PID 1's no-op SIGHUP event to prevent useless wakeups
 
 - Parent main: `1dfbce3d838b2b737f32fd67457ee7adf44ac029`. The preceding review correction established that vendored Linux 4.4 marks global/container child reapers SIGNAL_UNKILLABLE and ignores their ordinary default-disposition signals; the earlier “SIGHUP can kill PID 1” theory was false and was reverted.
