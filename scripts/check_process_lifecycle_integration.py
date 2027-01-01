@@ -3388,9 +3388,6 @@ lan_status_legacy_wrapper = c_function_body(
 )
 assert "update_lan_status_with_startup_identity(" in lan_status_legacy_wrapper
 assert "is_auto, NULL, NULL, NULL" in lan_status_legacy_wrapper
-assert "lan_dhcp_runtime_snapshot_failure_requires_startup_identity(" in lan_dhcp_runtime_policy
-assert "test_runtime_snapshot_failure_requires_verified_startup_identity" in lan_dhcp_runtime_test
-assert "test_runtime_snapshot_failure_requires_verified_startup_identity();" in lan_dhcp_runtime_test
 lan_status_mode_resolve = lan_status_update.index(
     "status = lan_dhcp_runtime_mode_resolve("
 )
@@ -3431,6 +3428,9 @@ assert "lan_dhcp_runtime_mode_resolve(" in lan_dhcp_runtime_policy
 assert 'strcmp(dhcp_enabled_value, "1") == 0' in lan_dhcp_runtime_policy
 assert "test_runtime_gateway_mode_uses_coherent_snapshot" in lan_dhcp_runtime_test
 assert "test_runtime_gateway_mode_uses_coherent_snapshot();" in lan_dhcp_runtime_test
+assert "lan_dhcp_runtime_snapshot_failure_requires_startup_identity(" in lan_dhcp_runtime_policy
+assert "test_runtime_snapshot_failure_requires_verified_startup_identity" in lan_dhcp_runtime_test
+assert "test_runtime_snapshot_failure_requires_verified_startup_identity();" in lan_dhcp_runtime_test
 
 hosts_retry = c_function_body(
     net_lan_dhcp,
