@@ -1,3 +1,11 @@
+## 2027-01-02 00:43 UTC+8 — Align firewall NAT/DMZ source checker with transactional caller
+
+- Base SHA: 973d64f0a9d7044a39ae84ecf6af84c85bc1a825; resulting commit SHA: THIS COMMIT (resolve exact SHA from live main after atomic push).
+- Exact Firewall Startup Stability run #53166976912 on 973d64f0a9d7044a39ae84ecf6af84c85bc1a825 passed every step through the new NAT/DMZ C regression (step 12), including the real-header GNU89 -Werror ASan/UBSan execution and the dedicated caller contract. It failed at the final existing preflight check (step 19), which still required the removed separate wan_nat_x and dmz_ip reads.
+- Updated only that final checker: it now requires firewall_nat_dmz_snapshot_read() and its status gate before rp_filter/network writes, prohibits the old split reads, and validates the helper's conditional read path, exact match/optional-copy policy calls, and key regression cases. Existing checks on both IPv4 rule builders and shared values remain.
+- This is a checker-only correction; production source and the already-PASS NAT/DMZ regression are unchanged. Actions must rerun on the successor SHA.
+- The new NAT/DMZ policy C regression and caller integration test were confirmed PASS on exact SHA 973d64f0a9d7044a39ae84ecf6af84c85bc1a825. Firmware L3 build and L4 hardware validation remain NOT RUN.
+
 ## 2027-01-01 — Snapshot firewall NAT enable and DMZ target transactionally
 
 - Base SHA: e92308b42507983e1e00344307dd43d9318aa930; successor commit SHA: THIS COMMIT (resolve exact SHA from live main).

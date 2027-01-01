@@ -2,33 +2,31 @@
 
 ## Current repository state
 
-- NAT/DMZ snapshot base SHA: e92308b42507983e1e00344307dd43d9318aa930; this commit is the successor. Resolve its exact SHA from live main during the next recovery.
-- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807; preserve it byte-for-byte and read-only.
-- Continue only on main; no feature branch, PR or force-push.
+- Checker-fix base SHA: 973d64f0a9d7044a39ae84ecf6af84c85bc1a825; the successor commit is THIS COMMIT. Resolve the new exact SHA from live main.
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807; preserve byte-for-byte and read-only.
+- Continue only on main; no feature branch, PR, or force-push.
 - No local target cross-toolchain or physical router is available. Host CI is not target firmware or hardware validation.
 
 ## Active task
 
-### Keep firewall NAT enable and DMZ target in one NVRAM generation
+### Finish the NAT/DMZ transactional snapshot source contract
 
-- start_firewall_ex_locked() formerly fetched wan_nat_x and dmz_ip independently, then passed them to IPv4 NAT and filter builders. Concurrent updates could combine values from different generations.
-- Added firewall_nat_dmz_snapshot_policy.h to capture the checked NAT selector and conditional DMZ target under one NVRAM transaction. Disabled/missing NAT skips the optional read; missing/oversized DMZ remains empty; backend or transaction-close errors discard the tuple.
-- Added a deterministic regression for a two-generation update, disabled/missing NAT, missing/oversized DMZ, each read failure, begin/end failure and invalid arguments. Firewall Startup Stability compiles it against repository headers under GNU89, -Werror, ASan and UBSan and checks caller wiring/path inventory.
-- The HTTPD LAN snapshot source contract was aligned in e92308b42507983e1e00344307dd43d9318aa930. Its HTTPD run #53166795705 was IN_PROGRESS at handoff time; AI handoff check #53166795768 passed on that exact SHA.
+- Production fix 973d64f0a9d7044a39ae84ecf6af84c85bc1a825 captures wan_nat_x and conditional dmz_ip in one checked NVRAM transaction in start_firewall_ex_locked(). NAT-disabled/missing lazy reads, missing/oversized DMZ defaults and error propagation are preserved.
+- Firewall Startup Stability run #53166976912 passed the NAT/DMZ C ASan/UBSan regression (step 12) and the new production caller source check. It failed only at step 19, a pre-existing later static check still looking for the deleted independent wan_nat_x and dmz_ip reads. This commit updates that stale check without production changes.
+- The new policy helper and test compile/run against repository headers under GNU89, -Werror, ASan and UBSan on the exact production SHA above.
 
 ## Verification boundary
 
-- Firewall Startup Stability #53166285262 passed on predecessor cd4dd51fb5ec5e2329b0cff0880fd599a9f5f87f. No firewall workflow was triggered by the later HTTPD/handoff-only e92308b42507983e1e00344307dd43d9318aa930 commit.
-- HTTPD Authentication and Security #53166795705: IN_PROGRESS on exact SHA e92308b42507983e1e00344307dd43d9318aa930 at last poll.
-- AI handoff documentation #53166795768: PASS on exact SHA e92308b42507983e1e00344307dd43d9318aa930.
-- NAT/DMZ regression and related workflow result are PENDING until Actions for this commit complete.
-- No target firmware build or hardware validation is claimed.
+- NAT/DMZ regression: PASS on exact source SHA 973d64f0a9d7044a39ae84ecf6af84c85bc1a825.
+- Full Firewall Startup Stability: FAIL on exact SHA 973d64f0a9d7044a39ae84ecf6af84c85bc1a825 only at stale final step 19. Steps 1–18 passed, including NAT loopback, LAN IPv4 and NAT/DMZ snapshot tests. Steps 20+ skipped after the failure and need the checker-only rerun.
+- AI handoff documentation and HTTPD Authentication/Security triggered by 973d64f0a9d7044a39ae84ecf6af84c85bc1a825: PASS. Other completed jobs include the process lifecycle inventory, AP/router mode consumer check, WAN DHCP callback status and the earlier MiniUPnP/802.1x regressions; some independent jobs were still in progress at last poll.
+- L3 target firmware build: NOT RUN. L4 hardware validation: NOT RUN.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect Firewall Startup Stability, HTTPD Authentication and Security, and AI handoff documentation runs for this commit's exact SHA. Diagnose any failing step using the full log.
-2. Continue the P1 firewall/NAT tuple audit in start_firewall_ex_locked(). Inspect WAN/MAN interface and IP/protocol inputs consumed together; capture a single transaction only if the current flow demonstrates a generation-mixing defect, with a focused test.
-3. Preserve the frozen backup and completed WAN/USB startup snapshot work. No feature branch, PR, force-push or hardware claims.
+1. Fetch live main and inspect the Firewall Startup Stability Regression for this checker-fix SHA. Confirm steps 19 onward now run and pass, including rp_filter rollback, firewall transaction, module-table, route-flush and UPnP tests; diagnose any new first causal failure.
+2. When the full firewall workflow is green, continue P1 configuration consistency review of the remaining WAN/MAN interface, protocol/IP and PPPoE-MAN selectors actually consumed together. Do not repeat the LAN pair or NAT/DMZ snapshot work without new exact evidence.
+3. Keep backup branch frozen and preserve completed WAN/USB changes; no branches, PRs, force pushes or hardware claims.
 
 ## Mandatory handoff checkpoint
 
