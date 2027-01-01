@@ -1,10 +1,4 @@
 name: Process inventory and lifecycle fail-closed regression
-          for case in ("test_dead_state_recheck_detects_pid_reuse",
-                       "test_dead_state_recheck_disappearance_confirms_absent",
-                       "test_dead_state_recheck_failure_is_unknown",
-                       "test_proc_stat_pid_requires_separator_before_comm"):
-              assert case in test and case + "();" in test, "missing proc stat race/parser regression: " + case
-
 on:
   push:
     paths:
@@ -1121,6 +1115,11 @@ jobs:
                        "test_negative_identity_cmdline_change_is_unknown"):
               assert case in test, "missing negative process-identity regression: " + case
           assert "test_argv0_basename_does_not_spoof_unrelated_comm" in test
+          for case in ("test_dead_state_recheck_detects_pid_reuse",
+                       "test_dead_state_recheck_disappearance_confirms_absent",
+                       "test_dead_state_recheck_failure_is_unknown",
+                       "test_proc_stat_pid_requires_separator_before_comm"):
+              assert case in test and case + "();" in test, "missing proc stat race/parser regression: " + case
           start = source.index("proc_default_read_file(")
           opening = source.index("{", start)
           depth = 0

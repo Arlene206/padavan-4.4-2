@@ -2,28 +2,28 @@
 
 ## Repository state
 - Repository: Arlene206/padavan-4.4-2
-- Product-source baseline: `b01b89e270b5072c582ea8088eeae3f392b53031` — strict /proc/PID/stat PID/comm separator validation, preceded by terminal-state/PID-reuse revalidation at `35b0b0fc3dd5203884b102ab054f4c668dfd77cd`.
-- `main` before this workflow-contract repair: `b01b89e270b5072c582ea8088eeae3f392b53031`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only, unchanged).
-- Startup protocol, main/backup inventory, and legacy PR #1 status were recovered once. Do not repeat the startup audit without new conflict/evidence.
+- Product-source baseline: `b01b89e270b5072c582ea8088eeae3f392b53031` — proc stat rejects a missing PID/comm separator; preceding terminal-state/PID-reuse revalidation is at `35b0b0fc3dd5203884b102ab054f4c668dfd77cd`.
+- `main` before this workflow repair: `59830781201b740fe01a26d102d0c21181df00bf`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (immutable; not modified).
+- Startup protocol, branch inventory and legacy PR #1 state were recovered once; do not repeat without new evidence.
 
 ## Active Process inventory validation
-- `56f8978c4d220468d5ec3cbf87934e7697713f4a` skips irrelevant cmdline reads after a stat comm mismatch and revalidates stat generation; `425b4993f0e10251138f07792334fbdbbcb03596` corrected its source-contract assertion.
-- `35b0b0fc3dd5203884b102ab054f4c668dfd77cd` rechecks stat after an initial Z/X/x state to detect PID reuse; disappearance confirms ABSENT and errors stay UNKNOWN.
-- `b01b89e270b5072c582ea8088eeae3f392b53031` rejects a missing separator between the PID token and comm in proc stat, with an EPROTO regression.
-- The exact Process inventory/lifecycle run #53109081069 on SHA `425b4993...` passed the GNU89/`-Werror`/ASan/UBSan scanner build and injected C executable, but its inline Python source contract failed with `NameError: name 'test' is not defined`: the test fixture was loaded after its first use.
-- Process inventory/lifecycle run #53109367642 on source SHA `b01b89e...` was in progress when checked. This correction assigns `process_inventory.c` regression source before any reference and adds explicit source-contract checks for the three dead-state race cases and the missing PID/comm separator parser case, including that each is invoked. Product C/tests remain unchanged by this workflow-only fix.
+- `56f8978c4d220468d5ec3cbf87934e7697713f4a` skips irrelevant cmdline reads after stat comm mismatch; `425b4993f0e10251138f07792334fbdbbcb03596` repaired the initial source-contract expectation.
+- `35b0b0fc3dd5203884b102ab054f4c668dfd77cd` revalidates terminal Z/X/x task state through a second stat read to detect PID reuse.
+- `b01b89e270b5072c582ea8088eeae3f392b53031` requires a separator between unsigned PID and comm in proc stat, with EPROTO regression.
+- Exact Process run #53109367642 on `b01b89e...` failed at source-contract step 15 with `NameError: name 'test' is not defined`; scanner GNU89/`-Werror`/ASan/UBSan compilation and injected C execution had passed before this step.
+- First workflow correction `59830781201b740fe01a26d102d0c21181df00bf` moved the test fixture read but put the extra assertions at YAML document root. Exact push run #53109541105 failed before job creation (zero jobs; workflow was reported by its file path). This correction removes the invalid root block and places assertions inside the intended Python heredoc, checking the three terminal-state races and malformed PID/comm parser case. Product source and C tests remain unchanged.
 
 ## First task next
-Fetch the new live `main` SHA and inspect push Actions for the exact `head_sha`. Require Process inventory/lifecycle GNU89/`-Werror`/ASan/UBSan compilation, fault-injection execution, the corrected inline source contract, and downstream lifecycle integration to pass. Diagnose and repair the first causal failure from its logs. Only then continue an independent P1 process/session/wait lifecycle defect; do not repeat LAN identity, MiniUPnP, or PID 1 SIGHUP audits.
+Fetch the new live `main` SHA and inspect its exact-`head_sha` push Actions. Require Process inventory/lifecycle GNU89/`-Werror`/ASan/UBSan scanner compile, injected C regression, source-contract step, and downstream identity/lifecycle integration to pass. Diagnose the first causal failed step from logs. Then continue a distinct P1 process/session/wait lifecycle defect; do not repeat LAN identity, MiniUPnP, or PID 1 SIGHUP reviews.
 
 ## Verification boundary
-- GNU89/`-Werror`/ASan/UBSan compile and injected C regression passed on `425b4993...`; that run failed at the inline source-check step due to the workflow variable-order bug.
-- Process inventory/lifecycle run #53109367642 on `b01b89e...` was in progress before this workflow correction. A fresh exact-head Actions run is required.
-- No local checkout is available; local Python, GNU89, ASan/UBSan and `scripts/check_ai_handoff_docs.py` were not run. No MIPS/uClibc firmware/TRX build or physical-router L4 validation is claimed.
+- Scanner GNU89/`-Werror`/ASan/UBSan compile and injected C test passed on `425b4993...`; source-contract step on `b01b89e...` failed due to fixture-order NameError.
+- Run #53109541105 on `598307812...` failed before job creation due malformed workflow YAML and created zero jobs.
+- This correction is statically preflighted only. No local checkout exists for Python/C tests or `scripts/check_ai_handoff_docs.py`. Fresh exact-head Actions required; no MIPS/uClibc firmware/TRX or physical-router L4 validation is claimed.
 
 ## Commit discipline
-One complete Git tree and one parent per logical task. Update `main` only with `force=false` and `expected_sha` equal to the fetched parent. Keep the frozen backup untouched.
+Use one complete Git tree and one parent per logical task. Advance `main` only with `force=false` and `expected_sha` equal to the fetched parent. Keep the frozen backup untouched.
 
 # SESSION HANDOFF — continuation snapshot (2026-12-31)
 

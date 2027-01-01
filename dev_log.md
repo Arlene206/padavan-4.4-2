@@ -1,3 +1,12 @@
+## 2027-01-01 — Repair Process lifecycle workflow YAML and fixture assertions
+
+- Parent main: `59830781201b740fe01a26d102d0c21181df00bf`. The previous workflow-only correction `59830781201b740fe01a26d102d0c21181df00bf` put its added Python assertions at YAML document root. Exact push run #53109541105 failed before job creation (zero jobs; GitHub displayed the workflow file path). The prior run #53109367642 on `b01b89e...` confirmed the fixture-order NameError.
+- Removed the invalid root block. Kept the `process_inventory.c` regression fixture immediately after loading production source and added checks inside the intended Python step for dead-state PID reuse, disappearance, recheck failure, and missing PID/comm delimiter. Each named C test must be present and invoked.
+- Static preflight PASS for top-level YAML layout, fixture assignment-before-use, and assertion placement. No local checkout/YAML validator/test runner; Python/C tests and docs validator not run locally. Fresh exact-head Actions required.
+- No product C/C-test change, firmware/TRX or hardware L4 claim. Result: THIS COMMIT.
+
+---
+
 ## 2027-01-01 — Repair Process lifecycle fixture ordering and assert proc-stat race regressions
 
 - Parent main: `b01b89e270b5072c582ea8088eeae3f392b53031`. Exact Process inventory/lifecycle run #53109081069 passed the scanner GNU89/`-Werror`/ASan/UBSan compile and fault-injection execution, then failed its inline Python source contract with `NameError: name 'test' is not defined`: the script referenced the regression fixture before loading it.
