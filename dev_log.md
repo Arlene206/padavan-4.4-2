@@ -1,3 +1,13 @@
+## 2027-01-01 — Reject noncanonical AP selector in protected listener runtime policy
+
+- Base SHA: `bd4697a6caee14ca2a16f044b26f12ad957eae0c`; resulting commit: THIS COMMIT.
+- `firewall_startup_policy_protected_listener_runtime_refresh_allowed()` previously treated every nonzero AP selector as verified AP. The adjacent mode-state helper recognizes only 0/1; an invalid value such as 2 could therefore keep the state UNVERIFIED while telling the service refresh to skip protected-listener containment callbacks.
+- Changed the exception to require exactly `current_is_ap_mode == 1`; nonzero noncanonical values now fail closed. Extended the GNU89 policy regression with selector values 2 and -1.
+- This closes a defensive policy-contract mismatch. The normal AP-mode reader is expected to normalize values to 0/1; no claim is made that persisted NVRAM currently emits these invalid integers.
+- Base SHA `bd4697a6caee14ca2a16f044b26f12ad957eae0c`: all 12 exact-head push Actions PASS, including WAN route #53174900283, AI handoff #53174900353 and XY-C1 #53174900296. Local host test NOT RUN. New exact-head Actions PENDING.
+- L3 XY-C1 workflow PASS on the base SHA; new SHA requires independent validation. L4 physical router NOT VERIFIED.
+- Next: inspect exact-head Firewall Startup, XY-C1 and AI handoff runs; then continue P1 service-lifecycle/network-state work.
+
 ## 2027-01-01 — Correct MAN route selector contract and restore end-of-session checkpoint
 
 - Base SHA: 2b789f1918f33f6121e2334ee9995600dec8de50.

@@ -2,35 +2,33 @@
 
 ## Current repository state
 
-- Latest verified base before this atomic correction: `866014698aa5243d91b61bdf3a8640fe9a3fb2e9`; the new commit SHA must be read from live `main`.
-- MAN route teardown implementation: `4330ed0d907a6adb02db930ffd3e5202622f0d99`; supporting snapshot initialization fix: `8e966b2af96b7b3262e2626f2ba4fa1abff32890`.
+- Current `main` baseline before this atomic policy/test change: `bd4697a6caee14ca2a16f044b26f12ad957eae0c`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve byte-for-byte and read-only.
+- Exact-head push Actions for `bd4697a6caee14ca2a16f044b26f12ad957eae0c`: all 12 triggered workflows PASS, including WAN route `#53174900283`, AI handoff `#53174900353`, workflow-size guard `#53174900302`, HTTPD security `#53174900413`, MiniUPnP regressions, 802.1X `#53174900335`, and XY-C1 firmware validation `#53174900296`.
 - Continue only on `main`; no feature branch, PR or force-push.
-- No local target cross-toolchain or physical router is available. Host Actions do not establish target firmware or hardware validation.
+- No local checkout or target cross-toolchain is available in this session. The XY-C1 Actions result is a CI result for this SHA; physical-router L4 validation remains separate and NOT VERIFIED.
 
 ## Active task
 
-### Align WAN route snapshot selector assertions and restore the mandatory handoff checkpoint
+### Fail closed on noncanonical AP mode values in protected-listener runtime refresh
 
-- MAN teardown reads gateway/address/netmask/DNS and WAN protocol/modem/DNS selectors through one seven-read `wan_man_gateway_route_snapshot_read()` transaction.
-- The WAN route workflow's source contract locates the split-line C function and updated teardown call, but its three selector assertions incorrectly used `snapshot.member`; production passes `snapshot->member`.
-- This slice corrects all three source assertions to pointer-member syntax. The AI handoff validator also found that this handoff lacked its mandatory end-of-session accuracy checkpoint; the exact rule and conditional no-op gate are restored.
-- These are workflow-contract/documentation failures, not evidence of a new production C defect.
+- `firewall_startup_policy_protected_listener_runtime_refresh_allowed()` treated every nonzero `current_is_ap_mode` value as verified AP and returned allow.
+- The adjacent runtime-state promotion helper accepts only `0` or `1`; for value `2` it leaves state UNVERIFIED. The service refresh then could skip protected-listener stop callbacks because the allow result was true, leaving previously bound wildcard listeners alive while the state was unverified.
+- Normal `get_ap_mode_status()` results are expected to be normalized to 0/1, so this is a defensive boundary invariant for malformed/internal callers, not evidence of an NVRAM mode string currently producing 2.
+- The policy now grants the AP exception only for exactly `1`; other nonzero values fail closed. GNU89 policy regressions cover both `2` and `-1`.
 
 ## Verification boundary
 
-- Exact base main SHA: `2b789f1918f33f6121e2334ee9995600dec8de50`.
-- WAN route status run `#53174570306` failed in the embedded seven-field snapshot contract: it searched for `proto_name,snapshot.proto_text`, but production uses `proto_name,snapshot->proto_text`; modem and DNS selector destinations use the same pointer-member form.
-- AI handoff documentation run `#53174570292` failed because this handoff had dropped the mandatory end-of-session checkpoint. This commit restores the exact checkpoint rule and conditional no-op gate.
-- Other exact-head Actions on `2b789f1918f33f6121e2334ee9995600dec8de50` were still pending at the last poll; inspect each run by exact `head_sha` after this commit. The new main SHA is authoritative.
-- This follow-up changes workflow and handoff artifacts, not product C. Local host tests were NOT RUN.
-- L3 target firmware build and L4 router hardware validation remain NOT VERIFIED; no local target toolchain or router is available.
+- Base main SHA: `bd4697a6caee14ca2a16f044b26f12ad957eae0c`; its 12 push-triggered Actions all PASS. In particular, the exact-head WAN route, AI handoff and XY-C1 runs above passed.
+- This atomic slice changes `firewall_startup_policy.h` and its GNU89 policy test. The existing firewall startup workflow compiles the test with `-std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined`; its push run on the new SHA is the host regression gate.
+- Local host tests are NOT RUN because this environment has no repository checkout. Exact-head push Actions for the resulting SHA are pending.
+- L3 XY-C1 workflow passed on base `bd4697a6caee14ca2a16f044b26f12ad957eae0c`; the new SHA must be checked independently. L4 physical-router validation remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head WAN route operation status and AI handoff documentation for this pointer-member/checkpoint correction; inspect all other triggered Actions on the new SHA and diagnose any FAIL from complete logs.
-2. If both checks pass, continue the next unfinished stability item in `REFACTOR_ROADMAP.md`; do not reopen MAN teardown without new source evidence.
-3. Preserve `backup/pre-plugin-overhaul-2026-11-14` unchanged. Do not claim unrun target build or hardware tests.
+1. Inspect the exact-head Firewall Startup Stability Regression, XY-C1 Firmware Validation and AI handoff documentation Actions for the resulting SHA. Diagnose any FAIL from the first causal step and complete job log.
+2. If those checks pass, continue the next unfinished P1 service-lifecycle or network-state task from `REFACTOR_ROADMAP.md`; do not reopen this policy slice without new evidence.
+3. Preserve `backup/pre-plugin-overhaul-2026-11-14` unchanged; do not claim an unrun local test or hardware validation.
 
 ## Mandatory handoff checkpoint
 

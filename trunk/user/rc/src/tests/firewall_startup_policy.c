@@ -241,6 +241,12 @@ test_runtime_listener_refresh_does_not_reuse_ap_boot_exception(void)
 	/* A currently verified AP remains allowed even after a router boot failure. */
 	assert(firewall_startup_policy_protected_listener_runtime_refresh_allowed(
 		0, 0, EIO, 0, 1, EIO));
+
+	/* Noncanonical mode values are not verified AP authorization. */
+	assert(!firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 0, 0, 0, 2, 0));
+	assert(!firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 0, 0, 0, -1, 0));
 }
 
 static void

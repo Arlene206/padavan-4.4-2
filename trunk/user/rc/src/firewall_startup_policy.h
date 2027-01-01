@@ -413,8 +413,11 @@ firewall_startup_policy_protected_listener_runtime_refresh_allowed(
 {
 	if (current_mode_read_status != 0)
 		return 0;
-	if (current_is_ap_mode)
+	/* Only the canonical AP value grants the no-router-firewall exception. */
+	if (current_is_ap_mode == 1)
 		return 1;
+	if (current_is_ap_mode != 0)
+		return 0;
 	if (boot_mode_read_status != 0 || boot_is_ap_mode ||
 	    boot_firewall_startup_status != 0)
 		return 0;
