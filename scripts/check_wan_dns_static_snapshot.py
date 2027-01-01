@@ -29,7 +29,7 @@ def main() -> None:
     ):
         assert obsolete not in helper
 
-    assert "nvram_transaction_begin" in policy
+    assert "begin_transaction(context)" in policy
     assert "wan%d_modem_dev" in policy
     assert "wan%d_proto" in policy
     assert "wan%d_dnsenable_x" in policy
