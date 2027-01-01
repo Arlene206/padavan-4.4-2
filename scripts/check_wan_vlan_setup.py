@@ -1532,6 +1532,7 @@ wan_dhcp = body(wan, "start_udhcpc_wan(char *wan_ifname, int unit, int wait_leas
 iptv_dhcp = body(wan, "start_udhcpc_viptv(char *man_ifname)")
 route_add_code = " ".join(route_add.split())
 wan_dhcp_code = " ".join(wan_dhcp.split())
+wan_dhcp_compact = "".join(wan_dhcp.split())
 iptv_dhcp_code = " ".join(iptv_dhcp.split())
 checked_dr_read = 'get_nvram_match_checked_status( "dr_enable_x", "1", &dr_enable_value)'
 for name, code in (("route-add", route_add_code),
@@ -1562,23 +1563,25 @@ require(
     "char hostname_key[32], vendor_class_key[32];" in wan_dhcp_code and
     'snprintf(hostname_key, sizeof(hostname_key), "wan%d_hostname", unit)' in wan_dhcp_code and
     'snprintf(vendor_class_key, sizeof(vendor_class_key), "wan%d_vci", unit)' in wan_dhcp_code and
-    option_snapshot_call in wan_dhcp_code and
+    option_snapshot_call in wan_dhcp_compact and
     "if (option_status != 0)" in wan_dhcp_code and
     "return option_status;" in wan_dhcp_code and
     "if (option_snapshot.request_dynamic_routes)" in wan_dhcp_code and
     'get_nvram_match_checked_status(' not in wan_dhcp_code and
     'nvram_match("dr_enable_x", "1")' not in wan_dhcp_code,
     "WAN DHCP must read dynamic-route intent in the transactional hostname/VCI option snapshot")
-route_option_start = wan_dhcp_code.index(
-    "if (option_snapshot.request_dynamic_routes)"
+option_snapshot_call_compact = "".join(option_snapshot_call.split())
+route_option_start = wan_dhcp_compact.index(
+    "if(option_snapshot.request_dynamic_routes)"
 )
 route_option_positions = [
-    wan_dhcp_code.index('dhcp_argv[index++] = "-O33";'),
-    wan_dhcp_code.index('dhcp_argv[index++] = "-O121";'),
-    wan_dhcp_code.index('dhcp_argv[index++] = "-O249";')
+    wan_dhcp_compact.index('dhcp_argv[index++]="-O33";'),
+    wan_dhcp_compact.index('dhcp_argv[index++]="-O121";'),
+    wan_dhcp_compact.index('dhcp_argv[index++]="-O249";')
 ]
 require(
-    wan_dhcp_code.index(option_snapshot_call) < route_option_start <
+    option_snapshot_call_compact in wan_dhcp_compact and
+    wan_dhcp_compact.index(option_snapshot_call_compact) < route_option_start <
     route_option_positions[0] < route_option_positions[1] <
     route_option_positions[2],
     "WAN DHCP must consume dynamic-route intent only after the complete option snapshot"

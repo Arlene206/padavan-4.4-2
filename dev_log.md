@@ -1,3 +1,9 @@
+## 2026-12-31 — Normalize DHCP snapshot invocation tokens in the WAN route checker
+
+- Exact-head 47a4 WAN route run #53062652760 passed the GNU89/ASan/UBSan policy suite through the XUPnPD regressions, then failed the source assertion `WAN DHCP must read dynamic-route intent in the transactional hostname/VCI option snapshot`. The cause was comparing a no-whitespace expected call against the spaced-normalized source body.
+- Added a whitespace-free token stream for the snapshot invocation and `-O33/-O121/-O249` ordering checks, while leaving other source assertions on the readable spaced form. Exact new-SHA WAN route Actions are required.
+- On 47a4, WAN DHCP callback #53062652722 PASS, HTTPD Security #53062652645 PASS, USB modem identity #53062652646 PASS, AI handoff docs #53062652819 PASS, Firewall Startup #53062652665 PASS, and workflow file size guard #53062652697 PASS. XY-C1 #53062652599 and Process inventory #53062652682 were still running at last poll. No firmware L3 claim.
+
 ## 2026-12-31 — Reconcile PPP launch interface contract and WAN snapshot checker
 
 - Exact 84f072b WAN route run #53062288971 failed in `check_wan_vlan_setup.py` because generated `snprintf()` argument checks searched raw multiline source while the implementation's call spans lines. Updated the assertions to use the whitespace-compacted function body; route-add and IPTV checked-read requirements remain unchanged.
