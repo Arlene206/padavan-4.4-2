@@ -243,7 +243,7 @@ jobs:
               "start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(",
           ):
               body = function_body(source, signature)
-              assert "0, 0, cleanup_failure_status_out" in body
+              assert "1, mode_x, cleanup_failure_status_out" in body
           print("Bridge AP-client startup reuses the captured mode snapshot: PASS")
 
           # Guest activation must read the radio-enable flag and mode selector
