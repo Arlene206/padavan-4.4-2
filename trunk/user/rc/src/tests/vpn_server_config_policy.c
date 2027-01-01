@@ -179,6 +179,8 @@ test_start_config_snapshot_validates_enable_and_type_together(void)
 }
 
 
+static void
+test_server_hostname_token_validation(void)
 {
 	assert(vpn_server_config_hostname_status("Padavan") == 0);
 	assert(vpn_server_config_hostname_status("RT-AX88U") == 0);

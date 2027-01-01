@@ -355,7 +355,39 @@ assert 'vpn_server_stop_with_shared_restore_locked("afterAP-modestartrejection")
 assert 'vpn_server_stop_with_shared_restore_locked("afterremoteVPNauthorizationrejection")' in vpn_start
 assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverenable-statereadfailure",config_status)' in vpn_start
 assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverAP-modereadfailure",config_status)' in vpn_start
-assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNservertypereadfailure",config_status)' in vpn_start
+vpn_start_snapshot_call = "vpn_server_read_start_config_snapshot_status(&enabled,&i_type)"
+vpn_start_snapshot_failure = 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverconfigurationsnapshotfailure",config_status)'
+assert vpn_start_snapshot_call in vpn_start
+assert vpn_start_snapshot_failure in vpn_start
+assert (
+    vpn_start.index("get_ap_mode_status(&ap_mode)")
+    < vpn_start.index(vpn_start_snapshot_call)
+    < vpn_start.index(vpn_start_snapshot_failure)
+    < vpn_start.index('services_remote_listener_start_status("VPN server")')
+)
+
+# The final enable/backend pair must be read and validated in one NVRAM
+# transaction; caller outputs are published only after a successful close.
+vpn_snapshot_body = body(
+    VPN, "vpn_server_read_start_config_snapshot_status(int *enabled, int *type)"
+)
+vpn_snapshot = compact(vpn_snapshot_body)
+for token in (
+    "nvram_transaction_begin(&transaction)",
+    'nvram_transaction_get(&transaction,"vpns_enable",&enable_value)',
+    "if(result==0&&parsed_enabled)",
+    'nvram_transaction_get(&transaction,"vpns_type",&type_value)',
+    "vpn_server_config_start_snapshot_status(",
+    "nvram_transaction_end(&transaction)",
+    "if(end_status!=0&&result==0)",
+):
+    assert token in vpn_snapshot
+assert (
+    vpn_snapshot.index("nvram_transaction_end(&transaction)")
+    < vpn_snapshot.index("if(result!=0)")
+    < vpn_snapshot.index("*enabled=parsed_enabled")
+    < vpn_snapshot.index("*type=parsed_type")
+)
 
 vpn_restart = compact(body(VPN, "restart_vpn_server(void)"))
 ap_stop_call = 'vpn_server_stop_with_shared_restore_locked("afterAP-moderestartrejection")'
@@ -381,7 +413,18 @@ assert 'services_remote_listener_start_status("VPN server")' in vpn_reapply_body
 assert 'vpn_server_stop_with_shared_restore_locked("afterremoteVPNreapplyauthorizationrejection")' in vpn_reapply
 assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverreapplyenable-statereadfailure",config_status)' in vpn_reapply
 assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverreapplyAP-modereadfailure",config_status)' in vpn_reapply
-assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverreapplytypereadfailure",config_status)' in vpn_reapply
+reapply_snapshot_call = "vpn_server_read_start_config_snapshot_status(&enabled,&i_type)"
+reapply_snapshot_failure = 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverreapplyconfigurationsnapshotfailure",config_status)'
+assert reapply_snapshot_call in vpn_reapply
+assert reapply_snapshot_failure in vpn_reapply
+assert (
+    vpn_reapply.index("get_ap_mode_status(&ap_mode)")
+    < vpn_reapply.index(reapply_snapshot_call)
+    < vpn_reapply.index(reapply_snapshot_failure)
+)
+assert vpn_reapply.index(reapply_snapshot_call) < vpn_reapply.index(
+    'services_remote_listener_start_status("VPN server")'
+)
 
 assert "int services_remote_listener_start_status(const char *service_name);" in HEADER
 assert "int services_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start);" in HEADER
