@@ -10799,6 +10799,7 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	unsigned int parsed_value;
 	size_t i, snapshot_count, previous_snapshot_count;
 	int unit, is_man, is_changed, i_err, lease_dur, dhcp_mtu, overlaps_lan;
+	int previous_overlaps_lan;
 	int has_routes_ms, has_routes_rfc;
 	int mtu_supported, optional_value_valid, previous_optional_value_valid;
 	int wan_proto = 0, modem_unit_id = 0, identity_status, route_result, route_metric;
@@ -11054,7 +11055,12 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	interface_context.ifname = wan_ifname;
 
 	overlaps_lan = is_same_subnet2(wan_ip, lan_ip, wan_nm, lan_nm);
-	if (dhcp_wan_bound_overlap_is_rejected_renewal(overlaps_lan, is_renew_mode)) {
+	previous_overlaps_lan =
+		dhcp_lease_ipv4_host_is_valid(old_ip, old_mask) &&
+		dhcp_lease_ipv4_host_is_valid(lan_ip, lan_nm) &&
+		is_same_subnet2(old_ip, lan_ip, old_mask, lan_nm);
+	if (dhcp_wan_bound_overlap_is_rejected_renewal(
+		overlaps_lan, is_renew_mode, previous_overlaps_lan)) {
 		logmessage(log_prefix,
 			   "%s (%s) rejected DHCP renewal overlapping LAN; preserving last-known-good address, lease and routes (retry remains pending)",
 			   udhcpc_state, wan_ifname);
@@ -11411,6 +11417,7 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	unsigned int parsed_value;
 	size_t i, snapshot_count, previous_snapshot_count;
 	int lease_dur, is_changed, i_err, dhcp_mtu, mtu_seen, route_result, overlaps_lan;
+	int previous_overlaps_lan;
 	int has_routes_ms, has_routes_rfc;
 	int mtu_supported;
 	int interface_status, rollback_status, route_setup_status, mtu_status;
@@ -11603,7 +11610,12 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 
 	i_err = 0;
 	overlaps_lan = is_same_subnet2(ip, lan_ip, nm, lan_nm);
-	if (dhcp_wan_bound_overlap_is_rejected_renewal(overlaps_lan, is_renew_mode)) {
+	previous_overlaps_lan =
+		dhcp_lease_ipv4_host_is_valid(old_ip, old_mask) &&
+		dhcp_lease_ipv4_host_is_valid(lan_ip, lan_nm) &&
+		is_same_subnet2(old_ip, lan_ip, old_mask, lan_nm);
+	if (dhcp_wan_bound_overlap_is_rejected_renewal(
+		overlaps_lan, is_renew_mode, previous_overlaps_lan)) {
 		logmessage(log_prefix,
 			   "%s (%s) rejected IPTV DHCP renewal overlapping LAN; preserving last-known-good address, lease and routes (retry remains pending)",
 			   udhcpc_state, man_ifname);
@@ -12350,9 +12362,46 @@ wan_dhcp_nvram_publish_values(const char *const *names,
 
 
 static int
+wan_dhcp_renew_lan_overlap_status(char *lease_ip, char *lease_netmask,
+                                  int *overlaps_lan)
+{
+	char lan_ipaddr[INET_ADDRSTRLEN];
+	char lan_netmask[INET_ADDRSTRLEN];
+	struct rc_wan_nvram_snapshot_field fields[2];
+	struct nvram_transaction transaction;
+	int status;
+
+	if (!lease_ip || !lease_netmask || !overlaps_lan)
+		return EINVAL;
+	*overlaps_lan = 0;
+
+	fields[0].param_name = "lan_ipaddr";
+	fields[0].destination = lan_ipaddr;
+	fields[0].destination_size = sizeof(lan_ipaddr);
+	fields[1].param_name = "lan_netmask";
+	fields[1].destination = lan_netmask;
+	fields[1].destination_size = sizeof(lan_netmask);
+	status = rc_wan_nvram_copy_snapshot(
+		fields, 2, wan_nvram_transaction_begin_callback,
+		wan_nvram_transaction_get_callback,
+		wan_nvram_transaction_end_callback, &transaction);
+	if (status != 0)
+		return status;
+
+	if (!dhcp_lease_ipv4_host_is_valid(lease_ip, lease_netmask) ||
+	    !dhcp_lease_ipv4_host_is_valid(lan_ipaddr, lan_netmask))
+		return EINVAL;
+
+	*overlaps_lan = is_same_subnet2(
+		lease_ip, lan_ipaddr, lease_netmask, lan_netmask);
+	return 0;
+}
+
+
+static int
 udhcpc_renew(char *wan_ifname)
 {
-	char *value;
+	char *value, *lease_ip, *lease_netmask;
 	const char *lease_dns, *lease_wins, *lease_domain;
 	const char *lease_routes_effective, *lease_routes_ms, *lease_routes_ms_effective, *lease_routes_rfc;
 	char prefix[16], log_prefix[32];
@@ -12365,6 +12414,7 @@ udhcpc_renew(char *wan_ifname)
 	int unit, is_man, resolver_changed = 0;
 	int modem_unit_id = 0, wan_proto = 0, identity_status;
 	int nvram_status, rollback_status = 0;
+	int lan_overlap_status, overlaps_lan;
 	int lease_snapshot_status, lease_publish_status = 0;
 	int lease_error = 0, route_error = 0, mtu_error = 0, retry_required = 0;
 	int lease_error_read_status, route_error_read_status, mtu_error_read_status;
@@ -12451,13 +12501,36 @@ udhcpc_renew(char *wan_ifname)
 #endif
 
 	value = getenv("subnet");
+	lease_netmask = value ? trim_r(value) : "";
 	if (dhcp_lease_required_option_is_missing_or_changed(
-		previous_state.netmask, value ? trim_r(value) : NULL))
+		previous_state.netmask, value ? lease_netmask : NULL))
 		return udhcpc_bound(wan_ifname, 1);
 	value = getenv("ip");
+	lease_ip = value ? trim_r(value) : "";
 	if (dhcp_lease_required_option_is_missing_or_changed(
-		previous_state.ipaddr, value ? trim_r(value) : NULL))
+		previous_state.ipaddr, value ? lease_ip : NULL))
 		return udhcpc_bound(wan_ifname, 1);
+
+	/*
+	 * LAN may have been reconfigured while the WAN lease stayed unchanged.
+	 * Re-check that relationship on every fast-path renewal; a newly
+	 * overlapping active address must enter BOUND so it can be withdrawn.
+	 */
+	lan_overlap_status = wan_dhcp_renew_lan_overlap_status(
+		lease_ip, lease_netmask, &overlaps_lan);
+	if (lan_overlap_status != 0) {
+		logmessage(log_prefix,
+			   "cannot verify LAN subnet before WAN DHCP renewal on %s (status=%d)",
+			   wan_ifname, lan_overlap_status);
+		errno = lan_overlap_status;
+		return lan_overlap_status;
+	}
+	if (overlaps_lan) {
+		logmessage(log_prefix,
+			   "LAN subnet now overlaps the active WAN DHCP lease on %s; forcing lease reconciliation",
+			   wan_ifname);
+		return udhcpc_bound(wan_ifname, 1);
+	}
 
 	/* Changed route options must re-run WAN setup after removing old routes. */
 	lease_routes_rfc = safe_getenv("staticroutes");
@@ -12667,11 +12740,12 @@ udhcpc_renew(char *wan_ifname)
 static int
 udhcpc_viptv_renew(char *man_ifname)
 {
-	char *value;
+	char *value, *lease_ip, *lease_netmask;
 	char prefix[16], gateway_buf[INET_ADDRSTRLEN];
 	const char *lease_routes_effective, *lease_routes_ms, *lease_routes_ms_effective, *lease_routes_rfc;
 	unsigned int parsed_value;
 	int nvram_status, stored_mtu = DHCP_LEASE_DEFAULT_MTU;
+	int lan_overlap_status, overlaps_lan;
 	int mtu_supported, mtu_changed, dhcp_mtu = DHCP_LEASE_DEFAULT_MTU;
 	int lease_error = 0, route_error = 0, mtu_error = 0, retry_required = 0;
 	int lease_error_read_status, route_error_read_status, mtu_error_read_status;
@@ -12710,15 +12784,32 @@ udhcpc_viptv_renew(char *man_ifname)
 	}
 
 	value = getenv("subnet");
+	lease_netmask = value ? trim_r(value) : "";
 	if (dhcp_lease_required_option_is_missing_or_changed(
-		previous_state.netmask, value ? trim_r(value) : NULL))
+		previous_state.netmask, value ? lease_netmask : NULL))
 		return udhcpc_viptv_bound(man_ifname, 1);
-
 
 	value = getenv("ip");
+	lease_ip = value ? trim_r(value) : "";
 	if (dhcp_lease_required_option_is_missing_or_changed(
-		previous_state.ipaddr, value ? trim_r(value) : NULL))
+		previous_state.ipaddr, value ? lease_ip : NULL))
 		return udhcpc_viptv_bound(man_ifname, 1);
+
+	lan_overlap_status = wan_dhcp_renew_lan_overlap_status(
+		lease_ip, lease_netmask, &overlaps_lan);
+	if (lan_overlap_status != 0) {
+		logmessage(LOGNAME,
+			   "cannot verify LAN subnet before IPTV DHCP renewal on %s (status=%d)",
+			   man_ifname, lan_overlap_status);
+		errno = lan_overlap_status;
+		return lan_overlap_status;
+	}
+	if (overlaps_lan) {
+		logmessage(LOGNAME,
+			   "LAN subnet now overlaps the active IPTV DHCP lease on %s; forcing lease reconciliation",
+			   man_ifname);
+		return udhcpc_viptv_bound(man_ifname, 1);
+	}
 
 	lease_routes_rfc = safe_getenv("staticroutes");
 	if (lease_routes_rfc && !dhcp_lease_route_text_is_safe(lease_routes_rfc))

@@ -65,8 +65,13 @@ def verify_callback(name: str, interface_name: str, marker_prefix: str) -> None:
     )
     overlap = re.search(
         r"overlaps_lan\s*=\s*is_same_subnet2\s*\([^;]*?\)\s*;\s*"
+        r"previous_overlaps_lan\s*=\s*"
+        r"dhcp_lease_ipv4_host_is_valid\s*\([^;]*?\)\s*&&\s*"
+        r"dhcp_lease_ipv4_host_is_valid\s*\([^;]*?\)\s*&&\s*"
+        r"is_same_subnet2\s*\([^;]*?\)\s*;\s*"
         r"if\s*\(\s*dhcp_wan_bound_overlap_is_rejected_renewal\s*"
-        r"\(\s*overlaps_lan\s*,\s*is_renew_mode\s*\)\s*\)\s*"
+        r"\(\s*overlaps_lan\s*,\s*is_renew_mode\s*,\s*"
+        r"previous_overlaps_lan\s*\)\s*\)\s*"
         r"\{(?P<preserve>.*?)\n\s*\}",
         body,
         re.S,
@@ -92,6 +97,37 @@ def verify_callback(name: str, interface_name: str, marker_prefix: str) -> None:
 
 verify_callback("udhcpc_bound", "wan_ifname", "prefix")
 verify_callback("udhcpc_viptv_bound", "man_ifname", '"manv_"')
+
+# An unchanged DHCP lease must still be checked against the *current* LAN
+# subnet. Otherwise a LAN reconfiguration can leave an old WAN/IPTV address
+# overlapping the LAN forever because the renew fast path skips BOUND.
+renew_overlap_helper = function_region("wan_dhcp_renew_lan_overlap_status")
+renew_overlap_helper_compact = "".join(renew_overlap_helper.split())
+require(
+    'fields[0].param_name = "lan_ipaddr"' in renew_overlap_helper and
+    'fields[1].param_name = "lan_netmask"' in renew_overlap_helper and
+    "rc_wan_nvram_copy_snapshot(" in renew_overlap_helper and
+    "dhcp_lease_ipv4_host_is_valid(lease_ip, lease_netmask)" in renew_overlap_helper and
+    "dhcp_lease_ipv4_host_is_valid(lan_ipaddr, lan_netmask)" in renew_overlap_helper and
+    "is_same_subnet2(lease_ip, lan_ipaddr, lease_netmask, lan_netmask)" in renew_overlap_helper,
+    "WAN/IPTV renew overlap helper uses one validated transactional LAN subnet snapshot",
+)
+for renew_name, callback_name, expected_call in (
+    ("udhcpc_renew", "WAN", "return udhcpc_bound(wan_ifname, 1);"),
+    ("udhcpc_viptv_renew", "IPTV", "return udhcpc_viptv_bound(man_ifname, 1);"),
+):
+    renew_body = function_region(renew_name)
+    renew_compact = "".join(renew_body.split())
+    overlap_call = renew_compact.index("wan_dhcp_renew_lan_overlap_status(")
+    overlap_error = renew_compact.index("if(lan_overlap_status!=0)", overlap_call)
+    overlap_gate = renew_compact.index("if(overlaps_lan)", overlap_error)
+    rebind = renew_compact.index(expected_call, overlap_gate)
+    first_route_option = renew_compact.index('safe_getenv("staticroutes")', overlap_call)
+    require(
+        overlap_call < overlap_error < overlap_gate < rebind < first_route_option,
+        f"{callback_name} renew rechecks current LAN overlap before its unchanged-lease fast path",
+    )
+
 
 # DHCP startup options must be selected from a single coherent NVRAM state.
 WAN_NVRAM_POLICY = (

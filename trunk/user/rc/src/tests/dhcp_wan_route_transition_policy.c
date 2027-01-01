@@ -678,13 +678,17 @@ test_conflicting_renewal_preserves_last_good_lease_retry_intent(void)
 	struct dhcp_retry_marker_fixture fixture;
 	int retry_required, marker, status;
 
-	assert(!dhcp_wan_bound_overlap_is_rejected_renewal(0, 0));
-	assert(!dhcp_wan_bound_overlap_is_rejected_renewal(0, 1));
-	assert(!dhcp_wan_bound_overlap_is_rejected_renewal(1, 0));
-	assert(dhcp_wan_bound_overlap_is_rejected_renewal(1, 1));
+	assert(!dhcp_wan_bound_overlap_is_rejected_renewal(0, 0, 0));
+	assert(!dhcp_wan_bound_overlap_is_rejected_renewal(0, 1, 0));
+	assert(!dhcp_wan_bound_overlap_is_rejected_renewal(1, 0, 0));
+	assert(dhcp_wan_bound_overlap_is_rejected_renewal(1, 1, 0));
+	/* A LAN change can make the last-known-good address unsafe too. */
+	assert(!dhcp_wan_bound_overlap_is_rejected_renewal(1, 1, 1));
 
-	/* The rejected RENEW returns after prepare without publishing healthy
-	 * markers; all failure dimensions therefore remain latched for retry. */
+	/* A newly conflicting candidate is rejected while the previous address
+	 * remains safe. If that previous address has become conflicting too, the
+	 * caller must run full BOUND teardown rather than preserving it. The
+	 * rejected-RENEW marker contract remains unchanged for the safe case. */
 	memset(&fixture, 0, sizeof(fixture));
 	fixture.fail_marker = -1;
 	status = dhcp_wan_bound_retry_markers_prepare(

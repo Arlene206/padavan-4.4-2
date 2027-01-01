@@ -303,14 +303,16 @@ dhcp_wan_bound_retry_required(int lease_error, int route_setup_status,
 }
 
 /*
- * A LAN-overlapping initial BOUND is cleared as before. A conflicting RENEW
- * is rejected before touching the last-known-good interface, routes or lease
- * snapshot; the retry markers written by preflight remain asserted.
+ * Reject a conflicting renewal while the previous lease is still safe. If
+ * the current interface address also overlaps (for example, LAN was widened
+ * after the last DHCP callback), let BOUND clear it and clean up its routes.
  */
 static inline int
-dhcp_wan_bound_overlap_is_rejected_renewal(int overlaps_lan, int is_renew_mode)
+dhcp_wan_bound_overlap_is_rejected_renewal(int overlaps_lan, int is_renew_mode,
+					  int previous_overlaps_lan)
 {
-	return overlaps_lan != 0 && is_renew_mode != 0;
+	return overlaps_lan != 0 && is_renew_mode != 0 &&
+		previous_overlaps_lan == 0;
 }
 
 /* Never convert an unreadable previous status field to the healthy value 0.
