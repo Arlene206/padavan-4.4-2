@@ -131,7 +131,7 @@ assert "test_startup_identity_matches_same_generation" in test
 assert "test_startup_identity_rejects_changed_route_protocol_or_interface" in test
 assert "test_startup_identity_rejects_invalid_arguments" in test
 
-launch_wanx = "".join(body(source, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip, const struct wan_ipv4_startup_snapshot *startup_snapshot)").split())
+launch_wanx = "".join(body(source, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,").split())
 assert "if(!startup_snapshot||!startup_snapshot->proto[0]||!startup_snapshot->ifname[0])" in launch_wanx
 assert 'snapshot_status=wan_static_ipv4_snapshot(unit,"man_ipaddr","man_netmask",startup_snapshot,' in launch_wanx
 assert "lan_addr,sizeof(lan_addr),lan_mask,sizeof(lan_mask),&man_mtu);" in launch_wanx

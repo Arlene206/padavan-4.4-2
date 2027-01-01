@@ -586,15 +586,17 @@ snapshot_helper = body(source, "wan_static_ipv4_snapshot(int unit,")
 snapshot_helper_compact = "".join(snapshot_helper.split())
 require(
     "int *man_mtu" in snapshot_signature
-    and "struct rc_wan_nvram_snapshot_field fields[5];" in snapshot_helper
+    and "struct rc_wan_nvram_snapshot_field fields[8];" in snapshot_helper
     and '"wan%d_man_mtu",unit' in snapshot_helper_compact
-    and "fields[4].param_name=man_mtu_key;" in snapshot_helper_compact
-    and "fields[4].destination=man_mtu_text;" in snapshot_helper_compact
-    and "field_count=5;" in snapshot_helper_compact
+    and "fields[7].param_name=man_mtu_key;" in snapshot_helper_compact
+    and "fields[7].destination=man_mtu_text;" in snapshot_helper_compact
+    and "unsignedintfield_count=7,i;" in snapshot_helper_compact
+    and "field_count=8;" in snapshot_helper_compact
+    and "if(man_mtu)" in snapshot_helper_compact
     and "rc_wan_nvram_copy_snapshot(fields,field_count," in snapshot_helper_compact
-    and "rc_wan_nvram_parse_snapshot_int_field(fields,field_count,4,man_mtu)" in snapshot_helper_compact
+    and "rc_wan_nvram_parse_snapshot_int_field(fields,field_count,7,man_mtu)" in snapshot_helper_compact
     and "for(i=0;i<field_count;++i)" in snapshot_helper_compact,
-    "MAN MTU must be captured, strictly parsed and invalidated as a member of the five-field transaction",
+    "MAN MTU must extend the seven-field identity snapshot to eight fields, be strictly parsed at slot 7, and be invalidated on failure",
 )
 wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)").split())
 wan_start_compact = "".join(wan_start.split())
