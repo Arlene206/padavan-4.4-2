@@ -1,3 +1,9 @@
+## 2027-01-01 rolling-window rotation — part-101
+- [part-101.md](2027/01/part-101.md) — 100 complete records preserved verbatim in chronological order, from **2027-01-01 — Correct Aria2 workflow trigger path coverage** through **2027-01-01 — Repair Process lifecycle fixture ordering and assert proc-stat race regressions**; 123446 UTF-8 bytes; Git blob `b4cd31d0e572d560976f05fee7ef365687f4a619`.
+- The pre-rotation root `dev_log.md` contained 120 dated records (source blob `9c37b5243b66dc34873fe99feb548baa457c6405`). The oldest 100 are preserved without rewriting; the newest 20 complete records remain at the root.
+
+| `docs/dev-log/2027/01/part-101.md` | 100 | 2027-01-01 — Correct Aria2 workflow trigger path coverage → 2027-01-01 — Repair Process lifecycle fixture ordering and assert proc-stat race regressions | 123446 | `b4cd31d0e572d560976f05fee7ef365687f4a619` |
+
 ## 2026-12-31 rolling-window rotation — part-100
 - [part-100.md](2026/12/part-100.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-31 — align DNSMasq WINS DHCP advertisement with Samba service default** through **2026-12-31 — Correct WAN DHCP source contract return-count expectation**; 111039 UTF-8 bytes; Git blob `720aa0ec3981fa2ec5dffb35b7ff85ff71a61106`.
 - The pre-rotation root `dev_log.md` contained 120 dated records (source blob `8e5443946f89972d9d6d0c33b72cd400bcecf878`). The oldest 100 are archived without rewriting; the newest 20 remain, followed by this new milestone (21 root records total).

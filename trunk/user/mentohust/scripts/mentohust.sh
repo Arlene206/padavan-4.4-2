@@ -293,6 +293,53 @@ func_gen_conf(){
 	fi
 	return 0
 }
+mentohust_restart_config_prepared=0
+
+func_prepare_restart()
+{
+	# Refuse UNKNOWN inventory before touching credentials or NVRAM.
+	if pl_process_state "$mentohust_process_name"; then
+		process_status=0
+	else
+		process_status=$?
+	fi
+	case "$process_status" in
+		0|1) ;;
+		*)
+			func_log "Daemon state is unknown; refusing restart preflight"
+			return 2
+			;;
+	esac
+
+	# Validate the replacement before taking the current client offline.
+	if [ ! -f "$mentohust_binary" ] || [ ! -x "$mentohust_binary" ]; then
+		func_log "MentoHUST executable is missing or not executable: $mentohust_binary"
+		return 127
+	fi
+	if [ -d "$bin_conf_file" ]; then
+		func_log "Refusing MentoHUST config path directory: $bin_conf_file"
+		return 1
+	fi
+	if [ -f "$bin_conf_file" ] && [ ! -L "$bin_conf_file" ]; then
+		if func_restrict_private_config "$bin_conf_file"; then
+			:
+		else
+			config_status=$?
+			return "$config_status"
+		fi
+	else
+		# Complete every checked NVRAM read and publish the config before stop.
+		if func_gen_conf; then
+			:
+		else
+			config_status=$?
+			return "$config_status"
+		fi
+	fi
+	mentohust_restart_config_prepared=1
+	return 0
+}
+
 func_start(){
 	if pl_process_state "$mentohust_process_name"; then
 		func_log "Daemon is already running"
@@ -309,22 +356,61 @@ func_start(){
 		func_log "MentoHUST executable is missing or not executable: $mentohust_binary"
 		return 127
 	fi
-	if [ -d "$bin_conf_file" ]; then
-		func_log "Refusing MentoHUST config path directory: $bin_conf_file"
-		return 1
-	fi
-	if [ -f "$bin_conf_file" ] && [ ! -L "$bin_conf_file" ]; then
-		if ! func_restrict_private_config "$bin_conf_file"; then
+	if [ "$mentohust_restart_config_prepared" -eq 1 ]; then
+		# Revalidate the prepared path after stop without re-reading NVRAM.
+		if [ -d "$bin_conf_file" ]; then
+			func_log "Prepared MentoHUST config path became a directory"
 			return 1
 		fi
-		func_log "Using existing private config: $bin_conf_file"
-	else
-		if func_gen_conf; then
-			:
+		if [ -L "$bin_conf_file" ]; then
+			if link_target=$(readlink "$bin_conf_file"); then
+				:
+			else
+				func_log "Cannot inspect prepared MentoHUST config link"
+				return 1
+			fi
+			if [ "$link_target" != "$conf_file" ] || [ ! -f "$conf_file" ]; then
+				func_log "Prepared MentoHUST config link changed"
+				return 1
+			fi
+			if func_restrict_private_config "$conf_file"; then
+				:
+			else
+				config_status=$?
+				return "$config_status"
+			fi
+		elif [ -f "$bin_conf_file" ]; then
+			if func_restrict_private_config "$bin_conf_file"; then
+				:
+			else
+				config_status=$?
+				return "$config_status"
+			fi
 		else
-			config_status=$?
-			func_log "MentoHUST config generation failed; refusing daemon start (status=$config_status)"
-			return "$config_status"
+			func_log "Prepared MentoHUST config is missing"
+			return 1
+		fi
+	else
+		if [ -d "$bin_conf_file" ]; then
+			func_log "Refusing MentoHUST config path directory: $bin_conf_file"
+			return 1
+		fi
+		if [ -f "$bin_conf_file" ] && [ ! -L "$bin_conf_file" ]; then
+			if func_restrict_private_config "$bin_conf_file"; then
+				:
+			else
+				config_status=$?
+				return "$config_status"
+			fi
+			func_log "Using existing private config: $bin_conf_file"
+		else
+			if func_gen_conf; then
+				:
+			else
+				config_status=$?
+				func_log "MentoHUST config generation failed; refusing daemon start (status=$config_status)"
+				return "$config_status"
+			fi
 		fi
 	fi
 
@@ -398,9 +484,13 @@ stop)
 	action_status=$?
 	;;
 restart)
-	if func_stop; then
-		func_start
-		action_status=$?
+	if func_prepare_restart; then
+		if func_stop; then
+			func_start
+			action_status=$?
+		else
+			action_status=$?
+		fi
 	else
 		action_status=$?
 	fi
