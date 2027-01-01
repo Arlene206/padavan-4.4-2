@@ -302,7 +302,7 @@ jobs:
           ):
               body = function_body(source, signature)
               assert "start_wifi_wds_" in body
-              assert "0, 0, cleanup_failure_status_out" in body or "0, 0, NULL" in body
+              assert "1, mode_x, cleanup_failure_status_out" in body
           assert "INT_MIN, 1, 0, 1, 0, 2" in tests
           assert "INT_MAX, 1, 0, 1, 0, 2" in tests
           print("Bridge WDS startup reuses the captured radio mode snapshot: PASS")
