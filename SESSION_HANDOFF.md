@@ -8,32 +8,31 @@ This repository is maintained continuously across ChatGPT conversations. Recover
 
 ## Current repository state
 
-- Pre-callback-contract-fix main `93b24b6abbaffcdebd57d5319de4dba5e916b0bc`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- PID 1 delayed protected-listener tests/checkers are aligned. WAN staged-header include fix `7d0a143c` and transactional guest radio/mode snapshot C fix `be34b165` are present on main.
-- Wireless radio workflow duplicate checker was replaced in 8438. Exact-head Wireless run #53071491290 failed at step 7 because it expected the scalar adapter call in the wrapper; the wrapper/callback split was partly corrected in 93b.
-- Exact-head Wireless run #53071724355 on 93b still failed at step 7 because it expected transaction begin/end calls in the wrapper, whereas production delegates those to explicit begin/end callbacks. This commit inspects wrapper, begin callback, read callback, and end callback separately.
-- The shared guest checker also runs in Process lifecycle, so that check must be rerun.
-- 8438 XY-C1 run #53071491316 completed PASS; verify its Build, TRX and artifact steps before deciding whether it validated firmware on that exact SHA. Because 8438 was checker/workflow-only, this does not validate the be34 guest C source.
-- Legacy PR #1 remains closed/unmerged; do not transplant old patches.
+- This handoff-sync commit descends from latest main source/checker chain: production fix `a406595b188446fd0d9c2732159c1a4a36f2916a`, followed by checker-only correction `d7cfdade62f91d3b8b1b5ef034643d555b41cd56`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch.
+- LAN runtime gateway publication previously read `wan_route_x`, `dhcp_enable_x`, and the LAN/runtime tuple in separate operations. A concurrent mode/DHCP change could mix configuration generations. Source commit `a406595b` now includes both selectors in the same 11-field NVRAM snapshot used by `update_lan_status()`; gateway selection is derived only after that snapshot completes.
+- Added `lan_dhcp_runtime_mode_resolve()` regressions for exact DHCP-enable matching, AP-mode independence, malformed values, invalid mode values and read failures. Added `scripts/check_lan_runtime_snapshot.py` and wired it into the WAN DHCP callback workflow.
+- Exact source-SHA WAN DHCP workflow `#53073720435` on `a406595b` failed at the pre-existing checker `scripts/check_lan_dhcp_deconfig.py:1426`, which still required the removed separate `is_dhcpd_enabled_status()` read. Before that assertion, GNU89/`-Werror`/ASan/UBSan builds and runs for `dhcp_lease_policy.c` and `lan_dhcp_callback_policy.c` passed. This was a stale checker contract, not a regression-test failure.
+- Checker-only commit `d7cfdade` updates the old contract to require `wan_route_x` and `dhcp_enable_x` inside the same runtime snapshot and checks snapshot → mode parse → mode resolve → gateway resolve → metadata publish ordering. At last poll, exact-`d7cfdade` push runs had not yet appeared; do not claim those checks PASS until the runs complete.
+- On `a406595b`, XY-C1 firmware run `#53073720682` was IN_PROGRESS at the last poll. The `d7cfdade` descendant changes only a checker, so that exact production-source build may validate the source slice if Build, TRX verification and artifact upload all PASS. Physical-router L4 remains unverified.
+- Startup recovery and branch/backup checks were completed once. Legacy PR #1 remains closed/unmerged; do not transplant it.
 
 ## Active tasks
 
-1. Verify this callback checker correction's exact-head Wireless radio and Process lifecycle workflows.
-2. Verify exact product-source XY-C1 for be34 or later source SHA; inspect Build, TRX and artifact upload on one exact SHA. Do not attribute checker-only run L3 to guest C.
-3. Continue P1 service-lifecycle/wireless consistency work using new source-backed issues.
+1. Check exact-`d7cfdade` push Actions, especially WAN DHCP callback workflow `#`; confirm the corrected legacy checker and new runtime-snapshot checker both pass. Investigate and fix any failure.
+2. Inspect XY-C1 run `#53073720682` on exact production source `a406595b`; only claim firmware L3 if Build, TRX verification and artifact upload pass on that same SHA.
+3. Continue the next distinct P1 source-backed defect; do not repeat the completed PID 1, LAN DHCP callback, WAN sysctl or process-inventory audits without new evidence.
 
 ## Verification boundary
 
-- 93b Wireless radio #53071724355 failed step 7 on the callback transaction assertion; corrected here.
-- 93b Process workflow #53071724308 must be checked for the same shared checker failure.
-- 8438 XY-C1 #53071491316 PASS at workflow level; its Build/TRX/artifact stages still need inspection; its SHA includes no guest production C change.
-- No local tests, target build or physical-router validation claimed.
+- Source change `a406595b`: the two LAN policy binaries passed under GNU89/`-Werror`/ASan/UBSan before the stale checker stopped the WAN DHCP callback job. The job's later checks were skipped.
+- Checker correction `d7cfdade`: exact-head Actions were not yet visible at the last poll.
+- No local compilation, no confirmed TRX/artifact result for this production SHA, and no physical-router L4 validation are claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch this commit's Wireless radio and Process workflows; confirm guest LAN isolation C regression and callback source checks pass.
-2. Verify be34 XY-C1 Build/TRX/artifact, or trigger another exact product-SHA firmware validation if needed.
-3. Continue the next distinct P1 source-backed defect.
+1. Fetch exact push Actions for current main and inspect the WAN DHCP callback run. Verify both `scripts/check_lan_dhcp_deconfig.py` and `scripts/check_lan_runtime_snapshot.py` pass; fix the first actual failure.
+2. Check XY-C1 `#53073720682` step-by-step for Build, TRX and uploaded artifact on `a406595b`.
+3. Continue a new source-backed P1 fix, preserving atomic commits and exact-SHA Actions checks.
 
 ## Mandatory handoff checkpoint
 

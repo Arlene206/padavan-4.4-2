@@ -1,3 +1,11 @@
+## 2027-01-01 — Snapshot LAN runtime gateway selectors atomically
+
+- Found a cross-generation read in `update_lan_status()`: AP/router mode and router DHCP enablement were read separately from the LAN address, gateway and previous-metadata tuple. A concurrent configuration update could therefore publish a gateway chosen using selectors from a different NVRAM generation.
+- Production commit `a406595b188446fd0d9c2732159c1a4a36f2916a` extends the bounded runtime snapshot to include `wan_route_x` and `dhcp_enable_x` in the same NVRAM transaction, then derives mode and DHCP enablement from those captured strings. AP mode continues to use its independent AP gateway; router DHCP uses the exact `"1"` selector semantics.
+- Added policy tests for enabled/disabled/noncanonical DHCP values, AP mode without a router selector, and fail-closed invalid/read-error cases. Added `scripts/check_lan_runtime_snapshot.py` to verify the production snapshot fields and ordering in CI.
+- Exact source-SHA WAN DHCP callback workflow `#53073720435` compiled and ran the DHCP lease and LAN callback policy binaries with GNU89/`-Werror`/ASan/UBSan; both printed PASS. It then failed at `scripts/check_lan_dhcp_deconfig.py:1426`, a stale assertion expecting the removed separate DHCP-state read. Checker-only commit `d7cfdade62f91d3b8b1b5ef034643d555b41cd56` aligns that assertion with the coherent snapshot. Its exact-head Actions were not yet visible at the last poll.
+- XY-C1 run `#53073720682` for the production-source SHA was still IN_PROGRESS at the last poll; Build/TRX/artifact status must be inspected before any L3 claim. No local tests or physical-router L4 result are claimed.
+
 ## 2027-01-01 12:06 UTC+8 — Check guest snapshot transaction callbacks at their actual boundaries
 
 - Exact-head Wireless radio state workflow `#53071724355` on `93b24b6abbaffcdebd57d5319de4dba5e916b0bc` failed at step 7, line 491 of `scripts/check_guest_lan_isolation_status.py`: the checker still expected `nvram_transaction_begin()` directly inside `wireless_guest_activation_snapshot_status()`. The source intentionally delegates transaction begin/end to the registered callbacks `wireless_guest_activation_snapshot_begin()` and `wireless_guest_activation_snapshot_end()`, then passes them to the generic snapshot reader. The reader callback separately uses `wireless_apcli_snapshot_int()`.
