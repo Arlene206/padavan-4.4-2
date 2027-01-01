@@ -863,7 +863,7 @@ for diagnostic, restore, ret in (
 
 
 manual_wrapper = function_body(
-    lan, "int\\nlan_up_manual(char *lan_ifname, char *lan_dname)\\n{"
+    lan, "int\nlan_up_manual(char *lan_ifname, char *lan_dname)\n{"
 )
 for diagnostic, restore, returned in (
     ("refusing unsafe manual LAN resolver domain",
@@ -877,7 +877,7 @@ for diagnostic, restore, returned in (
     assert log_at < restore_at < return_at
 
 manual_resolver = function_body(
-    lan, "static int\\nlan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,\\n\\t\\t\\t    char *gateway_ip, char *dns1_ip, char *dns2_ip)\\n{"
+    lan, "static int\nlan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,\n\t\t\t    char *gateway_ip, char *dns1_ip, char *dns2_ip)\n{"
 )
 for diagnostic, restore, returned in (
     ("refusing unsafe manual LAN resolver domain",
@@ -897,16 +897,34 @@ assert 0 <= manual_final < manual_return
 
 runtime_status = function_body(lan, "update_lan_status(int is_auto)")
 for diagnostic, restore, returned in (
-    ("AP/router mode cannot be verified", "rc_service_lifecycle_restore_errno(ap_mode_status);", "return ap_mode_status;"),
-    ("DHCP server state cannot be read", "rc_service_lifecycle_restore_errno(dhcpd_read_status);", "return dhcpd_read_status;"),
-    ("cannot snapshot LAN runtime metadata", "rc_service_lifecycle_restore_errno(status);", "return status;"),
-    ("cannot select the runtime gateway", "rc_service_lifecycle_restore_errno(status);", "return status;"),
-    ("cannot atomically publish LAN runtime metadata", "rc_service_lifecycle_restore_errno(status);", "return status;"),
+    ("cannot snapshot LAN runtime metadata",
+     "rc_service_lifecycle_restore_errno(status);", "return status;"),
+    ("cannot resolve mode/DHCP state from coherent NVRAM snapshot",
+     "rc_service_lifecycle_restore_errno(status);", "return status;"),
+    ("cannot select the runtime gateway",
+     "rc_service_lifecycle_restore_errno(status);", "return status;"),
+    ("cannot atomically publish LAN runtime metadata",
+     "rc_service_lifecycle_restore_errno(status);", "return status;"),
 ):
     log_at = runtime_status.index(diagnostic)
     restore_at = runtime_status.index(restore, log_at)
     return_at = runtime_status.index(returned, restore_at)
     assert log_at < restore_at < return_at
+
+runtime_snapshot = function_body(lan, "lan_dhcp_runtime_snapshot_copy(")
+for selector in (
+    'fields[9].param_name = "wan_route_x";',
+    'fields[10].param_name = "dhcp_enable_x";',
+):
+    assert selector in runtime_snapshot
+snapshot_at = runtime_status.index("status = lan_dhcp_runtime_snapshot_copy(&snapshot);")
+mode_read_at = runtime_status.index("mode_status = rc_ap_mode_read_status(")
+mode_resolve_at = runtime_status.index("status = lan_dhcp_runtime_mode_resolve(")
+gateway_resolve_at = runtime_status.index("status = lan_dhcp_runtime_gateway_resolve(")
+metadata_publish_at = runtime_status.index("status = lan_dhcp_nvram_state_publish(")
+assert snapshot_at < mode_read_at < mode_resolve_at < gateway_resolve_at < metadata_publish_at
+assert "get_ap_mode_status(" not in runtime_status
+assert "is_dhcpd_enabled_status(" not in runtime_status
 
 deconfig = function_body(lan, "lan_down_auto(char *lan_ifname)")
 for diagnostic, restore, returned in (
