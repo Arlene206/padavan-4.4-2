@@ -1,3 +1,14 @@
+## 2027-01-02 — Close manual wireless PID 1 dispatch verification
+
+- Base SHA: `c3e70006baf629a0c7cedc05fd7b74809bea4ce3`; resulting commit: `879d64e403638632c0129e06e14b90741bff732d` (wireless workflow source-contract correction).
+- The exact wireless run #53186862458 on `c3e7000` failed only at the old GPIO callback assertion, which still expected direct radio/guest helper calls from six `gpio_btn` callbacks. Updated `.github/workflows/wireless-radio-state.yml` to require each callback to enqueue the correct PID 1 event, prohibit direct state/driver/bridge mutation, and verify the queue helper checks/logs notification failure.
+- Static cross-file validation confirmed all six GPIO callbacks map to their header event values and PID 1 dispatch branches; the broader workflow already checks 18 manual event definitions and 14 CLI aliases. Exact `879d64e` Wireless radio state run #53187013703 PASS, including all policy, guest isolation, schedule, GPIO and status propagation steps. Workflow size #53187013705, AI handoff docs #53187013780 and HTTPD #53187013745 also PASS.
+- Exact `879d64e` XY-C1 run #53187013720 succeeded as host-only because its diff had no production firmware inputs; Build/TRX/artifact stages were skipped. The unchanged production source tree at `2f1e7eecdf46186d52ec8be9311c4bd42f919b64` passed Build XY-C1, TRX verification and artifact upload in #53185931321; artifact #18419853368 (13,099,245 bytes). Compare `2f1e7`..`879d64e` contains only workflow/checker/docs paths, not production source.
+- On parent `c3e7000`, WAN DHCP callback #53186862598 PASS; NVRAM audit #53186862543 PASS; WAN route #53186862139 PASS; DNSMasq #53186862556 PASS; Firewall Startup #53186862617 PASS; Samba share #53186862535 PASS; LAN bridge/wireless wait #53186862483 PASS; manual LAN resolver route #53186862073 PASS; DBDC builds #53186862417 both completed successfully. XY-C1 #53186862541 remained in progress at the last poll.
+- The experimental strict AP gateway cleanup from `97b25d3` was reverted in `c3e7000` to preserve deletion of legacy abbreviated IPv4 routes; no such change remains in the production source.
+- Local checkout/compilation and physical-router tests were unavailable. L4 remains NOT VERIFIED.
+- Next: review callback identity-to-lease snapshot generation consistency in `wan_interface_callback_status()`, `udhcpc_bound()`, `udhcpc_renew()` and `wan_dhcp_renew_state_snapshot()`; implement only after a deterministic regression proves an unsafe interleaving.
+
 ## 2027-01-02 — Enforce PID 1 queue semantics in wireless status workflow
 
 - Base SHA: `97b25d347db942944331c956fa3302fd85e244b5`; updates the wireless workflow's inline source contract and handoff/roadmap recovery data.
