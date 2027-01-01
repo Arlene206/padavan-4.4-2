@@ -1,6 +1,6 @@
 # Cross-session execution mandate
 
-## Current repository baseline
+## Current repository state
 
 - Live `main`: `c34c4f099213572e6cc0e534af429b6118840fc4` (the documentation checkpoint in this commit is a child of this production/test baseline).
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserved, immutable and read-only.
@@ -23,6 +23,8 @@
 - Service lifecycle snapshot-release errno preservation: source `5969e5091d2c419d19e36e08cce3fd20f85250a4`, injected-release regression and integration contract `18ce03a4b04db049e9c1b64bb5519baac742dd8d`. Exact Service lifecycle ESRCH `#53198143190` PASS with GNU89, ASan/UBSan and source-contract checks; Process inventory `#53198143157` and lifecycle inventory `#53198143171` PASS on the test head.
 - PID 1 `setsid()` startup logic was checked: non-`EPERM` failure is fatal; `EPERM` is tolerated only after verifying PID 1 owns its process group and session. Its policy tests are present in `init_router_result_policy.c`.
 - The repository roadmap records other completed network/service slices; do not repeat completed WAN/DHCP/WINS identity snapshots, Networkmap ARP snapshot, GPIO/RC LED, MiniUPnP SSDP framing, or the fixes listed above unless new reproducible evidence appears.
+
+## Verification boundary
 
 ## Exact-head CI for current production/test SHA `c34c4f0`
 
@@ -63,7 +65,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Continuous execution rules
 
-- Develop on `main` only. One logical slice, one atomic Git tree and commit, one expected-SHA non-forced ref update.
+- Develop on `main` only. One logical slice, one atomic main commit: create one complete Git tree and commit, then apply one expected-SHA non-forced ref update.
 - PENDING does not block independent work. Diagnose FAIL from the first causal step and continue independent work.
 - Preserve the frozen backup and historical archives byte-for-byte.
 - Never claim local tests, cross-builds, firmware artifacts or hardware results unless actually performed.
