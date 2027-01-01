@@ -4,6 +4,7 @@
 #include <errno.h>
 
 #include "process_inventory.h"
+#include "process_presence_start_policy.h"
 
 #define GPIO_BTN_START_WAIT_ATTEMPTS 4
 
@@ -43,6 +44,19 @@ gpio_btn_start_policy_status(int launch_status,
 	if (daemon_presence == PROCESS_PRESENCE_ABSENT)
 		return ESRCH;
 	return EIO;
+}
+
+/*
+ * Procfs identity can change while a detached launcher is publishing its
+ * PID-file/executable identity. Only UNKNOWN/EAGAIN is retryable during the
+ * bounded readiness probe; permission, I/O and other inventory failures
+ * remain terminal and fail closed.
+ */
+static inline int
+gpio_btn_start_scan_retryable_unknown(enum process_presence presence,
+                                      int scan_error)
+{
+	return process_presence_start_retryable_unknown(presence, scan_error);
 }
 
 /*

@@ -425,10 +425,22 @@ int start_gpio_btn(void)
 		if (presence == PROCESS_PRESENCE_RUNNING)
 			return 0;
 		if (presence == PROCESS_PRESENCE_UNKNOWN) {
-			status = scan_error ? scan_error : EIO;
-			logmessage("gpio_btn", "Cannot verify button daemon startup (status=%d)",
-				   status);
-			break;
+			status = scan_error > 0 ? scan_error : EIO;
+			if (!gpio_btn_start_scan_retryable_unknown(
+				    presence, scan_error)) {
+				logmessage("gpio_btn",
+					   "Cannot verify button daemon startup (status=%d)",
+					   status);
+				break;
+			}
+			if (attempt + 1 >= GPIO_BTN_START_WAIT_ATTEMPTS) {
+				status = ETIMEDOUT;
+				errno = status;
+				logmessage("gpio_btn",
+					   "Transient process identity races exhausted button daemon readiness checks");
+				break;
+			}
+			/* EAGAIN is a transient procfs identity race, not proof of absence. */
 		}
 		if (attempt + 1 < GPIO_BTN_START_WAIT_ATTEMPTS) {
 			status = gpio_btn_startup_wait();

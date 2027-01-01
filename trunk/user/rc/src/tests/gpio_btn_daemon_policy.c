@@ -36,6 +36,26 @@ test_unknown_inventory_fails_closed(void)
 }
 
 static int
+test_only_proc_identity_eagain_is_retryable_during_startup(void)
+{
+	CHECK(gpio_btn_start_scan_retryable_unknown(
+		PROCESS_PRESENCE_UNKNOWN, EAGAIN));
+	CHECK(!gpio_btn_start_scan_retryable_unknown(
+		PROCESS_PRESENCE_UNKNOWN, EIO));
+	CHECK(!gpio_btn_start_scan_retryable_unknown(
+		PROCESS_PRESENCE_UNKNOWN, EACCES));
+	CHECK(!gpio_btn_start_scan_retryable_unknown(
+		PROCESS_PRESENCE_UNKNOWN, 0));
+	CHECK(!gpio_btn_start_scan_retryable_unknown(
+		PROCESS_PRESENCE_ABSENT, EAGAIN));
+	CHECK(!gpio_btn_start_scan_retryable_unknown(
+		PROCESS_PRESENCE_RUNNING, EAGAIN));
+	CHECK(!gpio_btn_start_scan_retryable_unknown(
+		(enum process_presence)99, EAGAIN));
+	return 0;
+}
+
+static int
 test_launcher_error_is_preserved(void)
 {
 	CHECK(gpio_btn_start_policy_status(EIO, PROCESS_PRESENCE_UNKNOWN) == EIO);
@@ -215,6 +235,7 @@ main(void)
 	CHECK(test_negative_launcher_failure_uses_saved_errno() == 0);
 	CHECK(test_eval_launcher_exit_status_is_not_errno() == 0);
 	CHECK(test_unknown_inventory_fails_closed() == 0);
+	CHECK(test_only_proc_identity_eagain_is_retryable_during_startup() == 0);
 	CHECK(test_startup_wait_status_preserves_interruption() == 0);
 	CHECK(test_signal_setup_runs_all_required_operations() == 0);
 	CHECK(test_signal_setup_failure_stops_before_daemonization() == 0);

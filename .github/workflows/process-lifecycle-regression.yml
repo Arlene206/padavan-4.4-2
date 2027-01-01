@@ -2229,6 +2229,32 @@ jobs:
           assert "Another button daemon owns the singleton lock" in source
           print("GPIO button daemon singleton ownership ordering: PASS")
           PY
+      - name: Verify GPIO daemon retries transient procfs identity races
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/gpio_btn.c").read_text()
+          policy = Path("trunk/user/rc/src/gpio_btn_daemon_policy.h").read_text()
+          start = source.index("int start_gpio_btn(void)")
+          brace = source.index("{", start)
+          depth = 0
+          for end in range(brace, len(source)):
+              if source[end] == "{": depth += 1
+              elif source[end] == "}":
+                  depth -= 1
+                  if depth == 0: break
+          else: raise AssertionError("unterminated start_gpio_btn")
+          body = "".join(source[brace + 1:end].split())
+          retry = body.index("gpio_btn_start_scan_retryable_unknown(presence,scan_error)")
+          bounded = body.index("attempt+1>=GPIO_BTN_START_WAIT_ATTEMPTS", retry)
+          timeout = body.index("status=ETIMEDOUT;", bounded)
+          failure_recovery = body.index("gpio_btn_start_failure_recover(status,start_errno)", timeout)
+          assert retry < bounded < timeout < failure_recovery
+          assert "process_presence_start_retryable_unknown(presence,scan_error)" in "".join(policy.split())
+          assert "Only UNKNOWN/EAGAIN is retryable" in policy
+          print("GPIO daemon transient procfs identity retry contract: PASS")
+          PY
       - name: Compile and run RC DDNS restart result policy regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
