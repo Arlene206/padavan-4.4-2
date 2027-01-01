@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Live branch: `main` = `f7398db78c6055d1cc57ed288ad6bf1fdf91501a` (documentation checkpoint commit); latest production-source baseline: `f5d4351592a0fb8903cb7bb8fe49bac893a9bb36`.
+- Live branch: `main` carries this handoff checkpoint; query the live ref for its exact SHA. Previous checkpoint parent: `c6c744459b95e6ae401d65279407d22e415e1280` (AI handoff validation PASS); latest production-source baseline: `f5d4351592a0fb8903cb7bb8fe49bac893a9bb36`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only, unchanged.
 - The source baseline includes these reviewed fixes:
   - `ab29e773`: storage hotplug compares complete `nmbd` inventory around `run_samba()`; when WINS is enabled or its selector is unreadable and nmbd presence may have changed, it queues PID 1 DNSMasq/DHCP option 44 refresh. Failure joins first-error aggregation and both snapshots are released.
@@ -14,7 +14,7 @@
 ## Active task
 
 - The exact XY-C1 production build on `f5d43515` has now finished successfully, so its prior pending validation gate is closed. Continue the P1 RC/PID 1/service-lifecycle and network-state consistency review from concrete caller/callee evidence; do not repeat completed AP-listener, WINS, storage hotplug, NFS or Aria2 audits absent new evidence.
-- The current documentation tip `f7398db7` exposed one AI handoff validator failure: the live handoff lacked the literal mandatory phrase `Before context exhaustion`. Its Actions log reports this exact missing phrase; it is a handoff-contract omission, not a source/build regression. This checkpoint adds the phrase and the validator-required section headings. Verify the follow-up documentation commit on its exact SHA.
+- Previous docs tip `f7398db7` failed the AI handoff validator because it lacked the literal `Before context exhaustion`. The corrective commit `c6c7444` added that phrase and required headings; exact run #53136442809 on SHA `c6c744459b95e6ae401d65279407d22e415e1280` completed SUCCESS. This file is now being checkpointed once more with the verified result; confirm the new commit's own exact-SHA workflow before relying on it.
 - P1 review starting point: continue boot/shutdown service status propagation from `rc.c` call sites into `services.c`, especially the distinction between best-effort power-down logging and failures that should prevent subsequent state transitions. Require a reproducible missed status/unsafe transition before editing.
 
 ## Verification boundary
@@ -24,13 +24,13 @@ Production-source SHA `f5d4351592a0fb8903cb7bb8fe49bac893a9bb36`:
 - PASS: both DBDC targets in #53134894821 (JCG-836PRO / BOARD_MT7615_DBDC and JCG-Q10Pro / BOARD_MT7915_DBDC).
 - PASS: NVRAM transaction audit #53134894660; Process inventory/lifecycle #53134894779; Wireless radio state #53134894725; Firewall Startup #53134894827.
 - PASS on source-containing descendants: USB storage hotplug #53134986137 on `9bae1ca3`; VPN Firewall Startup #53134687272 on `1e60ba4b`; PID 1 notification queue #53135328083 on `8a84f03f`.
-- Exact docs SHA `f7398db78c6055d1cc57ed288ad6bf1fdf91501a`: MiniUPnP NFQUEUE, SSDP header, network/lease text, UDP datagram, select descriptor and options-parser checks PASS; 802.1x event-loop/descriptor/RADIUS safety PASS; workflow size guard had passed on ancestor `8a84f03f`. AI handoff documentation #53136181754 FAILS only at the first reported check because the handoff omitted `Before context exhaustion`; job #164543427604 log confirms the literal missing phrase. This checkpoint is intended to correct it.
+- Exact docs SHA `f7398db78c6055d1cc57ed288ad6bf1fdf91501a`: MiniUPnP NFQUEUE, SSDP header, network/lease text, UDP datagram, select descriptor and options-parser checks PASS; 802.1x event-loop/descriptor/RADIUS safety PASS. AI handoff #53136181754 failed because of the missing literal phrase. Corrective docs SHA `c6c744459b95e6ae401d65279407d22e415e1280` passed AI handoff #53136442809. Verify the subsequent checkpoint commit separately.
 - XY-C1 run #53134986146 on `9bae1ca3` was host-only with production build/TRX/artifact skipped; do not use it for L3. The later exact production SHA `f5d43515` run above is the L3 evidence.
 - No physical-router L4 test has been performed.
 
 ## Exact first action for the next GPT
 
-1. Read the live main SHA after this checkpoint and inspect the AI handoff documentation workflow on that exact SHA. If it fails, read the complete job log and fix the first actual contract failure; do not assume this added phrase is the only possible issue.
+1. Read live `main`; inspect AI handoff validation for the exact checkpoint commit that contains this file. If it fails, read the complete job log and fix the first actual contract failure. The immediately preceding checkpoint SHA `c6c7444` passed run #53136442809.
 2. Continue the P1 boot/shutdown service lifecycle review from the `rc.c` to `services.c` call graph. A pending Action is not a stop condition; record its exact run/SHA and proceed with independent work.
 3. For any new defect, change source, add a focused regression and source/build contract, commit one complete tree atomically, then inspect Actions attached to that exact commit SHA.
 
