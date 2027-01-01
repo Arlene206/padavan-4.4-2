@@ -714,11 +714,29 @@ adg_prepare_workdir() {
   return 0
 }
 
+# The process identity scan compares executable inode and argv, not mode bits.
+# A chmod of a still-running image can therefore leave a matching daemon while
+# making the next launch impossible. Check the replacement before teardown.
+adg_require_executable() {
+  if [ -n "$ADG_EXECUTABLE" ] && [ -f "$ADG_EXECUTABLE" ] && [ -x "$ADG_EXECUTABLE" ]; then
+    return 0
+  fi
+  logger -t "AdGuardHome" "AdGuardHome executable is missing or not executable ($ADG_EXECUTABLE)"
+  return 127
+}
+
 # Restart validates all local prerequisites while the old daemon still runs.
 # Pin the redirect selector and reuse the same config/workdir validation after stop.
 adg_prepare_restart_start_config() {
   adg_restart_preflight_ready=0
   adg_start_redirect_snapshot=0
+
+  if adg_require_executable; then
+    :
+  else
+    adg_restart_executable_status=$?
+    return "$adg_restart_executable_status"
+  fi
 
   if ! getconfig; then
     logger -t "AdGuardHome" "重启前配置准备失败，保留现有服务"
@@ -755,6 +773,13 @@ start_adg(){
   if [ "$adg_start_state" -ne 1 ]; then
     logger -t "AdGuardHome" "无法确认AdGuardHome进程状态，拒绝启动"
     return 1
+  fi
+
+  if adg_require_executable; then
+    :
+  else
+    adg_start_executable_status=$?
+    return "$adg_start_executable_status"
   fi
 
   if [ "$adg_start_uses_restart_preflight" = 1 ]; then

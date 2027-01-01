@@ -523,6 +523,66 @@ MOCK
     return 0
   }
 
+  # Executable mode is not part of procfs identity. A running daemon
+  # can still match the expected inode after chmod removes execute permission,
+  # so restart must reject the replacement before config or traffic teardown.
+  ADG_TEST_NONEXEC_BIN="$TMP_DIR/non-executable/AdGuardHome"
+  mkdir -p "$TMP_DIR/non-executable"
+  : > "$ADG_TEST_NONEXEC_BIN"
+  chmod 644 "$ADG_TEST_NONEXEC_BIN"
+  for ADG_EXECUTABLE in "$TMP_DIR/missing/AdGuardHome" "$ADG_TEST_NONEXEC_BIN"; do
+    ADG_TEST_CONFIG_READS=0
+    ADG_TEST_REDIRECT_READS=0
+    ADG_TEST_WORKDIR_READS=0
+    ADG_TEST_CLEAR_CALLS=0
+    ADG_TEST_DEL_CALLS=0
+    ADG_TEST_STOP_CALLS=0
+    ADG_TEST_SET_IPTABLE_CALLS=0
+    ADG_TEST_CHANGE_DNS_CALLS=0
+    adg_restart_preflight_ready=0
+    adg_start_redirect_snapshot=0
+    if adg_lifecycle_locked_action restart; then
+      fail "restart accepted unavailable executable $ADG_EXECUTABLE"
+    else
+      ADG_TEST_FAILURE_STATUS=$?
+    fi
+    [ "$ADG_TEST_FAILURE_STATUS" -eq 127 ] &&
+    [ "$ADG_TEST_CONFIG_READS" -eq 0 ] &&
+    [ "$ADG_TEST_REDIRECT_READS" -eq 0 ] &&
+    [ "$ADG_TEST_WORKDIR_READS" -eq 0 ] &&
+    [ "$ADG_TEST_CLEAR_CALLS" -eq 0 ] &&
+    [ "$ADG_TEST_DEL_CALLS" -eq 0 ] &&
+    [ "$ADG_TEST_STOP_CALLS" -eq 0 ] &&
+    [ "$ADG_TEST_SET_IPTABLE_CALLS" -eq 0 ] &&
+    [ "$ADG_TEST_CHANGE_DNS_CALLS" -eq 0 ] &&
+    [ "$adg_restart_preflight_ready" -eq 0 ] &&
+    [ "$adg_start_redirect_snapshot" -eq 0 ] ||
+      fail "restart touched config, traffic or daemon before executable preflight failure"
+  done
+
+  ADG_EXECUTABLE="$ADG_TEST_RESTART_BIN/AdGuardHome"
+  ADG_TEST_CONFIG_READS=0
+  ADG_TEST_REDIRECT_READS=0
+  ADG_TEST_WORKDIR_READS=0
+  ADG_TEST_CLEAR_CALLS=0
+  ADG_TEST_DEL_CALLS=0
+  ADG_TEST_STOP_CALLS=0
+  ADG_TEST_SET_IPTABLE_CALLS=0
+  ADG_TEST_CHANGE_DNS_CALLS=0
+  if start_adg; then
+    fail "direct start accepted a non-executable AdGuardHome binary"
+  else
+    ADG_TEST_FAILURE_STATUS=$?
+  fi
+  [ "$ADG_TEST_FAILURE_STATUS" -eq 127 ] &&
+  [ "$ADG_TEST_CONFIG_READS" -eq 0 ] &&
+  [ "$ADG_TEST_REDIRECT_READS" -eq 0 ] &&
+  [ "$ADG_TEST_WORKDIR_READS" -eq 0 ] &&
+  [ "$ADG_TEST_SET_IPTABLE_CALLS" -eq 0 ] &&
+  [ "$ADG_TEST_CHANGE_DNS_CALLS" -eq 0 ] ||
+    fail "direct start mutated config or traffic before executable preflight"
+  ADG_EXECUTABLE="$ADG_TEST_RESTART_BIN/AdGuardHome"
+
   for ADG_TEST_FAIL_STAGE in config redirect workdir; do
     ADG_TEST_CONFIG_READS=0
     ADG_TEST_REDIRECT_READS=0
