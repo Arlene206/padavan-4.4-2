@@ -284,11 +284,12 @@ setup_crontab
 clear_processes
 add_process 101 frpc /tmp/frp/myfrpc.ini
 add_process 102 frps /tmp/frp/myfrps.ini
-mkdir -p "$test_root/server-stop-lock"
-chmod 700 "$test_root/server-stop-lock"
+mkdir -p "$test_root/shared-lock-root/server-stop-lock"
+chmod 1777 "$test_root/shared-lock-root"
+chmod 700 "$test_root/shared-lock-root/server-stop-lock"
 frp_lifecycle_lock_path()
 {
-	printf '%s\n' "$test_root/server-stop-lock/frp.lock"
+	printf '%s\n' "$test_root/shared-lock-root/server-stop-lock/frp.lock"
 }
 : > "$SIGNAL_LOG"
 NVRAM_CALLS=0
@@ -646,11 +647,12 @@ fi
 [ "$status" -eq 4 ] || fail "unavailable FRP inventory did not return the UNKNOWN code"
 
 # Exercise the public status action through the actual lock wrapper as well.
-mkdir -p "$test_root/status-lock"
-chmod 700 "$test_root/status-lock"
+mkdir -p "$test_root/shared-lock-root/status-lock"
+chmod 1777 "$test_root/shared-lock-root"
+chmod 700 "$test_root/shared-lock-root/status-lock"
 frp_lifecycle_lock_path()
 {
-	printf '%s\n' "$test_root/status-lock/status.lock"
+	printf '%s\n' "$test_root/shared-lock-root/status-lock/status.lock"
 }
 rm -rf "$FRP_PROC_ROOT"
 mkdir -p "$FRP_PROC_ROOT"
