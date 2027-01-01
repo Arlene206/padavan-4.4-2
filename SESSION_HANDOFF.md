@@ -33,15 +33,19 @@ One complete Git tree and one parent per logical task. Advance `main` only with 
 
 ## Current Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent for this Shadowsocks failover preflight fix: `b667a79376676eff6bfc6fdf2b2a4af618201d64`.
+- Current main parent for Optware Aria2 restart fixture correction: `3cc995f4d46aa6ea214338f77a17cc8a9dafc4e6`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Startup protocol and branch inventory were recovered once; do not repeat startup audit.
-- No local checkout/test runner available. Exact-SHA Actions are required for shell/Python verification.
+- Startup protocol/branch audit completed once; do not repeat without new evidence.
+- No local checkout/test runner. Exact GitHub Actions provide shell/Python/GNU89/ASan/UBSan verification.
 
-## Shadowsocks backup failover correction
-- The locked `reserver` action stops the current Shadowsocks proxy and then starts the configured backup node. Previously it called `ssp_close` before `ressp`, which did not read `backup_server` until after teardown. Missing or unreadable backup settings therefore stopped a working primary without a valid replacement.
-- Commit `bb52eb7d1e394ce47698407024641facbe36512d` added checked `ss_read_backup_server()` and moved selector capture before close; the immutable selector is passed to `ressp` so it is not read twice. Added regressions for successful snapshot reuse, NVRAM read failure before close, and close failure blocking backup launch.
-- Exact run #53115176300 on `bb52eb7...`: shell syntax PASS; startup status, DNSMasq cleanup, process lifecycle, lifecycle-lock action regressions and adblock publication all PASS. The final Python source-contract step failed on one stale assertion that still expected the moved “Backup server is not configured” message inside `ressp`; it now correctly lives in `ss_read_backup_server()`. This follow-up moves only that checker assertion to the new helper. AI handoff #53115176356 PASS; process inventory #53115176319 PASS. Run #53115176314 and XY-C1 #53115176374 were still in progress at last poll.
+## Aria2 restart transaction
+- Production change is in `8b2ba5b7fb467fd659095f1dbe2464d79c22d2f5`: restart checks and snapshots required NVRAM settings before stopping, then reuses the settings for startup.
+- Checker follow-up `6eedb1cb794ee8c33a73a4c05840e9284be03c6a` removed a brittle blank-line dependency. Exact run #53115711238 then showed restart fixture assertions were read from `aria2_process_identity.sh`, while the new cases live in `aria2_nvram_read_fail_closed.sh`. Commit `3cc995f4d46aa6ea214338f77a17cc8a9dafc4e6` explicitly reads the correct fixture into `nvram_test`; exact run #53115847541 must confirm.
+ 
+## Process-inventory failure and fixture repair
+- Process inventory run #53115711236 on `6eedb1...` completed preceding C compilation, GNU89, ASan, UBSan, scanner and process regressions, then failed in the Optware controller lock test with `aria2.runner: 71: func_restart: not found`. Its isolated dispatcher fixture stubs start/stop/reload and extracts only the final dispatch; Aria2 now routes restart through a new standalone `func_restart()` and that stub was absent.
+- This commit adds a deterministic fixture `func_restart()` which calls `func_stop || return $?` then `func_start`, so the existing stop-failure test can verify status preservation and no restart launch. The Python contract also requires the stub. Exact process-inventory run on this commit is required.
+
 
 ## First task next
 1. Check exact `shadowsocks-lifecycle.yml` and AI handoff Actions on this commit. Require lifecycle shell tests, source checker, and docs check PASS; inspect the first failure log if not.

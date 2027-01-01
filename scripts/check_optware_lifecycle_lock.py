@@ -625,6 +625,10 @@ require('Optware daemon fd 0 handoff preserves fd 9 storage paths: PASS' in lock
         '"/proc/self/fd/0"' in lock_test and
         'daemon child unexpectedly released the inherited parent lock' in lock_test,
         "missing daemon fd-0 handoff and inherited-parent ownership regression")
+require("func_restart()" in lock_test and
+        "func_stop || return $?" in lock_test and
+        "func_start" in lock_test,
+        "Optware controller fixture must model restart as stop-then-start and preserve stop errors")
 require('Optware service entry, inherited lock, S/K daemon forwarding and ordinary-hook isolation: PASS' in lock_test and
         'optware_lifecycle_lock_is_inherited "$lock_file"' in lock_test,
         "missing inherited-lock identity and service fd inheritance regression")

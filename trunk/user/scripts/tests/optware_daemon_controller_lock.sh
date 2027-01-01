@@ -65,6 +65,12 @@ func_reload()
   [ ! -e "/proc/self/fd/9" ] || return 91
   return "${TEST_ACTION_STATUS:-0}"
 }
+func_restart()
+{
+  func_stop || return $?
+  func_start
+}
+
 aria_status()
 {
   printf '%s\n' status >> "$TEST_CALLS"

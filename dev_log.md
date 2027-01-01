@@ -1,3 +1,12 @@
+## 2027-01-01 — Model Aria2 restart in the Optware controller fixture
+
+- Parent main: `3cc995f4d46aa6ea214338f77a17cc8a9dafc4e6`. Process-inventory workflow #53115711236 passed its preceding process inventory, C compilation, GNU89, ASan, UBSan, scanner and lifecycle regression steps, then the Optware lifecycle lock test failed with `aria2.runner: 71: func_restart: not found`. The isolated controller fixture stubs start/stop/reload and extracts only the dispatcher. Aria2 now routes restart through standalone `func_restart()`, which was missing from that fixture.
+- Added a fixture restart stub implementing `func_stop || return $?` followed by `func_start`, allowing the existing test to verify failed-stop status propagation and that start is not called. Added a checker assertion to require this stub.
+- Production Aria2 source is unchanged. Exact process-inventory workflow must be rerun on this SHA. No local shell/Python execution is claimed.
+- Result: THIS COMMIT.
+
+---
+
 ## 2027-01-01 — Point Aria2 restart contract assertions at their actual fixture
 
 - Parent main: `6eedb1cb794ee8c33a73a4c05840e9284be03c6a`. Exact Aria2 run #53115711238 passed all shell syntax checks and then failed the Python source checker at the assertion for the restart PASS marker. The checker read `aria2_process_identity.sh` into `test`, but the restart preflight regressions and PASS marker are in `aria2_nvram_read_fail_closed.sh`; all runtime steps were skipped.
