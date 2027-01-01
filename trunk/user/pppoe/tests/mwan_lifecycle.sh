@@ -7,28 +7,45 @@ trap 'rm -rf "$T"' EXIT HUP INT TERM
 fail() { echo "FAIL: $*" >&2; exit 1; }
 BIN="$T/bin"; OPTIONS="$T/ppp"; SYS_NET="$T/sys/class/net"
 LOG="$T/commands.log"; NVRAM_LOG="$T/nvram.log"; RUN_SCRIPT="$T/mwan-test.sh"
-EXPECTED_MWAN_READS="$(printf '%s\n' \
-  pppoesync_enable pppoe_num vlan_filter vlan_vid_cpu \
-  wan_pppoe_username wan_pppoe_passwd wan_pppoe_mtu wan_pppoe_mru)"
+EXPECTED_MWAN_SNAPSHOT="pppoesync_enable pppoe_num vlan_filter vlan_vid_cpu wan_pppoe_username wan_pppoe_passwd wan_pppoe_mtu wan_pppoe_mru"
 mkdir -p "$BIN" "$OPTIONS" "$SYS_NET/eth3"
 printf 'aa:bb:cc:dd:ee:ff\n' > "$SYS_NET/eth3/address"
 cat > "$BIN/nvram" <<'MOCK'
 #!/bin/sh
-[ "$1" = get_checked ] || exit 90
-printf '%s\n' "$2" >> "$NVRAM_LOG"
-[ "${FAIL_NVRAM:-}" != "$2" ] || exit "${FAIL_NVRAM_STATUS:-53}"
-case "$2" in
- pppoesync_enable) value=${TEST_SYNC:-0} ;;
- pppoe_num) value=${TEST_PPP_NUM:-2} ;;
- vlan_filter) value=${TEST_VLAN_ENABLE:-0} ;;
- vlan_vid_cpu) value=${TEST_VLAN_ID:-35} ;;
- wan_pppoe_username) value=${TEST_USER:-normal-user} ;;
- wan_pppoe_passwd) value=${TEST_PASS:-normal-pass} ;;
- wan_pppoe_mtu) value=${TEST_MTU:-1492} ;;
- wan_pppoe_mru) value=${TEST_MRU:-1492} ;;
- *) exit 91 ;;
-esac
-printf '%s\n' "$value"
+[ "$1" = get_snapshot_checked ] || exit 90
+[ "$2" = "--" ] || exit 89
+shift 2
+[ "$#" -eq 8 ] || exit 88
+printf '%s\n' "$*" >> "$NVRAM_LOG"
+if [ "${TEST_SNAPSHOT_OUTPUT_OVERRIDE_ENABLED:-0}" = 1 ]; then
+  printf '%s\n' "${TEST_SNAPSHOT_OUTPUT_OVERRIDE-}"
+  exit 0
+fi
+snapshot_output=
+for key do
+  [ "${FAIL_NVRAM:-}" != "$key" ] || exit "${FAIL_NVRAM_STATUS:-53}"
+  case "$key" in
+    pppoesync_enable) value=${TEST_SYNC:-0} ;;
+    pppoe_num) value=${TEST_PPP_NUM:-2} ;;
+    vlan_filter) value=${TEST_VLAN_ENABLE:-0} ;;
+    vlan_vid_cpu) value=${TEST_VLAN_ID:-35} ;;
+    wan_pppoe_username) value=${TEST_USER:-normal-user} ;;
+    wan_pppoe_passwd) value=${TEST_PASS:-normal-pass} ;;
+    wan_pppoe_mtu) value=${TEST_MTU:-1492} ;;
+    wan_pppoe_mru) value=${TEST_MRU:-1492} ;;
+    *) exit 91 ;;
+  esac
+  case "$value" in
+    "") encoded=- ;;
+    *) encoded="$(printf '%s' "$value" | base64 | tr -d '\n')" || exit 92 ;;
+  esac
+  if [ -n "$snapshot_output" ]; then
+    snapshot_output="$snapshot_output:$encoded"
+  else
+    snapshot_output=$encoded
+  fi
+done
+printf '%s\n' "$snapshot_output"
 MOCK
 cat > "$BIN/ip" <<'MOCK'
 #!/bin/sh
@@ -88,6 +105,9 @@ MOCK
 chmod +x "$BIN"/*
 ! grep -Eq '^[[:space:]]*command[[:space:]]+-v([[:space:]]|$)' "$SCRIPT" || fail "production helper still depends on optional ash command builtin"
 grep -q 'mwan_command_available()' "$SCRIPT" || fail "PATH-based required applet validation is missing"
+grep -Fq 'nvram get_snapshot_checked -- pppoesync_enable pppoe_num vlan_filter vlan_vid_cpu wan_pppoe_username wan_pppoe_passwd wan_pppoe_mtu wan_pppoe_mru' "$SCRIPT" || fail "startup configuration does not use one ordered eight-key snapshot"
+! grep -Eq 'nvram[[:space:]]+get_checked[[:space:]]+(pppoesync_enable|pppoe_num|vlan_filter|vlan_vid_cpu|wan_pppoe_username|wan_pppoe_passwd|wan_pppoe_mtu|wan_pppoe_mru)' "$SCRIPT" || fail "startup configuration still performs independent scalar reads"
+
 # Exercise every production invocation with ash's optional command
 # builtin unavailable (the firmware build omits CONFIG_ASH_CMDCMD).
 {
@@ -163,7 +183,7 @@ run_preflight
 [ "$RC" -eq 0 ] || fail "preflight required a not-yet-created PPP directory (status $RC)"
 [ ! -e "$OPTIONS" ] || fail "preflight created the private PPP directory"
 [ ! -s "$LOG" ] || fail "clean-boot preflight ran network commands"
-[ "$(cat "$NVRAM_LOG")" = "$EXPECTED_MWAN_READS" ] || fail "clean-boot preflight did not validate all checked NVRAM inputs"
+[ "$(cat "$NVRAM_LOG")" = "$EXPECTED_MWAN_SNAPSHOT" ] || fail "clean-boot preflight did not validate all checked NVRAM inputs"
 # Restore the normal harness fixture for the following startup test cases.
 mkdir -p "$OPTIONS"
 echo 'PPPoE-MWAN read-only configuration preflight works before the private PPP directory exists: PASS'
@@ -177,7 +197,7 @@ run_preflight
 [ "$RC" -eq 0 ] || fail "read-only preflight returned $RC"
 ! grep -Eq '^ip link (add|del) |^ifconfig |^pppd ' "$LOG" || fail "read-only preflight changed network or launched PPPD"
 grep -Fq 'ip -d link show dev macvlan7' "$LOG" || fail "read-only preflight skipped reserved-name ownership inspection"
-[ "$(cat "$NVRAM_LOG")" = "$EXPECTED_MWAN_READS" ] || fail "read-only preflight did not validate all checked NVRAM inputs"
+[ "$(cat "$NVRAM_LOG")" = "$EXPECTED_MWAN_SNAPSHOT" ] || fail "read-only preflight did not validate all checked NVRAM inputs"
 [ -d "$SYS_NET/macvlan7" ] || fail "read-only preflight removed an existing interface"
 [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-preflight-state' ] || fail "read-only preflight removed existing PPP options"
 echo 'PPPoE-MWAN read-only configuration preflight preserves old interfaces and credentials: PASS'
@@ -189,7 +209,7 @@ mkdir -p "$SYS_NET/macvlan7"
 printf '%s\n' 'preserve-missing-applet-state' > "$OPTIONS/options.wan7"
 PREFLIGHT_BIN="$T/preflight-bin"
 mkdir -p "$PREFLIGHT_BIN"
-for preflight_command in ip ifconfig cat awk chmod mv rm stat; do
+for preflight_command in ip ifconfig cat awk chmod mv rm stat base64; do
   if [ "$preflight_command" = ip ] || [ "$preflight_command" = ifconfig ]; then
     preflight_source="$BIN/$preflight_command"
   else
@@ -205,6 +225,28 @@ run_preflight_with_path "$PREFLIGHT_BIN"
 [ -d "$SYS_NET/macvlan7" ] || fail "missing-applet preflight removed an existing interface"
 [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-missing-applet-state' ] || fail "missing-applet preflight removed existing PPP options"
 echo 'PPPoE-MWAN preflight-only mode rejects missing required applets before state changes: PASS'
+
+# The decoder is a required applet: without it, reject configuration before
+# invoking NVRAM or disturbing existing sessions.
+NO_BASE64_BIN="$T/no-base64-bin"
+mkdir -p "$NO_BASE64_BIN"
+for preflight_command in nvram ip ifconfig cat awk chmod mv rm stat; do
+  if [ "$preflight_command" = nvram ] || [ "$preflight_command" = ip ] || [ "$preflight_command" = ifconfig ]; then
+    preflight_source="$BIN/$preflight_command"
+  else
+    preflight_source="$(type -P "$preflight_command" || true)"
+  fi
+  [ -n "$preflight_source" ] || fail "cannot locate no-base64 test dependency $preflight_command"
+  ln -s "$preflight_source" "$NO_BASE64_BIN/$preflight_command"
+done
+reset
+mkdir -p "$SYS_NET/macvlan7"
+printf '%s\n' 'preserve-no-base64-state' > "$OPTIONS/options.wan7"
+run_preflight_with_path "$NO_BASE64_BIN"
+[ "$RC" -eq 127 ] || fail "preflight accepted a missing base64 applet (status $RC)"
+[ ! -s "$NVRAM_LOG" ] && [ ! -s "$LOG" ] || fail "missing base64 preflight read NVRAM or changed runtime state"
+[ -d "$SYS_NET/macvlan7" ] && [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-no-base64-state' ] || fail "missing base64 preflight damaged old session state"
+echo 'PPPoE-MWAN requires base64 before reading startup state: PASS'
 
 # An absent PPPD must be rejected before NVRAM reads or stale-session cleanup.
 reset
@@ -249,7 +291,7 @@ echo 'PPPoE-MWAN rejects a non-regular PPPD path before session cleanup: PASS'
 
 reset; run
 [ "$RC" -eq 0 ] || fail "normal start status $RC"
-[ "$(cat "$NVRAM_LOG")" = "$(printf 'pppoesync_enable\npppoe_num\nvlan_filter\nvlan_vid_cpu\nwan_pppoe_username\nwan_pppoe_passwd\nwan_pppoe_mtu\nwan_pppoe_mru')" ] || fail "successful startup did not perform each checked NVRAM read exactly once in order"
+[ "$(cat "$NVRAM_LOG")" = "$EXPECTED_MWAN_SNAPSHOT" ] || fail "successful startup did not read all eight PPPoE-MWAN values in one ordered NVRAM snapshot"
 [ -f "$OPTIONS/options.wan0" ] && [ -f "$OPTIONS/options.wan1" ] || fail "per-session files missing"
 [ "$(stat -c '%a' "$OPTIONS/options.wan0")" = 600 ] || fail "options.wan0 mode not 0600"
 [ "$(stat -c '%a' "$OPTIONS/options.wan1")" = 600 ] || fail "options.wan1 mode not 0600"
@@ -506,35 +548,66 @@ reset; export FAIL_IFCONFIG=macvlan1:up; run
 echo 'PPPoE-MWAN does not launch PPPD on a failed macvlan: PASS'
 
 check_nvram_failure() {
-  local key=$1 status=$2 expected_reads=$3
+  local key=$1 status=$2
   reset
   mkdir -p "$SYS_NET/macvlan7"
   printf '%s\n' 'preserve-nvram-failure-state' > "$OPTIONS/options.wan7"
   export FAIL_NVRAM="$key" FAIL_NVRAM_STATUS="$status"
   run_preflight
-  [ "$RC" -eq "$status" ] || fail "preflight $key read returned $RC, expected $status"
-  [ "$(cat "$NVRAM_LOG")" = "$expected_reads" ] || fail "preflight $key read sequence mismatch: $(cat "$NVRAM_LOG")"
+  [ "$RC" -eq "$status" ] || fail "preflight snapshot read failed with $RC, expected $status for $key"
+  [ "$(cat "$NVRAM_LOG")" = "$EXPECTED_MWAN_SNAPSHOT" ] || fail "preflight $key failure did not use exactly one ordered snapshot"
   [ ! -s "$LOG" ] || fail "preflight $key read failure reached network or PPPD side effects: $(cat "$LOG")"
   [ -d "$SYS_NET/macvlan7" ] || fail "preflight $key read failure removed an existing interface"
   [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-nvram-failure-state' ] || fail "preflight $key read failure removed existing PPP options"
 
   reset
+  mkdir -p "$SYS_NET/macvlan7"
+  printf '%s\n' 'preserve-launch-snapshot-failure' > "$OPTIONS/options.wan7"
   export FAIL_NVRAM="$key" FAIL_NVRAM_STATUS="$status"
   run
-  [ "$RC" -eq "$status" ] || fail "$key read returned $RC, expected $status"
-  [ "$(cat "$NVRAM_LOG")" = "$expected_reads" ] || fail "$key read sequence mismatch: $(cat "$NVRAM_LOG")"
+  [ "$RC" -eq "$status" ] || fail "$key snapshot read returned $RC, expected $status"
+  [ "$(cat "$NVRAM_LOG")" = "$EXPECTED_MWAN_SNAPSHOT" ] || fail "$key failure did not use exactly one ordered snapshot"
   [ ! -s "$LOG" ] || fail "$key read failure reached network or PPPD side effects: $(cat "$LOG")"
+  [ -d "$SYS_NET/macvlan7" ] && [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-launch-snapshot-failure' ] || fail "$key snapshot read failure damaged existing session state"
   [ ! -e "$OPTIONS/options.wan0" ] && [ ! -e "$OPTIONS/options.wan1" ] || fail "$key read failure published PPP options"
 }
-check_nvram_failure pppoesync_enable 41 "pppoesync_enable"
-check_nvram_failure pppoe_num 42 "$(printf 'pppoesync_enable\npppoe_num')"
-check_nvram_failure vlan_filter 43 "$(printf 'pppoesync_enable\npppoe_num\nvlan_filter')"
-check_nvram_failure vlan_vid_cpu 44 "$(printf 'pppoesync_enable\npppoe_num\nvlan_filter\nvlan_vid_cpu')"
-check_nvram_failure wan_pppoe_username 45 "$(printf 'pppoesync_enable\npppoe_num\nvlan_filter\nvlan_vid_cpu\nwan_pppoe_username')"
-check_nvram_failure wan_pppoe_passwd 46 "$(printf 'pppoesync_enable\npppoe_num\nvlan_filter\nvlan_vid_cpu\nwan_pppoe_username\nwan_pppoe_passwd')"
-check_nvram_failure wan_pppoe_mtu 47 "$(printf 'pppoesync_enable\npppoe_num\nvlan_filter\nvlan_vid_cpu\nwan_pppoe_username\nwan_pppoe_passwd\nwan_pppoe_mtu')"
-check_nvram_failure wan_pppoe_mru 48 "$(printf 'pppoesync_enable\npppoe_num\nvlan_filter\nvlan_vid_cpu\nwan_pppoe_username\nwan_pppoe_passwd\nwan_pppoe_mtu\nwan_pppoe_mru')"
+check_nvram_failure pppoesync_enable 41
+check_nvram_failure pppoe_num 42
+check_nvram_failure vlan_filter 43
+check_nvram_failure vlan_vid_cpu 44
+check_nvram_failure wan_pppoe_username 45
+check_nvram_failure wan_pppoe_passwd 46
+check_nvram_failure wan_pppoe_mtu 47
+check_nvram_failure wan_pppoe_mru 48
 echo "PPPoE-MWAN preflight and startup checked NVRAM failures preserve prior sessions and fail closed: PASS"
+
+check_malformed_snapshot() {
+  local snapshot=$1
+  reset
+  mkdir -p "$SYS_NET/macvlan7"
+  printf '%s\n' 'preserve-malformed-snapshot-state' > "$OPTIONS/options.wan7"
+  export TEST_SNAPSHOT_OUTPUT_OVERRIDE_ENABLED=1 TEST_SNAPSHOT_OUTPUT_OVERRIDE="$snapshot"
+  run_preflight
+  [ "$RC" -eq 2 ] || fail "preflight accepted malformed NVRAM snapshot: $snapshot"
+  [ ! -s "$LOG" ] || fail "malformed preflight snapshot reached network side effects"
+  [ -d "$SYS_NET/macvlan7" ] && [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-malformed-snapshot-state' ] || fail "malformed preflight snapshot damaged existing session state"
+
+  reset
+  mkdir -p "$SYS_NET/macvlan7"
+  printf '%s\n' 'preserve-malformed-launch-snapshot' > "$OPTIONS/options.wan7"
+  export TEST_SNAPSHOT_OUTPUT_OVERRIDE_ENABLED=1 TEST_SNAPSHOT_OUTPUT_OVERRIDE="$snapshot"
+  run
+  [ "$RC" -eq 2 ] || fail "startup accepted malformed NVRAM snapshot: $snapshot"
+  [ ! -s "$LOG" ] || fail "malformed startup snapshot reached network or PPPD side effects"
+  [ -d "$SYS_NET/macvlan7" ] && [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-malformed-launch-snapshot' ] || fail "malformed startup snapshot damaged existing session state"
+  [ ! -e "$OPTIONS/options.wan0" ] && [ ! -e "$OPTIONS/options.wan1" ] || fail "malformed startup snapshot published PPP options"
+  unset TEST_SNAPSHOT_OUTPUT_OVERRIDE_ENABLED TEST_SNAPSHOT_OUTPUT_OVERRIDE
+}
+check_malformed_snapshot '-:-'
+check_malformed_snapshot '!:-:-:-:-:-:-:-'
+check_malformed_snapshot '-:::-:-:-:-:-'
+check_malformed_snapshot '-:-:-:-:-:-:-:-:-'
+echo 'PPPoE-MWAN rejects truncated, invalid-base64, empty-field and extra-field snapshots before side effects: PASS'
 
 reset
 mkdir -p "$SYS_NET/macvlan7"

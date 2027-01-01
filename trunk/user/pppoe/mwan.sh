@@ -56,6 +56,37 @@ mwan_uint_normalize() {
 	printf '%s' "$mwan_value"
 }
 
+# These eight startup inputs must share a single NVRAM generation.
+MWAN_SNAPSHOT_DECODE_SENTINEL='__PADAVAN_MWAN_SNAPSHOT_END__'
+MWAN_SNAPSHOT_DECODED=
+
+mwan_decode_snapshot_field() {
+	[ "$#" -eq 1 ] || return 1
+	MWAN_SNAPSHOT_DECODED=""
+	case "$1" in
+		-)
+			return 0
+			;;
+		""|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=]*)
+			return 1
+			;;
+	esac
+
+	mwan_snapshot_decoded_output="$(
+		printf '%s' "$1" | base64 -d || exit 1
+		printf '%s' "$MWAN_SNAPSHOT_DECODE_SENTINEL"
+	)" || return 1
+	case "$mwan_snapshot_decoded_output" in
+		*"$MWAN_SNAPSHOT_DECODE_SENTINEL")
+			MWAN_SNAPSHOT_DECODED=${mwan_snapshot_decoded_output%"$MWAN_SNAPSHOT_DECODE_SENTINEL"}
+			;;
+		*)
+			return 1
+			;;
+	esac
+	return 0
+}
+
 # Every PPP link must carry the generation selected by the RC lifecycle
 # transaction so ip-up/ip-down callbacks can reject stale sessions.
 if [ "$MWAN_CLEANUP_ONLY" -eq 0 ] && [ "$MWAN_PREFLIGHT_ONLY" -eq 0 ]; then
@@ -351,7 +382,7 @@ if [ "$MWAN_CLEANUP_ONLY" -eq 1 ]; then
 	exit "$MWAN_STATUS"
 fi
 
-for mwan_command in nvram ip ifconfig cat awk chmod mv rm stat; do
+for mwan_command in nvram ip ifconfig cat awk chmod mv rm stat base64; do
 	if mwan_command_available "$mwan_command"; then :; else
 		mwan_die 127 "required command not found: $mwan_command"
 	fi
@@ -363,30 +394,64 @@ if [ ! -f /usr/sbin/pppd ] || [ ! -x /usr/sbin/pppd ]; then
 	mwan_die 127 "required command not executable: /usr/sbin/pppd"
 fi
 
-if sync="$(nvram get_checked pppoesync_enable)"; then :; else
-	mwan_rc=$?; mwan_die "$mwan_rc" "cannot read pppoesync_enable"
+if mwan_config_snapshot="$(nvram get_snapshot_checked -- pppoesync_enable pppoe_num vlan_filter vlan_vid_cpu wan_pppoe_username wan_pppoe_passwd wan_pppoe_mtu wan_pppoe_mru)"; then :; else
+	mwan_rc=$?
+	mwan_die "$mwan_rc" "cannot read atomic PPPoE-MWAN configuration snapshot"
 fi
-if PPP_NUM="$(nvram get_checked pppoe_num)"; then :; else
-	mwan_rc=$?; mwan_die "$mwan_rc" "cannot read pppoe_num"
-fi
-if vlanen="$(nvram get_checked vlan_filter)"; then :; else
-	mwan_rc=$?; mwan_die "$mwan_rc" "cannot read vlan_filter"
-fi
-if vlanid="$(nvram get_checked vlan_vid_cpu)"; then :; else
-	mwan_rc=$?; mwan_die "$mwan_rc" "cannot read vlan_vid_cpu"
-fi
-if userid="$(nvram get_checked wan_pppoe_username)"; then :; else
-	mwan_rc=$?; mwan_die "$mwan_rc" "cannot read wan_pppoe_username"
-fi
-if userpw="$(nvram get_checked wan_pppoe_passwd)"; then :; else
-	mwan_rc=$?; mwan_die "$mwan_rc" "cannot read wan_pppoe_passwd"
-fi
-if raw_mtu="$(nvram get_checked wan_pppoe_mtu)"; then :; else
-	mwan_rc=$?; mwan_die "$mwan_rc" "cannot read wan_pppoe_mtu"
-fi
-if raw_mru="$(nvram get_checked wan_pppoe_mru)"; then :; else
-	mwan_rc=$?; mwan_die "$mwan_rc" "cannot read wan_pppoe_mru"
-fi
+
+# Eight encoded values, with '-' representing a deliberately empty NVRAM key.
+mwan_snapshot_rest=$mwan_config_snapshot
+mwan_snapshot_field_count=1
+while :; do
+	case "$mwan_snapshot_rest" in
+		*:*)
+			mwan_snapshot_field_count=$((mwan_snapshot_field_count + 1))
+			mwan_snapshot_rest=${mwan_snapshot_rest#*:}
+			;;
+		*)
+			break
+			;;
+	esac
+done
+case "$mwan_config_snapshot" in
+	""|:*|*::*|*:)
+		mwan_die 2 "malformed PPPoE-MWAN configuration snapshot framing"
+		;;
+esac
+[ "$mwan_snapshot_field_count" -eq 8 ] || mwan_die 2 "PPPoE-MWAN configuration snapshot must contain eight fields"
+
+mwan_snapshot_rest=$mwan_config_snapshot
+mwan_sync_encoded=${mwan_snapshot_rest%%:*}
+mwan_snapshot_rest=${mwan_snapshot_rest#*:}
+mwan_ppp_num_encoded=${mwan_snapshot_rest%%:*}
+mwan_snapshot_rest=${mwan_snapshot_rest#*:}
+mwan_vlan_enable_encoded=${mwan_snapshot_rest%%:*}
+mwan_snapshot_rest=${mwan_snapshot_rest#*:}
+mwan_vlan_id_encoded=${mwan_snapshot_rest%%:*}
+mwan_snapshot_rest=${mwan_snapshot_rest#*:}
+mwan_username_encoded=${mwan_snapshot_rest%%:*}
+mwan_snapshot_rest=${mwan_snapshot_rest#*:}
+mwan_password_encoded=${mwan_snapshot_rest%%:*}
+mwan_snapshot_rest=${mwan_snapshot_rest#*:}
+mwan_mtu_encoded=${mwan_snapshot_rest%%:*}
+mwan_mru_encoded=${mwan_snapshot_rest#*:}
+
+mwan_decode_snapshot_field "$mwan_sync_encoded" || mwan_die 2 "cannot decode pppoesync_enable snapshot"
+sync=$MWAN_SNAPSHOT_DECODED
+mwan_decode_snapshot_field "$mwan_ppp_num_encoded" || mwan_die 2 "cannot decode pppoe_num snapshot"
+PPP_NUM=$MWAN_SNAPSHOT_DECODED
+mwan_decode_snapshot_field "$mwan_vlan_enable_encoded" || mwan_die 2 "cannot decode vlan_filter snapshot"
+vlanen=$MWAN_SNAPSHOT_DECODED
+mwan_decode_snapshot_field "$mwan_vlan_id_encoded" || mwan_die 2 "cannot decode vlan_vid_cpu snapshot"
+vlanid=$MWAN_SNAPSHOT_DECODED
+mwan_decode_snapshot_field "$mwan_username_encoded" || mwan_die 2 "cannot decode wan_pppoe_username snapshot"
+userid=$MWAN_SNAPSHOT_DECODED
+mwan_decode_snapshot_field "$mwan_password_encoded" || mwan_die 2 "cannot decode wan_pppoe_passwd snapshot"
+userpw=$MWAN_SNAPSHOT_DECODED
+mwan_decode_snapshot_field "$mwan_mtu_encoded" || mwan_die 2 "cannot decode wan_pppoe_mtu snapshot"
+raw_mtu=$MWAN_SNAPSHOT_DECODED
+mwan_decode_snapshot_field "$mwan_mru_encoded" || mwan_die 2 "cannot decode wan_pppoe_mru snapshot"
+raw_mru=$MWAN_SNAPSHOT_DECODED
 
 case "$sync" in ''|0) sync=0;; 1) ;; *) mwan_die 2 "invalid pppoesync_enable value";; esac
 case "$vlanen" in ''|0) vlanen=0;; 1) ;; *) mwan_die 2 "invalid vlan_filter value";; esac

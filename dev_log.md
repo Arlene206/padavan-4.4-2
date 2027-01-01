@@ -1,3 +1,11 @@
+## 2026-12-31 — Snapshot PPPoE-MWAN startup settings atomically
+
+- Found a generation-mixing race in `trunk/user/pppoe/mwan.sh`: eight checked scalar reads for PPP sync/count, VLAN enable/ID, credentials and MTU/MRU could observe different NVRAM generations, producing a mixed configuration before replacing PPP sessions.
+- Replaced them with one ordered eight-key `get_snapshot_checked` transaction. The helper validates exact field count/framing, decodes each base64 field (including the explicit empty-field marker), and fails closed before any interface/options mutation on transport or decoding errors. The base64 applet is now a preflight dependency.
+- Updated the lifecycle fake-NVRAM to model one snapshot call; regressions inject failure for each individual key and malformed truncated, invalid-base64, empty-field and extra-field responses, asserting that existing interfaces/options survive and no network/PPPD side effects occur. Exact-head PPPoE-MWAN Actions are pending; no local shell test is claimed.
+- This transaction guarantees one coherent configuration generation per helper invocation; it does not claim a single generation spanning RC preflight, PPPD teardown and the subsequent post-teardown launch invocation.
+- Previous slice exact-head result: AliyunDrive WebDAV workflow #53058760437 passed on `07e52b9934210005bb2c774971d781e00586c296`, including the bundled MIPSel daemon CLI under QEMU. XY-C1 #53058760384 passed host validation on that test-only SHA but skipped Build/TRX/artifact; production L3 remains supported by `c4024957bcfe23c123b7425f11e4e04896ded3bc`.
+
 ## 2026-12-31 — Revalidate AliyunDrive disabled selector before stopping service
 - Extended the regression mock to inject empty, invalid-base64 and multi-field replies for the one-key disable snapshot. Both `start_ald` and `restart_ald` must preserve the running daemon for all three malformed responses; the source checker pins that coverage. This test-only follow-up awaits exact-main Actions.
 

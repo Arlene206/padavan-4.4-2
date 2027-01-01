@@ -14,29 +14,30 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main parent before this AliyunDrive regression expansion: `94bb2e38d66d2994d9d84a53d2e026dd2b983699`.
+- Main parent before the PPPoE-MWAN snapshot fix: `a0b7eaaadf854975118b29bbffe2479a29fb5cf4`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserved and unchanged.
 - Latest verified NVRAM/Aliyun baseline: `c4024957bcfe23c123b7425f11e4e04896ded3bc` raised the checked CLI snapshot limit to 16 fields so the 13-key AliyunDrive startup transaction fits. AliyunDrive lifecycle run #53056648969 passed all steps; XY-C1 run #53056648907 passed Build XY-C1, TRX verification and artifact upload (L3 for that production source baseline).
 - Exact-head push Actions on parent `96b720ced0c7ba61c62ace3593560f6df97128da`: Process lifecycle inventory #53056723604, NVRAM profile file durability #53056723496, HTTPD security #53056723270, XY-C1 validation #53056723378, and NVRAM transaction boundary audit #53056723213 all PASS. On that test-only descendant the XY-C1 Build/TRX/artifact steps were skipped; the preceding `c4024957` production build is the L3 evidence. Physical-router L4 remains NOT VERIFIED.
 - Current atomic change: disabled AliyunDrive start/restart now revalidate `aliyundrive_enable` via a one-field checked snapshot immediately before stopping. Snapshot read/decode/format errors or a changed selector preserve the existing service. Regression coverage includes a concurrent re-enable and a failed snapshot for both entry points.
 - The follow-up regression now also injects empty, invalid-base64 and extra-field one-key replies; both disabled start and restart assert that no signal is sent for each malformed reply. This follow-up is test/checker-only; production source is unchanged.
-- AI handoff documentation Actions on `94bb2e38d66d2994d9d84a53d2e026dd2b983699` passed (run #53058445275). The new exact-main AliyunDrive workflow must validate the malformed-snapshot additions; no result is presumed.
+- Exact-main AliyunDrive WebDAV workflow #53058760437 PASS on `07e52b9934210005bb2c774971d781e00586c296`: POSIX syntax, bundled MIPSel CLI under QEMU, lifecycle regression, early private lock and source/RC contracts all succeeded. AI docs #53058760399, Process inventory #53058760387, HTTPD #53058760396, 802.1x #53058760411 and the listed MiniUPnP runs also PASS. XY-C1 #53058760384 completed host validation successfully, but Build XY-C1, TRX verification and artifact upload were SKIPPED because this was a test/documentation-only descendant; L3 remains tied to production SHA `c4024957bcfe23c123b7425f11e4e04896ded3bc`.
+- AI handoff documentation Actions on `94bb2e38d66d2994d9d84a53d2e026dd2b983699` passed (run #53058445275). The PPPoE-MWAN lifecycle workflow and AliyunDrive malformed-snapshot follow-up must be checked on their exact head SHAs; no result is presumed.
 
 ## Active task
 
-1. Inspect exact-head `push` Actions for the new main SHA, prioritizing AliyunDrive WebDAV lifecycle. Require shell syntax, bundled MIPSel QEMU CLI, lifecycle regression and source/RC checker to pass. If any failure occurs, inspect its first causal step and repair on main with a new atomic commit.
+1. Verify exact-head `push` Actions for the PPPoE-MWAN snapshot change and the pending AliyunDrive SHA; repair concrete failures from their first causal step. Require shell syntax, bundled MIPSel QEMU CLI, lifecycle regression and source/RC checker to pass. If any failure occurs, inspect its first causal step and repair on main with a new atomic commit.
 2. Once this slice passes, continue the repository-wide user-space stability review from `REFACTOR_ROADMAP.md`; avoid repeating the already completed AliyunDrive startup snapshot audit.
 3. Keep main fast-forward-only using `force:false` and `expected_sha`; never modify the frozen backup. No local router test or L4 claim is made.
 
 ## Verification boundary
 
-- AliyunDrive exact-SHA lifecycle test passed on `c4024957bcfe23c123b7425f11e4e04896ded3bc`; the concurrent-enable, read-failure and malformed-snapshot regressions are pending exact-main Actions.
+- AliyunDrive concurrent-enable, unreadable-snapshot, empty-output, invalid-base64 and multi-field regressions all passed its exact-head lifecycle job #53058760437 on `07e52b9934210005bb2c774971d781e00586c296`.
 - XY-C1 Build/TRX/artifact passed on `c4024957bcfe23c123b7425f11e4e04896ded3bc`; that proves L3 for the NVRAM snapshot-bound change, not hardware behavior. The later `96b720c` test-only SHA had host checks pass while firmware build steps were skipped.
 - No local checkout or compiler/test execution is available in this session. Physical router L4 is NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect `push` Actions whose `head_sha` exactly matches it. Check the AliyunDrive WebDAV lifecycle job first; confirm the disabled-selector mismatch, unreadable-snapshot, empty-output, invalid-base64 and multi-field regressions pass.
+1. Fetch live `main` and inspect `push` Actions whose `head_sha` exactly matches it. Check PPPoE-MWAN lifecycle first, then ensure the AliyunDrive follow-up run has completed; confirm the PPPoE-MWAN eight-key transaction/failure/malformed-output regressions pass; the AliyunDrive race and malformed-output regressions already passed on `07e52b9`.
 2. If that workflow fails, fetch its first failing step log, fix the specific source/test contract, and publish one atomic main commit. If pending, continue an independent P1 stability item rather than waiting.
 3. After the AliyunDrive slice is green, resume the highest-priority unfinished user-space stability item in `REFACTOR_ROADMAP.md`. Keep L3/L4 claims tied to the exact source SHA.
 
