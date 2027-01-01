@@ -237,6 +237,49 @@ jobs:
           assert "return -1;" in body
           print("MiniUPnP update refuses to report success when no daemon accepts SIGUSR1: PASS")
           PY
+      - name: Verify firewall rebuild preserves mappings on stale LAN identity
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/services_ex.c").read_text()
+
+          def function_body(text, marker):
+              start = text.index(marker)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError(f"incomplete C function: {marker}")
+
+          restart = function_body(
+              source,
+              "restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)",
+          )
+          inventory = restart.index("miniupnpd_process_presence(&scan_error)")
+          inventory_gate = restart.index(
+              "miniupnpd_firewall_restart_preflight_status("
+          )
+          running_gate = restart.index(
+              "if (presence == PROCESS_PRESENCE_RUNNING)"
+          )
+          lan_gate = restart.index(
+              'miniupnpd_lan_startup_readiness_status("firewall restart")'
+          )
+          revoke = restart.index(
+              "services_set_upnp_runtime_start_allowed(0);", lan_gate
+          )
+          restore = restart.index("restart_firewall_rules(&router_mode)")
+          assert inventory < inventory_gate < running_gate < lan_gate < revoke < restore
+          assert "preserving existing UPnP mappings" in restart[lan_gate:revoke]
+          assert "return miniupnpd_lifecycle_lock_finish(" in restart[lan_gate:revoke]
+          print("firewall restart refuses to destroy live UPnP mappings when LAN startup identity is stale: PASS")
+          PY
       - name: Verify UPnP runtime launch preserves boot firewall/WAN authorization
         run: |
           python3 - <<'PY'

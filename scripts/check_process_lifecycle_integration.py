@@ -6706,6 +6706,25 @@ assert "*firewall_rules_status_out = firewall_status;" in firewall_restart_compa
 assert "miniupnpd_lifecycle_lock_acquire()" in firewall_restart_compact
 assert "miniupnpd_process_presence(&scan_error)" in firewall_restart_compact
 assert "miniupnpd_firewall_restart_preflight_status(" in firewall_restart_compact
+firewall_presence_gate = firewall_restart_compact.index(
+    "if (presence == PROCESS_PRESENCE_RUNNING)"
+)
+firewall_lan_gate = firewall_restart_compact.index(
+    'miniupnpd_lan_startup_readiness_status("firewall restart")'
+)
+firewall_listener_revoke = firewall_restart_compact.index(
+    "services_set_upnp_runtime_start_allowed(0);", firewall_lan_gate
+)
+firewall_restore = firewall_restart_compact.index(
+    "restart_firewall_rules(&router_mode)"
+)
+assert (
+    preflight < firewall_presence_gate < firewall_lan_gate
+    < firewall_listener_revoke < firewall_restore
+)
+assert "preserving existing UPnP mappings" in firewall_restart_compact[
+    firewall_lan_gate:firewall_listener_revoke
+]
 assert "restart_firewall_rules(&router_mode)" in firewall_restart_compact
 assert "if (!router_mode)" in firewall_restart_compact
 assert "update_upnp_locked(1)" in firewall_restart_compact

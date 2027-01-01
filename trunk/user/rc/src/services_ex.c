@@ -4321,6 +4321,28 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 			lock_fd, preflight_status, "firewall restart preflight");
 	}
 
+	/*
+	 * A firewall table rebuild removes MiniUPnP's live NAT chains. If the
+	 * daemon is already active, prove br0 still matches its startup
+	 * generation before touching those chains; a failed post-restore update
+	 * cannot reconstruct mappings from an interface that is not ready.
+	 */
+	if (presence == PROCESS_PRESENCE_RUNNING) {
+		preflight_status =
+			miniupnpd_lan_startup_readiness_status("firewall restart");
+		if (preflight_status != 0) {
+			if (firewall_rules_status_out)
+				*firewall_rules_status_out = preflight_status;
+			errno = preflight_status;
+			logmessage(LOGNAME,
+				   "firewall restart aborted before table restore: LAN bridge startup identity is not ready (status=%d); preserving existing UPnP mappings",
+				   preflight_status);
+			return miniupnpd_lifecycle_lock_finish(
+				lock_fd, preflight_status,
+				"firewall restart LAN identity preflight");
+		}
+	}
+
 	/* Suppress new remote listeners until the ruleset is fully restored. */
 	services_set_upnp_runtime_start_allowed(0);
 	errno = 0;
