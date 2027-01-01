@@ -1,3 +1,10 @@
+## 2026-12-31 — Restore C-aware WAN checker function extraction
+
+- Exact 3563450 WAN route #53066908260 failed in `check_wan_dns_read_status.py` at the USB-modem DNS identity source assertion. The parser rewrite immediately preceding that run did not skip a forward declaration before finding the next opening brace and compared escaped newline/backslash text incorrectly, so it extracted the wrong/truncated function body.
+- Restored the prior C-aware extractor that finds a real definition after semicolon/prototype boundaries, skips braces in comments and literals, and restores self-checks for prototypes, escaped strings, and braces inside comments/literals.
+- Exact 49b5031 AI handoff #53067002504 PASS after adding the validator-required canonical checkpoint sentence. WAN DHCP #53067002544 and XY-C1 #53067002493 remained in progress at last poll.
+- No production C change, local compile, L3 firmware/TRX/artifact or physical-router L4 result is claimed. This parser fix requires exact successor-SHA WAN route Actions.
+
 ## 2026-12-31 — Align WAN snapshot checker and mandatory handoff contract
 
 - Exact 0030190 WAN DHCP callback #53066604808 compiled and ran the GNU89 WAN IPv4 startup snapshot policy regression successfully, then failed in `check_wan_ipv4_startup_snapshot.py` because it still expected a direct `ap_mode_read_policy.h` include. The live `wan_ipv4_startup_snapshot_policy.h` correctly uses `../../shared/src/ap_mode_read_policy.h`; updated the source checker to require that exact relative include.

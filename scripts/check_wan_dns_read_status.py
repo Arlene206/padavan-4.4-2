@@ -48,55 +48,62 @@ def code_characters(text, start):
 
 
 def body(text, signature):
+    # Find a real definition, not a forward declaration. Ignore braces and
+    # semicolons occurring in comments, string literals or character literals.
     start = text.find(signature)
-    if start < 0:
-        raise AssertionError("function signature not found: " + signature)
-    opening = text.find("{", start + len(signature))
-    if opening < 0:
-        raise AssertionError("function body opening brace not found: " + signature)
+    opening = -1
+    while start >= 0:
+        after = start + len(signature)
+        for position, character in code_characters(text, after):
+            if character == ";":
+                break
+            if character == "{":
+                opening = position
+                break
+        if opening >= 0:
+            break
+        start = text.find(signature, start + 1)
+    if start < 0 or opening < 0:
+        raise AssertionError("missing function body: " + signature)
+
     depth = 0
-    state = "code"
-    escaped = False
-    i = opening
-    while i < len(text):
-        ch = text[i]
-        nxt = text[i + 1] if i + 1 < len(text) else ""
-        if state == "code":
-            if ch == "/" and nxt == "*":
-                state = "block_comment"
-                i += 2
-                continue
-            if ch == "/" and nxt == "/":
-                state = "line_comment"
-                i += 2
-                continue
-            if ch == '"':
-                state = "string"
-            elif ch == "'":
-                state = "char"
-            elif ch == "{":
-                depth += 1
-            elif ch == "}":
-                depth -= 1
-                if depth == 0:
-                    return text[start:i + 1]
-        elif state == "block_comment":
-            if ch == "*" and nxt == "/":
-                state = "code"
-                i += 2
-                continue
-        elif state == "line_comment":
-            if ch == "\\n":
-                state = "code"
-        elif state in ("string", "char"):
-            if escaped:
-                escaped = False
-            elif ch == "\\\\":
-                escaped = True
-            elif (state == "string" and ch == '"') or (state == "char" and ch == "'"):
-                state = "code"
-        i += 1
+    for index, character in code_characters(text, opening):
+        if character == "{":
+            depth += 1
+        elif character == "}":
+            depth -= 1
+            if depth == 0:
+                return text[opening + 1:index]
     raise AssertionError("unterminated function: " + signature)
+
+
+# Regression-test the brace scanner with braces inside comments/literals and
+# with a forward declaration before the implementation.
+_parser_probe_source = r'''
+int probe(void);
+int probe(void) {
+    const char *close_brace = "}";
+    char open_brace = '{';
+    /* ignored: } { */
+    if (open_brace == '{') { return close_brace[0] == '}' ? 1 : 0; }
+    return 0;
+}
+'''
+_parser_probe = body(_parser_probe_source, "probe(void)")
+_parser_escape_probe_source = r'''
+int escaped_probe(void) {
+    const char *escaped = "quote: \" }";
+    // ignored } { on this line
+    return escaped[0] == 'q' ? 1 : 0;
+}
+'''
+if "return escaped[0]" not in body(_parser_escape_probe_source, "escaped_probe(void)"):
+    raise AssertionError("C string escape/comment parser regression")
+
+if "if (open_brace == '{')" not in _parser_probe or "return 0;" not in _parser_probe:
+    raise AssertionError("C-aware function body parser regression")
+
+
 def function_body_at_column_zero_terminator(text, signature):
     """Extract a function despite mutually exclusive preprocessor brace branches."""
     start = text.find(signature)
