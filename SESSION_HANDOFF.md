@@ -8,38 +8,37 @@ This repository is maintained continuously across ChatGPT conversations. Recover
 
 ## Current repository state
 
-- Pre-correction main: `df12b7b77ad7e6371b031f839a57176e36c05bb4`, the PID 1 listener-fixture correction. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged. Source baseline with the listener dispatch is `2a5bfb04f9595567a542d1e4e5ddbda0d62f5f66`.
-- Delayed protected listeners dispatch through PID 1 using `notify_protected_listener`; the unconditional helper-scope correction is complete. Six call sites are standalone; do not repeat that audit.
-- Exact source-SHA Firewall Startup #53068761808 PASS. Exact Process lifecycle #53068761971 first failed because the old fixture expected direct AdGuardHome start; the test was corrected in `df12b7b77ad7e6371b031f839a57176e36c05bb4`.
-- On `df12b7b77ad7e6371b031f839a57176e36c05bb4`, Process inventory #53069634336 PASS, but Process inventory/lifecycle #53069634308 FAILED at step 5: `scripts/check_smartdns_lifecycle.py:138` still expected obsolete `SmartDNS autostart failed (status=45)`. The SmartDNS lifecycle test itself passed; the new checker commit updates this stale static assertion. Step 87's optional-start shell test was SKIPPED behind the early checker failure and remains unverified.
-- XY-C1 #53068761827 on source SHA `2a5bfb04` has now FAILED at Build XY-C1 (step 60); TRX validation and artifact upload were skipped. Cause: `wan_ipv4_startup_snapshot_policy.h` uses `../../shared/src/ap_mode_read_policy.h`, which is not resolvable from the copied build tree. Logs confirm `ap_mode_read_policy.h` is installed in `trunk/stage/include/shared` and the RC compiler has that include directory. Fix include form to `<ap_mode_read_policy.h>`, and add `-I trunk/user/shared/src` to the host regression compile invocation.
-- Legacy PR #1 is closed/unmerged. Do not overwrite evolved main files with old PR patches; finish any semantic parity audit read-only if needed.
+- Pre-build-fix main: `089878a410d54d800cbd3d6cdfd56bf9d0057697`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- Delayed protected listeners dispatch through PID 1 using `notify_protected_listener`; the helper-scope correction and fixture migration are complete. Do not repeat their audits.
+- Commit `df12b7b77ad7e6371b031f839a57176e36c05bb4` corrected the optional-listener fixture. Its Process workflow failed early at step 5 because the SmartDNS static checker still required the old direct-start diagnostic.
+- Commit `089878a410d54d800cbd3d6cdfd56bf9d0057697` updated the checker to expect PID 1 SmartDNS notification. Its exact Process inventory/lifecycle run #53069840399 was IN_PROGRESS at last poll; steps 5 and 87 were still pending. Fetch its final result; step 87 has not yet been verified.
+- XY-C1 #53068761827 on source SHA `2a5bfb04f9595567a542d1e4e5ddbda0d62f5f66` FAILED at Build step 60. Root cause: `wan_ipv4_startup_snapshot_policy.h` used a source-relative shared include not present in copied `trunk/build/rc`. The shared header is correctly staged at `trunk/stage/include/shared`, and RC already compiles with that staged include directory.
+- This commit replaces the bad include with `<ap_mode_read_policy.h>`, adds `-I trunk/user/shared/src` to the host test compile, and strengthens the source checker to guard both include paths. Exact-head XY-C1 build/TRX/artifact checks remain pending.
+- Legacy PR #1 is closed/unmerged. Do not overwrite the evolved main code with its older patches.
 
 ## Active tasks
 
-1. Correct `scripts/check_smartdns_lifecycle.py` to assert the PID 1 SmartDNS notification path and its new failure diagnostic. This commit also documents the current CI boundary.
-2. Fix the independent XY-C1 compile failure by using the staged shared header include and adding the shared source include path to the host regression compile. Update the checker if any source-contract assertion needs to follow the include change.
-3. Verify this commit's exact-head Process inventory/lifecycle run; confirm step 5 passes and that step 87 now executes and passes.
-4. Trigger and inspect XY-C1 on the compile-fix commit; only claim L3 if Build, TRX and artifact upload all succeed on that same SHA.
-5. Continue the roadmap P1 service-lifecycle/rollback review after these failures are corrected.
+1. Poll exact-head Process workflow #53069840399 (parent `089878a410d54d800cbd3d6cdfd56bf9d0057697`): confirm SmartDNS checker step 5 passes and step 87 executes/passes; repair any first failure without weakening policy.
+2. Verify this commit's exact-head Process and XY-C1 workflows. For XY-C1, require Build, TRX and artifact upload to succeed on one exact SHA before recording L3.
+3. Continue the roadmap P1 service-lifecycle/rollback review after resolving exact-head failures; do not revisit the completed listener dispatch work.
 
 ## Verification boundary
 
-- `df12b7b77ad7e6371b031f839a57176e36c05bb4` Process inventory #53069634336 PASS; Process inventory/lifecycle #53069634308 FAIL at step 5 due stale static checker assertion. The corrected checker commit's exact-head runs are PENDING.
-- Source SHA `2a5bfb04`: Firewall Startup #53068761808 PASS; Process lifecycle #53068761971 FAIL at prior fixture contract; XY-C1 #53068761827 FAIL at Build due missing shared-header include path. TRX/artifact steps skipped.
-- Local shell syntax/tests and local compile are NOT RUN. No L3 TRX/artifact or physical-router L4 PASS is claimed.
+- Exact parent `089878a410d54d800cbd3d6cdfd56bf9d0057697`: Process inventory/lifecycle #53069840399 IN_PROGRESS at last poll (steps 5 and 87 pending).
+- Earlier XY-C1 #53068761827 on `2a5bfb04`: FAILED at Build XY-C1 due to the include-path defect; TRX and artifact upload skipped.
+- This fix's exact-head Actions are PENDING. Local host test/C compile and MIPS build were NOT RUN here. No TRX/artifact/L3 or physical-router/L4 success claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch the corrected checker's exact-head Actions; inspect Process inventory/lifecycle first and verify step 5 and step 87.
-2. Correct the staged AP-mode header include and host-test include flags, then check exact-head XY-C1 Build/TRX/artifact results.
-3. Continue P1 lifecycle/rollback review using current exact source, without redoing the already-completed PID 1 listener dispatch work.
+1. Fetch exact-head Actions for the staged-header fix commit. Inspect XY-C1 Build, then TRX and artifact steps; inspect Process lifecycle as well.
+2. Fetch parent #53069840399's result and verify step 5 and optional-start step 87.
+3. Once green, continue the next P1 service-lifecycle/rollback task from the roadmap.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
 
-Before context exhaustion, reconcile live main, frozen backup, exact-head Actions, validation boundaries and the first next task. Only update when materially stale; never create a no-op SHA synchronization commit.
+Before context exhaustion, reconcile live main, frozen backup, exact-head Actions, verification limits, active task and first next action. Only update if materially stale; never create a no-op SHA synchronization commit.
 
 ## Completed work to avoid repeating
 

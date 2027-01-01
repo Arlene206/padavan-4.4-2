@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "wan_nvram_status_policy.h"
-#include "../../shared/src/ap_mode_read_policy.h"
+#include <ap_mode_read_policy.h>
 
 #define WAN_IPV4_STARTUP_PROTO_SIZE 32
 #define WAN_IPV4_STARTUP_IFNAME_SIZE 16

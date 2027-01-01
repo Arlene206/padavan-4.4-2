@@ -1,3 +1,10 @@
+## 2027-01-01 09:52 UTC+8 — Fix staged AP-mode header include in WAN snapshot
+
+- XY-C1 validation #53068761827 on source SHA `2a5bfb04f9595567a542d1e4e5ddbda0d62f5f66` reached the MIPS RC build but failed compiling `net_wan.c`: `wan_ipv4_startup_snapshot_policy.h` used a relative `../../shared/src` include that is invalid after the package is copied into `trunk/build/rc`. The log confirms the shared package installed `ap_mode_read_policy.h` at `trunk/stage/include/shared`, which is already part of RC's staged compiler include path.
+- Replaced the include with `<ap_mode_read_policy.h>`. Added `-I trunk/user/shared/src` to the host regression compile so its direct-source fixture resolves the same header. Strengthened `scripts/check_wan_ipv4_startup_snapshot.py` to guard both the production staged include path and the host test include path.
+- Parent main: `089878a410d54d800cbd3d6cdfd56bf9d0057697`. Its exact Process inventory/lifecycle run #53069840399 is still IN_PROGRESS; steps 5 and 87 were pending at last poll. The prior `2a5` XY run did not reach TRX validation or artifact upload; this commit's XY-C1 result must be followed on its exact SHA.
+- Local C host test and MIPS build are NOT RUN from this session. No TRX/artifact/L3 or physical-router/L4 success is claimed; exact-head Actions are the required verification.
+
 ## 2027-01-01 09:41 UTC+8 — Align SmartDNS lifecycle checker with PID 1 dispatch
 
 - The exact `df12b7b77ad7e6371b031f839a57176e36c05bb4` Process inventory/lifecycle workflow #53069634308 failed at step 5, `Validate SmartDNS process-state and stop postconditions`. SmartDNS process lifecycle regression itself passed; the following static checker failed at `scripts/check_smartdns_lifecycle.py:138` because it still required the removed `SmartDNS autostart failed (status=45)` text. The updated autostart fixture now correctly expects PID 1's `SmartDNS start request rejected (status=45)` diagnostic.
