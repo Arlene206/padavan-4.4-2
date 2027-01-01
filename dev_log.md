@@ -1,3 +1,13 @@
+## 2027-01-02 00:20 UTC+8 — Read IPv4 NAT loopback settings from one NVRAM generation
+
+- Base SHA: de7a87615b03ec96ba6837ca969e3666445c72d6; resulting commit SHA: THIS COMMIT (resolve from the live main ref during the next recovery).
+- Found a live configuration race in ipt_nat_default_with_snapshot(): lan_ipaddr, lan_netmask and nf_nat_loop were fetched through three independent checked reads, so concurrent NVRAM updates could combine values from different generations and synthesize a hairpin-SNAT subnet that was never configured.
+- Added firewall_nat_loopback_snapshot_policy.h to hold one NVRAM transaction across the dependent reads, retain the old lazy-read behavior when NAT is disabled or the LAN address is absent/invalid, and discard partial results on read or close failure. Wired the transaction into firewall_ex.c.
+- Added host regression coverage for generation consistency, disabled-NAT fast path, missing/invalid LAN address, each read failure, transaction begin/end failure, and exact loopback selector semantics. Added the test and source-integration contract to firewall-startup-stability.yml.
+- Local host validation: GCC -std=gnu89 -Wall -Wextra -Werror compile and execution PASS using a temporary shim for the shared NVRAM helper interface. The ASan binary compiled but this container could not launch it because the ASan runtime was not first in the process library list; the Actions test runs with ASan/UBSan against the repository's actual helper header. Exact-head Actions status: pending inspection after push.
+- L3 target build for this new source change: NOT RUN; L4 hardware validation: NOT RUN. The earlier XY-C1 Build/TRX PASS (#53162371426) is on ancestor product SHA 055ff8afb57a15a25eb0ab942605c6ff9ee59d1c and does not include this fix.
+- Next: inspect the firewall startup workflow on this commit's exact pushed SHA, then continue the P1 firewall/NAT input-consistency audit beyond the default hairpin rule path.
+
 ## 2027-01-01 — Correct process-lifecycle integration checker dispatch for snapshot-aware WAN IP lookup
 
 - Exact Process inventory/lifecycle run #53162371501 on parent `055ff8afb57a15a25eb0ab942605c6ff9ee59d1c` passed every prior integration assertion and failed only when the generic AP-mode return check was also applied to `get_wan_ip4(int only_broadband_wan)`.

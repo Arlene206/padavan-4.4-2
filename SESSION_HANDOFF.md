@@ -2,37 +2,34 @@
 
 ## Current repository state
 
-- Live parent before this process-checker correction: `4287142a7d4557091ecbd922c6f3753c4abd703e`. Fetch live refs at takeover; do not create SHA-only documentation updates.
-- Product-source baseline before this slice: `9ff2de1288b121b2bd2ad6636b2932dcaa62a9a7`, which introduced the coherent MAN route snapshot. This commit adds the same-generation USB modem ownership/transport tuple to WAN startup.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve it byte-for-byte and read-only.
-- Continue only on `main`; never create a feature branch or force-push. Historical `work/*` refs are not development targets.
-- No local checkout, target cross-toolchain or physical router is available. Host Actions are not target firmware or hardware validation.
+- Atomic source-fix base: de7a87615b03ec96ba6837ca969e3666445c72d6; the successor commit containing this checkpoint is THIS COMMIT. Resolve the exact commit SHA from live main during the next recovery.
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807; preserve it byte-for-byte and read-only.
+- Continue only on main; never create a feature branch, PR, or force-push.
+- No local target cross-toolchain or physical router is available. Host tests/Actions are not target firmware or hardware validation.
 
 ## Active task
 
-### Align PID 1 integration contract with coherent WAN mode snapshot
+### Keep IPv4 default NAT loopback settings generation-consistent
 
-- Exact process-lifecycle run `#53162371501` on `055ff8afb57a15a25eb0ab942605c6ff9ee59d1c` passed every preceding integration assertion, then failed at the generic AP-mode return assertion for `get_wan_ip4(int only_broadband_wan)`.
-- The production `get_wan_ip4()` path correctly captures `wan_route_x`, WAN interface and modem identity in one NVRAM transaction; on any transaction/read failure it ends the transaction, preserves `errno=status`, and returns `INADDR_ANY`. It intentionally has no `ap_mode_status` local or `return ap_mode_status`.
-- The checker had a dedicated `get_wan_ip4()` validation block and then incorrectly ran an independent generic `else` asserting the old AP-mode return shape. This slice changes only that checker dispatch so the generic assertion excludes the already-special-cased function. No production source change is required.
-- WAN route #53162699387, USB modem identity #53162699432, AI handoff #53162699388 and workflow-size guard #53162699303 PASS on exact SHA `4287142a7d4557091ecbd922c6f3753c4abd703e`.
-
+- In trunk/user/rc/src/firewall_ex.c, ipt_nat_default_with_snapshot() previously read lan_ipaddr, lan_netmask, and nf_nat_loop through independent NVRAM operations.
+- A concurrent configuration update could mix a LAN address from one generation with a mask/loopback switch from another, creating a hairpin-SNAT network that was never configured.
+- This commit adds firewall_nat_loopback_snapshot_policy.h, transaction adapters for nvram_transaction_begin/get/end, and a focused regression. The address is checked before dependent fields are read, preserving the previous no-NAT/invalid-address lazy path. Read/close failures discard the complete snapshot.
+- The workflow now compiles/runs the regression under ASan/UBSan and statically verifies that the production NAT restore caller no longer performs the three split reads.
+- Previous caller-backed review of init_router() and start_services_once() found no confirmed result-propagation, first-error, errno, fatal-rollback, or optional-start defect. Do not repeat that broad audit; continue with firewall/NAT configuration paths.
 
 ## Verification boundary
 
-- Exact current product/checker baseline before this slice: `4287142a7d4557091ecbd922c6f3753c4abd703e`.
-- PASS on exact `4287142...`: WAN route #53162699387; USB modem WDM/NDIS #53162699432; AI handoff #53162699388; workflow-size guard #53162699303; HTTPD authentication/security #53162699421; MiniUPnP NFQUEUE/SSDP #53162699467; descriptor bounds #53162699440; UDP receive framing #53162699435; SSDP M-SEARCH #53162699428; network/lease text safety #53162699397; options parser #53162699338; 802.1x #53162699321.
-- Process inventory/lifecycle #53162371501 on exact parent `055ff8a...` failed only at `scripts/check_process_lifecycle_integration.py`'s generic `ap_mode_status` assertion for `get_wan_ip4()`; complete job log confirms all prior integration checks passed. This slice corrects that checker-only false positive.
-- XY-C1 run #53162371426 remains `IN_PROGRESS` on exact `055ff8afb57a15a25eb0ab942605c6ff9ee59d1c` at last poll. It cannot be transferred to newer SHA. An earlier XY-C1 run #53160465224 on `a78682f...` was host-only; Build/TRX/artifact steps were skipped. No L3 firmware result or physical-router L4 result is claimed.
-- No local target cross-toolchain or physical router is available.
-
+- Host unit test in the current container: GCC -std=gnu89 -Wall -Wextra -Werror compile and execution PASS using a temporary stub for the generic NVRAM helper API. The exact repository-header integration is covered by the new Actions step.
+- ASan/UBSan execution in the current container: NOT RUN; the ASan runtime failed to initialize because it was not first in the process library list. The committed Actions step uses ASan/UBSan.
+- Firewall-startup Actions on the current commit: PENDING inspection after push; next GPT must match the run's head_sha exactly and inspect the new test + static contract steps.
+- Earlier XY-C1 run #53162371426 completed PASS (firmware Build, TRX validation, and artifact upload) on exact SHA 055ff8afb57a15a25eb0ab942605c6ff9ee59d1c. That ancestor predates this NAT loopback fix; it is not L3 evidence for the current commit.
+- Current NAT loopback change L3 target build: NOT RUN; L4 hardware validation: NOT RUN.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and the frozen backup. Check the Process inventory/lifecycle workflow on this checker-fix exact SHA and inspect all steps/logs; recheck XY-C1 separately by its exact production SHA.
-2. Continue the roadmap's P1 RC/PID 1 caller-backed audit: trace startup-result propagation through `init_router()` and `start_services_once()`, including first-error and errno preservation, fatal rollback gates, and optional-start aggregation. Change product source only for a reproducible behavior defect; otherwise proceed to the next caller path.
-3. Preserve the already PASS-verified WAN/USB coherent startup snapshot. Do not reopen `get_wan_ifname()`, MAN gateway snapshot, or this corrected checker absent new exact-head evidence.
-
+1. Fetch live main and inspect the firewall-startup-stability.yml push run for the exact NAT loopback snapshot commit SHA. Confirm the ASan/UBSan regression and Python source-integration contract both passed; inspect the first causal failure and repair on main if either failed.
+2. Continue the P1 firewall/NAT input-consistency audit beyond ipt_nat_default_with_snapshot(): trace the caller and selector/configuration snapshots in start_firewall_ex_locked(), especially values used together to generate NAT/filter rules. Convert only reproducible cross-generation mixtures into source fixes with focused regression tests.
+3. Preserve the verified WAN/USB startup snapshot and the frozen backup; do not reopen completed get_wan_ifname() / MAN route snapshot work absent new exact-head evidence.
 
 ## Mandatory handoff checkpoint
 

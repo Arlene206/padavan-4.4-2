@@ -47,6 +47,7 @@
 #include "firewall_rp_filter_policy.h"
 #include "firewall_hook_file.h"
 #include "firewall_nvram_match_policy.h"
+#include "firewall_nat_loopback_snapshot_policy.h"
 #include "firewall_vts_lport_policy.h"
 #if defined (APP_ADBYBY)
 #include "firewall_adbyby_restore_policy.h"
@@ -5017,13 +5018,46 @@ FILE *fp;
 	return 0;
 }
 
+static int
+firewall_nat_loopback_transaction_begin(void *context)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_begin((struct nvram_transaction *)context);
+}
+
+static int
+firewall_nat_loopback_transaction_get(void *context, const char *param_name,
+				      char **value)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_get((struct nvram_transaction *)context,
+				     param_name, value);
+}
+
+static int
+firewall_nat_loopback_transaction_end(void *context)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_end((struct nvram_transaction *)context);
+}
+
 int
 ipt_nat_default_with_snapshot(int is_nat_enabled)
 {
 	FILE *fp;
 	int is_nat_loopback_enabled = 0;
 	int result = -1, status;
-	const char *lan_ip_setting = NULL, *lan_netmask_setting = NULL;
+	struct firewall_nat_loopback_snapshot loopback_snapshot;
+	struct nvram_transaction transaction;
 	char lan_ip[16] = {0}, lan_netmask[16] = {0};
 	char ipt_file[] = "/tmp/ipt_nat.XXXXXX";
 
@@ -5032,25 +5066,26 @@ ipt_nat_default_with_snapshot(int is_nat_enabled)
 		return EINVAL;
 	}
 
-	if (is_nat_enabled) {
-		status = firewall_read_string_setting("lan_ipaddr", &lan_ip_setting);
-		if (status != 0)
-			return status;
-		if (firewall_ipv4_address_is_safe(lan_ip_setting)) {
-			snprintf(lan_ip, sizeof(lan_ip), "%s", lan_ip_setting);
-			status = firewall_read_string_setting("lan_netmask", &lan_netmask_setting);
-			if (status != 0)
-				return status;
-			if (!ipv4_netmask_is_contiguous(lan_netmask_setting)) {
-				logmessage(LOGNAME, "Invalid LAN IPv4 netmask for default NAT; refusing restore");
-				errno = EINVAL;
-				return EINVAL;
-			}
-			snprintf(lan_netmask, sizeof(lan_netmask), "%s", lan_netmask_setting);
-			status = firewall_read_enabled_setting("nf_nat_loop", &is_nat_loopback_enabled);
-			if (status != 0)
-				return status;
+	status = firewall_nat_loopback_snapshot_read(
+		is_nat_enabled,
+		firewall_nat_loopback_transaction_begin,
+		firewall_nat_loopback_transaction_get,
+		firewall_nat_loopback_transaction_end,
+		firewall_ipv4_address_is_safe, &transaction,
+		&loopback_snapshot);
+	if (status != 0)
+		return status;
+
+	if (loopback_snapshot.lan_ipaddr[0]) {
+		if (!ipv4_netmask_is_contiguous(loopback_snapshot.lan_netmask)) {
+			logmessage(LOGNAME, "Invalid LAN IPv4 netmask for default NAT; refusing restore");
+			errno = EINVAL;
+			return EINVAL;
 		}
+		snprintf(lan_ip, sizeof(lan_ip), "%s", loopback_snapshot.lan_ipaddr);
+		snprintf(lan_netmask, sizeof(lan_netmask), "%s",
+			 loopback_snapshot.lan_netmask);
+		is_nat_loopback_enabled = loopback_snapshot.enabled;
 	}
 
 	if (!(fp=firewall_open_rule_file(ipt_file, "IPv4 default NAT")))

@@ -47,6 +47,8 @@ on:
       - "scripts/check_upnp_firewall_restart.py"
       - "trunk/user/rc/src/firewall_nvram_match_policy.h"
       - "trunk/user/rc/src/tests/firewall_nvram_match_policy.c"
+      - "trunk/user/rc/src/firewall_nat_loopback_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/firewall_nat_loopback_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
       - "trunk/user/rc/src/firewall_module_table_policy.h"
@@ -138,6 +140,8 @@ on:
       - "scripts/check_upnp_firewall_restart.py"
       - "trunk/user/rc/src/firewall_nvram_match_policy.h"
       - "trunk/user/rc/src/tests/firewall_nvram_match_policy.c"
+      - "trunk/user/rc/src/firewall_nat_loopback_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/firewall_nat_loopback_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
       - "trunk/user/rc/src/firewall_module_table_policy.h"
@@ -238,6 +242,35 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/firewall_startup_policy"
 
 
+
+      - name: Compile and run firewall NAT loopback NVRAM snapshot regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src trunk/user/rc/src/tests/firewall_nat_loopback_snapshot_policy.c -o "$RUNNER_TEMP/firewall-nat-loopback-snapshot"
+          "$RUNNER_TEMP/firewall-nat-loopback-snapshot"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/firewall_ex.c").read_text()
+          signature = "ipt_nat_default_with_snapshot(int is_nat_enabled)"
+          start = source.index(signature)
+          brace = source.index("{", start)
+          depth = 0
+          for pos in range(brace, len(source)):
+              if source[pos] == "{":
+                  depth += 1
+              elif source[pos] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      body = source[brace + 1:pos]
+                      break
+          else:
+              raise AssertionError("unterminated NAT loopback restore function")
+
+          assert "firewall_nat_loopback_snapshot_read(" in body
+          assert 'firewall_read_string_setting("lan_ipaddr"' not in body
+          assert 'firewall_read_string_setting("lan_netmask"' not in body
+          assert 'firewall_read_enabled_setting("nf_nat_loop"' not in body
+          PY
       - name: Verify inbound listeners remain closed when router firewall is unverified
         run: |
           python3 - <<'PY'
