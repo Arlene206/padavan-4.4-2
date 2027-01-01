@@ -235,8 +235,8 @@ jobs:
                   "bridge_managed,mode_snapshot_valid,mode_snapshot,&i_mode_x,"
               ) in compact
           snapshot = function_body(source, "wireless_apcli_start_snapshot_status(")
-          assert "wireless_restart_apcli_start_snapshot_copy(" in body(source, "start_wifi_apcli_wl_internal(int radio_on, int mode_snapshot_valid,")
-          assert "wireless_restart_apcli_start_snapshot_copy(" in body(source, "start_wifi_apcli_rt_internal(int radio_on, int mode_snapshot_valid,")
+          assert "wireless_restart_apcli_start_snapshot_copy(" in function_body(source, "start_wifi_apcli_wl_internal(int radio_on, int mode_snapshot_valid,")
+          assert "wireless_restart_apcli_start_snapshot_copy(" in function_body(source, "start_wifi_apcli_rt_internal(int radio_on, int mode_snapshot_valid,")
           assert "wireless_radio_mode_x_resolve(" in snapshot
           assert "0, mode_snapshot, &mode_value" in snapshot
           assert "if (mode_snapshot_valid)" in snapshot
