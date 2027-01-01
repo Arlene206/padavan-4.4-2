@@ -702,7 +702,7 @@ static int
 wan_static_ipv4_snapshot(int unit,
 			 const char *wan_addr_suffix,
 			 const char *wan_mask_suffix,
-			 const char *expected_proto, const char *expected_ifname,
+			 const struct wan_ipv4_startup_snapshot *startup_snapshot,
 			 char *wan_addr, size_t wan_addr_size,
 			 char *wan_mask, size_t wan_mask_size,
 			 char *lan_addr, size_t lan_addr_size,
@@ -710,19 +710,21 @@ wan_static_ipv4_snapshot(int unit,
 			 int *man_mtu)
 {
 	struct nvram_transaction transaction;
-	struct rc_wan_nvram_snapshot_field fields[7];
+	struct rc_wan_nvram_snapshot_field fields[8];
 	char wan_addr_key[64], wan_mask_key[64];
 	char wan_proto_key[64], wan_ifname_key[64];
+	char wan_route_text[32];
 	char wan_proto_text[WAN_IPV4_STARTUP_PROTO_SIZE];
 	char wan_ifname_text[WAN_IPV4_STARTUP_IFNAME_SIZE];
 	char man_mtu_key[64], man_mtu_text[16];
-	unsigned int field_count = 6, i;
+	unsigned int field_count = 7, i;
 	int length, status;
 
-	if (unit < 0 || !wan_addr_suffix || !wan_addr_suffix[0] ||
+	if (unit < 0 || !startup_snapshot ||
+	    !startup_snapshot->proto[0] || !startup_snapshot->ifname[0] ||
+	    (startup_snapshot->is_ap_mode != 0 && startup_snapshot->is_ap_mode != 1) ||
+	    !wan_addr_suffix || !wan_addr_suffix[0] ||
 	    !wan_mask_suffix || !wan_mask_suffix[0] ||
-	    !expected_proto || !expected_proto[0] ||
-	    !expected_ifname || !expected_ifname[0] ||
 	    !wan_addr || !wan_addr_size || !wan_mask || !wan_mask_size ||
 	    !lan_addr || !lan_addr_size || !lan_mask || !lan_mask_size)
 		return EINVAL;
@@ -769,12 +771,15 @@ wan_static_ipv4_snapshot(int unit,
 	fields[3].param_name = "lan_netmask";
 	fields[3].destination = lan_mask;
 	fields[3].destination_size = lan_mask_size;
-	fields[4].param_name = wan_proto_key;
-	fields[4].destination = wan_proto_text;
-	fields[4].destination_size = sizeof(wan_proto_text);
-	fields[5].param_name = wan_ifname_key;
-	fields[5].destination = wan_ifname_text;
-	fields[5].destination_size = sizeof(wan_ifname_text);
+	fields[4].param_name = "wan_route_x";
+	fields[4].destination = wan_route_text;
+	fields[4].destination_size = sizeof(wan_route_text);
+	fields[5].param_name = wan_proto_key;
+	fields[5].destination = wan_proto_text;
+	fields[5].destination_size = sizeof(wan_proto_text);
+	fields[6].param_name = wan_ifname_key;
+	fields[6].destination = wan_ifname_text;
+	fields[6].destination_size = sizeof(wan_ifname_text);
 
 	if (man_mtu) {
 		length = snprintf(man_mtu_key, sizeof(man_mtu_key),
@@ -783,10 +788,10 @@ wan_static_ipv4_snapshot(int unit,
 			return errno ? errno : EIO;
 		if ((size_t)length >= sizeof(man_mtu_key))
 			return ENAMETOOLONG;
-		fields[6].param_name = man_mtu_key;
-		fields[6].destination = man_mtu_text;
-		fields[6].destination_size = sizeof(man_mtu_text);
-		field_count = 7;
+		fields[7].param_name = man_mtu_key;
+		fields[7].destination = man_mtu_text;
+		fields[7].destination_size = sizeof(man_mtu_text);
+		field_count = 8;
 	}
 
 	status = rc_wan_nvram_copy_snapshot(
@@ -795,11 +800,10 @@ wan_static_ipv4_snapshot(int unit,
 		wan_nvram_transaction_end_callback, &transaction);
 	if (status == 0)
 		status = wan_ipv4_startup_identity_matches(
-			expected_proto, expected_ifname,
-			wan_proto_text, wan_ifname_text);
+			startup_snapshot, wan_route_text, wan_proto_text, wan_ifname_text);
 	if (status == 0 && man_mtu)
 		status = rc_wan_nvram_parse_snapshot_int_field(
-			fields, field_count, 6, man_mtu);
+			fields, field_count, 7, man_mtu);
 	if (status != 0) {
 		for (i = 0; i < field_count; ++i)
 			fields[i].destination[0] = '\0';
@@ -808,7 +812,6 @@ wan_static_ipv4_snapshot(int unit,
 	}
 	return status;
 }
-
 
 /*
  * WAN gateway, address and netmask must describe one NVRAM generation before
@@ -4058,7 +4061,7 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,
 
 	snapshot_status = wan_static_ipv4_snapshot(
 		unit, "man_ipaddr", "man_netmask",
-		startup_snapshot->proto, startup_snapshot->ifname,
+		startup_snapshot,
 		man_addr_storage, sizeof(man_addr_storage),
 		man_mask_storage, sizeof(man_mask_storage),
 		lan_addr, sizeof(lan_addr), lan_mask, sizeof(lan_mask),
@@ -5237,7 +5240,7 @@ start_wan_internal(int *remote_service_status_out)
 
 				snapshot_status = wan_static_ipv4_snapshot(
 					unit, "ipaddr", "netmask",
-					startup_snapshot.proto, startup_snapshot.ifname,
+					&startup_snapshot,
 					wan_addr, sizeof(wan_addr), wan_mask, sizeof(wan_mask),
 					lan_addr, sizeof(lan_addr), lan_mask, sizeof(lan_mask), NULL);
 				if (snapshot_status != 0) {

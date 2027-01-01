@@ -364,34 +364,53 @@ static void test_ap_mode_read_policy_and_snapshot_matching(void)
 	assert(rc_ap_mode_snapshot_matches(0, 1) == EAGAIN);
 }
 
-static void test_startup_identity_matches_same_generation(void)
+static void init_expected_startup_identity(struct wan_ipv4_startup_snapshot *expected)
 {
-	assert(wan_ipv4_startup_identity_matches(
-		"static", "eth2", "static", "eth2") == 0);
+	memset(expected, 0, sizeof(*expected));
+	expected->is_ap_mode = 0;
+	snprintf(expected->proto, sizeof(expected->proto), "%s", "static");
+	snprintf(expected->ifname, sizeof(expected->ifname), "%s", "eth2");
 }
 
-static void test_startup_identity_rejects_changed_protocol_or_interface(void)
+static void test_startup_identity_matches_same_generation(void)
 {
+	struct wan_ipv4_startup_snapshot expected;
+	init_expected_startup_identity(&expected);
 	assert(wan_ipv4_startup_identity_matches(
-		"static", "eth2", "dhcp", "eth2") == EAGAIN);
+		&expected, "IP_Routed", "static", "eth2") == 0);
+}
+
+static void test_startup_identity_rejects_changed_route_protocol_or_interface(void)
+{
+	struct wan_ipv4_startup_snapshot expected;
+	init_expected_startup_identity(&expected);
 	assert(wan_ipv4_startup_identity_matches(
-		"static", "eth2", "static", "eth3") == EAGAIN);
+		&expected, "IP_Bridged", "static", "eth2") == EAGAIN);
 	assert(wan_ipv4_startup_identity_matches(
-		"static", "eth2", "", "eth2") == EAGAIN);
+		&expected, "IP_Routed", "dhcp", "eth2") == EAGAIN);
 	assert(wan_ipv4_startup_identity_matches(
-		"static", "eth2", "static", "") == EAGAIN);
+		&expected, "IP_Routed", "static", "eth3") == EAGAIN);
+	assert(wan_ipv4_startup_identity_matches(
+		&expected, "IP_Routed", "", "eth2") == EAGAIN);
+	assert(wan_ipv4_startup_identity_matches(
+		&expected, "IP_Routed", "static", "") == EAGAIN);
 }
 
 static void test_startup_identity_rejects_invalid_arguments(void)
 {
-	assert(wan_ipv4_startup_identity_matches(NULL, "eth2", "static", "eth2") == EINVAL);
-	assert(wan_ipv4_startup_identity_matches("", "eth2", "static", "eth2") == EINVAL);
-	assert(wan_ipv4_startup_identity_matches("static", NULL, "static", "eth2") == EINVAL);
-	assert(wan_ipv4_startup_identity_matches("static", "", "static", "eth2") == EINVAL);
-	assert(wan_ipv4_startup_identity_matches("static", "eth2", NULL, "eth2") == EINVAL);
-	assert(wan_ipv4_startup_identity_matches("static", "eth2", "static", NULL) == EINVAL);
+	struct wan_ipv4_startup_snapshot expected;
+	init_expected_startup_identity(&expected);
+	assert(wan_ipv4_startup_identity_matches(NULL, "IP_Routed", "static", "eth2") == EINVAL);
+	assert(wan_ipv4_startup_identity_matches(&expected, NULL, "static", "eth2") == EINVAL);
+	assert(wan_ipv4_startup_identity_matches(&expected, "", "static", "eth2") == EINVAL);
+	assert(wan_ipv4_startup_identity_matches(&expected, "IP_Routed", NULL, "eth2") == EINVAL);
+	assert(wan_ipv4_startup_identity_matches(&expected, "IP_Routed", "static", NULL) == EINVAL);
+	expected.is_ap_mode = 2;
+	assert(wan_ipv4_startup_identity_matches(&expected, "IP_Routed", "static", "eth2") == EINVAL);
+	init_expected_startup_identity(&expected);
+	expected.proto[0] = '\0';
+	assert(wan_ipv4_startup_identity_matches(&expected, "IP_Routed", "static", "eth2") == EINVAL);
 }
-
 
 int main(void)
 {
@@ -412,7 +431,7 @@ int main(void)
 	test_ap_mode_read_policy_and_snapshot_matching();
 	test_protocol_parser_rejects_unknown_values();
 	test_startup_identity_matches_same_generation();
-	test_startup_identity_rejects_changed_protocol_or_interface();
+	test_startup_identity_rejects_changed_route_protocol_or_interface();
 	test_startup_identity_rejects_invalid_arguments();
 	puts("WAN IPv4 startup snapshot policy: PASS");
 	return 0;

@@ -105,39 +105,41 @@ static_snapshot = body(source, "wan_static_ipv4_snapshot(int unit,")
 static_signature_start = source.index("wan_static_ipv4_snapshot(int unit,")
 static_signature = source[static_signature_start:source.index("{", static_signature_start)]
 static_snapshot_code = "".join(static_snapshot.split())
-assert "const char *expected_proto, const char *expected_ifname" in static_signature
+assert "const struct wan_ipv4_startup_snapshot *startup_snapshot" in static_signature
 assert "int *man_mtu" in static_signature
-assert "struct rc_wan_nvram_snapshot_field fields[7];" in static_snapshot
+assert "struct rc_wan_nvram_snapshot_field fields[8];" in static_snapshot
+assert '"wan_route_x"' in static_snapshot_code
 assert '"wan%d_proto",unit' in static_snapshot_code
 assert '"wan%d_ifname",unit' in static_snapshot_code
-assert "fields[4].param_name=wan_proto_key;" in static_snapshot_code
-assert "fields[5].param_name=wan_ifname_key;" in static_snapshot_code
-assert "field_count=6;" in static_snapshot_code
-assert '"wan%d_man_mtu",unit' in static_snapshot_code
-assert "fields[6].param_name=man_mtu_key;" in static_snapshot_code
-assert "fields[6].destination=man_mtu_text;" in static_snapshot_code
+assert 'fields[4].param_name="wan_route_x";' in static_snapshot_code
+assert "fields[5].param_name=wan_proto_key;" in static_snapshot_code
+assert "fields[6].param_name=wan_ifname_key;" in static_snapshot_code
 assert "field_count=7;" in static_snapshot_code
+assert '"wan%d_man_mtu",unit' in static_snapshot_code
+assert "fields[7].param_name=man_mtu_key;" in static_snapshot_code
+assert "fields[7].destination=man_mtu_text;" in static_snapshot_code
+assert "field_count=8;" in static_snapshot_code
 assert "rc_wan_nvram_copy_snapshot(fields,field_count," in static_snapshot_code
-identity_check = "status=wan_ipv4_startup_identity_matches(expected_proto,expected_ifname,wan_proto_text,wan_ifname_text);"
-mtu_parse = "rc_wan_nvram_parse_snapshot_int_field(fields,field_count,6,man_mtu)"
+identity_check = "status=wan_ipv4_startup_identity_matches(startup_snapshot,wan_route_text,wan_proto_text,wan_ifname_text);"
+mtu_parse = "rc_wan_nvram_parse_snapshot_int_field(fields,field_count,7,man_mtu)"
 assert identity_check in static_snapshot_code
 assert mtu_parse in static_snapshot_code
 assert static_snapshot_code.index("rc_wan_nvram_copy_snapshot(") < static_snapshot_code.index(identity_check) < static_snapshot_code.index(mtu_parse)
 assert "for(i=0;i<field_count;++i)" in static_snapshot_code
 assert "test_startup_identity_matches_same_generation" in test
-assert "test_startup_identity_rejects_changed_protocol_or_interface" in test
+assert "test_startup_identity_rejects_changed_route_protocol_or_interface" in test
 assert "test_startup_identity_rejects_invalid_arguments" in test
 
 launch_wanx = "".join(body(source, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip, const struct wan_ipv4_startup_snapshot *startup_snapshot)").split())
 assert "if(!startup_snapshot||!startup_snapshot->proto[0]||!startup_snapshot->ifname[0])" in launch_wanx
-assert 'snapshot_status=wan_static_ipv4_snapshot(unit,"man_ipaddr","man_netmask",startup_snapshot->proto,startup_snapshot->ifname,' in launch_wanx
+assert 'snapshot_status=wan_static_ipv4_snapshot(unit,"man_ipaddr","man_netmask",startup_snapshot,' in launch_wanx
 assert "lan_addr,sizeof(lan_addr),lan_mask,sizeof(lan_mask),&man_mtu);" in launch_wanx
 assert 'get_wan_unit_value_int_status(unit,"man_mtu",&man_mtu)' not in launch_wanx
 assert launch_wanx.index("snapshot_status=wan_static_ipv4_snapshot(") < launch_wanx.index("if(snapshot_status!=0)") < launch_wanx.index("start_udhcpc_wan(")
 assert source.count("launch_wanx(wan_ifname, unit, 0, 0, &startup_snapshot);") == 1
 assert source.count("launch_wanx(wan_ifname, unit, 0, 1, &startup_snapshot);") == 2
 assert source.count("launch_wanx(wan_ifname, unit, !i_pppoe, 0, &startup_snapshot);") == 1
-assert 'wan_static_ipv4_snapshot(unit,"ipaddr","netmask",startup_snapshot.proto,startup_snapshot.ifname,' in start_compact
+assert 'wan_static_ipv4_snapshot(unit,"ipaddr","netmask",&startup_snapshot,' in start_compact
 snapshot_parser = body(nvram_policy, "rc_wan_nvram_parse_snapshot_int_field(")
 assert "rc_wan_nvram_parse_int_value(" in snapshot_parser
 assert "fields[i].destination[0] = '\\0';" in snapshot_parser
