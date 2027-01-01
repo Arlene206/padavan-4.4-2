@@ -1,3 +1,9 @@
+## 2027-01-01 — Supply executable fixtures to FRP crontab regression
+
+- Exact FRP run `#53122976516` on `a3bb27f9838e91231cd503fbb89e04ac37386ffc` passed shell syntax, archive/extraction regressions and the asynchronous lifecycle suite (including the new executable-preflight matrix after the earlier NVRAM fixture reset).
+- The separate managed-crontab suite failed at its first valid `frp_start`: its NVRAM mock enables FRPC, but it did not supply the newly required role binary fixture. The production check correctly failed closed before prepare; the cron suite lacked the path override that the lifecycle suite already had.
+- Added private executable FRPC/FRPS fixtures and a resolver override in `frp_crontab.sh`; the shared checker now asserts those fixtures exist in that independent test harness. No production code changed. Follow-up exact-SHA Actions pending.
+
 ## 2027-01-01 — Restore FRP full-role fixture after executable matrix
 
 - Exact FRP lifecycle run `#53122851254` on `31e2e7acb061c67518f6d9921783064f1f7c17b2` reached the new executable-preflight matrix and printed its PASS marker for both roles, both entry points, and disabled-peer handling. The next pre-existing two-role restart then failed because the new disabled-peer loop left the mocked NVRAM selectors in server-only mode.

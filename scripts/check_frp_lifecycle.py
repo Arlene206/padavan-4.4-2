@@ -28,6 +28,7 @@ source = (ROOT / "trunk/user/frp/frp.sh").read_text()
 shared_helper = (ROOT / "trunk/user/shared/scripts/process_lifecycle.sh").read_text()
 shared_makefile = (ROOT / "trunk/user/shared/Makefile").read_text()
 test = (ROOT / "trunk/user/frp/tests/frp_lifecycle.sh").read_text()
+cron_test = (ROOT / "trunk/user/frp/tests/frp_crontab.sh").read_text()
 services = (ROOT / "trunk/user/rc/src/services.c").read_text()
 service_status_policy = (ROOT / "trunk/user/rc/src/service_start_status.h").read_text()
 rc_header = (ROOT / "trunk/user/rc/src/rc.h").read_text()
@@ -233,6 +234,11 @@ require('frp_launch_status=$?' in launch_failure and
         'frp_prepare_status=$?' in prepare_start and
         '保留现有守护进程和watchdog' in prepare_start,
         "FRP launch failure must roll back partial roles and preflight failure must preserve current service")
+require('FRP_TEST_FRPC="$test_root/frpc"' in cron_test and
+        'FRP_TEST_FRPS="$test_root/frps"' in cron_test and
+        'chmod 700 "$FRP_TEST_FRPC" "$FRP_TEST_FRPS"' in cron_test and
+        'frp_service_executable_path()' in cron_test,
+        "FRP crontab lifecycle fixture must provide executable client/server image fixtures")
 require("FRP launcher failure rolls back partially started roles and preserves exit status: PASS" in test and
         "FRP restart preflight preserves healthy daemons and watchdog on config failure: PASS" in test and
         "FRP enabled-role executable preflight preserves live daemons and ignores disabled peers: PASS" in test and

@@ -1,3 +1,21 @@
+# 2027-01-01 接力更新（FRP crontab 测试夹具修复）
+
+## 当前状态
+
+- parent：`a3bb27f9838e91231cd503fbb89e04ac37386ffc`；上一提交的 asynchronous startup regression 已在 #53122976516 的第 10 步 PASS。
+- 同一 SHA 的 FRP workflow #53122976516 在第 12 步 `Run FRP managed crontab regression` FAIL。日志表明 archive/extraction suites、lifecycle executable-preflight matrix、其余 asynchronous regression 均已 PASS；crontab suite 在首个有效 `frp_start` 时报 `failed launch did not follow exactly one successful prepare phase`。
+- 根因是独立的 cron test harness 只 mock NVRAM 和脚本 runner，没有给新的 enabled-role binary preflight 提供二进制文件 fixture。生产预检正常 fail-closed，并非生产回归。新提交在 `frp_crontab.sh` 创建私有可执行 frpc/frps fixture、覆写路径 resolver；checker 约束两 fixture 和 resolver 存在。
+- 同 SHA Process inventory #53122976458 PASS，AI handoff #53122976395 PASS；XY-C1 workflow 未触发到该测试修复提交，固件构建状态不能沿用到新 SHA。
+- 无本地 checkout/shell/Python runner，未声明本地测试、固件 Build/TRX 或硬件 L4。
+
+## 下一轮第一项
+
+1. 检查本提交 FRP lifecycle exact-head push workflow 与 process inventory；失败时读取第一处日志修复。
+2. 检查旧 Dropbear #53122609565、旧 ZeroTier #53122211635 以及 FRP source SHA 对应 XY-C1 的最终状态；仅同 SHA Build/TRX/artifact 全通过才能记录 L3。
+3. FRP 全 suite PASS 后继续下一项独立源码缺陷。
+
+---
+
 # 2027-01-01 接力更新（FRP 回归夹具修复）
 
 ## 当前状态

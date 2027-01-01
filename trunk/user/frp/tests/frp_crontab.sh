@@ -20,6 +20,23 @@ nvram()
 logger() { :; }
 set -- __test_source__
 . "$repo_root/trunk/user/frp/frp.sh" __test_source__
+
+# The lifecycle preflight now requires each enabled role's installed image.
+# Keep private executable fixtures so this cron-only suite stays independent
+# of router package binaries while exercising the shared start path.
+FRP_TEST_FRPC="$test_root/frpc"
+FRP_TEST_FRPS="$test_root/frps"
+: > "$FRP_TEST_FRPC"
+: > "$FRP_TEST_FRPS"
+chmod 700 "$FRP_TEST_FRPC" "$FRP_TEST_FRPS"
+frp_service_executable_path()
+{
+	case "$1" in
+		frpc) printf '%s\\n' "$FRP_TEST_FRPC" ;;
+		frps) printf '%s\\n' "$FRP_TEST_FRPS" ;;
+		*) return 1 ;;
+	esac
+}
 FRP_PROCESS_LIFECYCLE_LIB="$repo_root/trunk/user/shared/scripts/process_lifecycle.sh"
 
 # Keep this cron-transaction test independent of the CI runner's procfs visibility.
