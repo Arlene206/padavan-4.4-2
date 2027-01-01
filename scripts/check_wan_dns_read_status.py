@@ -715,18 +715,64 @@ require(read_error < write_value and
 print("WAN protocol reset uses checked transactional NVRAM copy: PASS")
 
 
-# MAN DNS-route creation is fail-closed; teardown still attempts idempotent removal.
+# MAN route creation must derive its protocol/modem/DNS decision from the
+# same transaction as the MAN gateway and address tuple. Teardown retains
+# checked reads and best-effort idempotent removal.
 add_man_routes = " ".join(body(source, "add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_route_status)").split())
 add_man_routes_compact = "".join(add_man_routes.split())
-require('get_wan_unit_value_int_status(unit,"dnsenable_x",&dns_enabled)' in add_man_routes_compact,
-        "MAN route creation must use checked DNS-mode reads")
-require("is_man_dns_auto=0" in add_man_routes_compact and
-        "skippingoptionalDNSroutes" in add_man_routes_compact and
-        "wan_man_dns_route_add_allowed(proto_status,wan_proto==IPV4_WAN_PROTO_PPPOE,is_man_dns_auto,is_modem_active)" in add_man_routes_compact and
-        "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto)" in add_man_routes_compact and
-        "status=route_status_accumulate(status,proto_status)" in add_man_routes_compact and
+route_snapshot = body(source, "wan_man_gateway_route_snapshot_read(")
+route_snapshot_compact = "".join(route_snapshot.split())
+for token in (
+    "wan_nvram_transaction_begin_callback(&transaction)",
+    '"wanx_gateway",snapshot->gateway',
+    '"wanx_ipaddr",snapshot->wan_addr',
+    '"wanx_netmask",snapshot->wan_mask',
+    '"wanx_dns",snapshot->dns_servers',
+    "proto_name,snapshot->proto_text",
+    "modem_name,snapshot->modem_dev_text",
+    "dns_mode_name,snapshot->dns_mode_text",
+    "wan_nvram_transaction_end_callback(&transaction)",
+    "wan_ipv4_startup_protocol_parse(",
+    "usb_modem_wan_parse_devnum_status(",
+    "rc_wan_nvram_parse_int_value(snapshot->dns_mode_text,&dns_mode)",
+    "wan_teardown_man_dns_route_options_resolve(",
+):
+    require(token in route_snapshot_compact,
+            "MAN route snapshot omits a same-generation input or checked parse: " + token)
+snapshot_begin = route_snapshot_compact.index("wan_nvram_transaction_begin_callback(&transaction)")
+snapshot_gateway = route_snapshot_compact.index('"wanx_gateway",snapshot->gateway')
+snapshot_dns = route_snapshot_compact.index('"wanx_dns",snapshot->dns_servers')
+snapshot_proto = route_snapshot_compact.index("proto_name,snapshot->proto_text")
+snapshot_dns_mode = route_snapshot_compact.index("dns_mode_name,snapshot->dns_mode_text")
+snapshot_end = route_snapshot_compact.index("wan_nvram_transaction_end_callback(&transaction)")
+snapshot_parse = route_snapshot_compact.index("wan_ipv4_startup_protocol_parse(")
+snapshot_resolve = route_snapshot_compact.index("wan_teardown_man_dns_route_options_resolve(")
+require(snapshot_begin < snapshot_gateway < snapshot_dns < snapshot_proto <
+        snapshot_dns_mode < snapshot_end < snapshot_parse < snapshot_resolve,
+        "MAN gateway, endpoint, DNS, protocol and modem identity must be copied before parsing")
+require("wan_man_gateway_route_snapshot_read(unit,&snapshot)" in add_man_routes_compact,
+        "MAN route creation must consume the coherent snapshot")
+require("if(snapshot_status!=0)" in add_man_routes_compact and
+        "return snapshot_status;" in add_man_routes_compact,
+        "MAN route creation must stop on an incomplete required snapshot")
+for stale in (
+    "get_wan_unit_value_int_status(unit,\"dnsenable_x\",&dns_enabled)",
+    "get_wan_unit_proto_checked_status(",
+    "get_usb_modem_wan_status(",
+    "get_wan_unit_value_int_status(",
+):
+    require(stale not in add_man_routes_compact,
+            "MAN route creation retained a split-generation NVRAM read: " + stale)
+require("wan_man_dns_route_add_allowed(proto_status,wan_proto==IPV4_WAN_PROTO_PPPOE,is_man_dns_auto,is_modem_active)" in add_man_routes_compact,
+        "MAN DNS-route creation must fail closed on unknown snapshot inputs")
+require("status=route_status_accumulate(status,proto_status)" in add_man_routes_compact and
         "*gateway_route_status=route_status_accumulate(*gateway_route_status,proto_status)" in add_man_routes_compact,
-        "MAN DNS route creation must skip optional routes when mode or protocol is unknown")
+        "MAN protocol snapshot errors must be reflected in route status")
+teardown_policy = (ROOT / "trunk/user/rc/src/wan_teardown_policy.h").read_text()
+teardown_test = (ROOT / "trunk/user/rc/src/tests/wan_teardown_policy.c").read_text()
+require("wan_teardown_man_dns_route_options_resolve" in teardown_policy and
+        "test_man_dns_route_options_resolve_from_one_generation" in teardown_test,
+        "MAN coherent DNS-route resolution must retain its policy regression")
 teardown_man_routes = " ".join(body(source, "man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)").split())
 teardown_man_routes_compact = "".join(teardown_man_routes.split())
 require('get_wan_unit_value_int_status(unit,"dnsenable_x",&dns_enabled)' in teardown_man_routes_compact,

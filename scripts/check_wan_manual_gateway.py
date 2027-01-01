@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Require checked unicast validation before static MAN gateway routes."""
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
