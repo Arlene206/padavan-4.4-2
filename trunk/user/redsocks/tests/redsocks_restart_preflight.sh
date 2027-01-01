@@ -67,6 +67,23 @@ if func_restart; then fail "restart accepted invalid replacement IPv4"; else sta
 [ "$mock_stop_count" -eq 0 ] && [ "$mock_launch_count" -eq 0 ] ||
 fail "invalid replacement settings stopped or relaunched the live daemon"
 
+# Invalid replacement port is also rejected before touching a live daemon.
+ARG2=192.0.2.1; ARG3=65536
+mock_process_state=running; mock_stop_count=0; mock_launch_count=0
+if func_restart; then fail "restart accepted an out-of-range replacement port"; else status=$?; fi
+[ "$status" -eq 2 ] && [ "$mock_process_state" = running ] &&
+[ "$mock_stop_count" -eq 0 ] && [ "$mock_launch_count" -eq 0 ] ||
+fail "invalid replacement port stopped or relaunched the live daemon"
+
+# UNKNOWN process inventory must fail closed before teardown or launch.
+ARG2=; ARG3=
+printf 'valid config\\n' > "$REDSOCKS_CONF"
+mock_process_state=unknown; mock_stop_count=0; mock_launch_count=0
+if func_restart; then fail "restart accepted UNKNOWN process inventory"; else status=$?; fi
+[ "$status" -ne 0 ] && [ "$mock_process_state" = unknown ] &&
+[ "$mock_stop_count" -eq 0 ] && [ "$mock_launch_count" -eq 0 ] ||
+fail "UNKNOWN inventory allowed stop or launch"
+
 # Valid existing config still performs exactly one stop and one launch.
 ARG2=; ARG3=
 printf 'valid config\n' > "$REDSOCKS_CONF"

@@ -1,3 +1,9 @@
+## 2027-01-01 — Expand Redsocks restart preflight regression matrix
+
+- Extended the Redsocks restart regression to cover out-of-range replacement ports and UNKNOWN daemon inventory in addition to missing config, symlink config, invalid IPv4, and a successful exactly-once restart.
+- The added cases assert that invalid arguments and UNKNOWN process state never call stop or launch. This update also triggers the dedicated push/PR workflow now that its workflow file is established on the default branch.
+- Runtime result remains pending the exact-head Actions run; no local shell execution is available.
+
 ## 2027-01-01 — Refuse Redsocks restart when replacement config is unavailable
 
 - Found that Redsocks `restart` always ran `func_stop && func_start`, while `func_start` deliberately returns success without launching when the config file is missing and no replacement server/port was supplied. The explicit stop therefore turned an unconfigured-start no-op into a false-success outage for an existing daemon.
