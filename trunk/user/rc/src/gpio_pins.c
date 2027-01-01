@@ -24,6 +24,7 @@
 #include <sys/stat.h>
 
 #include <shutils.h>
+#include "gpio_led_write_policy.h"
 #include <gpioutils.h>
 
 void gpio_led_trig_set(int led, const char* trig_name)
@@ -39,15 +40,15 @@ void gpio_led_trig_set(int led, const char* trig_name)
 	}
 }
 
-void gpio_led_set(int led, int value)
+static int
+gpio_led_write_int(void *context, const char *path, int value)
 {
-	char led_path[128];
-	const char *led_name = led_to_name(led);
+	(void)context;
+	return fput_int(path, value);
+}
 
-	if (led_name) {
-		int path_len = snprintf(led_path, sizeof(led_path),
-					"/sys/class/leds/%s/brightness", led_name);
-		if (path_len >= 0 && path_len < (int)sizeof(led_path))
-			fput_int(led_path, value);
-	}
+int gpio_led_set(int led, int value)
+{
+	return gpio_led_write_status(
+		led_to_name(led), value, gpio_led_write_int, NULL);
 }

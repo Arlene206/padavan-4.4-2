@@ -15,6 +15,10 @@ on:
       - "trunk/user/rc/src/tests/rc_led_nvram_policy.c"
       - "trunk/user/rc/src/rc_led_boot_policy.h"
       - "trunk/user/rc/src/tests/rc_led_boot_policy.c"
+      - "trunk/user/rc/src/gpio_pins.c"
+      - "trunk/user/rc/src/gpio_pins.h"
+      - "trunk/user/rc/src/gpio_led_write_policy.h"
+      - "trunk/user/rc/src/tests/gpio_led_write_policy.c"
   pull_request:
     paths:
       - ".github/workflows/rc-led-nvram.yml"
@@ -27,6 +31,10 @@ on:
       - "trunk/user/rc/src/tests/rc_led_nvram_policy.c"
       - "trunk/user/rc/src/rc_led_boot_policy.h"
       - "trunk/user/rc/src/tests/rc_led_boot_policy.c"
+      - "trunk/user/rc/src/gpio_pins.c"
+      - "trunk/user/rc/src/gpio_pins.h"
+      - "trunk/user/rc/src/gpio_led_write_policy.h"
+      - "trunk/user/rc/src/tests/gpio_led_write_policy.c"
 
 permissions:
   contents: read
@@ -54,12 +62,25 @@ jobs:
             -o "$RUNNER_TEMP/rc-led-boot-policy"
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/rc-led-boot-policy"
+      - name: Compile and run GPIO LED sysfs write regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/gpio_led_write_policy.c \
+            -o "$RUNNER_TEMP/gpio-led-write-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/gpio-led-write-policy"
       - name: Verify LED control propagates checked NVRAM read failures
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
           source = Path("trunk/user/rc/src/rc.c").read_text()
+          gpio_source = Path("trunk/user/rc/src/gpio_pins.c").read_text()
+          gpio_header = Path("trunk/user/rc/src/gpio_pins.h").read_text()
+          gpio_policy = Path("trunk/user/rc/src/gpio_led_write_policy.h").read_text()
+          gpio_test = Path("trunk/user/rc/src/tests/gpio_led_write_policy.c").read_text()
           wan_source = Path("trunk/user/rc/src/net_wan.c").read_text()
           detect_source = Path("trunk/user/rc/src/detect_link.c").read_text()
           detect_policy = Path("trunk/user/rc/src/detect_link_nvram_policy.h").read_text()
@@ -82,6 +103,19 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
+
+          def gpio_function_body(signature):
+              start = gpio_source.index(signature)
+              brace = gpio_source.index("{", start)
+              depth = 0
+              for pos in range(brace, len(gpio_source)):
+                  if gpio_source[pos] == "{":
+                      depth += 1
+                  elif gpio_source[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return gpio_source[brace + 1:pos]
+              raise AssertionError("unterminated GPIO function: " + signature)
 
           def detect_function_body(signature):
               start = detect_source.index(signature)
@@ -129,6 +163,29 @@ jobs:
 
 
           control = function_body("rc_led_control_one(int gpio_led, int flag)")
+          gpio_write_call = control.index("status = gpio_led_set(gpio_led, flag)")
+          gpio_write_check = control.index("if (status != 0)", gpio_write_call)
+          assert gpio_write_call < gpio_write_check < control.index("return 0;", gpio_write_check)
+          gpio_set = gpio_function_body("gpio_led_set(int led, int value)")
+          assert "return gpio_led_write_status(" in gpio_set
+          assert "led_to_name(led)" in gpio_set
+          gpio_writer = gpio_function_body(
+              "gpio_led_write_int(void *context, const char *path, int value)"
+          )
+          assert "return fput_int(path, value)" in gpio_writer
+          assert "int gpio_led_set(int led, int value);" in gpio_header
+          assert "if (status > 0)" in gpio_policy
+          assert "status == INT_MIN" in gpio_policy
+          for marker in (
+              "test_valid_path_writes_and_restores_errno",
+              "test_invalid_mapping_does_not_write",
+              "test_oversized_path_does_not_write",
+              "test_positive_writer_status_is_preserved",
+              "test_negative_errno_writer_conventions_are_normalized",
+              "test_unrepresentable_negative_status_becomes_eio",
+              "test_missing_writer_is_rejected",
+          ):
+              assert marker in gpio_test
           for key in ("front_led_wan", "front_led_lan", "front_led_wif",
                       "front_led_usb", "front_led_pwr", "front_led_all",
                       "led_front_t"):

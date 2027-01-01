@@ -4230,7 +4230,9 @@ rc_led_control_one(int gpio_led, int flag)
 			flag = LED_OFF;
 	}
 
-	gpio_led_set(gpio_led, flag);
+	status = gpio_led_set(gpio_led, flag);
+	if (status != 0)
+		return status;
 	return 0;
 }
 
