@@ -8,39 +8,39 @@ This repository is maintained continuously across ChatGPT conversations. Recover
 
 ## Current repository state
 
-- Pre-duplicate-check-fix main `aecb019831df6c2dcf3277e84d9826ead1cebb74`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- PID 1 delayed protected-listener dispatch and SmartDNS/Shadowsocks tests/checkers are aligned.
-- WAN AP-mode staged-header include fix `7d0a143c` and guest AP radio/mode transactional snapshot fix `be34b165` are present on main.
-- Process LAN identity checker was corrected in d029; its exact-head run must still be confirmed at step 134.
-- Wireless radio workflow's first guest scalar checker was changed in fc56 and its checker indentation corrected in aecb. A second duplicate checker later in the same workflow still expected separate radio/mode reads; this commit now requires the band-specific transactional snapshot and failure regressions there too.
-- Exact-head aecb checks are pending/need polling. FC56 radio run failed at checker indentation; FC56 XY-C1 was pending at last poll.
-- Legacy PR #1 is closed/unmerged; do not transplant old patches.
+- Pre-checker-fix main `8438de31c3db1ab5ea040d3a832bc06f06a6c847`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- PID 1 delayed protected-listener dispatch and its regression/checker contracts are aligned.
+- WAN AP-mode staged-header include fix `7d0a143c` and guest AP radio/mode transactional snapshot fix `be34b165` are on main.
+- The workflow duplicate guest scalar-read checker was replaced in `8438de31c3db1ab5ea040d3a832bc06f06a6c847`. Exact-head Wireless radio state #53071491290 failed at step 7 because the guest LAN isolation checker looked for `wireless_apcli_snapshot_int()` in the wrapper rather than in its read callback. The host C regression itself passed. This commit checks the wrapper and callback independently.
+- AECB Process lifecycle #53071296062 failed at step 64 on the same assertion; the same correction fixes the shared checker.
+- Exact 8438 XY-C1 run #53071491316 was IN_PROGRESS at last poll; confirm Build, TRX and artifact upload. Do not claim L3 unless all pass on an exact production SHA.
+- Legacy PR #1 remains closed/unmerged; do not transplant old patches.
 
 ## Active tasks
 
-1. Verify this duplicate checker update's exact-head Wireless radio workflow; both guest-control source-contract checks must pass.
-2. Verify the exact-head Process workflow reaches/passes the corrected LAN identity field-order check (step 134).
-3. Follow exact-head XY-C1 through Build, TRX and artifact upload; do not claim L3 unless all succeed on one SHA.
-4. Continue P1 service-lifecycle / wireless consistency work with distinct source-backed issues.
+1. Verify this checker fix's exact-head Wireless radio and Process lifecycle workflows. Confirm the guest host regression and source checker pass.
+2. Check 8438's exact XY-C1 run; inspect Build, TRX and artifact-upload steps.
+3. Continue P1 service-lifecycle/wireless audit with new source-backed issues only; do not re-audit completed listener dispatch, guest snapshot, LAN checker field order or WAN include.
 
 ## Verification boundary
 
-- FC56 Wireless radio run #53071168731 failed at the guest checker indentation; fixed in aecb.
-- FC56 XY-C1 #53071168773 and d029 Process #53071071086 need reconciliation for Build/TRX/artifact and step 134.
-- This commit's exact-head Actions are PENDING. No local compile/test, firmware/TRX/artifact or physical-router L4 success claimed.
+- 8438 Wireless radio #53071491290 failed at step 7 after the guest LAN host regression passed; its stale callback location assertion is fixed here.
+- AECB Process lifecycle #53071296062 failed at step 64 on the same assertion; fixed here.
+- 8438 XY-C1 #53071491316 IN_PROGRESS at last poll. No TRX/artifact result was yet recorded.
+- No local tests/compile or router validation claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch this commit's exact-head Wireless radio and Process runs; inspect first failure if any.
-2. Confirm d029 Process passed step 134.
-3. Check exact-head XY-C1 Build/TRX/artifact stages.
-4. Continue the next distinct P1 source defect.
+1. Fetch this commit's exact-head Wireless radio and Process runs; inspect the first failed step if either still fails.
+2. Confirm guest host regression and checker pass.
+3. Inspect 8438 XY-C1 Build, TRX and artifact upload; retain L3 boundary unless all succeed on one SHA.
+4. Continue a distinct P1 task from the roadmap.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
 
-Before context exhaustion, reconcile live main, frozen backup, exact-head Actions, verification boundary, active task and first next action. Only update if materially stale; never create a no-op SHA synchronization commit.
+Before context exhaustion, reconcile live main, frozen backup, exact-head Actions, validation boundary, active work and first next action. Only update if materially stale; never create a no-op SHA synchronization commit.
 
 ## Completed work to avoid repeating
 

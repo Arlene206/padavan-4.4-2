@@ -484,10 +484,12 @@ assert "ENODEV, IFF_UP, is_up" in checked_state
 
 activation_snapshot = function_body(
     wifi, "wireless_guest_activation_snapshot_status(int is_5g, int *radio_on")
+activation_snapshot_reader = function_body(
+    wifi, "wireless_guest_activation_snapshot_read_int(void *context")
 assert "wireless_guest_activation_snapshot_read_with(" in activation_snapshot
-assert "wireless_apcli_snapshot_int(" in activation_snapshot
-assert "nvram_transaction_begin(" in wifi
-assert "nvram_transaction_end(" in wifi
+assert "wireless_apcli_snapshot_int(" in activation_snapshot_reader
+assert "nvram_transaction_begin(" in activation_snapshot
+assert "nvram_transaction_end(" in activation_snapshot
 
 for signature, main_if in (
     ("control_guest_wl(int guest_on, int manual)", "IFNAME_5G_MAIN"),

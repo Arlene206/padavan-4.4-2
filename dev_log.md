@@ -1,3 +1,10 @@
+## 2027-01-01 11:42 UTC+8 — Correct guest snapshot adapter source assertion
+
+- Exact-head Wireless radio state workflow `#53071491290` on `8438de31c3db1ab5ea040d3a832bc06f06a6c847` failed at step 7. The guest LAN isolation host regression itself passed, then `scripts/check_guest_lan_isolation_status.py:488` incorrectly asserted that `wireless_apcli_snapshot_int()` was called inside `wireless_guest_activation_snapshot_status()`. The production design deliberately separates the wrapper (begin/end transaction and generic snapshot reader) from the read callback `wireless_guest_activation_snapshot_read_int()`, which calls `wireless_apcli_snapshot_int()`.
+- Updated the source contract to inspect the wrapper and callback separately. The wrapper is required to own the NVRAM transaction and call `wireless_guest_activation_snapshot_read_with()`; the callback must call the transactional scalar adapter. No production C change was needed.
+- AECB Process lifecycle `#53071296062` failed at step 64 on the same misplaced assertion. The exact 8438 XY-C1 run `#53071491316` was still in progress at last poll; Build/TRX/artifact state must be checked before claiming firmware validation.
+- No local tests or compilation were run. No TRX/artifact/L3 or physical-router/L4 result is claimed. This checker fix's exact-head Actions are pending.
+
 ## 2027-01-01 11:24 UTC+8 — Update duplicate guest activation source contract
 
 - Reviewed the full `.github/workflows/wireless-radio-state.yml` after fixing its first guest-mode checker. A second, later source-contract block still expected independent `wl_radio_x/wl_mode_x` and `rt_radio_x/rt_mode_x` scalar reads. It would fail after the earlier step, even with the Python indentation fix.
