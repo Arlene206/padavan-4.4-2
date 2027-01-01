@@ -6449,41 +6449,6 @@ is_ifunit_modem_status(char *wan_ifname, int unit, int *modem_unit_id)
 	return wan_modem_identity_snapshot_status(
 		wan_ifname, unit, 0, modem_unit_id, &wan_proto, &is_manual);
 }
-{
-	char ifname_temp[IFNAMSIZ];
-	int is_modem, status;
-
-	if (!wan_ifname || !modem_unit_id)
-		return EINVAL;
-	*modem_unit_id = 0;
-
-	status = get_usb_modem_wan_status(unit, &is_modem);
-	if (status != 0) {
-		errno = status;
-		return status;
-	}
-	if (!is_modem)
-		return 0;
-
-	if (ppp_ifindex(wan_ifname) >= RAS_PPP_UNIT) {
-		*modem_unit_id = 1;
-		return 0;
-	}
-
-	status = get_wan_unit_value_copy_status(
-		unit, "ifname_t", ifname_temp, sizeof(ifname_temp));
-	if (status != 0) {
-		errno = status;
-		return status;
-	}
-	if (is_usbnet_interface(ifname_temp) &&
-	    strcmp(wan_ifname, ifname_temp) == 0)
-		*modem_unit_id = 2;
-
-	return 0;
-}
-
-
 
 /*
  * Firmware rollback does not retain start_wan()'s callback arguments.
