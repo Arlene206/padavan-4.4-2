@@ -1,3 +1,15 @@
+## 2026-12-31 — Update DNSMasq manual-LAN resolver source contract after snapshot extraction
+
+- Exact SHA `a0b7eaaadf854975118b29bbffe2479a29fb5cf4` DNSMasq run #53059128333 passed the checked-option NVRAM regression, including the new strict WINS 0/1 parser tests. It failed later at the static daemon/RC contract because the checker still expected lock/route/resolver publication code inside `lan_up_manual()`.
+- The live wrapper now snapshots `lan_gateway`, `lan_dns1` and `lan_dns2` in one transaction and delegates to `lan_up_manual_with_snapshot()`. Updated the workflow to assert wrapper validation/snapshot/delegation ordering separately from helper validation, lock, route, staging, rollback and errno behavior.
+- This validation-contract correction is based on main `44492edefcd491baa9a1dd6b3d0715a5553f14f1`, which also contains the concurrent PPPoE-MWAN source slice. Exact-head DNSMasq, PPPoE-MWAN and XY-C1 results are pending; no local test or L3 claim.
+
+## 2026-12-31 — Reject non-boolean DNSMasq WINS selectors
+
+- Commit `a0b7eaaadf854975118b29bbffe2479a29fb5cf4` fixes a selector-domain mismatch: DNSMasq previously treated `wins_enable=2` or `-1` as enabled while Samba's shared WINS configuration rejects anything except 0/1.
+- Added `dnsmasq_nvram_boolean_selector_status()` for WINS only; preserved the legacy generic integer-truth helper and its regression. Snapshot tests now use valid `wins_enable=1` and reject `2`, `-1` and malformed text while closing the transaction and clearing every output. The checker pins strict parsing and regression invocation.
+- On exact SHA `a0b7eaa`, the GNU89/ASan/UBSan checked-option NVRAM C test passed in DNSMasq run #53059128333. That workflow subsequently failed at an unrelated stale manual-LAN wrapper source assertion; follow-up checker correction is committed separately. No firmware or hardware result is claimed.
+
 ## 2026-12-31 — Snapshot PPPoE-MWAN startup settings atomically
 
 - Found a generation-mixing race in `trunk/user/pppoe/mwan.sh`: eight checked scalar reads for PPP sync/count, VLAN enable/ID, credentials and MTU/MRU could observe different NVRAM generations, producing a mixed configuration before replacing PPP sessions.

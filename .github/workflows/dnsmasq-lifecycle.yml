@@ -766,23 +766,38 @@ jobs:
               'logmessage(LOGNAME, "skipping unsafe static DHCP host snapshot (errno=%d)", errno); }'
           ) in router_static_hosts_gate
 
+          # The public wrapper now snapshots resolver NVRAM inputs before it
+          # delegates side effects to the snapshot-consuming implementation.
           lan_manual = function_body(net_lan, "lan_up_manual(char *lan_ifname, char *lan_dname)")
+          lan_manual_definition = net_lan[net_lan.rindex("static int\\nlan_up_manual_with_snapshot("):]
+          lan_manual_snapshot = function_body(
+              lan_manual_definition, "lan_up_manual_with_snapshot("
+          )
           lan_domain_check = lan_manual.index("dnsmasq_valid_server_domain(lan_dname)")
-          lan_lock = lan_manual.index('lock = file_lock("resolv");')
-          lan_failure = lan_manual.index("if (lock < 0)", lan_lock)
-          lan_route = lan_manual.index("route_add(")
-          lan_open = lan_manual.index("fp = dnsmasq_file_open(resolv_temp);")
-          lan_publish = lan_manual.index("dnsmasq_file_publish_with_rollback(")
-          assert lan_domain_check < lan_lock < lan_failure < lan_route < lan_open < lan_publish
-          assert 'char resolv_backup[] = "/etc/resolv.conf.rollback.XXXXXX";' in lan_manual
-          assert "int recovery_status = 0;" in lan_manual
-          assert "&recovery_status) != 0" in lan_manual[lan_publish:lan_publish + 320]
-          assert "dnsmasq_file_publish(fp, resolv_temp, DNS_RESOLV_CONF, 0644)" not in lan_manual
-          assert 'fopen(DNS_RESOLV_CONF, "w+")' not in lan_manual
-          assert "cannot stage manual LAN resolver configuration" in lan_manual
-          assert "cannot publish manual LAN resolver configuration" in lan_manual
-          assert "dnsmasq_file_discard(resolv_temp)" in lan_manual
-          lan_guard = lan_manual[lan_failure:lan_route]
+          lan_snapshot_read = lan_manual.index("rc_wan_nvram_copy_snapshot(")
+          lan_snapshot_consume = lan_manual.index("return lan_up_manual_with_snapshot(")
+          assert lan_domain_check < lan_snapshot_read < lan_snapshot_consume
+          assert 'resolver_fields[0].param_name = "lan_gateway";' in lan_manual
+          assert 'resolver_fields[1].param_name = "lan_dns1";' in lan_manual
+          assert 'resolver_fields[2].param_name = "lan_dns2";' in lan_manual
+          manual_domain_check = lan_manual_snapshot.index(
+              "dnsmasq_valid_server_domain(lan_dname)"
+          )
+          lan_lock = lan_manual_snapshot.index('lock = file_lock("resolv");')
+          lan_failure = lan_manual_snapshot.index("if (lock < 0)", lan_lock)
+          lan_route = lan_manual_snapshot.index("route_add(")
+          lan_open = lan_manual_snapshot.index("fp = dnsmasq_file_open(resolv_temp);")
+          lan_publish = lan_manual_snapshot.index("dnsmasq_file_publish_with_rollback(")
+          assert manual_domain_check < lan_lock < lan_failure < lan_route < lan_open < lan_publish
+          assert 'char resolv_backup[] = "/etc/resolv.conf.rollback.XXXXXX";' in lan_manual_snapshot
+          assert "int recovery_status = 0;" in lan_manual_snapshot
+          assert "&recovery_status) != 0" in lan_manual_snapshot[lan_publish:lan_publish + 320]
+          assert "dnsmasq_file_publish(fp, resolv_temp, DNS_RESOLV_CONF, 0644)" not in lan_manual_snapshot
+          assert 'fopen(DNS_RESOLV_CONF, "w+")' not in lan_manual_snapshot
+          assert "cannot stage manual LAN resolver configuration" in lan_manual_snapshot
+          assert "cannot publish manual LAN resolver configuration" in lan_manual_snapshot
+          assert "dnsmasq_file_discard(resolv_temp)" in lan_manual_snapshot
+          lan_guard = lan_manual_snapshot[lan_failure:lan_route]
           assert "saved_errno = errno ? errno : EIO;" in lan_guard
           assert "errno = saved_errno;" in lan_guard
           assert "return saved_errno;" in lan_guard

@@ -8,38 +8,32 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 ## Current repository state
 
-- Re-fetch `main` at the start of every session and immediately before each ref update; its live SHA is authoritative.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
-- Use complete Git trees for multi-file logical changes and fast-forward-only expected-SHA main updates.
-
-
-- Repository: `Arlene206/padavan-4.4-2`.
-- Main parent before the PPPoE-MWAN snapshot fix: `a0b7eaaadf854975118b29bbffe2479a29fb5cf4`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserved and unchanged.
-- Latest verified NVRAM/Aliyun baseline: `c4024957bcfe23c123b7425f11e4e04896ded3bc` raised the checked CLI snapshot limit to 16 fields so the 13-key AliyunDrive startup transaction fits. AliyunDrive lifecycle run #53056648969 passed all steps; XY-C1 run #53056648907 passed Build XY-C1, TRX verification and artifact upload (L3 for that production source baseline).
-- Exact-head push Actions on parent `96b720ced0c7ba61c62ace3593560f6df97128da`: Process lifecycle inventory #53056723604, NVRAM profile file durability #53056723496, HTTPD security #53056723270, XY-C1 validation #53056723378, and NVRAM transaction boundary audit #53056723213 all PASS. On that test-only descendant the XY-C1 Build/TRX/artifact steps were skipped; the preceding `c4024957` production build is the L3 evidence. Physical-router L4 remains NOT VERIFIED.
-- Current atomic change: disabled AliyunDrive start/restart now revalidate `aliyundrive_enable` via a one-field checked snapshot immediately before stopping. Snapshot read/decode/format errors or a changed selector preserve the existing service. Regression coverage includes a concurrent re-enable and a failed snapshot for both entry points.
-- The follow-up regression now also injects empty, invalid-base64 and extra-field one-key replies; both disabled start and restart assert that no signal is sent for each malformed reply. This follow-up is test/checker-only; production source is unchanged.
-- Exact-main AliyunDrive WebDAV workflow #53058760437 PASS on `07e52b9934210005bb2c774971d781e00586c296`: POSIX syntax, bundled MIPSel CLI under QEMU, lifecycle regression, early private lock and source/RC contracts all succeeded. AI docs #53058760399, Process inventory #53058760387, HTTPD #53058760396, 802.1x #53058760411 and the listed MiniUPnP runs also PASS. XY-C1 #53058760384 completed host validation successfully, but Build XY-C1, TRX verification and artifact upload were SKIPPED because this was a test/documentation-only descendant; L3 remains tied to production SHA `c4024957bcfe23c123b7425f11e4e04896ded3bc`.
-- AI handoff documentation Actions on `94bb2e38d66d2994d9d84a53d2e026dd2b983699` passed (run #53058445275). The PPPoE-MWAN lifecycle workflow and AliyunDrive malformed-snapshot follow-up must be checked on their exact head SHAs; no result is presumed.
+- Live `main` base for this DNSMasq workflow-contract correction: `44492edefcd491baa9a1dd6b3d0715a5553f14f1`. Re-fetch immediately before every ref update.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserved and unchanged.
+- AliyunDrive disabled-selector race hardening and malformed snapshot regression are complete. Exact-main AliyunDrive run #53058760437 PASS; AI docs #53058760399 PASS. Exact-main XY-C1 #53058760384 passed host checks but skipped Build/TRX/artifact because that descendant changed no firmware inputs.
+- Source commit `a0b7eaaadf854975118b29bbffe2479a29fb5cf4` aligns DNSMasq `wins_enable` parsing with Samba's strict boolean domain. DNSMasq retains the legacy generic integer-truth helper and uses a dedicated selector parser accepting only 0/1. Tests cover 2, -1 and malformed text, transaction closure, zeroed snapshots and output preservation.
+- Exact SHA `a0b7eaa` DNSMasq run #53059128333 passed the checked-option NVRAM C regression (including the new WINS tests) and earlier workflow checks, then failed in the later static checker: it still expected resolver locking/publication inside `lan_up_manual()`. The current wrapper validates and snapshots `lan_gateway/lan_dns1/lan_dns2`, then delegates to `lan_up_manual_with_snapshot()`; this workflow correction updates the contract to inspect both functions without weakening the lock/rollback assertions.
+- Concurrent source commit `44492edefcd491baa9a1dd6b3d0715a5553f14f1` adds the PPPoE-MWAN eight-key startup snapshot and failure regressions. Its exact PPPoE-MWAN lifecycle run #53059352105 and XY-C1 run #53059352055 were IN_PROGRESS at last poll; do not overwrite/revert that work.
+- Process lifecycle inventory #53059128331 PASS on `a0b7eaa`. No firmware L3 or physical-router L4 claim is made for the newer main. No local checkout/compiler execution is available; hardware L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Verify exact-head `push` Actions for the PPPoE-MWAN snapshot change and the pending AliyunDrive SHA; repair concrete failures from their first causal step. Require shell syntax, bundled MIPSel QEMU CLI, lifecycle regression and source/RC checker to pass. If any failure occurs, inspect its first causal step and repair on main with a new atomic commit.
-2. Once this slice passes, continue the repository-wide user-space stability review from `REFACTOR_ROADMAP.md`; avoid repeating the already completed AliyunDrive startup snapshot audit.
-3. Keep main fast-forward-only using `force:false` and `expected_sha`; never modify the frozen backup. No local router test or L4 claim is made.
+1. Inspect exact-head DNSMasq lifecycle Actions after this resolver-checker correction. Confirm the WINS policy C test, wrapper/delegate source contract, delegated lock/rollback contract and every remaining job step PASS; inspect the first causal log if it fails.
+2. Poll exact-head PPPoE-MWAN #53059352105 and XY-C1 #53059352055 for `44492e`; require the lifecycle tests and Build XY-C1/TRX/artifact to finish before claiming L3.
+3. Continue the P1 network/service review from `REFACTOR_ROADMAP.md`, especially remaining multi-key startup decisions and rollback paths; do not repeat the closed AliyunDrive or WINS selector slices.
 
 ## Verification boundary
 
-- AliyunDrive concurrent-enable, unreadable-snapshot, empty-output, invalid-base64 and multi-field regressions all passed its exact-head lifecycle job #53058760437 on `07e52b9934210005bb2c774971d781e00586c296`.
-- XY-C1 Build/TRX/artifact passed on `c4024957bcfe23c123b7425f11e4e04896ded3bc`; that proves L3 for the NVRAM snapshot-bound change, not hardware behavior. The later `96b720c` test-only SHA had host checks pass while firmware build steps were skipped.
-- No local checkout or compiler/test execution is available in this session. Physical router L4 is NOT VERIFIED.
+- WINS source/test/checker commit `a0b7eaaadf854975118b29bbffe2479a29fb5cf4`: the dedicated GNU89/ASan/UBSan NVRAM regression passed in DNSMasq run #53059128333; overall workflow failed later at the stale manual-LAN resolver source locator. Exact replacement-SHA DNSMasq validation is pending.
+- PPPoE-MWAN `44492e`: lifecycle #53059352105 and XY-C1 #53059352055 were IN_PROGRESS at last poll.
+- AliyunDrive exact SHA `07e52b9934210005bb2c774971d781e00586c296`: lifecycle PASS; the XY-C1 workflow passed host validation only and skipped Build/TRX/artifact.
+- No local test execution or physical-router L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect `push` Actions whose `head_sha` exactly matches it. Check PPPoE-MWAN lifecycle first, then ensure the AliyunDrive follow-up run has completed; confirm the PPPoE-MWAN eight-key transaction/failure/malformed-output regressions pass; the AliyunDrive race and malformed-output regressions already passed on `07e52b9`.
-2. If that workflow fails, fetch its first failing step log, fix the specific source/test contract, and publish one atomic main commit. If pending, continue an independent P1 stability item rather than waiting.
-3. After the AliyunDrive slice is green, resume the highest-priority unfinished user-space stability item in `REFACTOR_ROADMAP.md`. Keep L3/L4 claims tied to the exact source SHA.
+1. Fetch current `main`, then inspect the exact-head DNSMasq lifecycle run for this workflow correction. Require the wrapper snapshot/delegate contract and delegated helper lock/rollback assertions to pass, followed by a fully green job.
+2. Inspect the exact-head PPPoE-MWAN and XY-C1 Actions for `44492e`; no L3 claim unless Build, TRX and artifact upload all pass on the same production SHA.
+3. Resume the highest-priority unfinished P1 slice in `REFACTOR_ROADMAP.md` and keep each source/test change atomic.
 
 ## Mandatory handoff checkpoint
 
