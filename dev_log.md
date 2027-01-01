@@ -1,3 +1,9 @@
+## 2026-12-31 — Make C function extraction ignore comments and literals
+
+- A WAN route source checker reported an unterminated-function error while extracting `start_wan_internal()`. Updated the affected checker helper(s) to count braces only in C code, ignoring braces inside strings, character literals and line/block comments. This preserves the same extracted function contract and avoids false parser failures from non-code text.
+- The exact affected checker files were identified programmatically from the `unterminated function` diagnostic; no production C source changed in this parser repair.
+- Exact-head WAN route/DNS checks must confirm the parser fix. No local test execution is claimed.
+
 ## 2026-12-31 — Align checked WAN configuration contract with preflight snapshot
 
 - WAN startup now reads route mode, protocol, interface and physical MTU through one checked NVRAM snapshot before the unit loop and before WAN side effects. The exact-head `check_wan_dns_read_status.py` failure retained an older requirement for physical WAN configuration to be read by the prior getter path.

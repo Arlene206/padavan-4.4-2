@@ -8,30 +8,27 @@ This repository is maintained continuously across ChatGPT conversations. Recover
 
 ## Current repository state
 
-- Parent for the WAN checked-snapshot contract adjustment: `0030190bfe9974e64482b9b1326159bc9aa0c042`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- `start_wan_internal()` owns one function-scope WAN startup snapshot, reads it before the WAN loop and before WAN setup side effects, rejects AP/bridge mode with `EAGAIN`, then reuses its proto/interface/MTU fields in the loop. The inner shadow declaration has been removed.
-- `wan_ipv4_startup_snapshot_policy.h` now includes the shared AP-mode policy by a relative path to avoid the host test's limited include search path.
-- Updated `check_wan_dns_read_status.py`'s checked-physical-WAN assertion to validate the preflight snapshot fields instead of the superseded independent getter path. Replaced: no marker present; inspect workflow first-cause result; no weakening of checked status semantics intended.
-- Exact-head validation after these corrections is still required. The previous head reported WAN IPv4 compile/include failure and WAN route source-contract failure; VPN/modem/firewall and documentation checks also require fresh exact-head confirmation.
-- No local compilation or physical-router validation claimed.
+- Parent SHA for the C-function source-checker parser fix: `4a98c3155242354a2b01cccfca0cf0ba3df2369f`. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- WAN AP-mode preflight uses one function-scope snapshot before WAN side effects and reuses it in the loop. The shared AP-mode header is now included by a relative path so host policy builds do not depend on extra include flags.
+- Updated C function extractors in: `scripts/check_wan_dns_read_status.py`. Their brace scanner now ignores comments and quoted strings/chars; this addresses the reported unterminated-function source parser diagnostic without weakening source ordering checks.
+- Exact-head Actions must revalidate both the header include and source parser. No local compiler/test or physical hardware validation is claimed.
 
 ## Active task
 
-1. Check the next exact-main Actions for WAN IPv4, WAN callback, WAN route, VPN lifecycle, modem identity, firewall startup and AI handoff. Retrieve and fix any first-cause failure.
-2. Ensure the WAN startup test compiles with the shared AP-mode header and that the one-snapshot contract passes GNU89 host regressions.
-3. Verify one exact-SHA XY-C1 Build/TRX/artifact chain before any L3 claim.
+1. Inspect exact-head WAN IPv4, WAN DNS/route, WAN callback, VPN, modem, firewall and AI handoff runs after the recent parser and include changes.
+2. Fix the first remaining causal compile or assertion failure; preserve checked reads and single-generation snapshot ordering.
+3. Confirm the XY-C1 build/TRX/artifact chain for one exact production SHA before claiming L3.
 
 ## Verification boundary
 
-- The source-side invariant (one pre-loop snapshot reused by the loop) was checked against live `net_wan.c`; host test execution is pending.
-- The relative include and WAN DNS/read checker update have not yet completed exact-head Actions.
-- No local compile, target Build/TRX/artifact pass or hardware L4 result is claimed.
+- Prior exact-head runs reported a host compile include-path failure and a WAN function-extractor error; fixes have been committed but no exact-head PASS has yet been recorded.
+- No local compilation or hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head WAN IPv4, WAN callback and WAN route runs.
-2. Fix the first compiler/test/source-contract error using the exact job log; preserve the preflight snapshot and early AP-mode abort.
-3. Check XY-C1 Build/TRX/artifact on a single production SHA; do not claim L3 for host-only runs.
+1. Fetch live main and inspect exact-head WAN IPv4 and WAN route jobs for the relative include/parser corrections.
+2. Retrieve the first failing job logs and repair the precise problem.
+3. Verify XY-C1 Build, TRX verification and artifact upload on one SHA.
 ## Mandatory handoff checkpoint
 
 Before ending, reconcile the live main SHA, frozen backup, exact-head Actions, validation boundary, active task and first action against this file. Update only if materially stale; never create a no-op SHA-synchronization commit.
