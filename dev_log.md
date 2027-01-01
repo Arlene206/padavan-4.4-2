@@ -1,3 +1,13 @@
+## 2027-01-01 — Preserve Aria2 during restart NVRAM preflight failure
+
+- Parent main: `a536cd6de97a681a29e5186ba12e9c45850a07d0`. Aria2 restart called `func_stop()` before `func_start()` read checked NVRAM selectors `aria_pport`, `aria_rport`, and `http_proto`; a transient backend failure could stop a healthy daemon without valid replacement settings.
+- Added `aria_prepare_start_settings()` / `aria_clear_start_settings()` and `func_restart()`. Restart reads all selectors before stopping the daemon and reuses the snapshot without a second read. Failed preflight and failed stop clear cached settings.
+- Extended `aria2_nvram_read_fail_closed.sh` with active-daemon fault injection for each selector plus a successful one-read snapshot-reuse case. Wired the fixture into `aria2-process-identity.yml` for syntax/runtime execution and strengthened the source checker.
+- Static review only; no local checkout or shell/Python runner is available. Exact-head Actions are required. No firmware/TRX or physical-router L4 claim.
+- Result: THIS COMMIT.
+
+---
+
 ## 2027-01-01 — Align Shadowsocks backup source checker with extracted validation helper
 
 - Parent main: `bb52eb7d1e394ce47698407024641facbe36512d`. Exact Shadowsocks run #53115176300 passed shell syntax, startup status, DNSMasq cleanup, process lifecycle, lifecycle-lock regressions (including all new backup-selector cases), and adblock publication. Its final Python source-contract step failed because one assertion still searched for the “Backup server is not configured” diagnostic in `ressp()`, although validation had been correctly moved into `ss_read_backup_server()`.

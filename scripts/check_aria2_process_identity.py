@@ -194,6 +194,36 @@ readiness_status_pos = start_body.index("aria_readiness_status=$?", wait_pos)
 rollback_call_pos = start_body.index('aria_start_rollback "$aria_readiness_status"', readiness_status_pos)
 assert wait_pos < readiness_status_pos < rollback_call_pos
 assert 'if ! aria_wait_started' not in start_body
+
+settings_clear_pos = source.index("aria_clear_start_settings()")
+settings_prepare_pos = source.index("aria_prepare_start_settings()")
+settings_clear_end = source.index("\n}\n\naria_prepare_start_settings()", settings_clear_pos)
+settings_prepare_end = source.index("\n}\n\n# A detached launcher", settings_prepare_pos)
+settings_clear_body = source[settings_clear_pos:settings_clear_end]
+settings_prepare_body = source[settings_prepare_pos:settings_prepare_end]
+assert "aria_start_settings_ready=0" in settings_clear_body
+assert all(f"{name}=" in settings_clear_body for name in ("aria_pport", "aria_rport", "aria_http_proto"))
+assert settings_prepare_body.index("aria_clear_start_settings") < settings_prepare_body.index("aria_read_start_settings") < settings_prepare_body.index("aria_start_settings_ready=1")
+start_guard = 'if [ "${aria_start_settings_ready:-0}" != 1 ]; then'
+assert start_guard in start_body
+assert start_body.index(start_guard) < start_body.index("if aria_read_start_settings; then")
+restart_pos = source.index("func_restart()")
+restart_end = source.index("\n}\n\ncase", restart_pos)
+restart_body = source[restart_pos:restart_end]
+assert restart_body.index("aria_prepare_start_settings") < restart_body.index("if func_stop; then") < restart_body.index("if func_start; then")
+assert "aria_clear_start_settings" in restart_body
+assert 'return "$aria_restart_prepare_status"' in restart_body
+assert 'return "$aria_restart_stop_status"' in restart_body
+dispatch_case = source.index('restart)\n\tfunc_restart\n', source.index('case "$1" in', restart_pos))
+assert dispatch_case >= 0
+assert "Aria2 restart preflights checked NVRAM before stopping and reuses one snapshot: PASS" in test
+assert "check_restart_failure aria_pport 51" in test
+assert "check_restart_failure aria_rport 52" in test
+assert "check_restart_failure http_proto 53" in test
+assert "restart called stop/start after" in test
+assert workflow.count('"trunk/user/aria2/tests/aria2_nvram_read_fail_closed.sh"') == 2
+assert "sh -n trunk/user/aria2/tests/aria2_nvram_read_fail_closed.sh" in workflow
+assert "sh trunk/user/aria2/tests/aria2_nvram_read_fail_closed.sh" in workflow
 rollback_pos = source.index("aria_start_rollback()")
 rollback_end = source.index("\n}\n\nfunc_start()", rollback_pos)
 rollback_body = source[rollback_pos:rollback_end]
@@ -236,6 +266,7 @@ required_paths = (
     "scripts/check_aria2_process_identity.py",
     "trunk/user/aria2/aria.sh",
     "trunk/user/aria2/tests/aria2_process_identity.sh",
+    "trunk/user/aria2/tests/aria2_nvram_read_fail_closed.sh",
     "trunk/user/rc/src/services_stor.c",
     "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh",
     "trunk/user/scripts/tests/optware_lifecycle_lock.sh",

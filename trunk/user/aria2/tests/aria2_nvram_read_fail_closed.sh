@@ -49,6 +49,51 @@ check_failure aria_pport 41 "aria_pport"
 check_failure aria_rport 42 "$(printf 'aria_pport\naria_rport')"
 check_failure http_proto 43 "$(printf 'aria_pport\naria_rport\nhttp_proto')"
 
+# Restart preflights every setting while the existing daemon is still running.
+aria_process_state() { return 0; }
+RESTART_LOG="$TMP_DIR/restart.log"
+: > "$RESTART_LOG"
+func_stop() { printf '%s\n' stop >> "$RESTART_LOG"; return 0; }
+func_start() {
+  printf '%s\n' start >> "$RESTART_LOG"
+  [ "$aria_start_settings_ready" = 1 ] || fail "restart did not pass a prepared NVRAM snapshot to start"
+  [ "$aria_pport" = 27888 ] || fail "restart lost the snapshotted peer port"
+  [ "$aria_rport" = 6999 ] || fail "restart lost the snapshotted RPC port"
+  [ "$aria_http_proto" = 1 ] || fail "restart lost the snapshotted HTTP protocol"
+  return 0
+}
+check_restart_failure() {
+  failed_key=$1; expected_status=$2; expected_reads=$3
+  : > "$NVRAM_LOG"
+  : > "$RESTART_LOG"
+  ARIA_TEST_FAIL_KEY=$failed_key; ARIA_TEST_FAIL_STATUS=$expected_status
+  export ARIA_TEST_FAIL_KEY ARIA_TEST_FAIL_STATUS
+  if func_restart; then status=0; else status=$?; fi
+  assert_status "$expected_status" "$status"
+  [ "$(cat "$NVRAM_LOG")" = "$expected_reads" ] || fail "wrong restart preflight reads for $failed_key: $(cat "$NVRAM_LOG")"
+  [ ! -s "$RESTART_LOG" ] || fail "restart called stop/start after $failed_key preflight failed: $(cat "$RESTART_LOG")"
+  [ "$aria_start_settings_ready" = 0 ] || fail "restart retained its prepared flag after $failed_key failed"
+  [ -z "$aria_pport$aria_rport$aria_http_proto" ] || fail "restart retained a partial settings snapshot after $failed_key failed"
+}
+check_restart_failure aria_pport 51 "aria_pport"
+check_restart_failure aria_rport 52 "$(printf 'aria_pport\naria_rport')"
+check_restart_failure http_proto 53 "$(printf 'aria_pport\naria_rport\nhttp_proto')"
+
+# Successful restart reads each selector once and reuses the prepared snapshot.
+: > "$NVRAM_LOG"
+: > "$RESTART_LOG"
+ARIA_TEST_FAIL_KEY=
+ARIA_TEST_FAIL_STATUS=0
+ARIA_TEST_PPORT=27888
+ARIA_TEST_RPORT=6999
+ARIA_TEST_HTTP_PROTO=1
+export ARIA_TEST_FAIL_KEY ARIA_TEST_FAIL_STATUS ARIA_TEST_PPORT ARIA_TEST_RPORT ARIA_TEST_HTTP_PROTO
+func_restart || fail "restart failed despite a complete replacement snapshot"
+[ "$(cat "$RESTART_LOG")" = "$(printf 'stop\nstart')" ] || fail "successful restart did not stop then start exactly once"
+[ "$(cat "$NVRAM_LOG")" = "$(printf 'aria_pport\naria_rport\nhttp_proto')" ] || fail "successful restart reread settings after teardown"
+[ "$aria_start_settings_ready" = 0 ] || fail "successful restart retained the prepared flag"
+[ -z "$aria_pport$aria_rport$aria_http_proto" ] || fail "successful restart retained the prepared settings"
+echo "Aria2 restart preflights checked NVRAM before stopping and reuses one snapshot: PASS"
 # Empty values are successful reads and keep the legacy defaults / TLS choice.
 : > "$NVRAM_LOG"
 ARIA_TEST_FAIL_KEY=; ARIA_TEST_FAIL_STATUS=0; ARIA_TEST_PPORT=; ARIA_TEST_RPORT=; ARIA_TEST_HTTP_PROTO=0

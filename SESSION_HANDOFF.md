@@ -1,3 +1,233 @@
+# SESSION HANDOFF — 2027-01-01 Aria2 restart continuation
+
+## Current repository state
+- Repository: `Arlene206/padavan-4.4-2`.
+- Atomic Aria2 task parent: `a536cd6de97a681a29e5186ba12e9c45850a07d0`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- Startup protocol and branch state were recovered once; do not repeat that audit.
+- Root `dev_log.md` contains 115 complete dated records after this slice; preserve the 20–119 window and do not truncate or rotate until 120.
+- No local checkout/test runner is available. Do not claim local shell, Python, GNU89, ASan/UBSan or firmware tests.
+
+## Aria2 restart preflight
+- Found a service-availability defect in `trunk/user/aria2/aria.sh`: restart called `func_stop()` before reading checked NVRAM selectors `aria_pport`, `aria_rport`, and `http_proto`. A transient read failure could stop a healthy daemon and prevent replacement startup.
+- Added `aria_prepare_start_settings()` / `func_restart()`: all three settings are captured before `func_stop()`, `func_start()` consumes the prepared snapshot without re-reading after teardown, and failure/completion clears cached values.
+- Added active-daemon read-failure regressions for each selector plus a successful one-read snapshot reuse case. Wired `aria2_nvram_read_fail_closed.sh` into `.github/workflows/aria2-process-identity.yml` and the source checker.
+
+## Exact-SHA CI boundary
+- Exact `b667a793...` iperf3 lifecycle #53114816989 PASS, AI handoff #53114816968 PASS, and process inventory #53114816977 PASS.
+- Concurrent Shadowsocks fix `bb52eb7...` received checker correction `a536cd6...`; poll its exact-head Shadowsocks/AI/process/XY-C1 Actions separately.
+- This Aria2 SHA has no test/CI result until exact-head Actions finish. No local execution is claimed.
+- XY-C1 firmware Build/TRX/artifact L3 remains proven only for `cd71a7c5106acbd397b2eeac8cd042b703566d8a`, artifact #18390307464 (13,093,641 bytes; SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`). No physical-router L4 for later commits.
+
+## First task next
+1. Fetch live `main` and inspect the exact-head Aria2 process-identity workflow. Diagnose the first failed step/job log and fix only the actual cause in a new atomic commit.
+2. Poll Shadowsocks, process inventory, XY-C1 and AI handoff runs on `a536cd6...`; do not transfer outcomes across SHAs.
+3. Continue a distinct source-backed service lifecycle/rollback defect after Aria2 is closed; do not re-audit completed WireGuard, DDNSTO, DNS Forwarder or iperf3 work without new evidence.
+4. Keep root `dev_log.md` at 20–119 complete dated entries; follow rotation only at 120.
+
+## Commit discipline
+One complete Git tree and one parent per logical task. Advance `main` only with `force=false` and the fetched expected SHA. Never force-push or modify the frozen backup.
+
+---
+# SESSION HANDOFF — 2027-01-01 continuation
+
+## Current Git state
+- Repository: `Arlene206/padavan-4.4-2`.
+- Parent for this Shadowsocks failover preflight fix: `b667a79376676eff6bfc6fdf2b2a4af618201d64`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- Startup protocol and branch inventory were recovered once; do not repeat startup audit.
+- No local checkout/test runner available. Exact-SHA Actions are required for shell/Python verification.
+
+## Shadowsocks backup failover correction
+- The locked `reserver` action stops the current Shadowsocks proxy and then starts the configured backup node. Previously it called `ssp_close` before `ressp`, which did not read `backup_server` until after teardown. Missing or unreadable backup settings therefore stopped a working primary without a valid replacement.
+- Commit `bb52eb7d1e394ce47698407024641facbe36512d` added checked `ss_read_backup_server()` and moved selector capture before close; the immutable selector is passed to `ressp` so it is not read twice. Added regressions for successful snapshot reuse, NVRAM read failure before close, and close failure blocking backup launch.
+- Exact run #53115176300 on `bb52eb7...`: shell syntax PASS; startup status, DNSMasq cleanup, process lifecycle, lifecycle-lock action regressions and adblock publication all PASS. The final Python source-contract step failed on one stale assertion that still expected the moved “Backup server is not configured” message inside `ressp`; it now correctly lives in `ss_read_backup_server()`. This follow-up moves only that checker assertion to the new helper. AI handoff #53115176356 PASS; process inventory #53115176319 PASS. Run #53115176314 and XY-C1 #53115176374 were still in progress at last poll.
+
+## First task next
+1. Check exact `shadowsocks-lifecycle.yml` and AI handoff Actions on this commit. Require lifecycle shell tests, source checker, and docs check PASS; inspect the first failure log if not.
+2. Poll XY-C1 run #53114816917 on parent `b667a793...`; the build/TRX/artifact gate is per-source-SHA, so no L3 claim on later commits unless the full exact-source chain passes.
+3. Continue one independent source-backed service-lifecycle defect after Shadowsocks closes. Do not re-audit already fixed DDNSTO/DNS Forwarder/WireGuard or the previous PID1/LAN/MiniUPnP work without fresh evidence.
+
+## Firmware evidence boundary
+- Exact-source XY-C1 Build/TRX/artifact L3 is verified only for `cd71a7c5106acbd397b2eeac8cd042b703566d8a`, artifact #18390307464, 13,093,641 bytes, SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`.
+- No later-source L3 transfer; physical-router L4 has not been performed.
+
+## Commit discipline
+One complete Git tree and one parent per logical task. Advance main only with `force=false` and expected SHA equal to current parent. Never modify the frozen backup.
+
+---
+
+# SESSION HANDOFF — 2027-01-01 iperf3 continuation
+
+## Current repository state
+- Repository `Arlene206/padavan-4.4-2`; parent for this source slice: `869e4425d50aada9b3fd63d40737f8d10da2adc8`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and is read-only.
+- Rolling log window was restored in `869e4425d50aada9b3fd63d40737f8d10da2adc8`; root `dev_log.md` now retains 112 complete dated records. This source task adds the 113th; do not truncate or rotate before 120.
+
+## Active task
+- Found an iperf3 availability gap: `func_restart()` previously called `func_stop()` before `func_start()` checked whether `IPERF3_BIN` was executable. If the replacement binary was removed or lost execute permission, a working server was stopped and restart returned 127.
+- This atomic slice adds a shared binary preflight helper used by start and restart, and an active-server regression asserting no signal/launch when the replacement is non-executable.
+
+## Verification boundary
+- AI handoff validation #53114678740 on parent `869e442...` PASS; process inventory #53114678739 PASS. DNS Forwarder lifecycle #53114533113 on `6767c911...` PASS. XY-C1 #53114533058 on `6767c911...` was still in progress at the last poll; no later firmware evidence assumed.
+- No local checkout or shell/Python/build runner is available. The new iperf3 fixture and POSIX syntax still require exact-head Actions.
+- XY-C1 source-build L3 has only been proven on `cd71a7c5106acbd397b2eeac8cd042b703566d8a`, artifact #18390307464 (13,093,641 bytes; SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`). No physical-router L4.
+
+## Exact first action for the next GPT
+1. Check the exact-head `iperf3 process lifecycle regression` run for this commit. Inspect the first failed step/log and correct any test or source issue in a new atomic commit.
+2. Check the AI handoff documentation workflow for the same SHA, preserving the 20–119 complete root-log entry window.
+3. Poll XY-C1 #53114533058 on `6767c911...` to completion, but claim L3 only if Build, TRX verification and artifact upload all pass on that exact SHA.
+4. Continue another source-backed lifecycle/rollback issue after iperf3 closes; do not re-audit completed WireGuard, DDNSTO or DNS Forwarder work without new evidence.
+
+## Commit discipline
+One complete tree and one parent per logical task; advance `main` only with `force=false` and the freshly fetched expected SHA. Never force-push or modify the frozen backup.
+
+---
+# SESSION HANDOFF — 2027-01-01 continuation
+
+## Current Git state
+- Repository: `Arlene206/padavan-4.4-2`.
+- Current parent for the development-log recovery: `6767c9111bb2c8d46fa5509b1f12b8f329ad2bd6`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- Startup protocol/branch audit completed once; do not repeat without new evidence.
+- No local checkout/test runner is available. Exact-SHA Actions are required; do not claim local shell/Python/GNU89/ASan/UBSan/firmware results.
+
+## WireGuard and DDNSTO status
+- WireGuard lifecycle #53113624556 and AI handoff #53113624506 passed on `2b49aa6df1b1bd9fc0adf72cd7bb2f8475c5b0fa`; process inventory fail-closed #53113624731 later completed PASS.
+- XY-C1 #53113624567 on `2b49aa6...` passed host-only validation, but Build XY-C1, TRX verification and artifact upload were SKIPPED. No firmware L3 evidence for that SHA.
+- DDNSTO production fix `be976ce7b83bb29be90ae83e198b6f1ae9ca6498` preflights executable and identity before restart teardown. Exact lifecycle #53114044951 on `c6c8079bf6e57e19e00bb01ad60a9a0756a54d3c` passed shell syntax, lifecycle tests, and source checker; AI handoff #53114044912 passed.
+- DDNSTO checker guard was refined in `bdc0873c6911bc1e6cd3556ce9a8fe491b7f39cc` and checker ordering fixed in `9da84ad127119d2732ac0c47fd6f2ae1d9ebe368`. Exact DDNSTO #53114290778 and AI handoff #53114290719 on `9da84ad...` PASS.
+
+## DNS Forwarder restart preflight — current slice
+- Found a service-availability defect in `trunk/user/dns-forwarder/dns-forwarder.sh`: locked `restart` checked `dns_forwarder_enable`, stopped the active daemon, then `func_start()` read `dns_forwarder_bind`, `dns_forwarder_port`, and `dns_forwarder_server`. A checked-NVRAM backend failure in any replacement setting could leave a previously running daemon stopped.
+- The source change extracts a complete bind/port/server snapshot before restart teardown and reuses it after a successful stop. Direct start retains checked-read behavior; failed preflight preserves the active process; failed stop clears cached configuration and never starts a second daemon.
+- Added lifecycle regressions injecting backend failure for each enable/bind/port/server selector while a daemon is active, asserting no signal and no replacement launch. Successful restart checks each selector is read exactly once. Updated `scripts/check_dns_forwarder_launch.py` to enforce preflight → stop → reuse and rollback function separation.
+- The atomic commit changes DNS Forwarder launcher, shell lifecycle test, launch-path checker, `SESSION_HANDOFF.md`, and `dev_log.md`. Exact Actions are pending; no local execution is claimed.
+
+## DNS Forwarder executable preflight follow-up
+- Review found one remaining gap in the restart transaction: the prepared NVRAM snapshot did not verify that `/usr/bin/dns-forwarder` was still executable. A deleted or permission-damaged replacement binary could therefore still cause the active daemon to be stopped before `start-stop-daemon` failed.
+- This follow-up moves the executable check into `dns_forwarder_prepare_start_config()`, ahead of all checked setting reads and, more importantly, ahead of restart's stop. It adds a regression that removes execute permission from the replacement image and verifies the existing process receives no signal and no replacement launch occurs.
+- Exact b48 DNS Forwarder run #53114445598 was in progress at handoff time; poll it and this follow-up's exact-head run separately.
+
+## First task next
+1. Verify the AI handoff documentation workflow on the log-recovery commit. The exact b48 run #53114445711 and exact 6767 run #53114533059 failed because root `dev_log.md` was reduced to one/two entries; this commit restores the previous 109-entry root log plus three current records, while preserving all 101 archived shards and `docs/dev-log/INDEX.md`.
+2. DNS Forwarder source and test state: NVRAM snapshot preflight commit `b48de3068b3aaab6878b7ab5ef06668a54159163`, plus executable preflight `6767c9111bb2c8d46fa5509b1f12b8f329ad2bd6`. Exact DNS Forwarder workflow #53114445598 on b48 and #53114533113 on 6767 both PASS (shell syntax, lifecycle tests, and source checker).
+3. Poll XY-C1 run #53114533058 and other exact-head actions. No firmware L3 unless Build, TRX verification, and artifact upload all pass on one exact source SHA; no physical-router L4 has been performed.
+4. Continue another distinct source-backed P1 lifecycle/rollback defect after the handoff check passes. Avoid repeating PID1, LAN identity, MiniUPnP, WAN snapshot, procps, WireGuard, DDNSTO, or DNS Forwarder work without new evidence.
+
+## Commit discipline
+Use one complete Git tree and one parent per logical task. Advance `main` only with `force=false` and expected SHA equal to fetched parent. Keep the frozen backup untouched. Pending Actions do not block independent work.
+
+---
+# SESSION HANDOFF — continuation snapshot (2026-12-31)
+
+This note supersedes older handoff details only where the current repository state below is newer. Do not repeat the already completed startup audit.
+
+## Git state at this snapshot
+- `main` before this handoff commit: `03695473f28f8fc33826bf7272e2af0f90bb8606`.
+- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it.
+- The following documentation update is an atomic child of the above main SHA; check the live ref after commit before starting work.
+
+## Completed implementation in this development line
+The LAN/DHCP startup identity work now captures the exact configured tuple used for successful LAN bridge setup (`lan_ipaddr`, `lan_netmask`, `wan_route_x`), invalidates stale identity before a new start attempt, and only publishes readiness after bridge interface-up succeeds. Runtime snapshot failures on the startup-bound path fail closed; the legacy NULL-tuple wrapper remains compatible. The live readiness gate rechecks the saved tuple against a consistent NVRAM snapshot and makes mismatch sticky.
+
+Bridge-bound daemon startup paths have been tightened so an already-running process cannot bypass LAN readiness: infosvr, LLTD, networkmap, AP IPTV proxies, and MiniUPnP. MiniUPnP uses a shared live-identity preflight that checks startup NVRAM identity, current LAN IP/netmask/MAC/interface state, then rechecks the startup tuple to catch concurrent configuration changes. The preflight is used for MiniUPnP start, update, restart and firewall-table rebuild. A failed firewall preflight returns before listener suppression/table restore so active mappings are preserved.
+
+Important implementation commits in this line include:
+- `37242a0bd3ff8cfe1cff0f667ce5191b989c472e` — persist and revalidate LAN startup identity.
+- `9ed860ba18bd73c088ea22d1947ba188ac462157` — move idempotent LAN-bound service checks before process-presence shortcuts.
+- `97a6d0624b9b45e2c2718d9631fd6fe0d13a3b8f` — AP IPTV readiness gate and source regression.
+- `29adc4290435078ebee3e465c4ba73470eedb76f` — shared MiniUPnP live LAN identity preflight.
+- `692d0d30c9603d0c4f7c2460856dcf81f046febd` — preserve UPnP mappings when firewall rebuild preflight fails.
+- `862a559fe6707b489a4aeed4b54054d76a87b3c9`, `a61184ebc1c92081edec7a2e217b95cb9159c2d8`, `a7e1c22c65689bedf732f7f841cd4b16a40ed1fc` — update the MiniUPnP/process/WAN source-contract checkers to the shared live-identity helper.
+- `9c538876c0550e2d6482af3042d872f5c54f5b3d` — replace the fragile MiniUPnP restart-body parser assertion in the config-stability workflow with a stable function-boundary check.
+
+Other concurrent main-branch work may exist after these commits; always inspect the actual current head and preserve all newer commits.
+
+## CI state and immediate verification
+Exact-SHA Actions visible for the main SHA above at snapshot time:
+- AI handoff documentation contract: queued (run 53104675332)
+- HTTPD Authentication and Security Regression: in_progress (run 53104675285)
+- GitHub Actions Workflow File Size Guard: in_progress (run 53104675339)
+- XY-C1 Firmware Validation: in_progress (run 53104675302)
+- Wireless radio state regression: in_progress (run 53104675303)
+
+A prior `miniupnpd-config-stability` run on `a7e1c22c65689bedf732f7f841cd4b16a40ed1fc` failed in the source-contract step around the restart-preflight assertion. The test was updated in `9c538876c0550e2d6482af3042d872f5c54f5b3d`; that correction must still be verified on an exact-SHA run if the workflow has not been triggered. Do not mark it PASS based on static inspection alone. Earlier failures from stale LAN/WAN/process checker contracts were repaired in follow-up commits; use the newest exact-SHA run logs, not old failures, as the current truth.
+
+No local router firmware or hardware L4 validation was performed in this pass. Build/host regression evidence must come from GitHub Actions; real-device validation remains outstanding.
+
+## First task for the next session
+1. Re-read live `main` and poll Actions for the current main/documentation SHA. Confirm the MiniUPnP config-stability workflow actually runs after `9c538876...`; if it did not trigger, make the smallest relevant source/checker-path change that causes the workflow to run, then investigate any FAIL from its logs. Check XY-C1 target build, TRX creation and artifact upload separately; PENDING does not block independent work.
+2. After CI triage, continue the P1 PID 1 / startup-recovery slice in `trunk/user/rc/src/init.c`, starting with the existing `pid1_sync_child_wait_policy.h` and `tests/pid1_sync_child_wait_policy.c`. Focus on the remaining process/session/wait contract; do not redo LAN identity or MiniUPnP audits already documented above.
+
+Keep small atomic commits. For every source change, add/update its regression, run the narrow checks, commit one complete Git tree with one parent, advance `main` only with `force=false` and `expected_sha`, then inspect Actions for the exact new SHA. Never claim tests or CI passed without the result.
+
+---
+
+# Cross-session execution mandate
+
+Continue repository work as one persistent developer. Each logical task uses one atomic main commit, tests before commit, and exact-SHA Actions after commit. Pending Actions do not block independent work.
+
+## Current repository state — 2027-01-01
+
+- Main was 3af18a1dd21efdf7cce4c4929569903d86bf10c4 immediately before this LAN startup identity fix. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+- WAN checker alignment is complete: exact WAN route #53098496633 PASS on SHA 3af18a1dd21efdf7cce4c4929569903d86bf10c4. AI handoff docs #53098496573 and 802.1x #53098496602 PASS. Recheck other exact 3af workflows rather than relying on an earlier PENDING snapshot.
+- Exact XY-C1 #53098496607 on SHA 3af was SUCCESS, but Build XY-C1, TRX verification and artifact upload were all SKIPPED; no artifacts were produced. It is not firmware L3 evidence. Production source `4c51c6ac750b4f7335a1bf43005d61e3f728e44b` has DBDC #53095400263 PASS on both JCG boards, but XY-C1 L3 for 4c51 remains NOT VERIFIED until same-source Build/TRX/artifact pass. Older 72803 pass does not validate 4c51; hardware L4 NOT VERIFIED.
+- New product defect addressed in this slice: `start_lan()` applies br0 address/netmask/route mode from one NVRAM transaction, then AP DHCP, AP manual and router paths refresh published metadata from a second transaction. An intervening config write could leave physical br0 on the old tuple while runtime `lan_ipaddr_t`/`lan_netmask_t` describes a new tuple. Startup-aware refresh now compares address/netmask/route mode; mismatch returns EAGAIN, marks `lan_interface_start_status` failed and blocks dependent LAN services. Public non-startup `update_lan_status()` and `lan_up_manual()` wrappers preserve their unpinned compatibility behavior.
+- Added pure policy tests for exact match, address/netmask/route-mode mismatch, partial expected tuple, empty runtime tuple and legacy all-NULL behavior. `lan-bridge-init-waits.yml` now runs GNU89/-Werror/ASan/UBSan policy regression and `check_lan_runtime_snapshot.py` for the new files.
+- Legacy PR #1 is closed/unmerged; OpenSSL3 EVP_MAC/OSSL_PARAM HMAC work needs target OpenSSL/uClibc and secret-handling verification before any port.
+
+## Active task
+
+1. Verify this commit's exact `lan-bridge-init-waits` and dependent Actions. Diagnose first exact failing step; don't claim C/Python success until that step passes.
+2. Continue distinct P1 source-level startup/service lifecycle work after LAN snapshot consistency is validated; one reproducible defect and focused regression per atomic commit.
+3. Keep XY-C1 L3 for production source 4c51 marked NOT VERIFIED until an exact-source Build, TRX verification and artifact upload pass; DBDC is already PASS both boards.
+4. Review PR #1 only for independently verified target-compatible AliDDNS CA/HMAC changes.
+
+## Verification boundary
+
+- This commit changes `net_lan.c`, `lan_dhcp_callback_policy.h`, its C regression, `check_lan_runtime_snapshot.py`, `lan-bridge-init-waits.yml`, handoff and dev log in one complete Git tree/commit.
+- In-memory preflight verifies coherent runtime snapshot → exact expected br0 address/netmask/route comparison → mismatch readiness failure → later runtime-mode/gateway metadata publication. Direct AP-DHCP/router refreshes and AP-manual resolver helper receive the original startup tuple. Local C/Python tests are unavailable without a working checkout/toolchain; exact-head Actions are the execution gate.
+- WAN route #53098496633 PASS. DBDC L3 on source 4c51 PASS both boards. XY-C1 L3 for 4c51 and physical hardware L4 remain NOT VERIFIED.
+
+## Exact first action for the next GPT
+
+Fetch live main and frozen backup. Inspect exact push Actions for this LAN startup identity regression, especially GNU89/-Werror/ASan/UBSan and `check_lan_runtime_snapshot.py`. Fix the first exact failure, then continue another distinct P1 source defect. XY-C1 #53098496607 was host-only (Build/TRX/artifact skipped); do not call it a firmware build.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, every session MUST inspect live main, the frozen backup branch, exact-head Actions, the firmware/hardware validation boundary and the precise first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.
+
+## Completed work to avoid repeating
+
+- Exact main SHA `e9a7f6385a91637a6ff827dcf187cd0e41928dc1`: storage hotplug #53027855563 success; XY-C1 #53027855530 success; AI handoff #53027855582 success. XY-C1 build/TRX steps: Install build dependencies=success; Verify Firefly configure failures stop the build=success; Build XY-C1=skipped; Verify TRX output=skipped.
+- The iperf3 restart source checker now models branch-local RUNNING/UNKNOWN returns correctly: only ABSENT may continue to `func_start`; single lifecycle lock and error preservation remain enforced.
+
+
+- Exact d164 USB storage hotplug #53025450949 failed in `check_storage_safe_remove.py` at the generic iperf3 wrapper assertion, not in the production daemon. `restart_iperf3()` validates selector/listener policy and delegates to the already serialized `iperf3.sh` launcher, whose restart path performs complete tri-state process inventory before recovery. The current task updates this stale checker contract.
+
+- Exact d164 DNSMasq #53025451274 and replacement 7fd DNSMasq #53026219939 each passed the GNU89 DNSMasq policy and startup regressions before a stale inline source assertion at line 498 required the old `else if (wins_enabled)` form. The live-nmbd DHCP option helper is the intended replacement; update the checker, not the production code.
+
+- d1642d2 gates local WINS DHCP option 44 on a positive nmbd process inventory result, preserves explicit external WINS IPv4, and refreshes DNSMasq after boot WINS startup and `RCN_RESTART_NMBD`. Its GNU89 policy regression passed before a later stale workflow call-count assertion failed; see the active task.
+- Exact d1642d22 Actions: Samba share config #53025451333 PASS; Firewall Startup #53025451269 PASS; Process lifecycle inventory #53025450838 PASS. DNSMasq #53025451274 failed only at the old five-refresh-notification count; earlier policy and lifecycle regressions, including the WINS policy unit, passed. Process inventory fail-closed #53025451214 and XY-C1 #53025450947 were IN_PROGRESS; Wireless DBDC #53025451281 and AI handoff #53025451301 QUEUED at last check.
+
+- KMS `_VLMCS._tcp` advertisement is gated on a positive live `vlmcsd` process scan; DNSMasq refreshes after boot daemon gating and runtime firewall revocation. The exact checker-locator correction was validated by DNSMasq lifecycle #53024975776 PASS on f15ebdff.
+
+- The runtime DNSMasq refresh after protected-listener revocation is committed in a71f728; the first exact prior-head DNSMasq run exposed a test-harness locator issue, not a C regression: the checker matched the earlier `start_services_once()` comment rather than its definition. Correct the locator to the full function signature and re-run.
+
+- DNSMasq KMS SRV publication is now tied to a positive live VLMCSD process-inventory result, not merely `vlmcsd_enable`; `start_services_once()` refreshes DNSMasq after the protected-listener-gated daemon start/skip. Exact commit 71ac52e.
+- Runtime protected-listener firewall revocation now refreshes DNSMasq after denied policy transitions so a daemon stopped by centralized containment cannot leave a stale `_VLMCS._tcp` SRV record. Refresh failure is propagated independently of containment state; exact replacement-SHA Actions still required.
+
+- The Process lifecycle LAN/WAN restart contract now asserts the result-returning `switch_config_vlan_with_result(0, &switch_bridge_mode)` call and verifies that the selector is passed to `config_soft_bridge_lan()`. It landed in e4cb2d9; its exact Process run #53022722816 was later CANCELLED by the following main push, not PASS.
+- The IPv6 sysctl read loop now uses an eight-retry EINTR budget with GNU89 regression coverage and a source contract. Commit fec900 passed exact-SHA WAN teardown #53023067674 and WAN route #53023067827.
+
+- switch_config_vlan_with_result() returns the bridge selector applied by the hardware. The full WAN restart checks its status and passes the same selector to config_soft_bridge_lan().
+- config_soft_bridge_lan() reads a coherent later NVRAM snapshot and rejects selector mismatch before interface probe or topology mutation.
+- WAN PHY remains quiesced through switch VLAN and software-bridge topology setup; WAN PHY restore is checked before WAN startup.
+- Existing WAN bridge setup rollback restores an already-existing bridge UP only when both attempted member detaches are confirmed safe; otherwise it explicitly keeps the bridge down. The GNU89 ASan/UBSan bridge-membership regression passed on 1fbd5f1.
+- Existing source contracts cover selector function signatures and the switch/bridge/PHY execution order. The new bridge policy tests cover unsafe existing-bridge reactivation after failed WAN/VLAN detach.
+- WAN bridge setup derives desired `isolate_mode` from the current isolation selector and writes it to both WAN and WAN-side VLAN bridge ports, clearing stale mode when BETWEEN is disabled.
+- WAN bridge IPv6 rollback now snapshots prior member and secondary-bridge `disable_ipv6` values; local and batch rollback restore only existing interfaces with confirmed safe detach/membership, skip removed VLANs/new bridges, and leave ambiguous members disabled. The GNU89/ASan/UBSan policy test is covered by exact-SHA WAN teardown Actions #53021012479.
 # SESSION HANDOFF — 2027-01-01 continuation
 
 ## Current Git state

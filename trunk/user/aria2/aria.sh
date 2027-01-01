@@ -12,6 +12,7 @@ SVC_PRIORITY=3
 SVC_NAME="Aria2"
 SVC_PATH="/usr/bin/aria2c"
 DIR_LINK="/mnt/aria"
+aria_start_settings_ready=0
 
 
 # aria2c is explicitly daemonized with -D; start-stop-daemon returning only
@@ -1134,6 +1135,27 @@ aria_read_start_settings()
 	return 0
 }
 
+aria_clear_start_settings()
+{
+	aria_pport=
+	aria_rport=
+	aria_http_proto=
+	aria_start_settings_ready=0
+}
+
+aria_prepare_start_settings()
+{
+	aria_clear_start_settings
+	if aria_read_start_settings; then
+		aria_start_settings_ready=1
+		return 0
+	else
+		aria_prepare_status=$?
+		aria_clear_start_settings
+		return "$aria_prepare_status"
+	fi
+}
+
 # A detached launcher can succeed before its child becomes visible in procfs.
 # Roll back any late child without replacing the original readiness failure.
 aria_start_rollback()
@@ -1237,12 +1259,14 @@ func_start()
 		*) echo "[FAILED]"; logger -t "$SVC_NAME" "Cannot start: daemon identity is unknown" >/dev/null 2>&1 || true; return 2 ;;
 	esac
 
-	if aria_read_start_settings; then
-		:
-	else
-		aria_nvram_status=$?
-		echo "[FAILED]"
-		return "$aria_nvram_status"
+	if [ "${aria_start_settings_ready:-0}" != 1 ]; then
+		if aria_read_start_settings; then
+			:
+		else
+			aria_nvram_status=$?
+			echo "[FAILED]"
+			return "$aria_nvram_status"
+		fi
 	fi
 
 	# HTTPS only selects TLS credentials. Keep aria2 unprivileged in both modes.
@@ -1589,6 +1613,32 @@ func_reload()
 	return "$tr_reload_status"
 }
 
+func_restart()
+{
+	# Validate replacement settings while the current daemon is still running.
+	if aria_prepare_start_settings; then
+		:
+	else
+		aria_restart_prepare_status=$?
+		aria_clear_start_settings
+		return "$aria_restart_prepare_status"
+	fi
+	if func_stop; then
+		:
+	else
+		aria_restart_stop_status=$?
+		aria_clear_start_settings
+		return "$aria_restart_stop_status"
+	fi
+	if func_start; then
+		aria_restart_start_status=0
+	else
+		aria_restart_start_status=$?
+	fi
+	aria_clear_start_settings
+	return "$aria_restart_start_status"
+}
+
 
 case "${1:-}" in
 start|stop|reload|restart|status)
@@ -1624,14 +1674,8 @@ reload)
 	aria_lifecycle_action_status=$?
 	;;
 restart)
-	func_stop
-	aria_lifecycle_stop_status=$?
-	if [ "$aria_lifecycle_stop_status" -eq 0 ]; then
-		func_start
-		aria_lifecycle_action_status=$?
-	else
-		aria_lifecycle_action_status=$aria_lifecycle_stop_status
-	fi
+	func_restart
+	aria_lifecycle_action_status=$?
 	;;
 status)
 	aria_status
