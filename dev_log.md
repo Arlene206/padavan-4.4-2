@@ -1,3 +1,10 @@
+## 2026-12-31 — Synchronize DNSMasq and PPPoE snapshot source contracts
+
+- DNSMasq run #53059470452 on `9ff9928264581887d5de820d82edc0ef343714cd` reached its final source contract, then failed because the embedded Python helper locator searched for a literal backslash-n. Changed it to anchor on the actual `lan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,` signature; lock, resolver staging and rollback assertions remain against the delegated helper.
+- AI handoff run #53059470496 on 9ff rejected `REFACTOR_ROADMAP.md` at 131185 bytes (limit 131072). Compacted long matrix/history rows and the WINS note; current roadmap is 129493 UTF-8 bytes.
+- PPPoE-MWAN lifecycle #53059352105 PASS on source SHA `44492edefcd491baa9a1dd6b3d0715a5553f14f1`. XY-C1 #53059352055 passed PPPoE shell behavior and snapshot regressions but failed the old Python checker, which expected eight scalar `nvram get_checked` reads and omitted `base64`; Build/TRX/artifact were skipped. Updated the checker to pin the ordered eight-key `get_snapshot_checked` transaction, field decode order and base64 preflight.
+- Exact 9ff Workflow File Size Guard #53059470424 PASS. Replacement-SHA DNSMasq, AI docs, PPPoE checker and XY-C1 Actions are pending; no firmware L3 or router L4 claim.
+
 ## 2026-12-31 — Update DNSMasq manual-LAN resolver source contract after snapshot extraction
 
 - Exact SHA `a0b7eaaadf854975118b29bbffe2479a29fb5cf4` DNSMasq run #53059128333 passed the checked-option NVRAM regression, including the new strict WINS 0/1 parser tests. It failed later at the static daemon/RC contract because the checker still expected lock/route/resolver publication code inside `lan_up_manual()`.

@@ -769,7 +769,7 @@ jobs:
           # The public wrapper now snapshots resolver NVRAM inputs before it
           # delegates side effects to the snapshot-consuming implementation.
           lan_manual = function_body(net_lan, "lan_up_manual(char *lan_ifname, char *lan_dname)")
-          lan_manual_definition = net_lan[net_lan.rindex("static int\\nlan_up_manual_with_snapshot("):]
+          lan_manual_definition = net_lan[net_lan.rindex("lan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,"): ]
           lan_manual_snapshot = function_body(
               lan_manual_definition, "lan_up_manual_with_snapshot("
           )

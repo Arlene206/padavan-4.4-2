@@ -8,32 +8,32 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 ## Current repository state
 
-- Live `main` base for this DNSMasq workflow-contract correction: `44492edefcd491baa9a1dd6b3d0715a5553f14f1`. Re-fetch immediately before every ref update.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserved and unchanged.
-- AliyunDrive disabled-selector race hardening and malformed snapshot regression are complete. Exact-main AliyunDrive run #53058760437 PASS; AI docs #53058760399 PASS. Exact-main XY-C1 #53058760384 passed host checks but skipped Build/TRX/artifact because that descendant changed no firmware inputs.
-- Source commit `a0b7eaaadf854975118b29bbffe2479a29fb5cf4` aligns DNSMasq `wins_enable` parsing with Samba's strict boolean domain. DNSMasq retains the legacy generic integer-truth helper and uses a dedicated selector parser accepting only 0/1. Tests cover 2, -1 and malformed text, transaction closure, zeroed snapshots and output preservation.
-- Exact SHA `a0b7eaa` DNSMasq run #53059128333 passed the checked-option NVRAM C regression (including the new WINS tests) and earlier workflow checks, then failed in the later static checker: it still expected resolver locking/publication inside `lan_up_manual()`. The current wrapper validates and snapshots `lan_gateway/lan_dns1/lan_dns2`, then delegates to `lan_up_manual_with_snapshot()`; this workflow correction updates the contract to inspect both functions without weakening the lock/rollback assertions.
-- Concurrent source commit `44492edefcd491baa9a1dd6b3d0715a5553f14f1` adds the PPPoE-MWAN eight-key startup snapshot and failure regressions. Its exact PPPoE-MWAN lifecycle run #53059352105 and XY-C1 run #53059352055 were IN_PROGRESS at last poll; do not overwrite/revert that work.
-- Process lifecycle inventory #53059128331 PASS on `a0b7eaa`. No firmware L3 or physical-router L4 claim is made for the newer main. No local checkout/compiler execution is available; hardware L4 remains NOT VERIFIED.
+- Live `main` base for the current validation-contract correction: `9ff9928264581887d5de820d82edc0ef343714cd`; re-fetch immediately before each ref update.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must not be modified.
+- Exact 9ff DNSMasq lifecycle #53059470452 failed only in the embedded source checker: the helper locator encoded a literal backslash-n, so `net_lan.rindex()` could not find the function definition. This commit anchors on the actual helper signature instead.
+- Exact 9ff AI documentation #53059470496 failed because `REFACTOR_ROADMAP.md` was 131185 bytes against the 131072-byte limit. The roadmap matrix/history is compacted while retaining current status, exact evidence references and L4 boundaries.
+- Exact source `a0b7eaaadf854975118b29bbffe2479a29fb5cf4` added strict DNSMasq WINS selector parsing (only 0/1) and tests for 2, -1 and malformed values. Its GNU89/ASan/UBSan C regression passed in DNSMasq run #53059128333; that run later failed on the stale resolver checker corrected here.
+- PPPoE-MWAN source commit `44492edefcd491baa9a1dd6b3d0715a5553f14f1` replaced eight scalar startup reads with one checked snapshot and regressions for individual key failures plus malformed framing/base64/empty/extra fields. Exact PPPoE lifecycle #53059352105 PASS. Its XY-C1 run #53059352055 passed the shell/policy/test portions, then failed in the stale static checker because it expected scalar `nvram get_checked` calls and omitted the new `base64` preflight dependency; Build/TRX/artifact were skipped. The checker now validates the ordered eight-key snapshot, its decode order and base64 preflight.
+- Exact 9ff Workflow File Size Guard #53059470424 PASS. No Build/TRX/artifact result exists for 44492; no firmware L3 or physical-router L4 is claimed. No local checkout/compiler execution is available.
 
 ## Active task
 
-1. Inspect exact-head DNSMasq lifecycle Actions after this resolver-checker correction. Confirm the WINS policy C test, wrapper/delegate source contract, delegated lock/rollback contract and every remaining job step PASS; inspect the first causal log if it fails.
-2. Poll exact-head PPPoE-MWAN #53059352105 and XY-C1 #53059352055 for `44492e`; require the lifecycle tests and Build XY-C1/TRX/artifact to finish before claiming L3.
-3. Continue the P1 network/service review from `REFACTOR_ROADMAP.md`, especially remaining multi-key startup decisions and rollback paths; do not repeat the closed AliyunDrive or WINS selector slices.
+1. Inspect replacement-SHA DNSMasq lifecycle and AI handoff documentation Actions. Confirm resolver wrapper/helper source contract passes and roadmap is below 128 KiB.
+2. Inspect replacement-SHA PPPoE host/WAN checker and XY-C1 Actions. The snapshot runtime tests already passed on 44492; verify the updated source checker and require Build XY-C1, TRX and artifact upload on the same production source SHA before claiming L3.
+3. Continue P1 multi-key WAN/LAN/service startup and rollback review from `REFACTOR_ROADMAP.md`; do not repeat closed AliyunDrive or strict-WINS selector slices.
 
 ## Verification boundary
 
-- WINS source/test/checker commit `a0b7eaaadf854975118b29bbffe2479a29fb5cf4`: the dedicated GNU89/ASan/UBSan NVRAM regression passed in DNSMasq run #53059128333; overall workflow failed later at the stale manual-LAN resolver source locator. Exact replacement-SHA DNSMasq validation is pending.
-- PPPoE-MWAN `44492e`: lifecycle #53059352105 and XY-C1 #53059352055 were IN_PROGRESS at last poll.
-- AliyunDrive exact SHA `07e52b9934210005bb2c774971d781e00586c296`: lifecycle PASS; the XY-C1 workflow passed host validation only and skipped Build/TRX/artifact.
-- No local test execution or physical-router L4 claim.
+- DNSMasq/WINS exact source `a0b7eaa`: checked-option C regression passed; overall DNSMasq job failed later at stale manual-LAN resolver locator.
+- PPPoE-MWAN exact source `44492e`: dedicated lifecycle #53059352105 PASS; XY host regressions passed through the PPPoE/MWAN snapshot cases, then stale source checker failed. Build/TRX/artifact skipped.
+- Exact 9ff docs #53059470496 failed at roadmap size; workflow-size guard #53059470424 PASS.
+- New validation-contract commit has no result yet. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch current `main`, then inspect the exact-head DNSMasq lifecycle run for this workflow correction. Require the wrapper snapshot/delegate contract and delegated helper lock/rollback assertions to pass, followed by a fully green job.
-2. Inspect the exact-head PPPoE-MWAN and XY-C1 Actions for `44492e`; no L3 claim unless Build, TRX and artifact upload all pass on the same production SHA.
-3. Resume the highest-priority unfinished P1 slice in `REFACTOR_ROADMAP.md` and keep each source/test change atomic.
+1. Fetch live `main`; inspect exact-head DNSMasq and AI docs push runs. Fix any first new failing assertion, not unrelated production code.
+2. Inspect exact-head XY-C1 and PPPoE/MWAN runs. Require source checks and lifecycle tests PASS; claim L3 only if Build, TRX verification and artifact upload all pass for the same source SHA.
+3. Resume the next distinct P1 consistency defect, with regression, atomic commit and exact-SHA Actions.
 
 ## Mandatory handoff checkpoint
 

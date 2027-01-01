@@ -171,14 +171,27 @@ require(
 # inputs before C stops the old PPPD set. It must not require RC's deferred
 # /tmp/ppp directory or mutate interfaces/credential files.
 cleanup_mode = MWAN.index('if [ "$MWAN_CLEANUP_ONLY" -eq 1 ]; then')
-required_tools = MWAN.index("for mwan_command in nvram ip ifconfig cat awk chmod mv rm stat; do")
+required_tools = MWAN.index("for mwan_command in nvram ip ifconfig cat awk chmod mv rm stat base64; do")
 pppd_preflight = MWAN.index("if [ ! -f /usr/sbin/pppd ] || [ ! -x /usr/sbin/pppd ]; then")
 config_keys = (
     "pppoesync_enable", "pppoe_num", "vlan_filter", "vlan_vid_cpu",
     "wan_pppoe_username", "wan_pppoe_passwd", "wan_pppoe_mtu", "wan_pppoe_mru",
 )
-config_reads = [MWAN.index(f"nvram get_checked {key}") for key in config_keys]
-config_validation = MWAN.index('if [ "$PPP_COUNT" -lt 1 ] || [ "$PPP_COUNT" -gt 255 ]; then')
+snapshot_call = "nvram get_snapshot_checked -- " + " ".join(config_keys)
+snapshot_read = MWAN.index(snapshot_call)
+snapshot_field_count = MWAN.index('[ "$mwan_snapshot_field_count" -eq 8 ]', snapshot_read)
+decoded_fields = (
+    'mwan_decode_snapshot_field "$mwan_sync_encoded"',
+    'mwan_decode_snapshot_field "$mwan_ppp_num_encoded"',
+    'mwan_decode_snapshot_field "$mwan_vlan_enable_encoded"',
+    'mwan_decode_snapshot_field "$mwan_vlan_id_encoded"',
+    'mwan_decode_snapshot_field "$mwan_username_encoded"',
+    'mwan_decode_snapshot_field "$mwan_password_encoded"',
+    'mwan_decode_snapshot_field "$mwan_mtu_encoded"',
+    'mwan_decode_snapshot_field "$mwan_mru_encoded"',
+)
+decoded_positions = [MWAN.index(token, snapshot_field_count) for token in decoded_fields]
+config_validation = MWAN.index('if PPP_COUNT="$(mwan_uint_normalize "$PPP_NUM" 3)"; then :; else')
 username_quote = MWAN.index('if quoted_user="$(mwan_pppd_quote "$userid")"; then :; else')
 password_quote = MWAN.index('if quoted_pass="$(mwan_pppd_quote "$userpw")"; then :; else')
 parent_mac_read = MWAN.index('if base_mac="$(cat "/sys/class/net/$ethname/address")"; then :; else')
@@ -189,9 +202,13 @@ preflight_only_end = MWAN.index("\nfi", preflight_only)
 ppp_directory_preflight = MWAN.index('if [ ! -d /tmp/ppp ] || [ -L /tmp/ppp ]; then')
 first_cleanup = MWAN.index("mwan_cleanup_interfaces || :", ppp_directory_preflight)
 require(
-    cleanup_mode < required_tools < pppd_preflight
-    and config_reads == sorted(config_reads)
-    and max(config_reads) < config_validation < username_quote < password_quote
+    cleanup_mode < required_tools < pppd_preflight < snapshot_read
+    and MWAN.count(snapshot_call) == 1
+    and "nvram get_checked" not in MWAN
+    and "nvram get " not in MWAN
+    and snapshot_read < snapshot_field_count < min(decoded_positions)
+    and decoded_positions == sorted(decoded_positions)
+    and max(decoded_positions) < config_validation < username_quote < password_quote
     < parent_mac_read < parent_mac_validate < parent_mac_invalid < preflight_only
     < ppp_directory_preflight < first_cleanup
     and '[ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ] && [ "$2" = "--preflight" ]' in MWAN
@@ -207,6 +224,8 @@ require(
     and "PPPoE-MWAN preflight rejects invalid VLAN selector before replacing existing sessions: PASS" in MWAN_TEST
     and "PPPoE-MWAN preflight rejects missing parent MAC before replacing existing sessions: PASS" in MWAN_TEST
     and "PPPoE-MWAN preflight-only mode rejects missing required applets before state changes: PASS" in MWAN_TEST
+    and "PPPoE-MWAN requires base64 before reading startup state: PASS" in MWAN_TEST
+    and "PPPoE-MWAN rejects truncated, invalid-base64, empty-field and extra-field snapshots before side effects: PASS" in MWAN_TEST
     and "PPPoE-MWAN cleanup-only mode remains operational without the PPPD executable: PASS" in MWAN_TEST,
     "preflight must validate all shell launch input before destructive teardown",
 )
@@ -572,14 +591,17 @@ require(
 )
 
 
-for key in (
+config_keys = (
     "pppoesync_enable", "pppoe_num", "vlan_filter", "vlan_vid_cpu",
     "wan_pppoe_username", "wan_pppoe_passwd", "wan_pppoe_mtu", "wan_pppoe_mru",
-):
-    require(MWAN.count(f"nvram get_checked {key}") == 1,
-            f"multi-WAN must read {key} exactly once through the checked NVRAM API")
-    require(f"nvram get {key}" not in MWAN,
-            f"legacy NVRAM getter remains for {key}")
+)
+snapshot_call = "nvram get_snapshot_checked -- " + " ".join(config_keys)
+require(
+    MWAN.count(snapshot_call) == 1
+    and "nvram get_checked" not in MWAN
+    and "nvram get " not in MWAN,
+    "multi-WAN must read all eight ordered startup values from one checked NVRAM transaction",
+)
 require(sum(1 for line in MWAN_TEST.splitlines() if line.startswith("check_nvram_failure ")) == 8,
         "multi-WAN must inject failure for each of its eight NVRAM inputs")
 require("PPPoE-MWAN preflight and startup checked NVRAM failures preserve prior sessions and fail closed: PASS" in MWAN_TEST,
@@ -644,7 +666,7 @@ shell_configure = MWAN.index('if ifconfig "$macvlan" hw ether', shell_tag_readba
 require(
     shell_create < shell_tag_write < shell_tag_readback < shell_configure
     and "MWAN_INTERFACE_ALIAS_PREFIX=padavan-pppoe-mwan-v1:" in MWAN
-    and "for mwan_command in nvram ip ifconfig cat awk chmod mv rm stat; do" in MWAN,
+    and "for mwan_command in nvram ip ifconfig cat awk chmod mv rm stat base64; do" in MWAN,
     "new devices must be tagged and read back before any MAC/interface setup",
 )
 for marker in (
@@ -1177,14 +1199,17 @@ require(
 )
 
 
-for key in (
+config_keys = (
     "pppoesync_enable", "pppoe_num", "vlan_filter", "vlan_vid_cpu",
     "wan_pppoe_username", "wan_pppoe_passwd", "wan_pppoe_mtu", "wan_pppoe_mru",
-):
-    require(MWAN.count(f"nvram get_checked {key}") == 1,
-            f"multi-WAN must read {key} exactly once through the checked NVRAM API")
-    require(f"nvram get {key}" not in MWAN,
-            f"legacy NVRAM getter remains for {key}")
+)
+snapshot_call = "nvram get_snapshot_checked -- " + " ".join(config_keys)
+require(
+    MWAN.count(snapshot_call) == 1
+    and "nvram get_checked" not in MWAN
+    and "nvram get " not in MWAN,
+    "multi-WAN must read all eight ordered startup values from one checked NVRAM transaction",
+)
 require(sum(1 for line in MWAN_TEST.splitlines() if line.startswith("check_nvram_failure ")) == 8,
         "multi-WAN must inject failure for each of its eight NVRAM inputs")
 require("PPPoE-MWAN preflight and startup checked NVRAM failures preserve prior sessions and fail closed: PASS" in MWAN_TEST,
@@ -1249,7 +1274,7 @@ shell_configure = MWAN.index('if ifconfig "$macvlan" hw ether', shell_tag_readba
 require(
     shell_create < shell_tag_write < shell_tag_readback < shell_configure
     and "MWAN_INTERFACE_ALIAS_PREFIX=padavan-pppoe-mwan-v1:" in MWAN
-    and "for mwan_command in nvram ip ifconfig cat awk chmod mv rm stat; do" in MWAN,
+    and "for mwan_command in nvram ip ifconfig cat awk chmod mv rm stat base64; do" in MWAN,
     "new devices must be tagged and read back before any MAC/interface setup",
 )
 for marker in (
