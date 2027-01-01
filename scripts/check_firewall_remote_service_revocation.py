@@ -342,7 +342,7 @@ for signature, action in (("int start_wireguard(void)", "start"), ("int restart_
 
 vpn_start_body = body(VPN, "start_vpn_server_locked(void)")
 vpn_start = compact(vpn_start_body)
-assert 'services_remote_listener_start_status("VPN server")' in vpn_start_body
+assert 'services_remote_listener_start_status("VPNserver")' in vpn_start_body
 disabled_start_call = 'vpn_server_stop_with_shared_restore_locked("afterdisabledVPNstart")'
 assert disabled_start_call in vpn_start
 assert (
@@ -363,7 +363,7 @@ assert (
     vpn_start.index("get_ap_mode_status(&ap_mode)")
     < vpn_start.index(vpn_start_snapshot_call)
     < vpn_start.index(vpn_start_snapshot_failure)
-    < vpn_start.index('services_remote_listener_start_status("VPN server")')
+    < vpn_start.index('services_remote_listener_start_status("VPNserver")')
 )
 
 # The final enable/backend pair must be read and validated in one NVRAM
@@ -413,7 +413,7 @@ vpn_reapply_body = body(VPN, "reapply_vpn_server_locked(void)")
 vpn_reapply = compact(vpn_reapply_body)
 assert 'vpn_server_stop_with_shared_restore_locked("afterdisabledVPNreapply")' in vpn_reapply
 assert 'vpn_server_stop_with_shared_restore_locked("afterAP-modereapplyrejection")' in vpn_reapply
-assert 'services_remote_listener_start_status("VPN server")' in vpn_reapply_body
+assert 'services_remote_listener_start_status("VPNserver")' in vpn_reapply_body
 assert 'vpn_server_stop_with_shared_restore_locked("afterremoteVPNreapplyauthorizationrejection")' in vpn_reapply
 assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverreapplyenable-statereadfailure",config_status)' in vpn_reapply
 assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverreapplyAP-modereadfailure",config_status)' in vpn_reapply
@@ -427,7 +427,7 @@ assert (
     < vpn_reapply.index(reapply_snapshot_failure)
 )
 assert vpn_reapply.index(reapply_snapshot_call) < vpn_reapply.index(
-    'services_remote_listener_start_status("VPN server")'
+    'services_remote_listener_start_status("VPNserver")'
 )
 
 assert "int services_remote_listener_start_status(const char *service_name);" in HEADER

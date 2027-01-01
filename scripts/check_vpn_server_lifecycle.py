@@ -937,7 +937,7 @@ ordered(start_gate,[
     "config_status = vpn_ap_mode_router_service_status(",
     "if (config_status != 0)",
     "if (!should_run_router_service)",
-    "config_status = vpn_server_read_type_status(&i_type);",
+    "config_status = vpn_server_read_start_config_snapshot_status(",
     "if (config_status != 0)",
     "if (clear_vpns_lease_file() != 0)"
 ],"VPN server fail-closed startup configuration")
@@ -966,7 +966,7 @@ require('nvram_get_checked("vpns_enable", &value)' in enabled_reader and
 require(start_gate.count("vpn_server_stop_after_policy_read_failure_locked(") == 3 and
         "after VPN server enable-state read failure" in start_gate and
         "after VPN server AP-mode read failure" in start_gate and
-        "after VPN server type read failure" in start_gate,
+        "after VPN server configuration snapshot failure" in start_gate,
         "VPN startup must revoke listeners when checked policy reads fail")
 policy_read_failure_cleanup = body(vpn, "vpn_server_stop_after_policy_read_failure_locked(const char *phase,")
 ordered(policy_read_failure_cleanup, [
@@ -1005,7 +1005,7 @@ ordered(reapply_gate,[
     "config_status = vpn_ap_mode_router_service_status(",
     "if (config_status != 0)",
     "if (!should_run_router_service)",
-    "config_status = vpn_server_read_type_status(&i_type);",
+    "config_status = vpn_server_read_start_config_snapshot_status(",
     "if (config_status != 0)"
 ],"VPN server fail-closed reapply configuration")
 require('nvram_invmatch("vpns_enable", "1")' not in reapply_gate and
@@ -1014,7 +1014,7 @@ require('nvram_invmatch("vpns_enable", "1")' not in reapply_gate and
 require(reapply_gate.count("vpn_server_stop_after_policy_read_failure_locked(") == 3 and
         "after VPN server reapply enable-state read failure" in reapply_gate and
         "after VPN server reapply AP-mode read failure" in reapply_gate and
-        "after VPN server reapply type read failure" in reapply_gate,
+        "after VPN server reapply configuration snapshot failure" in reapply_gate,
         "VPN reapply must revoke listeners when checked policy reads fail")
 
 acl_reader=body(vpn,"vpn_server_read_acl_snapshot(struct vpn_server_acl_entry *entries,")
@@ -1053,7 +1053,7 @@ require("length >= buffer_size" in acl_copy and
         "VPN CHAP credentials must be bounded, copied and free of control characters")
 ordered(sp,[
     "vpn_server_read_enabled_status(&enabled)",
-    "vpn_server_read_type_status(&i_type)",
+    "vpn_server_read_start_config_snapshot_status(",
     "vpn_server_read_acl_snapshot(acl_entries, &acl_count)",
     "clear_vpns_lease_file()",
     "ppp_options_file_open(vpns_sec)"
@@ -3766,7 +3766,7 @@ ordered(pptpd_wait, [
 ], "PPTP detached-daemon readiness probe")
 pptpd_start = body(vpn, "start_vpn_server_locked(void)")
 ordered(pptpd_start, [
-    "vpn_server_read_type_status(&i_type)",
+    "vpn_server_read_start_config_snapshot_status(",
     "vpn_server_pptpd_presence(&scan_error)",
     "process_presence_start_action_for_state(process_state)",
     "vpn_server_read_acl_snapshot(acl_entries, &acl_count)",

@@ -4,24 +4,25 @@ Continue repository work as one persistent developer. Each logical slice uses on
 
 ## Current repository state
 
-- Parent `main`: `d06b327f5a8c0e7849599873010bfdcc3e1d5b04`; this commit corrects the post-close failure locator in the VPN snapshot source checker. The preceding commit restored the missing hostname test declaration and replaced obsolete standalone type-read checks with transaction-aware start/reapply contracts.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; marker read, branch immutable. Development remains main-only. PR #1 is closed and unmerged.
-- VPN startup/reapply transaction behavior is unchanged: final enable/backend selectors are validated from one snapshot; outputs are published only after transaction closure; listener effects follow validation.
+- Parent `main`: `c29fc0388b9f0009974296b9bcc5f2103967a796`; this commit aligns both VPN lifecycle and Firewall Startup source checks with the transactional selector snapshot. The previous commits restored the missing hostname-token test declaration and added the transaction-aware firewall checker.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preservation marker read, branch immutable. Development remains main-only. PR #1 is closed and unmerged.
+- Production VPN source remains unchanged in this checker-repair sequence. Startup/reapply use one enable/backend NVRAM transaction, validate transaction close before publishing outputs, and perform listener authorization only after the snapshot succeeds.
 
 ## Active task
 
-Validate the combined VPN transactional selector slice on the new exact `main` SHA. Prioritize VPN server lifecycle and Firewall Startup; then reconcile NVRAM transaction, Wireless DBDC, XY-C1 firmware and documentation/size-guard Actions. Do not weaken fail-closed or transaction-close guarantees.
+Validate the VPN transactional snapshot repair on the next exact `main` SHA. Prioritize VPN server lifecycle and Firewall Startup Actions, then inspect still-running NVRAM transaction, Process inventory and XY-C1 firmware results. Repair causal checker/test failures without weakening transaction boundaries or fail-closed behavior; proceed with independent roadmap work while CI is pending.
 
 ## Verification boundary
 
-- The parent SHA `d06b327f5a8c0e7849599873010bfdcc3e1d5b04` was published, but its exact push-run listing returned no workflow entries at the first query; do not count this as PASS. The post-close source-checker locator correction is in THIS COMMIT.
-- Earlier parent SHA `64320aad1cf9fd8f40ae116a1d026e423154c53b`: VPN server lifecycle #53079960144 failed on the missing test function declaration; Firewall Startup #53079960175 failed on the stale standalone-type-read assertion. Both were addressed in the previous commit.
-- Parent Process lifecycle inventory #53079960063 PASS; AI handoff #53079960321 PASS; the MiniUPnP, OpenVPN credential, PPP options, 802.1x and HTTPD security runs listed in the prior log entry also PASS. NVRAM transaction #53079960108, Wireless DBDC #53079960099 and XY-C1 #53079960289 were pending at the recorded check and must be reconciled by exact head.
-- Local GNU89/ASan/UBSan compilation and Python checker execution NOT RUN (no local checkout; container cannot resolve GitHub). Exact-head Actions are required. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Parent SHA `c29fc0388b9f0009974296b9bcc5f2103967a796`: VPN lifecycle #53080383423 FAILED at `scripts/check_vpn_server_lifecycle.py:932`, which still expected a separate type-reader call; Firewall Startup #53080383551 FAILED at a compacted string-literal assertion. This commit updates those source contracts only.
+- Earlier parent SHA `64320aad1cf9fd8f40ae116a1d026e423154c53b`: VPN policy C compilation failed due to the missing test-function declaration; Firewall Startup checker also expected the old standalone type-read failure phase. Both underlying test/checker issues were corrected in prior commits.
+- Parent Process inventory #53080383427, NVRAM transaction #53080383424 and XY-C1 firmware #53080383446 were IN_PROGRESS at the latest check. Reconcile exact head and inspect XY-C1 Build/TRX/artifact.
+- Parent AI handoff #53080383421 PASS. Newer SHA `c29fc0388b9f0009974296b9bcc5f2103967a796` had MiniUPnP select/SSDP/options/NFQUEUE/UDP framing, MiniUPnP network/lease, 802.1x, AI handoff, Firewall Startup and HTTPD runs queued/in progress at the last query; they are not PASS evidence for THIS COMMIT.
+- Local GNU89/ASan/UBSan and Python checker execution NOT RUN (no local checkout; container cannot resolve GitHub). Exact-head Actions are required. Firmware L3 and physical-router L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and exact push Actions for THIS COMMIT. Inspect VPN lifecycle and Firewall Startup logs first; confirm the policy binary and updated transaction-aware checker pass. Then inspect NVRAM transaction, Wireless DBDC, XY-C1 Build/TRX/artifact, AI handoff and workflow-size-guard results. Fix the first causal failure; continue independent work while pending.
+Fetch live `main` and exact push Actions for THIS COMMIT. Inspect VPN server lifecycle and Firewall Startup logs first; verify the snapshot helper ordering, type-reader consumer, fail-closed snapshot failure labels and normalized remote-listener ordering. Then inspect NVRAM transaction, Process inventory, XY-C1 Build/TRX/artifact, AI handoff and workflow-size-guard results. Fix the first causal failure; do not wait on pending independent checks.
 
 ## Mandatory handoff checkpoint
 

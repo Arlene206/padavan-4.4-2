@@ -1,3 +1,9 @@
+## 2027-01-01 11:12:00 UTC+8 — Align VPN lifecycle checkers with transactional startup snapshot
+
+- Base `main`: `c29fc0388b9f0009974296b9bcc5f2103967a796`; resulting commit: THIS COMMIT. Exact parent VPN lifecycle run #53080383423 failed in `scripts/check_vpn_server_lifecycle.py:932` because the ordered startup/reapply/PPTP checks still required `vpn_server_read_type_status(&i_type)`. Updated those checks and the corresponding fail-closed phase labels to the shared transactional snapshot helper; the separate type-reader helper remains checked for its other consumers.
+- Exact parent Firewall Startup run #53080383551 failed with `ValueError: substring not found`: its function body was whitespace-compacted, including the embedded literal `"VPN server"`, but the new order assertion searched for the un-compacted literal. Updated both normalized order assertions to match `"VPNserver"`; raw-source listener authorization assertions remain unchanged.
+- Parent VPN policy binary passed before its lifecycle source checker failed; Firewall startup's earlier steps passed before the stale source assertion. No production VPN C code changed. Local Python execution remains unavailable; exact-head VPN lifecycle and Firewall Startup Actions must validate these checker repairs.
+
 ## 2027-01-01 11:11:00 UTC+8 — Anchor VPN snapshot checker to the post-close failure branch
 
 - Base `main`: `d06b327f5a8c0e7849599873010bfdcc3e1d5b04`; resulting commit: THIS COMMIT. Review of the just-published checker exposed an ambiguous `.index("if(result!=0)")`: it selected the earlier error-save branch before `nvram_transaction_end()`, not the later fail-closed return. Tightened the checker to locate the exact compacted post-close return branch and verify it lies between transaction close and output publication. No production C or test assertions changed.
