@@ -1,3 +1,9 @@
+## 2027-01-01 — Keep storage safety checker aligned with firmware stop gate
+
+- Parent main: 8c1c82de4241f4cb449b62d960501bc41bd8e48b. Exact-SHA storage-hotplug run `53090951936` failed only because `check_storage_safe_remove.py` still matched the previous two-term firmware stop condition after KMS DNS refresh was added to the fail-closed gate.
+- Updated the source contract to require the DNS refresh operation and its failure term alongside printer/IPTV stop failures. The storage behavior assertions preceding this check passed; this commit changes the checker only.
+- Exact-head retest is required. No production change or L3 claim in this slice.
+
 ## 2026-12-31 — Correct LAN bridge checker test-variable reference
 
 - Exact LAN bridge run #53091050005 on d315c3ad0a6b4815119c22800b180ab49c596856: GNU89/ASan/UBSan bridge policy binary and preceding wait/rollback contracts passed; check_bridge_init_waits.py failed at line 752 because the test source is loaded as `test`, not `bridge_config_test`.

@@ -2631,8 +2631,10 @@ require('RECORD_SERVICE_STOP(&stop_status, &stop_errno, "p910nd", stop_p910nd())
         "stop_services must aggregate printer and IPTV proxy stop failures")
 flash = body(rc, "flash_firmware(void)")
 require("service_stop_status = stop_services_without_usb_printer(0);" in flash and
-        "if (upnp_stop_status != 0 || service_stop_status != 0)" in flash,
-        "firmware write must be blocked by failed printer or IPTV proxy stop")
+        "vlmcsd_dns_stop_refresh_status = restart_dhcpd();" in flash and
+        "if (upnp_stop_status != 0 || service_stop_status != 0 ||" in flash and
+        "vlmcsd_dns_stop_refresh_status != 0)" in flash,
+        "firmware write must be blocked by printer, IPTV proxy, or KMS DNS convergence failure")
 flash_gate = flash.index("if (safe_remove_all_stor_devices_with_snapshot(0, &storage_eject_complete, &snapshot) != 0)")
 system_time_save = body(rc, "storage_save_time(time_t delta)")
 system_time_save_compact = "".join(system_time_save.split())
