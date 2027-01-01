@@ -1212,7 +1212,8 @@ jobs:
           assert "status = preflight();" in preflight_policy
           assert preflight_policy.index("status = preflight();") < preflight_policy.index("return rc_upnp_restart_run(stop, restart_firewall);")
           assert "if (should_stop)" in preflight and "return 0;" in preflight
-          assert "PROCESS_PRESENCE_ABSENT" in preflight and "PROCESS_PRESENCE_RUNNING" in preflight
+          assert "PROCESS_PRESENCE_ABSENT" in firewall_policy and "PROCESS_PRESENCE_RUNNING" in firewall_policy
+          assert "test_firewall_restart_preflight_rejects_unknown_inventory" in restart_test
           assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in preflight
           assert "miniupnpd_lan_interface_status_error(lan_status)" in preflight
           assert "test_preflight_failure_preserves_running_daemon" in restart_test
