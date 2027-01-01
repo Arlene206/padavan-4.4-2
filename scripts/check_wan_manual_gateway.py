@@ -10,10 +10,10 @@ IPV4_POLICY = (ROOT / "trunk/user/rc/src/wan_ipv4_endpoint_policy.h").read_text(
 def function_body(text: str, signature: str) -> str:
     # C signatures may be wrapped at arbitrary whitespace boundaries. Match
     # the same token sequence without requiring the source's line layout.
-    signature_pattern = r"\\s*".join(
-        __import__("re").escape(token) for token in signature.split()
+    signature_pattern = r"\s*".join(
+        re.escape(token) for token in signature.split()
     )
-    match = __import__("re").search(signature_pattern, text)
+    match = re.search(signature_pattern, text)
     if match is None:
         raise AssertionError(f"function signature not found: {signature}")
     brace = text.index("{", match.end())
