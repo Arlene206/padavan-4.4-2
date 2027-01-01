@@ -1,3 +1,12 @@
+## 2027-01-01 — Repair Samba WINS and AI handoff checker expectations
+
+- Base SHA: `96f8484a3c6b9e946b1fd769706144b620d25b12`; resulting commit: THIS COMMIT.
+- Samba run #53181237326 compiled and ran the GNU89/ASan/UBSan process-policy regression, including the new WINS before/after selector cases, then failed in its inline Python source contract at line 566. The contract still required `samba_wins_dhcp_refresh_required()` in `restart_smbd()`; production now uses the dual-snapshot `samba_wins_dhcp_refresh_required_for_restart()` after a checked post-transition read. Updated the inline assertion to require unlock -> post-state read -> dual-snapshot decision -> DNSMasq refresh and reject the removed helper.
+- AI handoff run #53181237226 failed because the handoff rule did not contain the exact literal phrase `one atomic main commit`. Reworded the rule so the checker can validate the same complete-tree, one-commit, expected-SHA non-forced CAS procedure.
+- The new standalone WINS checker was skipped by the earlier inline failure; both inline and standalone checks need fresh exact-head validation.
+- Storage hotplug #53181237289, workflow-size #53181237367, XY-C1 #53181237335, storage-stop #53181237364 and process lifecycle #53181237436 were pending/in progress at the last poll. No firmware/TRX/artifact PASS is claimed; local tests and L4 hardware NOT RUN.
+- Next: verify exact-head Samba, AI docs and size guard, then reconcile outstanding runs before resuming P1 lifecycle work.
+
 ## 2027-01-01 — Close the WINS selector-generation race during Samba restart
 
 - Base SHA: `d6033b463d50db2818c6c04e4e0698633cd84ce9`; resulting commit: THIS COMMIT.
