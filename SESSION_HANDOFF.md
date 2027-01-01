@@ -1,24 +1,22 @@
 # SESSION HANDOFF — 2027-01-01 continuation
 
-## Verified repository state
+## Repository state
 - Repository: Arlene206/padavan-4.4-2
-- Main before this procfs inventory source change: 28b8be6e7b90523f18ac5abdedcc65b2d03aa4b1
-- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (unchanged).
+- Main before this workflow-contract correction: 56f8978c4d220468d5ec3cbf87934e7697713f4a
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (untouched).
 - Startup recovery and branch inventory were completed once; do not repeat without a new conflict or evidence.
 
-## Current work
-- PID 1 SIGHUP no-work event maps to SIG_IGN in 325592f1514e69f2a738b991b5e35d9f1334f472; PID 1 wait test #53107431417 passed.
-- Workflow source contracts for mdev were aligned in ada94627dd7f60ce810fcec27c04511a0cbc2e1d; exact mdev #53107687655 and HTTPD #53107687622 passed. XY-C1 workflow #53107687612 was host-only; Build/TRX/upload steps skipped.
-- Process checker correction 0524d30951129e5f6464db1ec4e1abe7586d45dc fixed the first stale MiniUPnP firewall restart assertion. Exact process run #53108096858 then failed on a second stale assertion (line 7097) requiring restart preflight to inline the shared LAN identity steps.
-- Checker-only commit 28b8be6e7b90523f18ac5abdedcc65b2d03aa4b1 updates the restart contract to check the live-identity helper delegation plus ordered snapshot/MAC/bridge/readiness checks inside the helper. Its exact-SHA Actions must be polled; run #53108096858 predates this commit.
-- This commit adds a product improvement to process_inventory.c: nonmatching stat comms bypass cmdline and use a second stat generation check. This prevents unrelated oversized/inaccessible argv from poisoning process inventory scans, while preserving EAGAIN fail-closed handling on PID reuse and exec identity changes. C regressions exercise EOVERFLOW isolation, PID reuse, stat error propagation and existing truncated-comm argv checks.
-- No local compile, complete firmware/TRX build, or hardware L4 test is claimed.
+## Current process inventory change and exact CI result
+- Product commit 56f8978c4d220468d5ec3cbf87934e7697713f4a short-circuits nonmatching stat comms before reading /proc/PID/cmdline. It rechecks stat to guard PID recycle/exec, preserving UNKNOWN/EAGAIN fail-closed behavior. Added EOVERFLOW-isolation, PID-reuse and stat-error tests.
+- Exact process workflow #53108699896 completed FAILURE only in inline source-contract step 15. Its GNU89/Werror/ASan/UBSan compile and injected C regression executable (steps 13–14) both PASSED. Shared procps PID scan #53108699916 and lifecycle inventory #53108700056 PASSED.
+- The stale assertion expected three negative-argv fallback calls inside proc_read_identity(); the optimization leaves one there and moves nonmatching comms to proc_confirm_nonmatching_comm(). This checker-only commit validates the comm-before-cmdline short-circuit and helper's second-stat generation check, plus presence of the new C regressions. Exact-SHA Actions for this correction are the next action.
+- No full firmware/TRX build or hardware L4 test is claimed.
 
 ## First task next
-Fetch exact-SHA Actions for this process-inventory commit. Require the scanner GNU89/Werror/ASan/UBSan compile and full fault-injection suite to pass, plus the final Verify shared-library and RC integration boundaries checker. Fix the first failing test/checker from its log. Then continue distinct process/service lifecycle audit; do not repeat startup, LAN/MiniUPnP or SIGHUP reviews.
+Fetch exact-SHA Actions for this source-contract correction. Require process inventory/lifecycle regression step 15 and all later integration steps to pass; inspect the first failing log if not. Then continue with a separate process lifecycle defect. Do not repeat startup, LAN/MiniUPnP or PID 1 SIGHUP work.
 
 ## Commit discipline
-One complete Git tree and one parent per logical task. Update main only with force=false and expected_sha equal to fetched parent. Never move the frozen backup.
+One complete tree and one parent per logical change; update main only with force=false and expected_sha equal to fetched parent. Keep frozen backup untouched.
 
 # SESSION HANDOFF — continuation snapshot (2026-12-31)
 

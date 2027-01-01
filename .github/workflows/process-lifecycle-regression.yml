@@ -1072,7 +1072,35 @@ jobs:
           assert "if (cmdline_length == 0)" in identity_body
           assert "if (argv0_length == 0)" in identity_body
           assert "comm_matches" in identity_body and "EPROTO" in identity_body
-          assert identity_body.count("return proc_confirm_negative_identity(") == 3
+          # A mismatched comm now exits through the stat-only generation check;
+          # only a matching-comm/truncated-comm candidate reaches this fallback.
+          assert identity_body.count("return proc_confirm_negative_identity(") == 1
+          comm_gate = identity_body.index("if (!comm_matches)")
+          cmdline_path = identity_body.index('"/proc/%ld/cmdline"', comm_gate)
+          assert comm_gate < cmdline_path
+          assert "return proc_confirm_nonmatching_comm(" in identity_body[comm_gate:cmdline_path]
+          helper_start = source.index("proc_confirm_nonmatching_comm(pid_t pid")
+          helper_open = source.index("{", helper_start)
+          depth = 0
+          for position in range(helper_open, len(source)):
+              if source[position] == "{":
+                  depth += 1
+              elif source[position] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      nonmatching_comm_body = source[helper_open + 1:position]
+                      break
+          else:
+              raise AssertionError("proc_confirm_nonmatching_comm body is incomplete")
+          assert '"/proc/%ld/stat"' in nonmatching_comm_body
+          assert "verified_identity.start_time != identity->start_time" in nonmatching_comm_body
+          assert "verified_identity.comm_truncated != identity->comm_truncated" in nonmatching_comm_body
+          assert 'strcmp(verified_identity.comm, identity->comm) != 0' in nonmatching_comm_body
+          assert "*error = EAGAIN;" in nonmatching_comm_body
+          for case in ("test_nonmatching_comm_cmdline_overflow_does_not_poison_inventory",
+                       "test_nonmatching_comm_stat_recheck_detects_pid_reuse",
+                       "test_nonmatching_comm_stat_recheck_failure_is_unknown"):
+              assert case in test, "missing stat-only negative-comm regression: " + case
           assert "verified_cmdline_length != cmdline_snapshot_length" in source
           assert "memcmp(cmdline_snapshot, verified_cmdline" in source
           assert "verified_identity.start_time != identity->start_time" in source

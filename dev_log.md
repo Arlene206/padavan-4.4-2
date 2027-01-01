@@ -1,3 +1,12 @@
+## 2027-01-01 — Update procfs identity source contract for stat-only negative matches
+
+- Parent main: 56f8978c4d220468d5ec3cbf87934e7697713f4a. Exact Actions run #53108699896 for this SHA completed FAILURE only in step 15, “Verify procfs identity completeness and bounded read interruption handling” (job 164457573336). The GNU89/Werror/ASan/UBSan scanner compile and fault-injection executable in steps 13–14 both completed SUCCESS; Shared procps PID scan #53108699916 and lifecycle inventory #53108700056 also passed.
+- The inline Python contract failed at its old assertion that proc_read_identity() contains three `return proc_confirm_negative_identity(` paths. The new stat-comm fast path deliberately moved two nonmatching cases out of cmdline processing into `proc_confirm_nonmatching_comm()`; the matching/truncated-comm path retains one negative-argv confirmation. This is a stale contract, not a C regression.
+- Updated the workflow check to expect one in-function negative-argv fallback, assert that a comm mismatch returns before opening cmdline, and validate the helper's second `/proc/PID/stat` read, start_time/comm generation comparisons, and EAGAIN race result. It also requires all three new EOVERFLOW/PID-reuse/stat-error regression cases to be present.
+- No production or C-test change in this follow-up. The exact workflow must rerun on this checker SHA; local full repository test execution is unavailable.
+
+---
+
 ## 2027-01-01 — Skip irrelevant procfs cmdline reads with stat-only PID revalidation
 
 - Parent main: 28b8be6e7b90523f18ac5abdedcc65b2d03aa4b1. The proc scanner currently reads /proc/PID/cmdline for every live process before checking stat's comm. This is unnecessary because the production match predicate requires comm to match (or, for a truncated task comm, its prefix to match) before argv0/argv1 may be used as supplemental identity evidence.
