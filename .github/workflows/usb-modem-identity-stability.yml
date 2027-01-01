@@ -1112,8 +1112,16 @@ jobs:
           assert "atoi() accepts a numeric prefix" in shared_policy
           assert "test_backend_read_errors_are_not_treated_as_absent_key" in identity_test
           classifier = body(wan_network, "is_ifunit_modem_status(char *wan_ifname, int unit, int *modem_unit_id)")
-          assert "get_usb_modem_wan_status(unit, &is_modem)" in classifier
-          assert "get_wan_unit_value_copy_status(" in classifier
+          classifier_compact = "".join(classifier.split())
+          assert "wan_modem_identity_snapshot_status(" in classifier_compact
+          assert "get_usb_modem_wan_status(" not in classifier
+          assert "get_wan_unit_value_copy_status(" not in classifier
+          identity = body(wan_network, "wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,")
+          identity_compact = "".join(identity.split())
+          assert "wan_nvram_transaction_begin_callback(&transaction)" in identity_compact
+          assert "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,modem_key," in identity_compact
+          assert "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,proto_key," in identity_compact
+          assert "wan_nvram_transaction_end_callback(&transaction)" in identity_compact
           for signature, stop_before in (
               ("wan_up_internal_with_route_status(char *wan_ifname, int unit,", "snprintf(wan_cnt"),
               ("udhcpc_bound(char *wan_ifname, int is_renew_mode)", "snprintf(prefix"),
