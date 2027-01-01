@@ -8,32 +8,31 @@ This repository is maintained continuously across ChatGPT conversations. Recover
 
 ## Current repository state
 
-- Parent main SHA for the delayed-autostart authorization fix: `5b9542172b2709c419bbf1c69284c297ebe45909`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- Exact 5b954 WAN route operation status #53067901112 PASS; AI handoff #53067901141 PASS. The same SHA also passed the triggered MiniUPnP UDP/NFQUEUE/options/select/text-input regressions, 802.1x event-loop safety, HTTPD security and other listed workflow checks. No XY-C1 firmware workflow was triggered by the docs/checker-only change.
-- WAN preflight is checked as a single unit-0 snapshot before global side effects, with MTU parsing from the same snapshot at loop entry; its latest exact route workflow is green.
-- Confirmed current defect: `init_router()` authorizes optional startup once, then delayed `autostart.sh` directly executes Adbyby, AdGuardHome, Shadowsocks, SmartDNS, AliyunDrive WebDAV and WireGuard shell launchers. A firewall/WAN/AP-mode policy revocation between init and delayed execution can therefore be bypassed.
-- Existing PID-1 notification handlers route these six services to authorization-enforcing restart functions. This change adds a strict allowlisted `notify_protected_listener` CLI and switches delayed calls to those handlers; PID 1 rechecks live policy at dispatch. WireGuard also retains its separate boot-time remote authorization argument and is rechecked again.
-- AliDDNS, DDNSTO and ZeroTier remain direct optional outbound-client launches; FRP already uses its dedicated `notify_frp` route. Arbitrary `started_script.sh` stays behind the existing top-level boot-scripts grant.
-- No local cross-compile or physical-router L4 test is claimed. The new commit must be verified via exact-SHA Firewall Startup and XY-C1 Actions.
+- Parent main SHA for the protected-autostart helper-scope correction: `c9cdbcd541c0d7ddd958672956702112470b67ce`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- Exact c9cdb Firewall Startup #53068549962 PASS, including the expanded `check_firewall_autostart_gate.py` and all compiled policy/lifecycle regressions.
+- Exact c9cdb XY-C1 #53068549858 was still in progress at the cross-build job's checkout/setup phase when last polled. RC notification queue #53068550009, AP-mode consumers #53068550055, Process inventory #53068550084, watchdog and WAN DHCP checks were queued/pending; outcomes must be polled by exact SHA.
+- Review caught a follow-up shell placement issue before CI completed: the protected-listener helper had been defined inside the Adbyby-enabled branch. When Adbyby was disabled, later AdGuardHome/Shadowsocks/SmartDNS/AliyunDrive/WireGuard calls could encounter an undefined shell function. Move the helper to unconditional top-level scope before the first optional-service gate and call it directly rather than nesting it in the generic launcher.
+- The listener dispatch design itself remains: a strict allowlisted `notify_protected_listener` alias queues the six existing PID-1 restart events; the PID-1 handlers recheck current firewall/AP/WAN policy and retain lifecycle locking. WireGuard also requires the separate boot grant and rechecks remote authorization.
 
 ## Active task
 
-1. Confirm exact source changes for PID-1 allowlisted dispatch, Makefile symlink, six autostart call sites and static regression assertions.
-2. Inspect exact-SHA push Actions for Firewall Startup and XY-C1. Read first causal job failures; if XY-C1 runs, follow Build, TRX and artifact upload on the same SHA.
-3. Fix any compile/static-contract failure without reverting to delayed direct shell launches or weakening live listener authorization.
-4. Continue reviewing other delayed service launchers only after these checks pass.
+1. Confirm the helper definition is top-level and appears before any feature-specific optional-service gate; confirm all six launch calls are direct top-level helper calls.
+2. Inspect exact-SHA Firewall Startup, XY-C1 and RC notification queue results. If XY-C1 passes, follow Build, TRX and artifact upload on the same SHA.
+3. Poll all other queued exact c9cdb workflows and triage first causal failures.
+4. Continue delayed startup audit after this scope correction is green.
 
 ## Verification boundary
 
-- Exact 5b954 WAN route #53067901112 PASS; AI handoff #53067901141 PASS; triggered MiniUPnP, 802.1x and HTTPD checks also PASS.
-- XY-C1 did not run on 5b954 because only checker/docs files changed. Older XY-C1 run #53067532504 on 23c6683 was still in progress at the last recorded observation and is not current-SHA build evidence.
-- No local C compile, target firmware/TRX/artifact verification or physical-router test is claimed for the new listener-dispatch change.
+- Exact c9cdb Firewall Startup #53068549962 PASS. Its source/static authorization check and all firewall policy/lifecycle test binaries passed.
+- Exact c9cdb XY-C1 #53068549858 was still in progress at last inspection; no firmware/TRX/artifact success claimed.
+- Exact c9cdb RC notification queue #53068550009, AP-mode consumers #53068550055, Process inventory #53068550084, watchdog and WAN DHCP jobs were queued/pending at last poll.
+- No local shell execution, local C compile, target firmware/TRX/artifact or physical-router L4 test claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, frozen backup and exact-`push` Actions for the listener-dispatch commit. Inspect Firewall Startup and XY-C1 first.
-2. Inspect the exact failed step/log for any FAIL. Verify source checker, shell syntax and target compile/build stages; complete TRX/artifact verification before any L3 claim.
-3. After this repair is green, continue the delayed boot-service audit for other shell launchers that could bypass service lifecycle authorization.
+1. Fetch the live main SHA, frozen backup and exact-head Actions. Inspect the helper-scope correction's Firewall Startup, XY-C1 and RC notification queue jobs first.
+2. Check that the helper is defined at unconditional top level, all six calls are standalone, and all CI steps pass on one SHA.
+3. Complete XY-C1 build/TRX/artifact validation before an L3 claim; then continue reviewing other delayed service paths.
 
 ## Mandatory handoff checkpoint
 

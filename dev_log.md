@@ -1,3 +1,10 @@
+## 2026-12-31 — Move protected-listener autostart helper to unconditional scope
+
+- Post-commit source review found the new `run_optional_protected_listener_start()` definition had been inserted inside the `adbyby_enable` branch. If Adbyby was disabled, later enabled protected listeners could call an undefined shell function. Moved the helper next to the generic top-level launcher before all feature-specific NVRAM gates.
+- Changed all six protected listener calls to invoke the dispatcher directly, not through the generic wrapper, and strengthened `check_firewall_autostart_gate.py` to prove the helper precedes the first optional listener gate and each service call is a standalone top-level line.
+- Exact c9cdb Firewall Startup #53068549962 PASS, including static authorization routing and all firewall policy/lifecycle regression steps. XY-C1 #53068549858 and several independent exact-SHA workflows were still queued/in progress at last poll.
+- No local shell run, C cross-compile, firmware/TRX/artifact or physical-router L4 result is claimed; successor-SHA Actions required.
+
 ## 2026-12-31 — Route delayed protected-listener autostart through PID 1
 
 - Confirmed a boot-time authorization gap: after `init_router()` granted startup, delayed `autostart.sh` invoked six protected listener scripts directly (Adbyby, AdGuardHome, Shadowsocks, SmartDNS, AliyunDrive WebDAV, WireGuard). That bypassed each existing PID-1 restart handler's live firewall/AP/WAN authorization if policy changed before delayed launch.

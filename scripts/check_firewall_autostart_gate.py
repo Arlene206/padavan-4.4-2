@@ -128,9 +128,22 @@ protected_listener_routes = {
 notifier = function_body(RC, "notify_protected_listener_main(int argc, char **argv)")
 assert "argc != 2" in notifier and "argv[1] == NULL" in notifier
 assert "argv[1][0] == '\\0'" in notifier
+protected_helper_at = AUTOSTART.index("run_optional_protected_listener_start()")
+first_listener_gate_at = AUTOSTART.index(
+    "if autostart_nvram_enabled adbyby_enable; then"
+)
+assert protected_helper_at < first_listener_gate_at, (
+    "protected-listener dispatcher must be defined outside feature-specific NVRAM gates"
+)
+autostart_lines = [line.strip() for line in AUTOSTART.splitlines()]
 for service, (label, event, handler) in protected_listener_routes.items():
     call = f'run_optional_protected_listener_start "{label}" "{service}"'
-    assert call in AUTOSTART, f"{label} must be queued through PID 1"
+    assert autostart_lines.count(call) == 1, (
+        f"{label} must have one top-level PID-1 launch call"
+    )
+    assert f'run_optional_start "{label}" {call}' not in AUTOSTART, (
+        f"{label} must call the protected helper directly"
+    )
     script_start = {
         "adbyby": "/usr/bin/adbyby.sh start",
         "adguardhome": "/usr/bin/adguardhome.sh start",
