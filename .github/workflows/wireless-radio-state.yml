@@ -1436,16 +1436,46 @@ jobs:
           assert "wireless_radio_notification_result(" not in manual_change
 
           rc_main = rc_source[rc_source.index("main(int argc, char **argv)"):]
-          for call in (
-              "rc_manual_toggle_radio_status(0, -1)", "rc_manual_toggle_radio_status(0, 1)",
-              "rc_manual_toggle_radio_status(0, 0)", "rc_manual_change_radio_status(0, 1)",
-              "rc_manual_change_radio_status(0, 0)", "rc_manual_toggle_radio_status(1, -1)",
-              "rc_manual_toggle_radio_status(1, 1)", "rc_manual_toggle_radio_status(1, 0)",
-              "rc_manual_change_radio_status(1, 1)", "rc_manual_change_radio_status(1, 0)"):
-              assert "ret = " + call + ";" in rc_main, f"radio applet drops {call} status"
-          for raw_call in ("manual_toggle_radio_rt(", "manual_toggle_radio_wl(",
-                           "manual_change_radio_rt(", "manual_change_radio_wl("):
-              assert raw_call not in rc_main
+          notify_header = (shared / "notify_rc.h").read_text()
+          manual_radio_routes = (
+              ("radio2_toggle", "RCN_MANUAL_WIFI_RT_POWER_TOGGLE", "rc_manual_toggle_radio_status(0, -1)"),
+              ("radio2_toggle_on", "RCN_MANUAL_WIFI_RT_POWER_ON", "rc_manual_toggle_radio_status(0, 1)"),
+              ("radio2_toggle_off", "RCN_MANUAL_WIFI_RT_POWER_OFF", "rc_manual_toggle_radio_status(0, 0)"),
+              ("radio2_enable", "RCN_MANUAL_WIFI_RT_ENABLE_ON", "rc_manual_change_radio_status(0, 1)"),
+              ("radio2_disable", "RCN_MANUAL_WIFI_RT_ENABLE_OFF", "rc_manual_change_radio_status(0, 0)"),
+              ("radio2_guest_enable", "RCN_MANUAL_WIFI_RT_GUEST_ENABLE", "manual_change_guest_rt(1)"),
+              ("radio2_guest_disable", "RCN_MANUAL_WIFI_RT_GUEST_DISABLE", "manual_change_guest_rt(0)"),
+              ("radio5_toggle", "RCN_MANUAL_WIFI_WL_POWER_TOGGLE", "rc_manual_toggle_radio_status(1, -1)"),
+              ("radio5_toggle_on", "RCN_MANUAL_WIFI_WL_POWER_ON", "rc_manual_toggle_radio_status(1, 1)"),
+              ("radio5_toggle_off", "RCN_MANUAL_WIFI_WL_POWER_OFF", "rc_manual_toggle_radio_status(1, 0)"),
+              ("radio5_enable", "RCN_MANUAL_WIFI_WL_ENABLE_ON", "rc_manual_change_radio_status(1, 1)"),
+              ("radio5_disable", "RCN_MANUAL_WIFI_WL_ENABLE_OFF", "rc_manual_change_radio_status(1, 0)"),
+              ("radio5_guest_enable", "RCN_MANUAL_WIFI_WL_GUEST_ENABLE", "manual_change_guest_wl(1)"),
+              ("radio5_guest_disable", "RCN_MANUAL_WIFI_WL_GUEST_DISABLE", "manual_change_guest_wl(0)"),
+          )
+          for alias_name, event_name, operation in manual_radio_routes:
+              alias_marker = f'!strcmp(base, "{alias_name}")'
+              alias_start = rc_main.index(alias_marker)
+              alias_end = rc_main.find("\n\telse if ", alias_start)
+              if alias_end < 0:
+                  alias_end = len(rc_main)
+              alias_branch = rc_main[alias_start:alias_end]
+              assert f"ret = notify_rc_status({event_name});" in alias_branch, alias_name
+              assert operation not in alias_branch, alias_name
+              assert f'#define {event_name} ' in notify_header, event_name
+
+              dispatch = function_body(
+                  rc_source, f"else if (!strcmp(entry->d_name, {event_name}))"
+              )
+              assert operation in dispatch, alias_name
+              assert "rc_notify_merge_action_result" in dispatch, alias_name
+              assert "action_result" in dispatch, alias_name
+
+          for direct_call in (
+              "rc_manual_toggle_radio_status(", "rc_manual_change_radio_status(",
+              "manual_change_guest_rt(", "manual_change_guest_wl(",
+          ):
+              assert direct_call not in rc_main, f"manual Wi-Fi mutation escaped PID 1: {direct_call}"
 
           for name, generator, authenticator_stop in (
               ("restart_wifi_wl", "gen_ralink_config_5g", "stop_8021x_wl"),

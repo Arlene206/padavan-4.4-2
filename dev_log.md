@@ -1,3 +1,12 @@
+## 2027-01-02 — Enforce PID 1 queue semantics in wireless status workflow
+
+- Base SHA: `97b25d347db942944331c956fa3302fd85e244b5`; updates the wireless workflow's inline source contract and handoff/roadmap recovery data.
+- Exact wireless run #53186166826 on `4b2df87255413db10faef8c872b34633effef43a` passed the shared alias-dispatch and guest-isolation checkers, then failed in the final inline assertion because it still required `ret = rc_manual_toggle_radio_status(...)` and `rc_manual_change_radio_status(...)` directly inside short-lived applets. Those applets now correctly return `notify_rc_status(RCN_MANUAL_WIFI_...)`.
+- The obsolete source gate is replaced with 14 explicit CLI contracts: exact alias→notification mapping, macro definition, PID 1 matching checked operation, merged action status, and no direct radio/guest mutations in `rc_main`.
+- Parent `e0db48e` already added `notify_rc.h` to both wireless and MiniDLNA trigger path lists. Parent `97b25d3` added LAN resolver gateway-before-route-teardown validation; its dedicated resolver route #53186563331 and LAN bridge/wireless settle #53186563309 PASS. WAN DHCP callback #53186563545 was FAIL at last poll and is next to triage; other process, HTTPD, NVRAM, DBDC, wireless, networkmap, XY-C1 and WAN-route jobs remained pending.
+- Local compilation is unavailable because container DNS cannot resolve github.com. This exact workflow correction is pending CI; no compile, firmware or hardware result is claimed.
+- Next: confirm the full wireless workflow passes and diagnose the WAN DHCP callback failure, then continue an independent P1 service-lifecycle/network-state slice.
+
 ## 2027-01-02 — Track notification header dependency in MiniDLNA workflow
 
 - Beijing time: 2027-01-02 03:15 (UTC+8).
