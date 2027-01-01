@@ -1,3 +1,9 @@
+## 2026-12-31 — Bind LAN bridge selector reads to the caller's AP/router mode
+
+- Parent main: ff9aa2055773178f00c3d6d48f55bfa3807902e8. Found a stale-mode window in config_bridge(): init_bridge() and RCN_RESTART_SWITCH_CFG select AP/router mode before config_bridge() opens its multicast-selector transaction. That transaction previously read ether_igmp, ether_m2u and mode-specific mr_enable_x/ether_uport but omitted wan_route_x, so a concurrent mode switch could pair the previous caller mode with a different selector generation.
+- The snapshot now reads wan_route_x in the same transaction as bridge selectors and calls rc_ap_mode_snapshot_matches() before mode-specific fields or hardware operations. A mismatch aborts with EAGAIN; an absent wan_route_x retains the existing router-mode default. Added GNU89 policy coverage for matching, stale AP/router mode, missing-key default and read-error preservation, plus source-order assertions.
+- Exact-head LAN bridge Actions and a fresh XY-C1 Build/TRX/artifact are required for this source change. DHCPv6 IA publication #53090141615 passed on a8592cd95f38eb905891ab8a2e46ca5662cc0206; the prior XY-C1 run #53090035735 was still in progress. No local tests or new firmware L3 are claimed; router L4 remains NOT VERIFIED.
+
 ## 2027-01-01 — Reconcile KMS DNS publication across firmware-update rollback
 
 - Parent main: a8592cd95f38eb905891ab8a2e46ca5662cc0206. Firmware preparation stops VLMCSD through `stop_services_without_usb_printer()` while DNSMasq remains running; the existing `_VLMCS._tcp` configuration therefore survived a stop transition. Rollback restored VLMCSD through the generic background-service loop but did not rebuild DNSMasq, so a failed daemon restoration could leave a stale KMS SRV record.

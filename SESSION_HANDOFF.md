@@ -4,27 +4,29 @@ Continue repository work as one persistent developer. Each logical slice uses on
 
 ## Current repository state
 
-- Main is b4a48dfd77a013311a36006051d84e17fbce6465; frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
-- The DHCPv6 IA timer behavior fix is committed: RFC 8415 Sections 21.4/21.22 require discarding only an IA_NA/IA_PD option with nonzero T1 > T2, then processing the remaining Reply. The production branch now skips only the malformed IA without adding a global update_ia() first_error. The unit test and source checker were updated.
-- Exact DHCPv6 IA publication run #53090035746 failed at scripts/check_dhcp6c_ia_publication.py:274 because an earlier stale checker assertion still expected the removed `timer_status` local. The preceding DHCPv6 rate-limit GNU89/ASan/UBSan regression passed. The IA test binary and remaining checks were skipped because the checker stopped first. This atomic follow-up updates the declaration assertion to the new valid-helper contract.
-- Exact XY-C1 firmware run #53090035735 was in progress at last observation; the DHCPv6 and XY-C1 Actions for the checker-correction commit must be checked by exact SHA. Earlier wireless product validation remains limited to source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8 (XY-C1 #53086714796 and DBDC #53086715121 PASS); it does not validate this DHCPv6 source change.
-- Local host execution was not available. No DHCPv6 L3 firmware or router L4 claim is made until the new source SHA passes XY-C1 Build/TRX/artifact; physical-router L4 remains NOT VERIFIED.
+- Parent main before this LAN bridge consistency slice: ff9aa2055773178f00c3d6d48f55bfa3807902e8. Frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- Main also contains the firmware-update rollback KMS/DNS convergence slice committed as ff9aa2055773178f00c3d6d48f55bfa3807902e8. Its exact-head CI matrix was queued/in progress at handoff; the current commit's Actions are not yet all green.
+- DHCPv6 IA timer correction is committed at b4a48dfd77a013311a36006051d84e17fbce6465: RFC 8415 invalid nonzero T1>T2 discards only that IA_NA/IA_PD option. Updated exact-head DHCPv6 IA publication workflow #53090141615 on checker child a8592cd95f38eb905891ab8a2e46ca5662cc0206 PASS. XY-C1 source build #53090035735 on the earlier source head was still IN_PROGRESS at last observation.
+- New LAN bridge consistency slice: config_bridge() previously accepted caller-selected AP/router mode, then opened a separate NVRAM transaction for bridge selectors without verifying wan_route_x still matched. Boot initialization and RCN_RESTART_SWITCH_CFG can therefore pair a stale mode with the opposite mode's selector generation during concurrent updates. The current atomic slice captures wan_route_x in the same transaction as ether_igmp/ether_m2u and rejects stale caller mode with EAGAIN before bridge operations. It adds GNU89 policy coverage and a source-order contract.
+- The LAN source change requires exact-head LAN bridge regression and fresh XY-C1 Build/TRX/artifact validation; check DBDC board builds if the workflow matrix launches them. Earlier wireless L3 evidence on source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8 does not validate the later DHCPv6 or LAN source. No physical-router L4 result is claimed.
+- Local checkout/host execution is unavailable in this session; do not claim local GNU89/ASan/UBSan execution.
 
 ## Active task
 
-1. Inspect exact-head DHCPv6 IA publication and XY-C1 Actions for the checker correction. If the source checker passes, verify the GNU89/ASan/UBSan IA regression and subsequent test steps.
-2. Investigate any next exact-head failure at its first failing assertion/step; do not weaken the RFC-compliant IA discard contract.
-3. After the source validation is green, continue a distinct P1 startup/service path with a new caller-backed reproducible defect.
+1. Inspect the exact-head LAN bridge regression first. Fix any checker or GNU89/ASan/UBSan failure without weakening the stale-mode guard.
+2. Query exact-head XY-C1 build/TRX/artifact and applicable DBDC Actions. Check the earlier XY-C1 run #53090035735 too, but it does not include this LAN source change.
+3. Check the firmware-update rollback checker/build Actions introduced by ff9aa2055773178f00c3d6d48f55bfa3807902e8. After validations pass, continue to a distinct P1 source-backed network/service issue; do not repeat the completed wireless snapshot or DHCPv6 IA slices.
 
 ## Verification boundary
 
-- Commit b4a48dfd77a013311a36006051d84e17fbce6465 changed DHCPv6 IA timer processing, its policy and regression, the checker and handoff/log. Its DHCPv6 publication Action #53090035746 failed only at the stale checker declaration assertion before executing the IA policy test; rate-limit test PASS. Exact XY-C1 result was pending when recorded.
-- The checker correction is documentation/test-contract only; production DHCPv6 source SHA remains b4a48dfd77a013311a36006051d84e17fbce6465 and still requires exact XY-C1 firmware Build/TRX/artifact validation. Older wireless L3 evidence is unrelated.
-- Local GNU89/ASan/UBSan execution was NOT RUN in this session; physical-router L4 NOT VERIFIED.
+- This LAN child commit changes net_lan.c, bridge_init_policy.c and check_bridge_init_waits.py; its exact-head LAN bridge Actions and firmware L3 are pending until checked.
+- DHCPv6 IA publication #53090141615 passed on a8592cd95f38eb905891ab8a2e46ca5662cc0206; the production behavior is from b4a48dfd77a013311a36006051d84e17fbce6465. XY-C1 #53090035735 was still building when last checked.
+- The wireless firmware L3 result remains limited to exact production source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8: XY-C1 #53086714796 and both DBDC boards #53086715121 passed. This does not validate later DHCPv6, LAN, or firmware-update source changes.
+- Local GNU89/ASan/UBSan execution was NOT RUN in this session; physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main, frozen backup, and exact-head push Actions. Inspect the DHCPv6 IA publication run first, then the XY-C1 firmware run; fix the first remaining failure without weakening the RFC 8415 behavior.
+Fetch live main, immutable backup and exact-head push Actions. Inspect the LAN bridge regression, XY-C1 firmware/TRX and any DBDC build first; then inspect the firmware-update rollback source checks. Fix the earliest failing contract without weakening the associated safety invariant.
 
 ## Mandatory handoff checkpoint
 

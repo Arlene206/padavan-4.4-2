@@ -1524,9 +1524,9 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 
 
 /*
- * Resolve multicast bridge behavior from one NVRAM generation. The AP/router
- * mode selects which optional fields are relevant, but no bridge operation
- * begins until the complete selected configuration has been read and closed.
+ * Resolve multicast bridge behavior from one NVRAM generation. Include the
+ * AP/router selector in that generation and reject a stale caller mode before
+ * using mode-specific fields or applying bridge configuration.
  */
 static int
 lan_bridge_multicast_nvram_snapshot(int is_ap_mode, int *igmp_snoop,
@@ -1537,6 +1537,7 @@ lan_bridge_multicast_nvram_snapshot(int is_ap_mode, int *igmp_snoop,
 {
 	struct nvram_transaction transaction;
 	int status, end_status;
+	int snapshot_ap_mode = 0;
 
 	if (!igmp_snoop || !wired_m2u || !mr_enable || !igmp_static_port)
 		return EINVAL;
@@ -1558,8 +1559,14 @@ lan_bridge_multicast_nvram_snapshot(int is_ap_mode, int *igmp_snoop,
 		goto failed;
 	}
 
-	status = lan_nvram_snapshot_int_status(
-		&transaction, "ether_igmp", igmp_snoop);
+	/* Match the caller's mode to this exact selector generation. */
+	status = lan_nvram_snapshot_match_status(
+		&transaction, "wan_route_x", "IP_Bridged", &snapshot_ap_mode);
+	if (status == 0)
+		status = rc_ap_mode_snapshot_matches(is_ap_mode, snapshot_ap_mode);
+	if (status == 0)
+		status = lan_nvram_snapshot_int_status(
+			&transaction, "ether_igmp", igmp_snoop);
 	if (status == 0)
 		status = lan_nvram_snapshot_int_status(
 			&transaction, "ether_m2u", wired_m2u);
@@ -1635,7 +1642,7 @@ config_bridge(int is_ap_mode)
 #endif
     if (status != 0) {
         logmessage(LOGNAME,
-                   "cannot read LAN bridge multicast configuration from one NVRAM snapshot (status=%d)",
+                   "cannot validate LAN bridge multicast configuration against the caller's AP/router mode and NVRAM snapshot (status=%d)",
                    status);
         errno = status;
         return status;

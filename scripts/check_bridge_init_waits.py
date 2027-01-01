@@ -734,6 +734,23 @@ assert "errno=status;" in config_bridge_compact[selector_error:selector_return]
 assert "multicast_to_unicast" in config_bridge_compact
 assert "hardware_igmp_snooping" in config_bridge_compact
 
+# The caller-selected AP/router mode must match wan_route_x in the same
+# NVRAM transaction as bridge selectors before mode-specific fields are read.
+bridge_snapshot = function_body(
+    lan, "lan_bridge_multicast_nvram_snapshot(int is_ap_mode")
+bridge_snapshot_compact = "".join(bridge_snapshot.split())
+mode_snapshot = bridge_snapshot_compact.index(
+    'status=lan_nvram_snapshot_match_status(&transaction,"wan_route_x","IP_Bridged",&snapshot_ap_mode);'
+)
+mode_match = bridge_snapshot_compact.index(
+    "status=rc_ap_mode_snapshot_matches(is_ap_mode,snapshot_ap_mode);"
+)
+igmp_snapshot = bridge_snapshot_compact.index(
+    'status=lan_nvram_snapshot_int_status(&transaction,"ether_igmp",igmp_snoop);'
+)
+assert mode_snapshot < mode_match < igmp_snapshot
+assert "test_bridge_multicast_snapshot_rejects_stale_ap_router_mode" in bridge_config_test
+assert "test_bridge_multicast_snapshot_rejects_stale_ap_router_mode();" in bridge_config_test
 
 
 # PID 1 records init_loopback() as a boot-service status. Preserve the
