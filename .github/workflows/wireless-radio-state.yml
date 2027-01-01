@@ -1261,8 +1261,8 @@ jobs:
               restart_call = ("restart_wifi_wl(0, 1)" if band else "restart_wifi_rt(0, 1)")
               restart_pos = notification_handler.index(restart_marker)
               control_pos = notification_handler.index(control_marker)
-              restart_end = notification_handler.find("\\n\\t\\telse if", restart_pos + 1)
-              control_end = notification_handler.find("\\n\\t\\telse if", control_pos + 1)
+              restart_end = notification_handler.find("\n\t\telse if", restart_pos + 1)
+              control_end = notification_handler.find("\n\t\telse if", control_pos + 1)
               restart_branch = notification_handler[restart_pos:restart_end]
               control_branch = notification_handler[control_pos:control_end]
               assert "wireless_radio_restart_target_status(" not in restart_branch
