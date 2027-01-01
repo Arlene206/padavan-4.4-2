@@ -1,3 +1,10 @@
+## 2027-01-01 — Gate VPN autostart and harden Wi-Fi notification result handling
+
+- VPN boot authorization: when publishing the private runtime marker fails, the local boot allow flag is now cleared before listener preflight and before the custom `autostart.sh` argument is built. This closes the path where a custom hook could receive allow=1 despite a failed authorization publication. Added policy cases for success, deny, positive/negative publication errors and invalid input. The exact follow-up SHA `1e60ba4b` (same source plus corrected whitespace-safe contract) passed Firewall Startup #53134687272.
+- Wi-Fi notification: route both 5 GHz and 2.4 GHz restart return values through `rc_notify_merge_action_result()` so any nonzero failure remains a queue failure. Added a positive-status policy case. Exact follow-up SHA `8a84f03f` passed PID 1 notification queue #53135328083.
+- Validation guard repairs: storage safe-remove checker now expects the extra WINS refresh first-error merge and compacts multi-line C calls; USB hotplug #53134986137 passed on `9bae1ca3`. Ralink and PID 1 notification source contracts now compare compact branch tokens instead of brittle newline locators.
+- Exact current head `8a84f03f`: AI handoff #53135328087, workflow-size guard #53135328296, HTTPD authentication/security #53135328089 and PID 1 notification queue #53135328083 all PASS. On `f5d43515`, NVRAM #53134894660, Process inventory #53134894779, Wireless radio #53134894725, Firewall Startup #53134894827 and both DBDC target builds in #53134894821 PASS. XY-C1 #53134894368 was still building; Build/TRX/artifact must all pass on that exact SHA for L3. The earlier `9bae1ca3` XY-C1 run #53134986146 was host-only with production build/TRX/artifact skipped. No L4 claim.
+
 ## 2027-01-01 — Make USB hotplug WINS source contract whitespace-safe
 
 - USB run `53133879944` on `8c1d58a...` passed all compile, GNU89, ASan/UBSan and BusyBox ash steps, then failed only at embedded Python line 890 with `ValueError: substring not found`. The checker searched for single-line `process_inventory_scan("nmbd",...)` tokens, but valid C formatting split the call across lines.

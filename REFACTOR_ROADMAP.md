@@ -678,7 +678,10 @@ Detailed pre-dashboard notes through 2026-11-25 are superseded by the consolidat
    - 2027-01-01: Firmware-update teardown/rollback now refreshes DNSMasq after stopping a previously running VLMCSD and after every abort restore attempt, preventing stale `_VLMCS._tcp` publication when daemon restoration fails; exact Process/XY-C1 validation pending.
    - 2026-12-31: First regex-based key-aware checker attempt failed to compile; replaced with compact helper/key token assertions.
    - 2026-12-31: Rollback checker now consumes DHCP policy flags from the unified NVRAM snapshot and rejects separate reads instead of requiring legacy standalone helper calls.
-   - 2027-01-01: Storage `start_stor_apps()` now compares complete `nmbd` inventory around `run_samba()` and queues PID 1 DNSMasq refresh on presence change when WINS is enabled/unknown. Samba GNU89 policy/source-contract workflow passed on `ab29e773`; storage/firmware checks were still pending.
+   - 2027-01-01: Storage `start_stor_apps()` now compares complete `nmbd` inventory around `run_samba()` and queues PID 1 DNSMasq refresh on presence change when WINS is enabled/unknown. Samba GNU89 policy/source-contract #53133342729 PASS on `ab29e773`; corrected storage-hotplug source contract and whole caller audit passed USB run #53134986137 on `9bae1ca3`.
+    - 2027-01-01: Boot VPN marker-publication failure now clears the local allow flag before protected-listener preflight and user autostart; policy regression and corrected exact-head Firewall Startup #53134687272 PASS on `1e60ba4b`.
+    - 2027-01-01: Wi-Fi 5 GHz/2.4 GHz notification restart results now use the queue's nonzero-failure merge helper; positive-status regression and PID 1 notification workflow #53135328083 PASS on `8a84f03f`.
+
 
 5. **P2 — Privileged storage/configuration.** FRP, paired-config, OpenVPN, ZeroTier, NFS state-table and exports publication now have alias/race guards with host regression coverage. Continue on distinct unsafe-path, partial-write, durability and rollback defects.
 
