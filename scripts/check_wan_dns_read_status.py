@@ -921,21 +921,43 @@ require("status=get_wan_modem_is_ndis_status(&is_ndis_modem)" in manual_disconne
 assert 'nvram_get_int("modem_type")' not in manual_disconnect
 
 wan_ifname = "".join(body(source, "get_wan_ifname(char wan_ifname[16])").split())
-require("status=get_wan_modem_is_ndis_status(&is_ndis_modem)" in wan_ifname and
-        "if(status!=0)" in wan_ifname and "returnstatus" in wan_ifname,
-        "WAN interface selection must propagate modem-type read errors")
+require("wan_ifname_source_resolve(" in wan_ifname and
+        "wan_nvram_transaction_begin_callback(&transaction)" in wan_ifname and
+        "wan_nvram_transaction_end_callback(&transaction)" in wan_ifname and
+        'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"wan0_ifname_t",ifname_temp,sizeof(ifname_temp))' in wan_ifname and
+        "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,modem_key,modem_dev_text,sizeof(modem_dev_text))" in wan_ifname and
+        'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"modem_type",modem_type_text,sizeof(modem_type_text))' in wan_ifname and
+        "rc_wan_nvram_legacy_int_range_status(1,0,modem_type_text,0,INT_MAX,0,&modem_type)" in wan_ifname and
+        "rc_wan_nvram_modem_is_ndis_status(0,modem_type,&is_ndis_modem)" in wan_ifname and
+        'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"wan0_proto",proto_text,sizeof(proto_text))' in wan_ifname and
+        "wan_ipv4_startup_protocol_parse(" in wan_ifname and
+        'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"wan0_ifname",manual_ifname,sizeof(manual_ifname))' in wan_ifname and
+        "wan_ifname_copy(wan_ifname,16,selected_ifname)" in wan_ifname and
+        "errno=status;returnstatus;" in wan_ifname and
+        "wan_ifname[0]='\\0';" in wan_ifname and
+        "get_usb_modem_wan_status(" not in wan_ifname and
+        "get_wan_modem_is_ndis_status(" not in wan_ifname and
+        "get_wan_unit_value_copy_status(" not in wan_ifname,
+        "WAN interface selection must use one checked NVRAM snapshot and propagate modem/protocol errors")
+ifname_t_read = 'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"wan0_ifname_t",ifname_temp,sizeof(ifname_temp))'
+modem_read = "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,modem_key,modem_dev_text,sizeof(modem_dev_text))"
+modem_type_read = 'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"modem_type",modem_type_text,sizeof(modem_type_text))'
+proto_read = 'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"wan0_proto",proto_text,sizeof(proto_text))'
+manual_read = 'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"wan0_ifname",manual_ifname,sizeof(manual_ifname))'
+transaction_end = "wan_nvram_transaction_end_callback(&transaction)"
+selected_copy = "wan_ifname_copy(wan_ifname,16,selected_ifname)"
+source_select = "wan_ifname_source_resolve("
+require(ifname_t_read in wan_ifname and modem_read in wan_ifname and
+        modem_type_read in wan_ifname and proto_read in wan_ifname and
+        manual_read in wan_ifname and source_select in wan_ifname and
+        transaction_end in wan_ifname and selected_copy in wan_ifname and
+        wan_ifname.index(ifname_t_read) < wan_ifname.index(modem_read) <
+        wan_ifname.index(source_select) < wan_ifname.index(manual_read) <
+        wan_ifname.index(transaction_end) < wan_ifname.index(selected_copy) and
+        wan_ifname.index(modem_type_read) < wan_ifname.index(source_select) and
+        wan_ifname.index(proto_read) < wan_ifname.index(source_select),
+        "WAN interface selection must resolve all inputs and the manual fallback within one transaction")
 assert 'nvram_get_int("modem_type")' not in wan_ifname
-require("if(ifname==man_ifname)" in wan_ifname and
-        "status=get_wan_unit_value_copy_status(unit,\"ifname\",man_ifname_nvram,sizeof(man_ifname_nvram))" in wan_ifname and
-        "status=wan_ifname_copy(man_ifname,sizeof(man_ifname),man_ifname_nvram)" in wan_ifname and
-        "get_man_ifname(unit)" not in wan_ifname and
-        wan_ifname.index("if(ifname==man_ifname)") < wan_ifname.index("status=get_wan_unit_value_copy_status(unit,\"ifname\",man_ifname_nvram,sizeof(man_ifname_nvram))") < wan_ifname.index("status=wan_ifname_copy(man_ifname,sizeof(man_ifname),man_ifname_nvram)"),
-        "selected management interface name must use checked NVRAM copy and token validation")
-require("get_wan_unit_value_copy_status(unit,\"ifname_t\",ifname_temp,sizeof(ifname_temp))" in wan_ifname and
-        "status=get_usb_modem_wan_status(unit,&is_usb_modem)" in wan_ifname and
-        "if(status!=0){errno=status;returnstatus;}" in wan_ifname,
-        "WAN temporary interface name and modem identity must be checked before transport selection")
-assert "char*ifname_temp=get_wan_unit_value(unit,\"ifname_t\")" not in wan_ifname
 
 wan_ip4 = "".join(body(source, "get_wan_ip4(int only_broadband_wan)").split())
 require("ifname=NULL" in wan_ip4 and
@@ -977,16 +999,6 @@ require(dns_proto in dns_snapshot_policy and
         "get_wan_unit_value_int_status(" not in dns_status and
         "get_wan_proto(unit)" not in dns_status,
         "WAN DNS mode must reject unknown protocol before applying its legacy DNS fallback")
-
-wan_ifname_proto = "".join(body(source, "get_wan_ifname(char wan_ifname[16])").split())
-ifname_proto_read = "status=get_wan_unit_proto_checked_status(unit,&wan_proto)"
-ifname_proto_error_gate = "if(status!=0){errno=status;returnstatus;}"
-ifname_proto_read_at = wan_ifname_proto.index(ifname_proto_read)
-ifname_proto_error_at = wan_ifname_proto.index(ifname_proto_error_gate, ifname_proto_read_at)
-require(ifname_proto_read_at < ifname_proto_error_at <
-        wan_ifname_proto.index("if(wan_proto==", ifname_proto_error_at) and
-        "wan_proto=get_wan_proto(unit)" not in wan_ifname_proto,
-        "WAN interface selection must not guess the MAN interface on protocol read failure")
 
 wan_ip4 = "".join(body(source, "get_wan_ip4(int only_broadband_wan)").split())
 ip4_proto_read = "status=get_wan_unit_proto_checked_status(unit,&wan_proto)"
