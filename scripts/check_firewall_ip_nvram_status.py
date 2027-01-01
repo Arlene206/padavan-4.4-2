@@ -109,16 +109,21 @@ assert wan_position < wan_failure < wan_proto_parse < wan_proto_status
 assert wan_proto_status < startup.index("is_need_tcp_mss_wan(")
 assert 'get_wan_unit_value_copy_status(\n\t\tunit, "ipaddr"' not in startup
 assert "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in startup
-assert 'fields[0].param_name = ipaddr_name;' in WAN_IPV4_POLICY
-assert 'fields[1].param_name = proto_name;' in WAN_IPV4_POLICY
-assert '"wan%d_ipaddr"' in WAN_IPV4_POLICY
-assert '"wan%d_proto"' in WAN_IPV4_POLICY
-for marker in (
-    "test_wan_ip_and_protocol_share_one_generation",
-    "test_each_read_failure_closes_and_discards_the_pair",
-    "test_begin_and_end_failures_do_not_publish_partial_data",
-    "test_oversized_fields_fail_and_discard_the_pair",
-):
+assert 'get_wan_unit_value_copy_status(\n\t\tunit, "ifname"' not in startup
+assert 'get_wan_unit_value_copy_status(\n\t\tunit, "ifname_t"' not in startup
+assert 'get_wan_unit_value_int_status(unit, "pppoe_man", &pppoe_man)' not in startup
+assert 'snprintf(man_if, sizeof(man_if), "%s", wan_ipv4_snapshot.man_ifname);' in startup
+assert 'snprintf(wan_if, sizeof(wan_if), "%s", wan_ipv4_snapshot.wan_ifname);' in startup
+assert 'wan_ipv4_snapshot.pppoe_man, &pppoe_man' in startup
+for index, key in enumerate(("ipaddr_name", "proto_name", "man_ifname_name", "wan_ifname_name", "pppoe_man_name")):
+    assert 'fields[%d].param_name = %s;' % (index, key) in WAN_IPV4_POLICY
+for key in ("wan%d_ipaddr", "wan%d_proto", "wan%d_ifname", "wan%d_ifname_t", "wan%d_pppoe_man"):
+    assert '"' + key + '"' in WAN_IPV4_POLICY
+for marker in ("test_wan_firewall_tuple_shares_one_generation",
+               "test_each_read_failure_closes_and_discards_the_pair",
+               "test_begin_and_end_failures_do_not_publish_partial_data",
+               "test_oversized_fields_fail_and_discard_the_tuple",
+               "test_invalid_pppoe_man_selector_is_rejected_when_used"):
     assert marker in WAN_IPV4_TEST and marker + "();" in WAN_IPV4_TEST
 
 # The three firewall logging flags must share one checked NVRAM snapshot.

@@ -8,6 +8,9 @@
 struct fake_generation {
 	const char *ipaddr;
 	const char *proto;
+	const char *man_ifname;
+	const char *wan_ifname;
+	const char *pppoe_man;
 };
 
 struct fake_nvram {
@@ -23,7 +26,7 @@ struct fake_nvram {
 	int read_errno;
 	int begin_errno;
 	int end_errno;
-	char names[2][FIREWALL_WAN_IPV4_KEY_SIZE];
+	char names[5][FIREWALL_WAN_IPV4_KEY_SIZE];
 };
 
 static int
@@ -47,18 +50,18 @@ fake_get(void *opaque, const char *name, char **value)
 {
 	struct fake_nvram *fake = (struct fake_nvram *)opaque;
 	struct fake_generation *generation;
-	char expected_ipaddr[FIREWALL_WAN_IPV4_KEY_SIZE];
-	char expected_proto[FIREWALL_WAN_IPV4_KEY_SIZE];
+	char expected_names[5][FIREWALL_WAN_IPV4_KEY_SIZE];
 	const char *stored = NULL;
 	int index = fake->read_calls++;
 
 	assert(fake->active);
-	assert(index < 2);
+	assert(index < 5);
 	generation = &fake->generations[fake->active_generation];
-	snprintf(expected_ipaddr, sizeof(expected_ipaddr),
-		 "wan%d_ipaddr", fake->unit);
-	snprintf(expected_proto, sizeof(expected_proto),
-		 "wan%d_proto", fake->unit);
+	snprintf(expected_names[0], sizeof(expected_names[0]), "wan%d_ipaddr", fake->unit);
+	snprintf(expected_names[1], sizeof(expected_names[1]), "wan%d_proto", fake->unit);
+	snprintf(expected_names[2], sizeof(expected_names[2]), "wan%d_ifname", fake->unit);
+	snprintf(expected_names[3], sizeof(expected_names[3]), "wan%d_ifname_t", fake->unit);
+	snprintf(expected_names[4], sizeof(expected_names[4]), "wan%d_pppoe_man", fake->unit);
 	snprintf(fake->names[index], sizeof(fake->names[index]), "%s", name);
 
 	if (index == fake->fail_read_at) {
@@ -67,10 +70,16 @@ fake_get(void *opaque, const char *name, char **value)
 		return -1;
 	}
 
-	if (strcmp(name, expected_ipaddr) == 0)
+	if (strcmp(name, expected_names[0]) == 0)
 		stored = generation->ipaddr;
-	else if (strcmp(name, expected_proto) == 0)
+	else if (strcmp(name, expected_names[1]) == 0)
 		stored = generation->proto;
+	else if (strcmp(name, expected_names[2]) == 0)
+		stored = generation->man_ifname;
+	else if (strcmp(name, expected_names[3]) == 0)
+		stored = generation->wan_ifname;
+	else if (strcmp(name, expected_names[4]) == 0)
+		stored = generation->pppoe_man;
 	else
 		assert(0 && "unexpected WAN NVRAM key");
 
@@ -107,9 +116,15 @@ fake_init(struct fake_nvram *fake, int unit)
 	fake->unit = unit;
 	fake->fail_read_at = -1;
 	fake->generations[0].ipaddr = "203.0.113.7";
-	fake->generations[0].proto = "dhcp";
+	fake->generations[0].proto = "pppoe";
+	fake->generations[0].man_ifname = "eth1";
+	fake->generations[0].wan_ifname = "ppp0";
+	fake->generations[0].pppoe_man = "1";
 	fake->generations[1].ipaddr = "198.51.100.8";
 	fake->generations[1].proto = "static";
+	fake->generations[1].man_ifname = "eth2";
+	fake->generations[1].wan_ifname = "eth3";
+	fake->generations[1].pppoe_man = "0";
 }
 
 static int
@@ -121,7 +136,7 @@ read_snapshot(int unit, struct fake_nvram *fake,
 }
 
 static void
-test_wan_ip_and_protocol_share_one_generation(void)
+test_wan_firewall_tuple_shares_one_generation(void)
 {
 	struct fake_nvram fake;
 	struct firewall_wan_ipv4_snapshot snapshot;
@@ -129,11 +144,18 @@ test_wan_ip_and_protocol_share_one_generation(void)
 	fake_init(&fake, 0);
 	assert(read_snapshot(0, &fake, &snapshot) == 0);
 	assert(fake.begin_calls == 1 && fake.end_calls == 1);
-	assert(fake.read_calls == 2 && !fake.active);
+	assert(fake.read_calls == 5 && !fake.active);
+	assert(fake.current_generation == 1);
 	assert(strcmp(fake.names[0], "wan0_ipaddr") == 0);
 	assert(strcmp(fake.names[1], "wan0_proto") == 0);
+	assert(strcmp(fake.names[2], "wan0_ifname") == 0);
+	assert(strcmp(fake.names[3], "wan0_ifname_t") == 0);
+	assert(strcmp(fake.names[4], "wan0_pppoe_man") == 0);
 	assert(strcmp(snapshot.ipaddr, "203.0.113.7") == 0);
-	assert(strcmp(snapshot.proto, "dhcp") == 0);
+	assert(strcmp(snapshot.proto, "pppoe") == 0);
+	assert(strcmp(snapshot.man_ifname, "eth1") == 0);
+	assert(strcmp(snapshot.wan_ifname, "ppp0") == 0);
+	assert(strcmp(snapshot.pppoe_man, "1") == 0);
 }
 
 static void
@@ -146,8 +168,14 @@ test_nonzero_wan_unit_uses_matching_nvram_keys(void)
 	assert(read_snapshot(7, &fake, &snapshot) == 0);
 	assert(strcmp(fake.names[0], "wan7_ipaddr") == 0);
 	assert(strcmp(fake.names[1], "wan7_proto") == 0);
+	assert(strcmp(fake.names[2], "wan7_ifname") == 0);
+	assert(strcmp(fake.names[3], "wan7_ifname_t") == 0);
+	assert(strcmp(fake.names[4], "wan7_pppoe_man") == 0);
 	assert(strcmp(snapshot.ipaddr, "203.0.113.7") == 0);
-	assert(strcmp(snapshot.proto, "dhcp") == 0);
+	assert(strcmp(snapshot.proto, "pppoe") == 0);
+	assert(strcmp(snapshot.man_ifname, "eth1") == 0);
+	assert(strcmp(snapshot.wan_ifname, "ppp0") == 0);
+	assert(strcmp(snapshot.pppoe_man, "1") == 0);
 }
 
 static void
@@ -159,10 +187,16 @@ test_missing_values_keep_empty_legacy_defaults(void)
 	fake_init(&fake, 0);
 	fake.generations[0].ipaddr = NULL;
 	fake.generations[0].proto = NULL;
+	fake.generations[0].man_ifname = NULL;
+	fake.generations[0].wan_ifname = NULL;
+	fake.generations[0].pppoe_man = NULL;
 	assert(read_snapshot(0, &fake, &snapshot) == 0);
-	assert(fake.read_calls == 2 && fake.end_calls == 1);
+	assert(fake.read_calls == 5 && fake.end_calls == 1);
 	assert(snapshot.ipaddr[0] == '\0');
 	assert(snapshot.proto[0] == '\0');
+	assert(snapshot.man_ifname[0] == '\0');
+	assert(snapshot.wan_ifname[0] == '\0');
+	assert(snapshot.pppoe_man[0] == '\0');
 }
 
 static void
@@ -170,7 +204,7 @@ test_each_read_failure_closes_and_discards_the_pair(void)
 {
 	int failure;
 
-	for (failure = 0; failure < 2; ++failure) {
+	for (failure = 0; failure < 5; ++failure) {
 		struct fake_nvram fake;
 		struct firewall_wan_ipv4_snapshot snapshot;
 
@@ -182,6 +216,9 @@ test_each_read_failure_closes_and_discards_the_pair(void)
 		assert(fake.end_calls == 1 && !fake.active);
 		assert(snapshot.ipaddr[0] == '\0');
 		assert(snapshot.proto[0] == '\0');
+		assert(snapshot.man_ifname[0] == '\0');
+		assert(snapshot.wan_ifname[0] == '\0');
+		assert(snapshot.pppoe_man[0] == '\0');
 	}
 }
 
@@ -209,24 +246,47 @@ test_begin_and_end_failures_do_not_publish_partial_data(void)
 }
 
 static void
-test_oversized_fields_fail_and_discard_the_pair(void)
+assert_oversized_snapshot_field_rejected(int field)
 {
 	struct fake_nvram fake;
 	struct firewall_wan_ipv4_snapshot snapshot;
 
 	fake_init(&fake, 0);
-	fake.generations[0].ipaddr = "203.0.113.123456";
+	switch (field) {
+	case 0: fake.generations[0].ipaddr = "203.0.113.123456"; break;
+	case 1: fake.generations[0].proto = "this-protocol-name-is-far-too-long"; break;
+	case 2: fake.generations[0].man_ifname = "interface-name-too-long"; break;
+	case 3: fake.generations[0].wan_ifname = "transport-name-too-long"; break;
+	case 4: fake.generations[0].pppoe_man = "1234567890123456"; break;
+	default: assert(0 && "invalid field"); return;
+	}
 	memset(&snapshot, 0x5a, sizeof(snapshot));
 	assert(read_snapshot(0, &fake, &snapshot) == ENAMETOOLONG);
-	assert(fake.end_calls == 1);
-	assert(snapshot.ipaddr[0] == '\0' && snapshot.proto[0] == '\0');
-
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(snapshot.ipaddr[0] == '\0');
+	assert(snapshot.proto[0] == '\0');
+	assert(snapshot.man_ifname[0] == '\0');
+	assert(snapshot.wan_ifname[0] == '\0');
+	assert(snapshot.pppoe_man[0] == '\0');
+}
+static void
+test_oversized_fields_fail_and_discard_the_tuple(void)
+{
+	int field;
+	for (field = 0; field < 5; ++field)
+		assert_oversized_snapshot_field_rejected(field);
+}
+static void
+test_invalid_pppoe_man_selector_is_rejected_when_used(void)
+{
+	struct fake_nvram fake;
+	struct firewall_wan_ipv4_snapshot snapshot;
+	int configured = 0;
 	fake_init(&fake, 0);
-	fake.generations[0].proto = "this-protocol-name-is-far-too-long";
-	memset(&snapshot, 0x5a, sizeof(snapshot));
-	assert(read_snapshot(0, &fake, &snapshot) == ENAMETOOLONG);
-	assert(fake.end_calls == 1);
-	assert(snapshot.ipaddr[0] == '\0' && snapshot.proto[0] == '\0');
+	fake.generations[0].pppoe_man = "1x";
+	assert(read_snapshot(0, &fake, &snapshot) == 0);
+	assert(rc_wan_nvram_parse_int_value(snapshot.pppoe_man, &configured) == EINVAL);
+	assert(configured == 0);
 }
 
 static void
@@ -250,12 +310,13 @@ test_invalid_arguments_are_rejected(void)
 int
 main(void)
 {
-	test_wan_ip_and_protocol_share_one_generation();
+	test_wan_firewall_tuple_shares_one_generation();
 	test_nonzero_wan_unit_uses_matching_nvram_keys();
 	test_missing_values_keep_empty_legacy_defaults();
 	test_each_read_failure_closes_and_discards_the_pair();
 	test_begin_and_end_failures_do_not_publish_partial_data();
-	test_oversized_fields_fail_and_discard_the_pair();
+	test_oversized_fields_fail_and_discard_the_tuple();
+	test_invalid_pppoe_man_selector_is_rejected_when_used();
 	test_invalid_arguments_are_rejected();
 	puts("Firewall WAN IPv4 NVRAM snapshot: PASS");
 	return 0;

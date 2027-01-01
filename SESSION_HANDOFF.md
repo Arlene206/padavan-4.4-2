@@ -2,31 +2,31 @@
 
 ## Current repository state
 
-- WAN IPv4 snapshot base SHA: d1b928d405d46485005aa15acf386e5238136d3e; successor commit is THIS COMMIT. Resolve the new exact main SHA during next recovery.
+- Main baseline for this atomic source slice: `8dc43279a88ecfe4a9ccc3a23cea91136dce1e47`. Resolve the resulting commit SHA from the live `main` ref; code, tests, CI contracts and this handoff update are in one commit.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve byte-for-byte and read-only.
 - Continue only on `main`; no feature branch, PR or force-push.
 - No local target cross-toolchain or physical router is available. Host Actions are not target firmware or hardware validation.
 
 ## Active task
 
-### Keep WAN IPv4 address and protocol in one NVRAM generation
+### Snapshot every selector used by IPv4 firewall WAN/MAN rule selection
 
-- `start_firewall_ex_locked()` previously read `wan0_ipaddr` through `get_wan_unit_value_copy_status()` and later read `wan0_proto` separately through `get_wan_unit_proto_checked_status()`. A concurrent WAN mode change could pair an address with a different protocol generation.
-- This commit introduces `firewall_wan_ipv4_snapshot_policy.h`, which reads both generated keys in one checked transaction. The caller continues using the existing protocol parser and status mapper after the snapshot succeeds.
-- A focused C regression covers generation changes, unit-key formatting, missing fields, read/begin/end failures, truncation and invalid arguments. Firewall Startup Stability, the direct Python checker and HTTPD source contract assert the transactional call.
+- The preceding slice paired `wan0_ipaddr` and `wan0_proto`, but `start_firewall_ex_locked()` still independently read `wan0_ifname`, `wan0_ifname_t`, and `wan0_pppoe_man`. Those values jointly select PPPoE MAN rules and could belong to a different NVRAM generation.
+- This commit extends `firewall_wan_ipv4_snapshot_policy.h` to copy all five keys in one checked transaction. The raw PPPoE-MAN selector remains text until the PPPoE manual-interface branch is actually used, preserving legacy conditional parsing/default behavior.
+- The caller validates MAN and transport interface strings from that tuple, retains the legacy `get_wan_ifname()` fallback for an empty transport identity, and parses PPPoE-MAN through the existing checked status mapper.
+- The generation-switch regression verifies all five values remain from the held generation and covers each read failure, begin/end failures, missing values, all field bounds and malformed PPPoE-MAN text. Firewall Startup Stability, its direct Python checker and HTTPD source contract assert no split reads remain.
 
 ## Verification boundary
 
-- Prior exact-main Firewall Startup Stability #53167373836 on `d1b928d405d46485005aa15acf386e5238136d3e`: PASS.
-- Prior exact-head AI handoff docs #53167373761 and HTTPD Authentication/Security #53167373786: PASS.
-- New WAN IPv4 snapshot C regression: FAILED on exact SHA `ba9c8bb8c6116efe73844b42a840abd64fb96da3`, run #53168354110. The oversized fixture `203.0.113.12345` was actually 15 bytes and fit the 16-byte destination including NUL; this commit corrects it to a 16-byte string, which must be rejected. All earlier workflow steps, including the IPv4 C compile, passed.
-- Target firmware L3 build: NOT RUN. Hardware L4 validation: NOT RUN.
+- Baseline SHA `8dc43279a88ecfe4a9ccc3a23cea91136dce1e47` had exact `push` Actions PASS: Firewall Startup Stability #53168622578; HTTPD Authentication/Security #53168622566; AI handoff documentation #53168622584; NVRAM transaction boundary audit #53168622581. XY-C1 workflow #53168622588 completed successfully; this is not a target-build claim.
+- The five-field change in current `main` requires fresh exact-head `push` Actions validation. Verify `head_sha` for each relevant run.
+- Local host compile/test: NOT RUN. Target firmware L3 build: NOT RUN. Hardware L4 validation: NOT RUN.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect Firewall Startup Stability, HTTPD Authentication/Security and AI handoff documentation Actions for this test-fixture correction. Match each `head_sha` exactly and confirm the corrected oversized-address test passes before additional production changes.
-2. If those checks pass, continue the P1 firewall WAN consistency review into the PPPoE-MAN selector and WAN interface/protocol generation, checking whether values that jointly choose manual-interface rules are still independently read; patch only a confirmed mixed-generation case.
-3. Preserve the frozen backup and completed WAN/USB fixes; no branch, PR, force-push or L3/L4 claims.
+1. Fetch live `main`, record its exact SHA, then inspect Firewall Startup Stability, HTTPD Authentication/Security and AI handoff documentation Actions for that exact SHA. Diagnose and repair any relevant failure before declaring the slice validated.
+2. On PASS, inspect whether `wanx_ipaddr` is another independently sampled input participating in MAN firewall rule identity; confirm its producer/consumer semantics before extending the tuple. Patch only a demonstrated mixed-generation decision, then resume the highest-priority unfinished stability item in `REFACTOR_ROADMAP.md`.
+3. Preserve the frozen backup and completed WAN/USB fixes. No branch, PR, force-push or L3/L4 claims.
 
 ## Mandatory handoff checkpoint
 

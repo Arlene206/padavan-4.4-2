@@ -1993,21 +1993,28 @@ jobs:
           assert "get_wan_unit_value_copy_status(unit, \"ipaddr\"" not in startup_source
           assert 'fields[0].param_name = ipaddr_name;' in firewall_wan_ipv4_policy
           assert 'fields[1].param_name = proto_name;' in firewall_wan_ipv4_policy
-          assert "test_wan_ip_and_protocol_share_one_generation();" in firewall_wan_ipv4_test
+          assert 'fields[2].param_name = man_ifname_name;' in firewall_wan_ipv4_policy
+          assert 'fields[3].param_name = wan_ifname_name;' in firewall_wan_ipv4_policy
+          assert 'fields[4].param_name = pppoe_man_name;' in firewall_wan_ipv4_policy
+          assert "test_wan_firewall_tuple_shares_one_generation();" in firewall_wan_ipv4_test
           assert "test_each_read_failure_closes_and_discards_the_pair();" in firewall_wan_ipv4_test
-          assert "test_oversized_fields_fail_and_discard_the_pair();" in firewall_wan_ipv4_test
+          assert "test_oversized_fields_fail_and_discard_the_tuple();" in firewall_wan_ipv4_test
+          assert "test_invalid_pppoe_man_selector_is_rejected_when_used();" in firewall_wan_ipv4_test
           assert "test_wan_protocol_status_preserves_backend_failures" in firewall_nvram_test
           startup_source_compact = "".join(startup_source.split())
-          wan_ifname_gate = 'status=get_wan_unit_value_copy_status(unit,"ifname_t",wan_if,sizeof(wan_if));'
+          wan_ifname_gate = 'snprintf(wan_if,sizeof(wan_if),"%s",wan_ipv4_snapshot.wan_ifname);'
           assert wan_ifname_gate in startup_source_compact
-          assert startup_source_compact.index(wan_ifname_gate) < startup_source_compact.index("if(wan_if[0])")
+          assert startup_source_compact.index("firewall_wan_ipv4_snapshot_read(") < startup_source_compact.index(wan_ifname_gate)
           assert 'get_wan_unit_value(unit, "ifname_t")' not in startup_source
-          pppoe_man_gate = 'status = get_wan_unit_value_int_status(unit, "pppoe_man", &pppoe_man);'
+          assert 'get_wan_unit_value_copy_status(unit, "ifname"' not in startup_source
+          assert 'get_wan_unit_value_copy_status(unit, "ifname_t"' not in startup_source
+          pppoe_man_gate = 'status = rc_wan_nvram_parse_int_value(wan_ipv4_snapshot.pppoe_man, &pppoe_man);'
           pppoe_man_policy = "status = firewall_nvram_pppoe_man_status("
           assert pppoe_man_gate in startup_source
           assert pppoe_man_policy in startup_source
-          assert startup_source.index(pppoe_man_gate) < startup_source.index("if (pppoe_man_enabled)")
+          assert startup_source.index(pppoe_man_gate) < startup_source.index(pppoe_man_policy)
           assert 'get_wan_unit_value_int(unit, "pppoe_man")' not in startup_source
+          assert 'get_wan_unit_value_int_status(unit, "pppoe_man", &pppoe_man)' not in startup_source
           assert "test_pppoe_man_status_preserves_backend_failures" in firewall_nvram_test
 
           # NAT/DMZ policy must be one checked snapshot before host network

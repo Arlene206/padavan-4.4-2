@@ -1,3 +1,12 @@
+## 2027-01-02 — Snapshot firewall WAN/MAN rule selectors in one NVRAM generation
+
+- Base SHA: 8dc43279a88ecfe4a9ccc3a23cea91136dce1e47. The code, regression, CI contracts and handoff changes form one atomic main commit; resolve its exact SHA from the live ref.
+- Confirmed that `start_firewall_ex_locked()` mixed independently read `wan0_ifname`, `wan0_ifname_t`, and `wan0_pppoe_man` with the snapshotted WAN protocol/address, allowing firewall mode selection across NVRAM generations.
+- Expanded the checked WAN tuple with both interface identities and raw PPPoE-MAN text; parsing remains conditional on the PPPoE manual-interface branch. The caller validates the tuple identities before rule generation and removes the split getters.
+- Extended generation-switch regression coverage to five fields, every read failure, missing values, oversized values and malformed selector parsing. Updated Firewall Startup Stability, its direct source checker and HTTPD's integrated contract.
+- Local host compile/test: NOT RUN. New exact-head Actions: PENDING until checked. Baseline SHA 8dc43279 had Firewall Startup Stability #53168622578, HTTPD Authentication/Security #53168622566, AI handoff docs #53168622584, NVRAM audit #53168622581 and XY-C1 workflow #53168622588 completed successfully.
+- Target firmware L3 build: NOT RUN; hardware L4 validation: NOT RUN.
+
 ## 2027-01-01 — Correct WAN IPv4 snapshot oversized-address fixture
 
 - Base SHA: ba9c8bb8c6116efe73844b42a840abd64fb96da3; successor commit SHA: THIS COMMIT.

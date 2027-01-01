@@ -5204,59 +5204,7 @@ start_firewall_ex_locked(void)
 
 	snprintf(lan_if, sizeof(lan_if), "%s", IFNAME_BR);
 
-	/* These names are interpolated into iptables-restore rule tokens. Validate
-	 * NVRAM-backed values before copying, and validate the fallback output
-	 * before use, so no newline or option-like token reaches a table writer. */
-	/*
-	 * A safe_get-backed getter hides NVRAM read/close failures as an empty
-	 * interface. Do not build/apply firewall rules with an unknown MAN
-	 * interface; keep a genuinely empty legacy setting compatible.
-	 */
-	status = get_wan_unit_value_copy_status(
-		unit, "ifname", man_if, sizeof(man_if));
-	if (status != 0) {
-		logmessage(LOGNAME,
-			   "Cannot read management interface for firewall rebuild (status=%d)",
-			   status);
-		errno = status;
-		return status;
-	}
-	if (man_if[0] && !firewall_interface_name_is_safe(man_if)) {
-		logmessage(LOGNAME, "Unsafe management interface token; refusing firewall rebuild");
-		errno = EINVAL;
-		return EINVAL;
-	}
-
-	status = get_wan_unit_value_copy_status(
-		unit, "ifname_t", wan_if, sizeof(wan_if));
-	if (status != 0) {
-		logmessage(LOGNAME,
-			   "Cannot read WAN interface for firewall rebuild (status=%d)",
-			   status);
-		errno = status;
-		return status;
-	}
-	if (wan_if[0]) {
-		if (!firewall_interface_name_is_safe(wan_if)) {
-			logmessage(LOGNAME, "Unsafe WAN interface token; refusing firewall rebuild");
-			errno = EINVAL;
-			return EINVAL;
-		}
-	} else {
-		status = get_wan_ifname(wan_if);
-		if (status != 0) {
-			logmessage(LOGNAME, "No safe WAN interface token; refusing firewall rebuild (status=%d)",
-				   status);
-			errno = status;
-			return status;
-		}
-	}
-
-	if (!firewall_interface_name_is_safe(wan_if)) {
-		logmessage(LOGNAME, "No safe WAN interface token; refusing firewall rebuild");
-		errno = EINVAL;
-		return EINVAL;
-	}
+	/* The bridge interface is a fixed build-time identity. */
 	if (!firewall_interface_name_is_safe(lan_if)) {
 		logmessage(LOGNAME, "No safe LAN interface token; refusing firewall rebuild");
 		errno = EINVAL;
@@ -5290,12 +5238,40 @@ start_firewall_ex_locked(void)
 		&wan_ipv4_transaction, &wan_ipv4_snapshot);
 	if (status != 0) {
 		logmessage(LOGNAME,
-			   "Cannot read WAN IPv4 address/protocol for firewall rebuild (status=%d)",
+			   "Cannot read coherent WAN interface/address/protocol configuration for firewall rebuild (status=%d)",
 			   status);
 		errno = status;
 		return status;
 	}
 	snprintf(wan_ip, sizeof(wan_ip), "%s", wan_ipv4_snapshot.ipaddr);
+	snprintf(man_if, sizeof(man_if), "%s", wan_ipv4_snapshot.man_ifname);
+	snprintf(wan_if, sizeof(wan_if), "%s", wan_ipv4_snapshot.wan_ifname);
+	if (man_if[0] && !firewall_interface_name_is_safe(man_if)) {
+		logmessage(LOGNAME, "Unsafe management interface token; refusing firewall rebuild");
+		errno = EINVAL;
+		return EINVAL;
+	}
+	if (wan_if[0]) {
+		if (!firewall_interface_name_is_safe(wan_if)) {
+			logmessage(LOGNAME, "Unsafe WAN interface token; refusing firewall rebuild");
+			errno = EINVAL;
+			return EINVAL;
+		}
+	} else {
+		/* Preserve the legacy runtime fallback for an empty stored identity. */
+		status = get_wan_ifname(wan_if);
+		if (status != 0) {
+			logmessage(LOGNAME, "No safe WAN interface token; refusing firewall rebuild (status=%d)",
+				   status);
+			errno = status;
+			return status;
+		}
+	}
+	if (!firewall_interface_name_is_safe(wan_if)) {
+		logmessage(LOGNAME, "No safe WAN interface token; refusing firewall rebuild");
+		errno = EINVAL;
+		return EINVAL;
+	}
 
 	if (!ipv4_netmask_is_contiguous(lan_netmask)) {
 		logmessage(LOGNAME, "Invalid LAN IPv4 netmask for firewall; refusing rebuild");
@@ -5321,7 +5297,7 @@ start_firewall_ex_locked(void)
 	i_use_man = 0;
 	if (ppp_ifindex(wan_if) >= 0 && strcmp(man_if, wan_if)) {
 		if (wan_proto == IPV4_WAN_PROTO_PPPOE) {
-			status = get_wan_unit_value_int_status(unit, "pppoe_man", &pppoe_man);
+			status = rc_wan_nvram_parse_int_value(wan_ipv4_snapshot.pppoe_man, &pppoe_man);
 			status = firewall_nvram_pppoe_man_status(
 				status, pppoe_man, &pppoe_man_enabled);
 			if (status != 0) {

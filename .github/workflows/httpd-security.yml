@@ -4957,23 +4957,27 @@ jobs:
           assert 'if (i_use_man && !firewall_interface_name_is_safe(man_if))' in firewall
           firewall_main_end = firewall.index(chr(10) + "}", firewall_main_start)
           firewall_main = firewall[firewall_main_start:firewall_main_end]
-          man_read = firewall_main.index("status = get_wan_unit_value_copy_status(")
-          man_read_error = firewall_main.index("if (status != 0)", man_read)
-          man_validate = firewall_main.index("if (man_if[0] && !firewall_interface_name_is_safe(man_if))", man_read_error)
-          raw_rules = firewall_main.index("ipt_raw_rules();", man_validate)
-          assert man_read < man_read_error < man_validate < raw_rules
-          assert "errno = status;" in firewall_main and "return status;" in firewall_main
-          assert "get_man_ifname(unit)" not in firewall_main
-          wan_read = firewall_main.index(
-              'status = get_wan_unit_value_copy_status(\n\t\tunit, "ifname_t", wan_if, sizeof(wan_if));'
+          raw_rules = firewall_main.index("ipt_raw_rules();")
+          wan_tuple = firewall_main.index("firewall_wan_ipv4_snapshot_read(")
+          man_copy = firewall_main.index(
+              'snprintf(man_if, sizeof(man_if), "%s", wan_ipv4_snapshot.man_ifname);', wan_tuple
           )
-          wan_read_error = firewall_main.index("if (status != 0)", wan_read)
+          man_validate = firewall_main.index(
+              "if (man_if[0] && !firewall_interface_name_is_safe(man_if))", man_copy
+          )
+          wan_copy = firewall_main.index(
+              'snprintf(wan_if, sizeof(wan_if), "%s", wan_ipv4_snapshot.wan_ifname);', man_validate
+          )
           wan_validate = firewall_main.rindex(
               "if (!firewall_interface_name_is_safe(wan_if))", 0, raw_rules
           )
-          assert wan_read < wan_read_error < wan_validate < raw_rules
-          assert 'get_wan_unit_value(unit, "ifname_t")' not in firewall_main
-          print("Firewall raw interface-token validation: OK")
+          assert wan_tuple < man_copy < man_validate < wan_copy < wan_validate < raw_rules
+          assert "errno = status;" in firewall_main and "return status;" in firewall_main
+          assert "get_man_ifname(unit)" not in firewall_main
+          assert 'get_wan_unit_value_copy_status(\n\t\tunit, "ifname"' not in firewall_main
+          assert 'get_wan_unit_value_copy_status(\n\t\tunit, "ifname_t"' not in firewall_main
+          assert 'get_wan_unit_value_int_status(unit, "pppoe_man", &pppoe_man)' not in firewall_main
+          print("Firewall generation-consistent MAN/WAN interface validation: OK")
           lan_snapshot = firewall_main.index("firewall_lan_ipv4_snapshot_read(")
           lan_read_error = firewall_main.index("if (status != 0)", lan_snapshot)
           lan_guard = firewall_main.index("if (!firewall_ipv4_address_is_safe(lan_ip))")
@@ -5010,9 +5014,13 @@ jobs:
           assert "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in firewall_main
           assert 'fields[0].param_name = ipaddr_name;' in wan_ipv4_policy
           assert 'fields[1].param_name = proto_name;' in wan_ipv4_policy
-          assert "test_wan_ip_and_protocol_share_one_generation();" in wan_ipv4_test
+          assert 'fields[2].param_name = man_ifname_name;' in wan_ipv4_policy
+          assert 'fields[3].param_name = wan_ifname_name;' in wan_ipv4_policy
+          assert 'fields[4].param_name = pppoe_man_name;' in wan_ipv4_policy
+          assert "test_wan_firewall_tuple_shares_one_generation();" in wan_ipv4_test
           assert "test_each_read_failure_closes_and_discards_the_pair();" in wan_ipv4_test
-          assert "test_oversized_fields_fail_and_discard_the_pair();" in wan_ipv4_test
+          assert "test_oversized_fields_fail_and_discard_the_tuple();" in wan_ipv4_test
+          assert "test_invalid_pppoe_man_selector_is_rejected_when_used();" in wan_ipv4_test
           netmask_validate = firewall_main.index(
               "if (!ipv4_netmask_is_contiguous(lan_netmask))", lan_read_error
           )
