@@ -10,15 +10,15 @@ trap 'rm -rf "$TMP_DIR"' 0
 trap 'exit 1' HUP INT TERM
 fail() { echo "Aria2 checked-NVRAM regression: FAIL: $*" >&2; exit 1; }
 mkdir -p "$BIN"
-SVC_PATH="$TMP_DIR/aria2c"
-: > "$SVC_PATH"
-chmod 755 "$SVC_PATH"
 sed '/^case "${1:-}" in/,$d' "$ROOT/trunk/user/aria2/aria.sh" > "$FUNC_FILE"
 [ -s "$FUNC_FILE" ] || fail "could not extract Aria2 functions"
 if grep -F 'case "${1:-}" in' "$FUNC_FILE" >/dev/null; then
   fail "Aria2 argument validation leaked into the sourced function fixture"
 fi
 . "$FUNC_FILE"
+SVC_PATH="$TMP_DIR/aria2c"
+: > "$SVC_PATH"
+chmod 755 "$SVC_PATH"
 logger() { :; }
 aria_process_state() { return 1; }
 cat > "$BIN/nvram" <<'STUB'
