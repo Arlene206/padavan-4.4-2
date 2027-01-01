@@ -4025,7 +4025,7 @@ jobs:
               error_return = compact.index("returninterface_status;", state_failure)
               iface_probe = compact.index(f"find_wlan_if_up({band})")
               no_interface = compact.index("if(!wifname){", iface_probe)
-              no_interface_end = compact.index("if(wifname){", no_interface)
+              no_interface_end = compact.index("return0;}", no_interface) + len("return0;}")
               no_interface_block = compact[no_interface:no_interface_end]
               assert "if(main_ap_ready){" in no_interface_block
               assert "return-EIO;" in no_interface_block
