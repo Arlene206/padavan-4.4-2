@@ -1,3 +1,11 @@
+## 2027-01-02 — Correct HTTPD's WAN tuple source-order assertion
+
+- Base SHA: 7e08d5100de87e411ea20d42cfda27a9c909479b.
+- Exact HTTPD Authentication/Security push run #53170505238 on the previous five-field snapshot commit failed in the new static source-order assertion. Both MAN and WAN interface strings are deliberately copied immediately after the transactional tuple read; the source then validates MAN and WAN in sequence before rule generation. The test had incorrectly required WAN copy after MAN validation, which did not match the implementation.
+- Corrected the contract to require tuple read -> MAN copy -> WAN copy -> MAN validation -> WAN validation -> raw-rule generation. No production code change is required for this CI failure.
+- The regression-count follow-up is commit 7e08d5100de87e411ea20d42cfda27a9c909479b; fresh exact-head Actions are pending on the next commit.
+- Next after CI passes: verify `wanx_ipaddr` lifecycle semantics before any additional snapshot expansion. Local test outside Actions: NOT RUN; target L3/L4: NOT RUN.
+
 ## 2027-01-02 — Correct five-field WAN snapshot close-failure regression
 
 - Base SHA: f69d5ffac6b36ce2f5e2fefbe12c4ae476bf1f78.
