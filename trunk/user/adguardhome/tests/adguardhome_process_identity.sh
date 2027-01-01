@@ -560,7 +560,7 @@ MOCK
       fail "restart touched config, traffic or daemon before executable preflight failure"
   done
 
-  ADG_EXECUTABLE="$ADG_TEST_RESTART_BIN/AdGuardHome"
+  ADG_EXECUTABLE="$ADG_TEST_NONEXEC_BIN"
   ADG_TEST_CONFIG_READS=0
   ADG_TEST_REDIRECT_READS=0
   ADG_TEST_WORKDIR_READS=0
