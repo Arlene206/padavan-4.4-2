@@ -402,7 +402,7 @@ firewall_startup_policy_runtime_listener_mode_state_after_refresh(
 	int current_mode_read_status, int current_is_ap_mode,
 	int listeners_allowed, int listener_groups_contained)
 {
-	if (!listener_groups_contained)
+	if (listener_groups_contained != 1)
 		return FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED;
 	if (current_mode_read_status != 0)
 		return FIREWALL_STARTUP_RUNTIME_MODE_UNKNOWN_CONTAINED;

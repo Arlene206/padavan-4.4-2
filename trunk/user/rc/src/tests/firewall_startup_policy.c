@@ -718,6 +718,20 @@ test_runtime_listener_mode_state_fails_closed_on_noncanonical_grant(void)
 
 
 static void
+test_runtime_listener_mode_state_rejects_noncanonical_containment(void)
+{
+	assert(firewall_startup_policy_runtime_listener_mode_state_after_refresh(
+		0, 0, 1, 1) == FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED);
+	assert(firewall_startup_policy_runtime_listener_mode_state_after_refresh(
+		0, 0, 1, 0) == FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED);
+	assert(firewall_startup_policy_runtime_listener_mode_state_after_refresh(
+		0, 0, 1, 2) == FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED);
+	assert(firewall_startup_policy_runtime_listener_mode_state_after_refresh(
+		0, 0, 1, -1) == FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED);
+}
+
+
+static void
 test_runtime_listener_mode_state_matches_only_contained_mode(void)
 {
 	assert(firewall_startup_policy_runtime_listener_mode_state_matches(
@@ -1061,6 +1075,7 @@ main(void)
 	test_remote_listener_runtime_recovery_restarts_only_after_grant();
 	test_runtime_listener_mode_promotion_requires_every_group_contained();
 	test_runtime_listener_mode_state_fails_closed_on_noncanonical_grant();
+	test_runtime_listener_mode_state_rejects_noncanonical_containment();
 	test_runtime_listener_mode_state_matches_only_contained_mode();
 	test_unreadable_firewall_enable_state_blocks_wan();
 	test_firewall_failure_degrades_router_readiness();

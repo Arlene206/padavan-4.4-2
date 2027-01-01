@@ -218,11 +218,13 @@ runtime_mode_state = function_body(
 assert "listeners_allowed == 1" in runtime_mode_state
 assert "listeners_allowed == 0" in runtime_mode_state
 assert "return FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED;" in runtime_mode_state
+assert "listener_groups_contained != 1" in runtime_mode_state
 assert "if (status > 0)" in stop_errno
 assert "if (status == INT_MIN)" in stop_errno
 assert "if (status < -1)" in stop_errno
 assert "operation_errno > 0 ? operation_errno : EIO" in stop_errno
 for marker in (
+    "test_runtime_listener_mode_state_rejects_noncanonical_containment",
     "test_runtime_listener_mode_state_fails_closed_on_noncanonical_grant",
     "test_runtime_listener_stop_noncanonical_allow_status_fails_closed",
     "test_runtime_listener_stop_normalizes_status_before_errno",
