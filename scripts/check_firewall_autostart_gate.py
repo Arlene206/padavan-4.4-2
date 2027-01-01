@@ -186,8 +186,9 @@ assert "return EINVAL;" in notifier, "unknown service names must fail closed"
 
 print("PID 1 persistent and optional startup scripts require verified firewall/mode authorization: PASS")
 
-# Runtime listener revocation must expose errno-style positive stop statuses
-# when a stop callback returns one without modifying the cleared errno.
+# Runtime listener revocation must normalize each callback convention before
+# preserving the first errno, including positive statuses, negative errno
+# returns, and INT_MIN without invoking undefined signed negation.
 firewall_startup_policy_source = (
     Path(__file__).resolve().parents[1]
     / "trunk/user/rc/src/firewall_startup_policy.h"
@@ -196,11 +197,20 @@ firewall_startup_test_source = (
     Path(__file__).resolve().parents[1]
     / "trunk/user/rc/src/tests/firewall_startup_policy.c"
 ).read_text(encoding="utf-8")
-assert (
-    "first_errno = first_status > 0 ? first_status : EIO;"
-    in firewall_startup_policy_source
-), "runtime listener stop policy must preserve positive errno-style statuses"
-assert (
-    "errno = EBUSY;" in firewall_startup_test_source
-    and "assert(errno == EIO);" in firewall_startup_test_source
-), "runtime listener positive-status errno regression is missing"
+stop_errno = function_body(
+    firewall_startup_policy_source,
+    "firewall_startup_policy_listener_stop_error_errno("
+)
+assert "if (status > 0)" in stop_errno
+assert "if (status == INT_MIN)" in stop_errno
+assert "if (status < -1)" in stop_errno
+assert "operation_errno > 0 ? operation_errno : EIO" in stop_errno
+for marker in (
+    "test_runtime_listener_stop_normalizes_status_before_errno",
+    "runtime_listener_stop_positive_status_with_other_errno",
+    "runtime_listener_stop_negative_errno_without_errno",
+    "runtime_listener_stop_int_min_with_other_errno",
+):
+    assert marker in firewall_startup_test_source, (
+        "runtime listener stop status regression missing: " + marker
+    )
