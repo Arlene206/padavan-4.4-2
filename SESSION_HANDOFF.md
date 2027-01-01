@@ -50,17 +50,19 @@ PASS:
 - Watchdog signal lifecycle stability `#53206463118`.
 - NVRAM transaction boundary audit `#53206463115`.
 
-IN PROGRESS at checkpoint (both runs report exact `head_sha=9bac56eb575a582504396b6eda874e5459da383b`):
-- XY-C1 Firmware Validation `#53206463147`: the `Build XY-C1` step is in progress; TRX verification and artifact upload have not completed yet.
-- Wireless DBDC production cross-build `#53206463081`.
+PASS at exact production/test source SHA `9bac56eb575a582504396b6eda874e5459da383b`:
+- XY-C1 Firmware Validation `#53206463147`: Build XY-C1, Verify TRX output, and upload-artifact all completed SUCCESS. Artifact `XY-C1-firmware-9bac56eb575a582504396b6eda874e5459da383b` (13,100,272 bytes; artifact ID `18428632271`) exists and is not expired.
+- Wireless DBDC production cross-build `#53206463081`: completed SUCCESS on the same exact `head_sha`.
+- Process inventory and lifecycle fail-closed regression `#53206463207`: 159/159 steps SUCCESS, no failed or skipped steps.
+- AI handoff documentation contract `#53207910634`: completed SUCCESS on documentation commit `31e89f2b8df4aebb59782368d38b6b0e40f05bcd`.
 
-Do not claim L3 yet. L3 requires a single exact production-source SHA to complete Build XY-C1, TRX verification, and artifact upload. The current XY-C1 run has not reached the latter two steps. Physical-router L4 remains NOT VERIFIED. A host-side focused GNU89/ASan/UBSan check was performed on an isolated copy of the PID-file errno policy helper; that is not a full target build and must not be represented as one.
+L3 is VERIFIED for production-source SHA `9bac56eb575a582504396b6eda874e5459da383b`: exact-head XY-C1 build, TRX verification, and artifact upload all passed. This does not establish physical-router L4, which remains NOT VERIFIED. A host-side focused GNU89/ASan/UBSan check was performed on an isolated copy of the PID-file errno policy helper; that is not a full local target build and must not be represented as one.
 
 ## Active task
 
 ### Continue a distinct P1 after exact-head firmware validation
 
-The firewall grant and PID-file signal authority slices above are committed and their focused source/host regression workflows passed. The XY-C1 and DBDC runs remain pending; PENDING does not block independent work.
+The firewall grant and PID-file signal authority slices above are committed and their focused regression workflows passed. Exact-head XY-C1 build/TRX/artifact and Wireless DBDC production cross-build are now PASS for source SHA `9bac56eb575a582504396b6eda874e5459da383b`; L3 is verified. Continue independent work on the LAN DHCP integration rather than repeating these completed fixes.
 
 The next distinct review target is the remaining LAN DHCP integration in `trunk/user/rc/src/net_lan.c` and `trunk/user/rc/src/net_lan6.c`: trace DHCPv4 multi-WAN and DHCPv6 callback status propagation, rollback, and address/config snapshot ownership end-to-end. Existing LAN status snapshot and DHCPv6 IA teardown/Reply error-propagation fixes are already present; do not redo them. Change source only when a concrete defect is demonstrated, then add a regression and focused source checker as appropriate.
 
