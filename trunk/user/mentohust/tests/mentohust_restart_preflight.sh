@@ -60,6 +60,9 @@ pl_stop_named()
 {
 	printf '%s\n' "$1" >> "$MENTOHUST_STOP_LOG"
 	printf 'stop:%s\n' "$1" >> "$MENTOHUST_EVENT_LOG"
+	if [ "${MENTOHUST_TEST_STOP_STATUS:-0}" -ne 0 ]; then
+		return "$MENTOHUST_TEST_STOP_STATUS"
+	fi
 	printf '%s\n' absent > "$MENTOHUST_STATE_FILE"
 	if [ "${MENTOHUST_TEST_FAIL_CONFIG_AFTER_STOP:-0}" -eq 1 ]; then
 		MENTOHUST_NVRAM_FAIL_KEY=mentohust_password
@@ -139,6 +142,30 @@ sh "$MENTOHUST_TEST_SOURCE" restart >/dev/null 2>&1 || {
 [ "$(tail -n 1 "$EVENT_LOG")" = "stop:bin_mentohust" ] || {
 	echo "FAIL: NVRAM was read after stop instead of reusing prepared config" >&2; exit 1;
 }
+
+# A stop failure must preserve the active client and must never launch a
+# replacement instance. Use an existing private config to avoid NVRAM writes.
+: > "$STOP_LOG"
+: > "$START_LOG"
+: > "$EVENT_LOG"
+printf '%s\n' running > "$STATE_FILE"
+STOP_FAILURE_DIR="$TEST_TMP/stop-failure"
+mkdir -p "$STOP_FAILURE_DIR/storage"
+printf '[MentoHUST]\n' > "$STOP_FAILURE_DIR/storage/mentohust.conf"
+chmod 600 "$STOP_FAILURE_DIR/storage/mentohust.conf"
+MENTOHUST_CONF_FILE="$STOP_FAILURE_DIR/mentohust.conf"
+MENTOHUST_BIN_CONF_FILE="$STOP_FAILURE_DIR/storage/mentohust.conf"
+MENTOHUST_TEST_STOP_STATUS=53
+export MENTOHUST_CONF_FILE MENTOHUST_BIN_CONF_FILE MENTOHUST_TEST_STOP_STATUS
+if sh "$MENTOHUST_TEST_SOURCE" restart >/dev/null 2>&1; then
+	echo "FAIL: restart accepted stop failure" >&2; exit 1
+else status=$?; fi
+[ "$status" -eq 53 ] && [ "$(cat "$STATE_FILE")" = running ] &&
+[ "$(wc -l < "$STOP_LOG" | tr -d ' ')" -eq 1 ] && [ ! -s "$START_LOG" ] || {
+	echo "FAIL: stop failure changed daemon state or launched a replacement" >&2; exit 1;
+}
+MENTOHUST_TEST_STOP_STATUS=0
+export MENTOHUST_TEST_STOP_STATUS
 
 # Missing replacement executable must be rejected before stopping the client.
 : > "$STOP_LOG"
