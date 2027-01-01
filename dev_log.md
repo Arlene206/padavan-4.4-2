@@ -1,3 +1,12 @@
+## 2027-01-01 — Use one NVRAM generation for MAN route teardown
+
+- Base SHA: 613725aa411369ed29ac72efbbab63cb4c2fc4db.
+- Found an asymmetric MAN route transition: `add_man_gateway_routes()` already used the seven-value coherent MAN route snapshot, while `man_down_internal()` read gateway/address/netmask/DNS transactionally and then independently sampled WAN protocol, modem ownership and `dnsenable_x`. Route data and cleanup policy could therefore describe different NVRAM generations.
+- Refactored teardown to use `wan_man_gateway_route_snapshot_read()`; preserved the separately checked gateway-only fallback after required-tuple failure and kept partial address/netmask/DNS fields invalidated.
+- Added teardown-specific selector resolution: unknown protocol is cleared, unknown modem/DNS selectors still permit idempotent stale DNS-route removal, while confirmed modem ownership/manual DNS suppress it. Added policy regressions and a WAN teardown workflow source contract.
+- Prior firewall slice 613725aa411369ed29ac72efbbab63cb4c2fc4db: Firewall Startup Stability, HTTPD Security, WAN route, WAN DHCP callback, NVRAM transaction audit, AI handoff docs and workflow-size guard all PASS. XY-C1 and Wireless DBDC were PENDING at last poll.
+- Target firmware L3 build and router hardware L4 validation: NOT RUN.
+
 ## 2027-01-02 — Include the MAN endpoint in the coherent firewall WAN snapshot
 
 - Base SHA: 7a614ee37b52fc20dad7d73fe4314df2e497eedd.

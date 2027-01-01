@@ -872,50 +872,6 @@ wan_unit_route_snapshot(int unit,
 
 #define WAN_MAN_DNS_SNAPSHOT_MAX 512
 
-static int
-wan_man_gateway_snapshot(char *gateway, size_t gateway_size,
-			 char *wan_addr, size_t wan_addr_size,
-			 char *wan_mask, size_t wan_mask_size,
-			 char *dns_servers, size_t dns_servers_size)
-{
-	struct nvram_transaction transaction;
-	struct rc_wan_nvram_snapshot_field fields[4];
-	int snapshot_status;
-
-	if (!gateway || !gateway_size || !wan_addr || !wan_addr_size ||
-	    !wan_mask || !wan_mask_size || !dns_servers || !dns_servers_size)
-		return EINVAL;
-
-	wan_teardown_invalidate_man_gateway_snapshot(
-		gateway, wan_addr, wan_mask, dns_servers);
-
-	/*
-	 * A failed read or transaction close invalidates the complete route
-	 * snapshot; callers must never act on a partially refreshed tuple.
-	 */
-	fields[0].param_name = "wanx_gateway";
-	fields[0].destination = gateway;
-	fields[0].destination_size = gateway_size;
-	fields[1].param_name = "wanx_ipaddr";
-	fields[1].destination = wan_addr;
-	fields[1].destination_size = wan_addr_size;
-	fields[2].param_name = "wanx_netmask";
-	fields[2].destination = wan_mask;
-	fields[2].destination_size = wan_mask_size;
-	fields[3].param_name = "wanx_dns";
-	fields[3].destination = dns_servers;
-	fields[3].destination_size = dns_servers_size;
-
-	snapshot_status = rc_wan_nvram_copy_snapshot(
-		fields, 4, wan_nvram_transaction_begin_callback,
-		wan_nvram_transaction_get_callback,
-		wan_nvram_transaction_end_callback, &transaction);
-	if (snapshot_status != 0)
-		wan_teardown_invalidate_man_gateway_snapshot(
-			gateway, wan_addr, wan_mask, dns_servers);
-	return snapshot_status;
-}
-
 #define WAN_MAN_ROUTE_PROTO_TEXT_SIZE 32
 #define WAN_MAN_ROUTE_DNS_MODE_TEXT_SIZE 16
 
@@ -6866,14 +6822,12 @@ man_up(char *man_ifname, int unit, int is_static)
 static int
 man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 {
-	int wan_proto = 0, proto_status, is_modem_active, is_man_dns_auto, dns_enabled;
-	int dns_mode_status, modem_status;
+	struct wan_man_gateway_route_snapshot snapshot;
+	int wan_proto = 0, proto_status, is_modem_active, is_man_dns_auto;
+	int dns_mode_status, modem_status, selector_status;
 	int status = 0, route_status, snapshot_status;
 	int first_failure_errno = 0;
-	char man_gate_storage[16], man_addr_storage[16], man_mask_storage[16];
-	char man_dns_storage[WAN_MAN_DNS_SNAPSHOT_MAX];
-	char *next, *man_gate = man_gate_storage, *man_addr = man_addr_storage;
-	char *man_mask = man_mask_storage, *man_dns = man_dns_storage;
+	char *next, *man_gate, *man_addr, *man_mask, *man_dns;
 	char word[100];
 
 	static const struct rc_wan_nvram_value clear_address_values[] = {
@@ -6898,60 +6852,72 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 		logmessage(LOGNAME,
 			   "Internet monitor pause incomplete during MAN teardown (status=%d)",
 			   route_status);
-	snapshot_status = wan_man_gateway_snapshot(
-		man_gate_storage, sizeof(man_gate_storage),
-		man_addr_storage, sizeof(man_addr_storage),
-		man_mask_storage, sizeof(man_mask_storage),
-		man_dns_storage, sizeof(man_dns_storage));
+	snapshot_status = wan_man_gateway_route_snapshot_read(unit, &snapshot);
 	if (snapshot_status != 0) {
 		status = route_status_accumulate(status, snapshot_status);
 		logmessage(LOGNAME,
-			   "cannot snapshot MAN gateway/address/DNS state during teardown on %s (status=%d)",
+			   "cannot snapshot MAN gateway/address/DNS and route selectors during teardown on %s (status=%d)",
 			   man_ifname, snapshot_status);
 		/*
-		 * The failed tuple has been invalidated. A separately checked gateway
-		 * may still authorize idempotent default-route removal, but without
-		 * its matching address/netmask/DNS fields never remove a /32 or DNS
-		 * host route from a partial snapshot.
+		 * A failed transaction invalidates the complete tuple. A separately
+		 * checked gateway may still authorize idempotent default-route removal,
+		 * but without matching address/netmask/DNS fields never remove a /32
+		 * or DNS host route from a partial snapshot.
 		 */
 		route_status = rc_wan_nvram_copy_value(
 			wan_nvram_checked_get_callback, NULL, "wanx_gateway",
-			man_gate, sizeof(man_gate_storage));
+			snapshot.gateway, sizeof(snapshot.gateway));
 		if (route_status != 0) {
 			status = route_status_accumulate(status, route_status);
 			logmessage(LOGNAME,
 				   "cannot read MAN gateway fallback during teardown on %s (status=%d); skipping gateway route cleanup",
 				   man_ifname, route_status);
 		}
+		/* The optional selectors were not read after a required tuple failure. */
+		snapshot.proto_status = snapshot_status;
+		snapshot.modem_status = snapshot_status;
+		snapshot.dns_mode_status = snapshot_status;
 	}
-	proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);
-	if (proto_status != 0) {
-		status = route_status_accumulate(status, proto_status);
+
+	proto_status = snapshot.proto_status;
+	modem_status = snapshot.modem_status;
+	dns_mode_status = snapshot.dns_mode_status;
+	selector_status = wan_teardown_man_dns_route_remove_options_resolve(
+		proto_status, snapshot.wan_proto,
+		modem_status, snapshot.is_modem_active,
+		dns_mode_status, snapshot.is_man_dns_auto,
+		&wan_proto, &is_modem_active, &is_man_dns_auto);
+	if (selector_status != 0) {
+		status = route_status_accumulate(status, selector_status);
 		logmessage(LOGNAME,
-			   "cannot read WAN protocol during MAN teardown on %s (status=%d); attempting conservative route cleanup",
-			   man_ifname, proto_status);
+			   "invalid MAN route selector snapshot during teardown on %s (status=%d)",
+			   man_ifname, selector_status);
 	}
-	modem_status = get_usb_modem_wan_status(unit, &is_modem_active);
-	if (modem_status != 0) {
-		status = route_status_accumulate(status, modem_status);
-		logmessage(LOGNAME,
-			   "cannot read modem identity during MAN teardown on %s (status=%d); attempting scoped DNS route cleanup",
-			   man_ifname, modem_status);
-		/* Unknown is not proof that this path owns no routes; cleanup is idempotent. */
-		is_modem_active = 0;
+	if (snapshot_status == 0) {
+		if (proto_status != 0) {
+			status = route_status_accumulate(status, proto_status);
+			logmessage(LOGNAME,
+				   "cannot read WAN protocol in MAN teardown snapshot on %s; attempting conservative route cleanup (status=%d)",
+				   man_ifname, proto_status);
+		}
+		if (modem_status != 0) {
+			status = route_status_accumulate(status, modem_status);
+			logmessage(LOGNAME,
+				   "cannot read modem identity in MAN teardown snapshot on %s; attempting scoped DNS route cleanup (status=%d)",
+				   man_ifname, modem_status);
+		}
+		if (dns_mode_status != 0) {
+			status = route_status_accumulate(status, dns_mode_status);
+			logmessage(LOGNAME,
+				   "cannot read MAN DNS mode in teardown snapshot on %s; attempting DNS route removal (status=%d)",
+				   man_ifname, dns_mode_status);
+		}
 	}
-	dns_mode_status = get_wan_unit_value_int_status(
-		unit, "dnsenable_x", &dns_enabled);
-	if (dns_mode_status != 0) {
-		status = route_status_accumulate(status, dns_mode_status);
-		logmessage(LOGNAME,
-			   "cannot read MAN DNS mode during teardown on %s (status=%d); attempting DNS route removal",
-			   man_ifname, dns_mode_status);
-		/* Cleanup is idempotent: attempt removal even when the mode is unknown. */
-		is_man_dns_auto = 1;
-	} else {
-		is_man_dns_auto = dns_enabled > 0;
-	}
+
+	man_gate = snapshot.gateway;
+	man_addr = snapshot.wan_addr;
+	man_mask = snapshot.wan_mask;
+	man_dns = snapshot.dns_servers;
 
 	route_status = dhcp_wan_route_transition_man_gateway_snapshot_status(
 		man_gate, 1,

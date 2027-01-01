@@ -256,6 +256,50 @@ test_man_dns_route_policy_fails_closed_on_unknown_protocol(void)
 }
 
 static void
+test_man_dns_route_removal_options_allow_cleanup_with_unknown_selectors(void)
+{
+	int proto, modem_active, dns_auto;
+
+	assert(wan_teardown_man_dns_route_remove_options_resolve(
+		0, 7, 0, 0, 0, 1,
+		&proto, &modem_active, &dns_auto) == 0);
+	assert(proto == 7 && modem_active == 0 && dns_auto == 1);
+	assert(wan_man_dns_route_remove_allowed(
+		0, 1, dns_auto, modem_active) == 0);
+
+	/*
+	 * Selector reads fail independently, but cleanup is idempotent: discard
+	 * stale protocol, do not assume modem ownership, and attempt stale DNS
+	 * route removal when the DNS mode cannot be determined.
+	 */
+	assert(wan_teardown_man_dns_route_remove_options_resolve(
+		EIO, 7, EACCES, 1, EIO, 0,
+		&proto, &modem_active, &dns_auto) == 0);
+	assert(proto == 0 && modem_active == 0 && dns_auto == 1);
+	assert(wan_man_dns_route_remove_allowed(
+		EIO, 1, dns_auto, modem_active) == 1);
+
+	/* Confirmed modem ownership or manual DNS still suppresses DNS cleanup. */
+	assert(wan_teardown_man_dns_route_remove_options_resolve(
+		0, 7, 0, 1, 0, 1,
+		&proto, &modem_active, &dns_auto) == 0);
+	assert(wan_man_dns_route_remove_allowed(
+		0, 0, dns_auto, modem_active) == 0);
+	assert(wan_teardown_man_dns_route_remove_options_resolve(
+		0, 7, 0, 0, 0, 0,
+		&proto, &modem_active, &dns_auto) == 0);
+	assert(wan_man_dns_route_remove_allowed(
+		0, 0, dns_auto, modem_active) == 0);
+
+	assert(wan_teardown_man_dns_route_remove_options_resolve(
+		0, 7, 0, 2, 0, 1,
+		&proto, &modem_active, &dns_auto) == EINVAL);
+	assert(wan_teardown_man_dns_route_remove_options_resolve(
+		0, 7, 0, 0, 0, 1,
+		NULL, &modem_active, &dns_auto) == EINVAL);
+}
+
+static void
 test_man_dns_route_options_resolve_from_one_generation(void)
 {
 	int proto, modem_active, dns_auto;
@@ -774,6 +818,7 @@ main(void)
 	test_gateway_host_route_rejects_invalid_address_and_netmask();
 	test_man_dns_route_policy_fails_closed_on_unknown_protocol();
 	test_man_dns_route_options_resolve_from_one_generation();
+	test_man_dns_route_removal_options_allow_cleanup_with_unknown_selectors();
 	test_full_wan_pause_failure_preserves_errno_across_logging();
 	test_man_down_igmp_lock_errno_survives_diagnostic();
 	test_wan_down_igmp_lock_errno_survives_auth_and_later_cleanup();

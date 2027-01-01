@@ -120,6 +120,18 @@ jobs:
               raise AssertionError(f"unterminated function: {signature}")
 
           assert '#include "wan_teardown_policy.h"' in source
+          man_down = function_body(
+              source,
+              "man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)",
+          )
+          assert "wan_man_gateway_route_snapshot_read(unit, &snapshot)" in man_down
+          assert "wan_teardown_man_dns_route_remove_options_resolve(" in man_down
+          assert "get_wan_unit_proto_checked_status(" not in man_down
+          assert "get_usb_modem_wan_status(" not in man_down
+          assert 'get_wan_unit_value_int_status(\n\t\tunit, "dnsenable_x"' not in man_down
+          assert "wan_man_gateway_snapshot(" not in source
+          assert '"wanx_gateway"' in man_down and "wan_nvram_checked_get_callback" in man_down
+          assert "test_man_dns_route_removal_options_allow_cleanup_with_unknown_selectors" in teardown_test
           assert "rc_lan_addr6_format_prefix" in lan6_policy
           reset_lan6 = function_body(lan6, "reset_lan6_vars(void)")
           reload_lan6 = function_body(lan6, "reload_lan_addr6(void)")

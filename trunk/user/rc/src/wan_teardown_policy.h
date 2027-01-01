@@ -139,6 +139,38 @@ wan_man_dns_route_add_allowed(int protocol_status, int is_pppoe,
 	return protocol_status == 0 && dns_auto && !modem_active && !is_pppoe;
 }
 
+/*
+ * Resolve cleanup selectors independently from route-add selectors:
+ * unknown protocol must not preserve a stale PPPoE value, and unknown modem
+ * or DNS ownership permits idempotent removal of stale scoped DNS routes.
+ */
+static inline int
+wan_teardown_man_dns_route_remove_options_resolve(
+	int proto_status, int configured_proto,
+	int modem_status, int modem_active,
+	int dns_mode_status, int dns_auto,
+	int *wan_proto, int *is_modem_active, int *is_man_dns_auto)
+{
+	if (!wan_proto || !is_modem_active || !is_man_dns_auto)
+		return EINVAL;
+
+	*wan_proto = 0;
+	*is_modem_active = 0;
+	*is_man_dns_auto = 1;
+
+	if (proto_status == 0)
+		*wan_proto = configured_proto;
+	if (modem_status == 0) {
+		if (modem_active != 0 && modem_active != 1)
+			return EINVAL;
+		*is_modem_active = modem_active;
+	}
+	if (dns_mode_status == 0)
+		*is_man_dns_auto = dns_auto != 0;
+
+	return 0;
+}
+
 /* On teardown, unknown protocol permits idempotent removal of scoped DNS routes. */
 static inline int
 wan_man_dns_route_remove_allowed(int protocol_status, int is_pppoe,

@@ -9,26 +9,22 @@
 
 ## Active task
 
-### Include the global MAN endpoint address in the firewall WAN snapshot
+### Unify MAN route teardown with the coherent route/selector snapshot
 
-- Firewall startup used `wanx_ipaddr` as `man_ip` in MAN/NAT rules, but read it separately from the five-field WAN tuple. This allowed the MAN endpoint address and WAN identity/protocol selectors to come from different NVRAM generations.
-- Audited `net_wan.c`: MAN DHCP uses the `wanx_` namespace and publishes its lease IP through the lease NVRAM transaction; manual endpoint setup publishes the same global endpoint address; teardown/reset clears it. It directly participates in firewall rule identity.
-- This slice adds `wanx_ipaddr` as field six of the checked snapshot, consumes it from that snapshot, and extends generation-switch, missing-value, read-failure, begin/end-failure and oversized-field tests. The direct checker and Firewall Startup Stability/HTTPD source contracts are updated in the same atomic tree.
-- HTTPD's previous extraction matched a forward declaration and raised `ValueError: substring not found` at Python line 1008. Its updated contract anchors on the definition followed by its opening brace.
-- The mandatory `## Verification boundary` heading was restored in commit `7a614ee37b52fc20dad7d73fe4314df2e497eedd`; exact-head AI handoff documentation run `#53171477033` passed.
+- `add_man_gateway_routes()` already reads the MAN gateway, address, netmask, DNS list, WAN protocol, modem ownership and DNS mode inside one NVRAM transaction. `man_down_internal()` still used a legacy four-key snapshot and then independently read the three selectors, allowing route data and cleanup policy to describe different NVRAM generations.
+- Refactored teardown to consume `wan_man_gateway_route_snapshot_read()` for both route tuple and selectors. On required-tuple failure it still performs only the separately checked gateway fallback for idempotent default-route removal; partial address/netmask/DNS data stays invalidated.
+- Added teardown-specific selector resolution: unknown protocol is cleared, unknown modem ownership and DNS mode permit idempotent removal of stale scoped DNS routes, while confirmed modem ownership/manual DNS still suppress it. Added GNU89 regression tests and a workflow source contract.
+- The preceding firewall MAN endpoint slice is committed at `613725aa411369ed29ac72efbbab63cb4c2fc4db`; its exact-head Firewall Startup Stability, HTTPD Security, WAN route, WAN DHCP, NVRAM audit, AI handoff and workflow-size checks passed. XY-C1 and Wireless DBDC were still pending at the last poll.
 
 ## Verification boundary
 
-- Base main SHA: `7a614ee37b52fc20dad7d73fe4314df2e497eedd`.
-- On `5e79cffc1d6ef13d4311fa678e03e6dd25e2a5e7`, HTTPD Authentication/Security `#53171304645` and WAN route status `#53171304659` passed; WAN DHCP callback `#53171304685` passed. XY-C1 firmware validation `#53171304716` was still in progress at the latest query.
-- AI handoff documentation `#53171477033` passed on `7a614ee37b52fc20dad7d73fe4314df2e497eedd`. Other MiniUPnP and 802.1X regressions also passed on that exact SHA.
-- Firewall Startup Stability and NVRAM transaction audit passed on earlier relevant exact heads; inspect whether this slice triggers new runs and confirm the exact `head_sha`.
-- No local host C test was run outside Actions. Target firmware L3 build and hardware L4 validation remain NOT RUN.
+- Base main SHA for this slice: `613725aa411369ed29ac72efbbab63cb4c2fc4db`.
+- Exact-head Actions for the preceding firewall MAN endpoint slice `613725aa411369ed29ac72efbbab63cb4c2fc4db`: Firewall Startup Stability `#53171953187`, HTTPD Security `#53171953112`, WAN route status `#53171953134`, WAN DHCP `#53171953288`, NVRAM transaction audit `#53171953151`, AI handoff docs `#53171953139`, and workflow-size guard `#53171953180` all passed. XY-C1 `#53171953371` and Wireless DBDC `#53171953394` remained in progress at last poll.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head Actions for Firewall Startup Stability, HTTPD Security, WAN route status, XY-C1 and AI handoff documentation; include NVRAM audit and workflow-size guard if triggered. Confirm each run's `head_sha`, and diagnose any FAIL from the complete job log.
-2. When this six-field slice passes, continue the next unfinished stability item in `REFACTOR_ROADMAP.md`; do not reopen the WAN/MAN tuple without a new concrete defect.
+1. Verify live `main` and inspect the exact-head WAN interface teardown stability run, WAN route status, AI handoff documentation and workflow-size guard; confirm each `head_sha` and diagnose any FAIL from full logs.
+2. If the coherent MAN teardown slice passes, continue the next unfinished stability item in `REFACTOR_ROADMAP.md`; do not let PENDING runs block independent work.
 3. Preserve the frozen backup and completed WAN/USB fixes. Do not claim an unrun target build or hardware test.
 
 ## Mandatory handoff checkpoint
