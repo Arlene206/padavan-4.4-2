@@ -1569,13 +1569,18 @@ require(
     'get_nvram_match_checked_status(' not in wan_dhcp and
     'nvram_match("dr_enable_x", "1")' not in wan_dhcp,
     "WAN DHCP must read dynamic-route intent in the transactional hostname/VCI option snapshot")
+route_option_start = wan_dhcp_code.index(
+    "if (option_snapshot.request_dynamic_routes)"
+)
+route_option_positions = [
+    wan_dhcp_code.index('dhcp_argv[index++] = "-O33";'),
+    wan_dhcp_code.index('dhcp_argv[index++] = "-O121";'),
+    wan_dhcp_code.index('dhcp_argv[index++] = "-O249";')
+]
 require(
-    wan_dhcp_code.index(option_snapshot_call) <
-    wan_dhcp_code.index("if (option_snapshot.request_dynamic_routes)") <
-    wan_dhcp_code.index('" -O33"') if '" -O33"' in wan_dhcp_code else
-    wan_dhcp_code.index(option_snapshot_call) <
-    wan_dhcp_code.index("if (option_snapshot.request_dynamic_routes)") <
-    wan_dhcp_code.index('"') ,
+    wan_dhcp_code.index(option_snapshot_call) < route_option_start <
+    route_option_positions[0] < route_option_positions[1] <
+    route_option_positions[2],
     "WAN DHCP must consume dynamic-route intent only after the complete option snapshot"
 )
 option_policy = (rc / "wan_nvram_status_policy.h").read_text()

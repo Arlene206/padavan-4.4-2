@@ -1,3 +1,8 @@
+## 2026-12-31 — Pin WAN DHCP route-option use after the snapshot gate
+
+- Follow-up review of the new `check_wan_vlan_setup.py` contract found its route-option order check used an over-broad fallback token, which could not represent the actual `-O33/-O121/-O249` argument sequence. Replaced it with explicit ordered positions for all three options after `option_snapshot.request_dynamic_routes`.
+- This is a checker-only correction to the just-published `1869e8f`; no product source changed. Exact-head Actions on the replacement SHA are still required.
+
 ## 2026-12-31 — Align DHCP snapshot source contracts with coherent startup generation
 
 - Exact-head WAN DHCP callback #53061882117 reached its embedded source checker and failed because the checker expected the vendor-class selector to be tested before hostname sanitization; production code correctly builds the hostname argument before checking the vendor-class argument. Corrected the ordering contract to match actual execution.
