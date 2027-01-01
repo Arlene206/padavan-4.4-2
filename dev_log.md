@@ -1,3 +1,11 @@
+## 2027-01-02 — Repair detect_internet workflow block indentation
+
+- Base SHA: `f784d518dcbd187dcfd39c9a6df396ce5e4dde11`; resulting commit: THIS COMMIT.
+- The first stale-helper correction updated the MAN snapshot anchor but left three embedded Python lines with less indentation than the enclosing YAML `run: |` block. Exact-head detect workflow #53178387379 therefore failed before creating a job; the run was named after the workflow file and the jobs endpoint returned an empty list.
+- Restored the consistent workflow/Python indentation for the multi-line `man_down.index(...)` contract. It now checks the exact production call `wan_man_gateway_route_snapshot_read(unit, &snapshot)`, retains pause -> status accumulation -> log -> snapshot ordering, and asserts the removed `wan_man_gateway_snapshot()` name is absent.
+- Product C is unchanged. Local host tests NOT RUN (no checkout). Fresh exact-head Actions for THIS COMMIT are required. L3 source build on the separate product SHA `40f462963012c5adcab1de60bf2491b1a81b21ff` passed XY-C1 #53176435877; L4 hardware NOT VERIFIED.
+- Next: verify detect-internet/docs/size Actions on THIS COMMIT, then continue P1 RC/PID 1 startup-result propagation outside already closed slices.
+
 ## 2027-01-02 — Align detect_internet teardown contract with coherent MAN route snapshot
 
 - Base SHA: `11d844e730b30dd87f887dc49cf16ac358e54bbf`; resulting commit: THIS COMMIT.

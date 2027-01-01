@@ -2,37 +2,38 @@
 
 ## Current repository state
 
-- Live `main` base before this checker correction: `11d844e730b30dd87f887dc49cf16ac358e54bbf`.
-- Product source baseline: `40f462963012c5adcab1de60bf2491b1a81b21ff`; it normalizes AP mode selectors at protected-listener boot/runtime service boundaries. The UPnP source-contract follow-up is `11d844e730b30dd87f887dc49cf16ac358e54bbf`.
-- Exact-head push Actions on `11d844e730b30dd87f887dc49cf16ac358e54bbf`: Firewall Startup Stability `#53177001357`, AI handoff docs `#53177001408`, HTTPD `#53177001343`, and the other nine returned workflows all PASS.
-- A distinct exact-head failure remains to repair: detect_internet workflow `#53176436158` on product SHA `40f462963012c5adcab1de60bf2491b1a81b21ff`. Its GNU89 policy, endpoint, EINTR, daemon-readiness and NVRAM tests all passed; only the final embedded source contract failed with `ValueError: substring not found`. The contract still searched for the removed `wan_man_gateway_snapshot()` call in `man_down_internal()`.
-- Current `net_wan.c` performs monitor pause, accumulates/logs its result, then reads the coherent snapshot with `wan_man_gateway_route_snapshot_read(unit, &snapshot)`. The failure is a stale workflow assertion, not evidence of a product C regression. This commit updates that assertion and explicitly rejects the obsolete helper name.
-- The same product SHA `40f462963012c5adcab1de60bf2491b1a81b21ff` passed XY-C1 Build, TRX verification and artifact upload in run `#53176435877`; this L3 evidence applies to that production SHA only. Wireless DBDC `#53176435925` had one board complete and the other still building at last observation; recheck once.
+- Live `main` base before this indentation repair: `f784d518dcbd187dcfd39c9a6df396ce5e4dde11`.
+- Product source baseline: `40f462963012c5adcab1de60bf2491b1a81b21ff`; it normalizes AP mode selectors at protected-listener boot/runtime service boundaries. UPnP checker follow-up is `11d844e730b30dd87f887dc49cf16ac358e54bbf`.
+- Exact-head push Actions on `11d844e730b30dd87f887dc49cf16ac358e54bbf`: all 10 returned workflows PASS, including Firewall Startup #53177001357 and AI handoff docs #53177001408.
+- Detect-internet workflow #53176436158 on product SHA `40f462963012c5adcab1de60bf2491b1a81b21ff` exposed a stale embedded contract: its C/policy tests passed, but the final check still required removed `wan_man_gateway_snapshot()` in `man_down_internal()`. Production uses `wan_man_gateway_route_snapshot_read(unit, &snapshot)` after monitor pause, status accumulation and logging.
+- First correction commit `f784d518dcbd187dcfd39c9a6df396ce5e4dde11` changed the assertion anchor but accidentally lost the Python/YAML block indentation on three following lines. Detect workflow run #53178387379 failed before creating a job (the run was named after the workflow file and returned no jobs). This commit repairs the indentation while retaining the correct helper anchor and stale-helper rejection.
+- The same product SHA `40f462963012c5adcab1de60bf2491b1a81b21ff` passed XY-C1 Build, TRX verification and artifact upload in run #53176435877. This L3 result applies to that production SHA only. Wireless DBDC #53176435925 remained in progress at the last check; recheck once.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - No local checkout, target cross-toolchain or physical router is available.
 
 ## Active task
 
-### Align detect_internet teardown contract with the coherent MAN route snapshot
+### Finish the detect_internet MAN snapshot contract correction
 
-- In `.github/workflows/detect-internet-signal-stability.yml`, make the embedded MAN teardown source contract require the current `wan_man_gateway_route_snapshot_read(unit, &snapshot)` call.
-- Preserve the monitor-pause -> status accumulation -> error log -> coherent snapshot ordering assertion.
-- Explicitly reject the obsolete `wan_man_gateway_snapshot()` helper in this function.
-- No product C source changes are part of this checker correction.
+- Keep the embedded source contract anchored to `snapshot_status = wan_man_gateway_route_snapshot_read(unit, &snapshot);`.
+- Retain the monitor-pause -> status accumulation -> error log -> coherent snapshot ordering check.
+- Explicitly reject `wan_man_gateway_snapshot()` in `man_down_internal()`.
+- Preserve the Python indentation inside the YAML `run: |` block (10-space workflow indentation for every embedded Python statement).
+- No product C source changes are part of this checker repair.
 
 ## Verification boundary
 
-- Detect-internet run `#53176436158`, exact push SHA `40f462963012c5adcab1de60bf2491b1a81b21ff`: five preceding C/source checks PASS; final embedded contract failed at the stale MAN snapshot anchor with `ValueError: substring not found`.
-- XY-C1 run `#53176435877` on the same product SHA: Build XY-C1, TRX verification and artifact upload all PASS. This does not verify later source SHAs.
-- Wireless DBDC `#53176435925` on the same product SHA: JCG-836PRO/MT7615 passed; JCG-Q10Pro/MT7915 was IN_PROGRESS at the last observation. Recheck; do not block other work.
-- Exact-head Firewall Startup Stability `#53177001357` and AI handoff docs `#53177001408` PASS on `11d844e730b30dd87f887dc49cf16ac358e54bbf`; current-head exact push Actions were green for all 10 returned runs.
-- Local host tests NOT RUN (no checkout). Target L3 evidence above is SHA-scoped; L4 physical-router validation NOT VERIFIED.
+- Original detect-internet run #53176436158 on `40f462963012c5adcab1de60bf2491b1a81b21ff`: GNU89 signal policy, endpoint, EINTR, daemon-readiness and NVRAM retry tests PASS; final source contract failed at the obsolete MAN snapshot anchor.
+- First correction run #53178387379 on `f784d518dcbd187dcfd39c9a6df396ce5e4dde11`: failed before a job was created; the workflow file was mis-indented and the API returned no jobs. Do not count it as a source test.
+- XY-C1 #53176435877 on product SHA `40f462963012c5adcab1de60bf2491b1a81b21ff`: Build, TRX verification and artifact upload PASS.
+- On `f784d518dcbd187dcfd39c9a6df396ce5e4dde11`, workflow-size #53178389996, HTTPD #53178390025, MiniUPnP, AI handoff #53178389992, 802.1x and other triggered workflows were PENDING/IN_PROGRESS at last observation; inspect their exact-head state after this repair. The detect-internet workflow itself needs fresh validation.
+- Local tests NOT RUN (no checkout). Target L3 evidence is SHA-scoped; L4 physical-router validation NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect the new main SHA's detect-internet workflow, AI handoff documentation and workflow-size guard runs; read the complete job log if any fails. Confirm the obsolete-anchor assertion and ordering check pass.
-2. Recheck DBDC run `#53176435925` for completion on its original SHA.
-3. Once the checker slice is green, continue the roadmap's P1 RC/PID 1 startup-result propagation and service-lifecycle review. Start with a caller-backed status/errno/cleanup defect outside the already closed WAN snapshot and AP-selector slices; do not repeat their audits.
+1. Inspect every push workflow attached to the resulting commit, especially detect-internet, AI handoff docs and workflow-size guard. For detect-internet, verify a real job is created, the embedded Python contract completes, and inspect the complete log if it fails.
+2. Recheck DBDC run #53176435925 for completion on its original SHA.
+3. Once the checker is green, resume P1 RC/PID 1 startup-result propagation and service-lifecycle review. Start with a caller-backed status/errno/cleanup defect outside the already closed WAN snapshot and AP-selector slices.
 
 ## Mandatory handoff checkpoint
 
