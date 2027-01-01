@@ -65,8 +65,25 @@ adbyby_start()
 	fi
 	adbyby_launch_daemon || return $?
 	if adbyby_publish_started_service 1; then
-		logger -t "adbyby" "Adbyby启动完成。"
-		return 0
+		# DNS, firewall and hosts publication can take long enough for the
+		# detached daemon to exit after its initial readiness probe. Recheck
+		# executable identity before reporting the complete service as started.
+		adbyby_start_final_state=$(adbyby_process_state) ||
+			adbyby_start_final_state=UNKNOWN
+		case "$adbyby_start_final_state" in
+			RUNNING)
+				logger -t "adbyby" "Adbyby启动完成。"
+				return 0
+				;;
+			ABSENT)
+				adbyby_start_status=1
+				;;
+			*)
+				adbyby_start_status=2
+				;;
+		esac
+		adbyby_publish_failure_stage="daemon post-publication readiness"
+		logger -t "adbyby" "启动依赖发布后无法确认Adbyby仍在运行（state=$adbyby_start_final_state）。"
 	else
 		adbyby_start_status=$?
 	fi
