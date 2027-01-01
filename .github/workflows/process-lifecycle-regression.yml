@@ -3,6 +3,9 @@ on:
   push:
     paths:
       - "scripts/check_iptv_proxy_lifecycle_lock.py"
+      - "trunk/user/rc/src/gpio_btn.c"
+      - "trunk/user/rc/src/gpio_btn_instance_lock_policy.h"
+      - "trunk/user/rc/src/tests/gpio_btn_instance_lock_policy.c"
       - "trunk/user/rc/src/tests/iptv_proxy_lifecycle_lock.c"
       - "trunk/user/rc/src/iptv_proxy_lifecycle_lock.h"
       - ".github/workflows/process-lifecycle-regression.yml"
@@ -442,6 +445,9 @@ on:
   pull_request:
     paths:
       - "scripts/check_iptv_proxy_lifecycle_lock.py"
+      - "trunk/user/rc/src/gpio_btn.c"
+      - "trunk/user/rc/src/gpio_btn_instance_lock_policy.h"
+      - "trunk/user/rc/src/tests/gpio_btn_instance_lock_policy.c"
       - "trunk/user/rc/src/tests/iptv_proxy_lifecycle_lock.c"
       - "trunk/user/rc/src/iptv_proxy_lifecycle_lock.h"
       - "trunk/user/rc/src/timezone_env_policy.h"
@@ -2192,6 +2198,37 @@ jobs:
             -o "$RUNNER_TEMP/watchdog-signal-policy"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/watchdog-signal-policy"
+      - name: Compile and run GPIO button singleton lock regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src trunk/user/rc/src/tests/gpio_btn_instance_lock_policy.c -o "$RUNNER_TEMP/gpio-btn-instance-lock-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/gpio-btn-instance-lock-policy"
+      - name: Verify GPIO button daemon owns its singleton lock before subscribing
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("trunk/user/rc/src/gpio_btn.c").read_text()
+          policy = Path("trunk/user/rc/src/gpio_btn_instance_lock_policy.h").read_text()
+          start = source.index("btn_main(int argc, char *argv[])")
+          brace = source.index("{", start)
+          depth = 0
+          for end in range(brace, len(source)):
+              if source[end] == "{": depth += 1
+              elif source[end] == "}":
+                  depth -= 1
+                  if depth == 0: break
+          else: raise AssertionError("unterminated btn_main")
+          body = "".join(source[brace + 1:end].split())
+          daemon = body.index("daemon(0,0)")
+          lock = body.index("gpio_btn_instance_lock_acquire(GPIO_BTN_INSTANCE_LOCK_FILE,&gpio_btn_instance_lock_fd)")
+          subscriber = body.index("btn_uevent_init()")
+          assert daemon < lock < subscriber
+          assert "static int gpio_btn_instance_lock_fd = -1;" in source
+          assert "LOCK_EX | LOCK_NB" in policy
+          assert "O_NOFOLLOW" in policy and "O_CLOEXEC" in policy
+          assert "metadata->st_uid != 0" in policy and "metadata->st_nlink != 1" in policy
+          assert "Another button daemon owns the singleton lock" in body
+          print("GPIO button daemon singleton ownership ordering: PASS")
+          PY
       - name: Compile and run RC DDNS restart result policy regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

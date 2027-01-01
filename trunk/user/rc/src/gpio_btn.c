@@ -20,7 +20,13 @@
 #include "gpio_btn_signal_policy.h"
 #include "service_wait_policy.h"
 #include "gpio_btn_timing_policy.h"
+#include "gpio_btn_instance_lock_policy.h"
 #include <gpioutils.h>
+
+#define GPIO_BTN_INSTANCE_LOCK_FILE "/tmp/gpio_btn.lock"
+
+/* Keep the lock descriptor open for the detached daemon lifetime. */
+static int gpio_btn_instance_lock_fd = -1;
 
 #ifdef GPIO_BTN_DBG
 #define btn_dbg(fmt, args...) logmessage("gpio_btn", fmt, ## args)
@@ -472,6 +478,7 @@ int btn_main(int argc, char *argv[])
 	int fd;
 	int exit_status = EXIT_SUCCESS;
 	int signal_status;
+	int instance_lock_status;
 	btn_event btn_ev;
 	struct sigaction sa;
 	pid_t pid;
@@ -493,6 +500,27 @@ int btn_main(int argc, char *argv[])
 	}
 
 	pid = getpid();
+
+	/*
+	 * Process inventory is only a snapshot: concurrent RC notifications can
+	 * both observe ABSENT and launch a detached daemon. Serialize the event-
+	 * loop owner before opening another kernel button-event subscriber.
+	 */
+	instance_lock_status = gpio_btn_instance_lock_acquire(
+		GPIO_BTN_INSTANCE_LOCK_FILE, &gpio_btn_instance_lock_fd);
+	if (instance_lock_status != 0) {
+		if (instance_lock_status == EWOULDBLOCK ||
+		    instance_lock_status == EAGAIN) {
+			logmessage("gpio_btn",
+				   "Another button daemon owns the singleton lock; ignoring duplicate startup");
+			return EXIT_SUCCESS;
+		}
+		logmessage("gpio_btn",
+			   "Cannot acquire button daemon singleton lock (status=%d)",
+			   instance_lock_status);
+		errno = instance_lock_status;
+		return EXIT_FAILURE;
+	}
 
 	/* never invoke oom killer */
 	oom_score_adjust(pid, OOM_SCORE_ADJ_MIN);
