@@ -382,9 +382,13 @@ for token in (
     "if(end_status!=0&&result==0)",
 ):
     assert token in vpn_snapshot
+vpn_snapshot_fail_closed = (
+    "if(result!=0){errno=saved_errno>0?saved_errno:result;returnresult;}"
+)
+assert vpn_snapshot_fail_closed in vpn_snapshot
 assert (
     vpn_snapshot.index("nvram_transaction_end(&transaction)")
-    < vpn_snapshot.index("if(result!=0)")
+    < vpn_snapshot.index(vpn_snapshot_fail_closed)
     < vpn_snapshot.index("*enabled=parsed_enabled")
     < vpn_snapshot.index("*type=parsed_type")
 )

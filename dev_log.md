@@ -1,3 +1,8 @@
+## 2027-01-01 11:11:00 UTC+8 — Anchor VPN snapshot checker to the post-close failure branch
+
+- Base `main`: `d06b327f5a8c0e7849599873010bfdcc3e1d5b04`; resulting commit: THIS COMMIT. Review of the just-published checker exposed an ambiguous `.index("if(result!=0)")`: it selected the earlier error-save branch before `nvram_transaction_end()`, not the later fail-closed return. Tightened the checker to locate the exact compacted post-close return branch and verify it lies between transaction close and output publication. No production C or test assertions changed.
+- This is a genuine checker correctness correction to the same VPN snapshot validation slice. Local Python execution remains unavailable (no local checkout and GitHub DNS resolution failed); exact-head Firewall Startup and VPN lifecycle Actions remain authoritative for executable validation.
+
 ## 2027-01-01 11:10:00 UTC+8 — Repair VPN transactional snapshot regression contracts
 
 - Base `main`: `64320aad1cf9fd8f40ae116a1d026e423154c53b`; resulting commit: THIS COMMIT. Exact-head VPN server lifecycle run #53079960144 failed at GNU89 compilation because the hostname-token test body had lost its `static void test_server_hostname_token_validation(void)` declaration while `main()` still called it. Restored the named test function; the policy assertions are unchanged.
