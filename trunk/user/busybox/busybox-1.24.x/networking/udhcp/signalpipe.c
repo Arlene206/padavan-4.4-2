@@ -29,6 +29,16 @@ static struct udhcp_signalpipe_pending pending_signals;
 static void signal_handler(int sig)
 {
 	unsigned char ch = sig; /* one byte is atomic for a pipe */
+
+	/*
+	 * Keep SIGUSR2 in the overflow flags even when its wake byte fits. The
+	 * stop path can then process RELEASE/deconfig before a later SIGTERM
+	 * byte, including when only the termination write hits a full pipe.
+	 */
+	if (sig == SIGUSR2) {
+		udhcp_signalpipe_pending_record(&pending_signals, sig);
+		ch = 0; /* wakeup only; the pending flag carries the signal */
+	}
 	if (write(signal_pipe.wr, &ch, 1) != 1)
 		udhcp_signalpipe_pending_record(&pending_signals, sig);
 }

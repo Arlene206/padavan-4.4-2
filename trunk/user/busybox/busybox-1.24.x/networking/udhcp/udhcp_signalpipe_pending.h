@@ -26,6 +26,14 @@ udhcp_signalpipe_pending_record(struct udhcp_signalpipe_pending *pending,
 static inline int
 udhcp_signalpipe_pending_take(struct udhcp_signalpipe_pending *pending)
 {
+    /*
+     * A stop sends SIGUSR2 before SIGTERM. If the pipe is full and both
+     * signals overflow into flags, run RELEASE/deconfig before terminating.
+     */
+    if (pending->sigterm && pending->sigusr2) {
+        pending->sigusr2 = 0;
+        return SIGUSR2;
+    }
     if (pending->sigterm) {
         pending->sigterm = 0;
         return SIGTERM;
