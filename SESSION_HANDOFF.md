@@ -19,8 +19,13 @@
 - Added lifecycle regressions injecting backend failure for each enable/bind/port/server selector while a daemon is active, asserting no signal and no replacement launch. Successful restart checks each selector is read exactly once. Updated `scripts/check_dns_forwarder_launch.py` to enforce preflight → stop → reuse and rollback function separation.
 - The atomic commit changes DNS Forwarder launcher, shell lifecycle test, launch-path checker, `SESSION_HANDOFF.md`, and `dev_log.md`. Exact Actions are pending; no local execution is claimed.
 
+## DNS Forwarder executable preflight follow-up
+- Review found one remaining gap in the restart transaction: the prepared NVRAM snapshot did not verify that `/usr/bin/dns-forwarder` was still executable. A deleted or permission-damaged replacement binary could therefore still cause the active daemon to be stopped before `start-stop-daemon` failed.
+- This follow-up moves the executable check into `dns_forwarder_prepare_start_config()`, ahead of all checked setting reads and, more importantly, ahead of restart's stop. It adds a regression that removes execute permission from the replacement image and verifies the existing process receives no signal and no replacement launch occurs.
+- Exact b48 DNS Forwarder run #53114445598 was in progress at handoff time; poll it and this follow-up's exact-head run separately.
+
 ## First task next
-1. Fetch resulting live `main` and check exact-head DNS Forwarder launch-path, AI handoff, process inventory, and remaining regression runs. Diagnose first failure and inspect its job log.
+1. Inspect exact DNS Forwarder launch-path Actions for the executable-preflight follow-up; require shell lifecycle test and source checker PASS. Also poll b48 run #53114445598 and AI handoff #53114445711 without attributing their results to a different SHA.
 2. Continue with another source-backed P1 service-lifecycle/rollback defect only after DNS Forwarder is closed. Avoid repeating PID1, LAN identity, MiniUPnP, WAN snapshot, procps, WireGuard and DDNSTO audits without new evidence.
 3. XY-C1 source-build L3 remains proven only for `cd71a7c5106acbd397b2eeac8cd042b703566d8a`, artifact #18390307464 (13,093,641 bytes; SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`). No physical-router L4 has been performed.
 

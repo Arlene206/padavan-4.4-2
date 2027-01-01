@@ -617,6 +617,12 @@ dns_forwarder_clear_start_config() {
 }
 
 dns_forwarder_prepare_start_config() {
+  # Restart must verify that the replacement image is still installable
+  # before tearing down an already-running resolver.
+  if [ ! -x "$dns_forwarder_bin" ]; then
+    logger -t "DNS Forwarder" "daemon executable is missing or not executable; refusing startup"
+    return 127
+  fi
   dns_forwarder_clear_start_config
   if dns_forwarder_read_nvram_checked dns_forwarder_bind; then
     dns_forwarder_bind_snapshot="$dns_forwarder_nvram_value"

@@ -197,6 +197,9 @@ assert 'dns_forwarder_enable_snapshot' in start_body
 assert 'dns_forwarder_prepare_start_config || return $?' in start_body
 assert 'dns_forwarder_launch_prepared' in start_body
 assert 'dns_forwarder_clear_start_config' in start_body
+assert '[ ! -x "$dns_forwarder_bin" ]' in prepare_body
+assert "return 127" in prepare_body
+assert prepare_body.index('[ ! -x "$dns_forwarder_bin" ]') < prepare_body.index("dns_forwarder_read_nvram_checked dns_forwarder_bind")
 assert all(f"dns_forwarder_read_nvram_checked {key}" in prepare_body
            for key in ("dns_forwarder_bind", "dns_forwarder_port", "dns_forwarder_server"))
 assert prepare_body.index("dns_forwarder_read_nvram_checked dns_forwarder_bind") < prepare_body.index("dns_forwarder_read_nvram_checked dns_forwarder_port") < prepare_body.index("dns_forwarder_read_nvram_checked dns_forwarder_server") < prepare_body.index("dns_forwarder_start_config_ready=1")
@@ -214,6 +217,8 @@ assert "FAKE_ENABLED=2" in lifecycle_test
 assert "for invalid_enable in 2 invalid; do" in lifecycle_test
 assert "run_status 22 start" in lifecycle_test
 assert "run_status 22 restart" in lifecycle_test
+assert "DNS Forwarder restart preserves active daemon when replacement executable is unavailable: PASS" in lifecycle_test
+
 
 # The package installs the exact absolute script path used by the RC service.
 assert (

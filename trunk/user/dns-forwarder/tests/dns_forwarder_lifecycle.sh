@@ -667,6 +667,33 @@ for key in dns_forwarder_enable dns_forwarder_bind dns_forwarder_port dns_forwar
   rm -rf "$PL_PROC_ROOT/123"
 done
 
+# A restart must preserve the old daemon if its replacement executable is unavailable.
+rm -rf "$PL_PROC_ROOT/123"
+write_fake_stat 123 dns-forwarder 1700
+ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/123/exe"
+printf '%s\n' 123 > "$FAKE_RUNNING_FILE"
+: > "$FAKE_SIGNAL_LOG"
+: > "$FAKE_NVRAM_LOG"
+launches_before=$(launch_count)
+chmod 600 "$DNS_FORWARDER_BIN"
+run_status 127 restart
+chmod 700 "$DNS_FORWARDER_BIN"
+[ "$(cat "$FAKE_RUNNING_FILE")" = 123 ] || {
+  echo "restart stopped the active daemon before checking its replacement executable" >&2
+  exit 1
+}
+[ ! -s "$FAKE_SIGNAL_LOG" ] || {
+  echo "restart signalled the active daemon although its replacement executable was unavailable" >&2
+  exit 1
+}
+[ "$(launch_count)" = "$launches_before" ] || {
+  echo "restart launched without an executable replacement image" >&2
+  exit 1
+}
+echo "DNS Forwarder restart preserves active daemon when replacement executable is unavailable: PASS"
+rm -f "$FAKE_RUNNING_FILE"
+rm -rf "$PL_PROC_ROOT/123"
+
 # Report both launch errors and a launcher which exits zero without a daemon.
 FAKE_ENABLED=1 FAKE_START_FAIL=1
 export FAKE_ENABLED FAKE_START_FAIL
