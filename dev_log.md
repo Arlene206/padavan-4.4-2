@@ -1,3 +1,12 @@
+## 2027-01-01 — Align Shadowsocks backup source checker with extracted validation helper
+
+- Parent main: `bb52eb7d1e394ce47698407024641facbe36512d`. Exact Shadowsocks run #53115176300 passed shell syntax, startup status, DNSMasq cleanup, process lifecycle, lifecycle-lock regressions (including all new backup-selector cases), and adblock publication. Its final Python source-contract step failed because one assertion still searched for the “Backup server is not configured” diagnostic in `ressp()`, although validation had been correctly moved into `ss_read_backup_server()`.
+- Updated that one stale checker assertion to inspect the new helper. Production source and shell tests are unchanged. AI handoff #53115176356 and process inventory #53115176319 passed on the parent; #53115176314 and XY-C1 #53115176374 were still pending/in progress at the last poll.
+- Fresh exact-head Shadowsocks and AI handoff Actions required. No local Python/shell test is claimed.
+- Result: THIS COMMIT.
+
+---
+
 ## 2027-01-01 — Preserve an active iperf3 server when restart binary preflight fails
 
 - Parent main: `869e4425d50aada9b3fd63d40737f8d10da2adc8`. `func_restart()` previously stopped the current server before `func_start()` discovered that `IPERF3_BIN` was missing or no longer executable. The stop succeeded, then startup returned 127, leaving the service unavailable.

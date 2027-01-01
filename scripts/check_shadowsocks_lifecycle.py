@@ -985,7 +985,7 @@ require('nvram get_checked backup_server' in backup_selector and
         "backup startup must use the selected node, real proxy stages and checked failure status")
 require('ss_read_backup_server' in locked_action and
         'ressp "$backup_server" || return $?' in locked_action and
-        'Backup server is not configured; refusing backup start' in backup_start and
+        'Backup server is not configured; refusing backup start' in backup_selector and
         'FAIL_BACKUP_READ=74' in startup_test and
         'backup TCP start failure' in startup_test and
         'backup UDP start failure' in startup_test and
