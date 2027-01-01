@@ -2,21 +2,21 @@
 
 ## Repository state
 - Repository: Arlene206/padavan-4.4-2
-- Main before this workflow-contract correction: 56f8978c4d220468d5ec3cbf87934e7697713f4a
-- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (untouched).
-- Startup recovery and branch inventory were completed once; do not repeat without a new conflict or evidence.
+- Main before this dead-state revalidation: 425b4993f0e10251138f07792334fbdbbcb03596
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (unchanged).
+- Startup recovery/branch inventory completed once; do not repeat without new conflict/evidence.
 
-## Current process inventory change and exact CI result
-- Product commit 56f8978c4d220468d5ec3cbf87934e7697713f4a short-circuits nonmatching stat comms before reading /proc/PID/cmdline. It rechecks stat to guard PID recycle/exec, preserving UNKNOWN/EAGAIN fail-closed behavior. Added EOVERFLOW-isolation, PID-reuse and stat-error tests.
-- Exact process workflow #53108699896 completed FAILURE only in inline source-contract step 15. Its GNU89/Werror/ASan/UBSan compile and injected C regression executable (steps 13–14) both PASSED. Shared procps PID scan #53108699916 and lifecycle inventory #53108700056 PASSED.
-- The stale assertion expected three negative-argv fallback calls inside proc_read_identity(); the optimization leaves one there and moves nonmatching comms to proc_confirm_nonmatching_comm(). This checker-only commit validates the comm-before-cmdline short-circuit and helper's second-stat generation check, plus presence of the new C regressions. Exact-SHA Actions for this correction are the next action.
-- No full firmware/TRX build or hardware L4 test is claimed.
+## Active process inventory changes
+- Commit 56f8978c4d220468d5ec3cbf87934e7697713f4a skips cmdline for nonmatching stat comms and rechecks stat generation. Its exact Actions compiled and executed the GNU89/Werror/ASan/UBSan scanner tests successfully, but the process workflow failed only at stale source-contract assertion step 15.
+- Checker fix 425b4993f0e10251138f07792334fbdbbcb03596 updates that contract from three in-function negative-identity fallbacks to one, and explicitly validates the early comm-mismatch stat-only path, second-stat generation comparison and EAGAIN handling. Exact process workflow #53109081069 is in progress at last poll; check exact SHA status.
+- This source/test commit adds another fail-closed process inventory guard: after a first stat read reports Z/X/x, a second stat read must still report terminal state or the process must have disappeared. A live second read means PID reuse and returns UNKNOWN/EAGAIN. New C tests cover PID reuse, disappearance, EACCES, and all terminal-state table cases.
+- Exact Actions for this source SHA must validate both the cmdline short-circuit and dead-state revalidation changes; no local firmware/TRX or hardware L4 result is claimed.
 
 ## First task next
-Fetch exact-SHA Actions for this source-contract correction. Require process inventory/lifecycle regression step 15 and all later integration steps to pass; inspect the first failing log if not. Then continue with a separate process lifecycle defect. Do not repeat startup, LAN/MiniUPnP or PID 1 SIGHUP work.
+Fetch exact-SHA Actions and inspect the Process inventory and lifecycle fail-closed regression. Require GNU89/Werror/ASan/UBSan compile, C fault-injection suite, and final source integration checks to pass. Fix the first failed assertion/test from its log. Then continue independent process lifecycle review; do not repeat startup, LAN/MiniUPnP or PID1 SIGHUP analysis.
 
 ## Commit discipline
-One complete tree and one parent per logical change; update main only with force=false and expected_sha equal to fetched parent. Keep frozen backup untouched.
+One complete Git tree and one parent per logical task. Advance main only with force=false and expected_sha equal to fetched parent. Keep frozen backup untouched.
 
 # SESSION HANDOFF — continuation snapshot (2026-12-31)
 

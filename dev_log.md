@@ -1,3 +1,13 @@
+## 2027-01-01 — Revalidate zombie/dead proc entries before declaring ABSENT
+
+- Parent main: 425b4993f0e10251138f07792334fbdbbcb03596. Found a remaining early-return race in proc_read_identity(): one /proc/PID/stat sample in state Z/X/x returned ABSENT immediately. The task may be reaped and its numeric PID reused before the scan completes, allowing a stale dead-process observation to hide a new live service.
+- Added proc_confirm_dead_state(): re-read stat after observing a terminal task. A second dead state or ENOENT/ESRCH confirms ABSENT; read/parse errors remain UNKNOWN; a live second read returns EAGAIN UNKNOWN because a terminal task cannot resume.
+- Added C tests for dead-to-live PID reuse, disappearance between reads, and second-stat EACCES; updated all Z/X/x state-table cases to assert exactly two stat reads and zero cmdline reads.
+- This follows the unrelated-cmdline optimization in 56f8978c4d220468d5ec3cbf87934e7697713f4a. Its first exact workflow #53108699896 compiled and ran the GNU89/Werror/ASan/UBSan scanner tests successfully, but failed only at a stale inline workflow contract (three old negative-identity fallback calls expected, one remains after the optimization). Workflow contract correction #425b4993f0e10251138f07792334fbdbbcb03596 was pushed; exact process run #53109081069 is in progress at this checkpoint. This dead-state change will rerun the combined tests and checks on its own SHA.
+- No local full compiler run, firmware/TRX artifact, or physical-router L4 validation is claimed.
+
+---
+
 ## 2027-01-01 — Update procfs identity source contract for stat-only negative matches
 
 - Parent main: 56f8978c4d220468d5ec3cbf87934e7697713f4a. Exact Actions run #53108699896 for this SHA completed FAILURE only in step 15, “Verify procfs identity completeness and bounded read interruption handling” (job 164457573336). The GNU89/Werror/ASan/UBSan scanner compile and fault-injection executable in steps 13–14 both completed SUCCESS; Shared procps PID scan #53108699916 and lifecycle inventory #53108700056 also passed.

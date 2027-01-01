@@ -473,6 +473,47 @@ proc_confirm_nonmatching_comm(pid_t pid,
 }
 
 static enum process_presence
+proc_confirm_dead_state(pid_t pid,
+			const struct process_inventory_ops *ops,
+			void *context, char *stat_buffer,
+			size_t stat_capacity, size_t *stat_length,
+			int *error)
+{
+	char path[64];
+	char state = '?';
+	struct process_identity verified_identity;
+	int path_length;
+
+	path_length = snprintf(path, sizeof(path), "/proc/%ld/stat", (long)pid);
+	if (path_length < 0 || path_length >= (int)sizeof(path)) {
+		*error = ENAMETOOLONG;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (ops->read_file(context, path, stat_buffer, stat_capacity,
+			   stat_length) != 0) {
+		*error = errno ? errno : EIO;
+		if (*error == ENOENT || *error == ESRCH) {
+			*error = 0;
+			return PROCESS_PRESENCE_ABSENT;
+		}
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (proc_parse_stat(stat_buffer, *stat_length, pid,
+			    &verified_identity, &state) != 0) {
+		*error = errno ? errno : EPROTO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (state == 'Z' || state == 'X' || state == 'x') {
+		*error = 0;
+		return PROCESS_PRESENCE_ABSENT;
+	}
+
+	/* A task observed dead cannot resume; a live second read means PID reuse. */
+	*error = EAGAIN;
+	return PROCESS_PRESENCE_UNKNOWN;
+}
+
+static enum process_presence
 proc_read_identity(const char *process_name, pid_t pid,
 		   struct process_identity *identity,
 		   const struct process_inventory_ops *ops, void *context,
@@ -513,7 +554,9 @@ proc_read_identity(const char *process_name, pid_t pid,
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
 	if (state == 'Z' || state == 'X' || state == 'x')
-		return PROCESS_PRESENCE_ABSENT;
+		return proc_confirm_dead_state(
+			pid, ops, context, stat_buffer, sizeof(stat_buffer),
+			&stat_length, error);
 
 	identity->argv0_hash = 0;
 	identity->argv1_hash = 0;
