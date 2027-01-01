@@ -81,6 +81,10 @@ test_preflight_retries_only_eagain_with_bounded_budget(void)
 	CHECK(retry == 0);
 	errno = 0;
 	CHECK(gpio_btn_start_preflight_scan_status(
+		(enum process_presence)99, EAGAIN, 0U, 4U, &retry) == EIO);
+	CHECK(retry == 0 && errno == EIO);
+	errno = 0;
+	CHECK(gpio_btn_start_preflight_scan_status(
 		PROCESS_PRESENCE_UNKNOWN, EAGAIN, 0U, 0U, &retry) == EINVAL);
 	CHECK(errno == EINVAL);
 	return 0;

@@ -2257,6 +2257,10 @@ jobs:
           preflight_wait = body.index("gpio_btn_startup_wait()", preflight)
           launch = body.index('eval("/sbin/gpio_btn")', preflight_wait)
           assert preflight < preflight_wait < launch
+          invalid_state = body.index("presence!=PROCESS_PRESENCE_UNKNOWN", preflight)
+          invalid_failure = body.index("gpio_btn_start_policy_status(0,presence)", invalid_state)
+          assert preflight < invalid_state < invalid_failure < launch
+          assert "Invalid button daemon inventory state" in source
           assert "Transient process identity races exhausted preflight checks" in source
           print("GPIO daemon transient procfs identity retry contract: PASS")
           PY

@@ -396,8 +396,18 @@ int start_gpio_btn(void)
 		status = gpio_btn_start_preflight_scan_status(
 			presence, scan_error, (unsigned int)preflight_attempt,
 			GPIO_BTN_START_WAIT_ATTEMPTS, &retry_scan);
-		if (presence != PROCESS_PRESENCE_UNKNOWN)
+		if (presence == PROCESS_PRESENCE_RUNNING)
+			return 0;
+		if (presence == PROCESS_PRESENCE_ABSENT)
 			break;
+		if (presence != PROCESS_PRESENCE_UNKNOWN) {
+			status = gpio_btn_start_policy_status(0, presence);
+			errno = status;
+			logmessage("gpio_btn",
+				   "Invalid button daemon inventory state (status=%d)",
+				   status);
+			return status;
+		}
 		if (!retry_scan) {
 			if (status == ETIMEDOUT) {
 				logmessage("gpio_btn",

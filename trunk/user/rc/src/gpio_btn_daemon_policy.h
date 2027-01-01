@@ -77,8 +77,13 @@ gpio_btn_start_preflight_scan_status(enum process_presence presence,
 		errno = EINVAL;
 		return EINVAL;
 	}
-	if (presence != PROCESS_PRESENCE_UNKNOWN)
+	if (presence == PROCESS_PRESENCE_RUNNING ||
+	    presence == PROCESS_PRESENCE_ABSENT)
 		return 0;
+	if (presence != PROCESS_PRESENCE_UNKNOWN) {
+		errno = EIO;
+		return EIO;
+	}
 	if (!gpio_btn_start_scan_retryable_unknown(presence, scan_error)) {
 		int status = scan_error > 0 ? scan_error : EIO;
 		errno = status;
