@@ -163,7 +163,8 @@ jobs:
           assert restore_helper.index("wpa_eapol_config_backup_restore(") < restore_helper.index("wpa_eapol_restore_service_pair(")
           assert "if (status != 0 || !had_previous_config)" in restore_helper
           start = body(auth, "start_auth_eapol(char *ifname, int unit, int eap_algo)")
-          snapshot = start.index("auth_eapol_read_config_snapshot(")
+          snapshot = start.index("eapol_start_config_snapshot_read_with(")
+          snapshot_validate = start.index("eapol_start_config_snapshot_validate(&config_snapshot, ifname)")
           temp_write = start.index("write_wpa_config_temp(")
           backup = start.index("wpa_eapol_config_backup_create(")
           stop = start.index("ret = stop_auth_eapol();")
@@ -172,8 +173,9 @@ jobs:
           previous_restore = start.index("restore_status = wpa_eapol_restore_service_pair(", publish_failure)
           previous_restore_return = start.index("return status;", previous_restore)
           launch = start.index("wpa_eapol_start_with_rollback(", publish_failure)
-          assert snapshot < temp_write < backup < stop < publish
-          assert "configured_mode < 2 || configured_mode > 7" in start
+          assert snapshot < snapshot_validate < temp_write < backup < stop < publish
+          assert "snapshot->auth_mode <= 1" in config_snapshot_policy
+          assert "snapshot->auth_mode > 7" in config_snapshot_policy
           assert "eap_algo = configured_eap_algo" in start
           assert "get_wan_unit_value_copy_status(" not in start
           assert publish_failure < previous_restore < previous_restore_return < launch
