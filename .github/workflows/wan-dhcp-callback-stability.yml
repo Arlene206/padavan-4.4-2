@@ -725,25 +725,25 @@ jobs:
           assert "wan_nvram_transaction_get_callback" in callback
           assert "wan_nvram_transaction_end_callback" in callback
           assert "test_transactional_iptv_overlap_lan_subnet_snapshot" in Path("trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
-          callback_identity = re.search(
-              r"([A-Za-z_]\w*)=is_ifunit_modem_status\(wan_ifname,unit,&modem_unit_id\)",
-              callback_compact,
+          callback_identity = (
+              "identity_status=wan_modem_identity_snapshot_status("
+              "wan_ifname,unit,1,&modem_unit_id,&wan_proto,&is_man);"
           )
-          assert callback_identity is not None, "DHCP bound must use status-returning modem identity"
-          identity_status = callback_identity.group(1)
-          identity_error = "if(" + identity_status + "!=0)"
-          identity_return = "errno=" + identity_status + ";return" + identity_status + ";"
-          protocol_read = "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto)"
-          assert (identity_error in callback_compact and identity_return in callback_compact and
-                  callback_compact.index(callback_identity.group(0)) <
+          identity_error = "if(identity_status!=0)"
+          identity_return = "errno=identity_status;returnidentity_status;"
+          assert (callback_identity in callback_compact and
+                  identity_error in callback_compact and
+                  identity_return in callback_compact and
+                  callback_compact.index(callback_identity) <
                   callback_compact.index(identity_error) <
                   callback_compact.index(identity_return) <
                   callback_compact.index("rc_wan_nvram_copy_snapshot(") <
                   callback_compact.index("dhcp_wan_interface_apply(") and
-                  protocol_read in callback_compact and
-                  "get_usb_modem_wan(unit)" not in callback_compact and
+                  "is_ifunit_modem_status(" not in callback_compact and
+                  "get_wan_unit_proto_checked_status(" not in callback_compact and
+                  "get_usb_modem_wan(" not in callback_compact and
                   "is_ifunit_modem(wan_ifname,unit)" not in callback_compact), (
-                  "WAN DHCP bound must reject unknown modem identity before snapshot/interface mutation")
+                  "WAN DHCP bound must reject incoherent WAN identity before snapshot/interface mutation")
           teardown = body(source, "stop_wan_locked(void)")
           teardown_compact = "".join(teardown.split())
           teardown_snapshot_call = "rc_wan_nvram_wan_teardown_snapshot_read_with("
