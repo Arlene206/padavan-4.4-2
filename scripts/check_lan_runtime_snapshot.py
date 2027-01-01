@@ -87,7 +87,7 @@ assert snapshot_read < identity_match < identity_fail_closed < mode_read < mode_
 assert "startup_address" in update and "startup_netmask" in update and "startup_route_mode" in update
 assert "snapshot.static_address" in update and "snapshot.static_netmask" in update and "snapshot.route_mode" in update
 assert "snapshot.dhcp_enabled" in update
-legacy_update = function_body(SOURCE, "\\nint\\nupdate_lan_status(int is_auto)\\n{")
+legacy_update = function_body(SOURCE, "update_lan_status(int is_auto)")
 assert "update_lan_status_with_startup_identity(is_auto,NULL,NULL,NULL)" in "".join(legacy_update.split())
 startup = function_body(SOURCE, "start_lan(int is_ap_mode, int do_wait)")
 assert startup.count("update_lan_status_with_startup_identity(") == 2

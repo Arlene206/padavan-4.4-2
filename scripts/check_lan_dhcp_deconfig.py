@@ -1416,7 +1416,7 @@ assert "test_ap_lan_teardown_rollback_requires_confirmed_dhcp_stop" in service_t
 assert "dhcp_stop_status == 0 && cleanup_status != 0" in service_policy
 
 runtime_snapshot = c_function_body(lan, "lan_dhcp_runtime_snapshot_copy(")
-runtime_update = c_function_body(lan, "update_lan_status(int is_auto)")
+runtime_update = c_function_body(lan, "update_lan_status_with_startup_identity(int is_auto,")
 assert "rc_wan_nvram_copy_snapshot(" in runtime_snapshot
 assert 'fields[8].param_name = "lan_gateway_t";' in runtime_snapshot
 assert "rc_wan_nvram_copy_snapshot(" in runtime_snapshot
@@ -1438,22 +1438,31 @@ mode_read = "mode_status = rc_ap_mode_read_status("
 mode_resolve = "status = lan_dhcp_runtime_mode_resolve("
 gateway_resolve = "status = lan_dhcp_runtime_gateway_resolve("
 snapshot_at = runtime_update.index("status = lan_dhcp_runtime_snapshot_copy(&snapshot);")
+identity_guard = runtime_update.index(
+    "status = lan_dhcp_runtime_snapshot_matches_startup_interface("
+)
+identity_fail_closed = runtime_update.index(
+    "lan_interface_start_status = status;", identity_guard
+)
 mode_read_at = runtime_update.index(mode_read)
 mode_resolve_at = runtime_update.index(mode_resolve)
 gateway_at = runtime_update.index(gateway_resolve)
 metadata_prepare_at = runtime_update.index("lan_dhcp_status_metadata_prepare(")
 metadata_publish_at = runtime_update.index("status = lan_dhcp_nvram_state_publish(")
-assert snapshot_at < mode_read_at < mode_resolve_at < gateway_at < metadata_prepare_at < metadata_publish_at
+assert snapshot_at < identity_guard < identity_fail_closed < mode_read_at < mode_resolve_at < gateway_at < metadata_prepare_at < metadata_publish_at
 gateway_failure = runtime_update.index("if (status != 0)", gateway_at)
 gateway_return = runtime_update.index("return status;", gateway_failure)
 assert gateway_failure < gateway_return < metadata_prepare_at
 
 lan_start = c_function_body(lan, "start_lan(int is_ap_mode, int do_wait)")
-metadata_update = lan_start.index("metadata_status = update_lan_status(0)")
+metadata_update = lan_start.index(
+    "metadata_status = update_lan_status_with_startup_identity("
+)
 dhcp_launch = lan_start.index("start_udhcpc_lan(lan_ifname)")
 assert metadata_update < dhcp_launch
 assert "metadata_status == 0" in lan_start
-assert lan_start.count("metadata_status = update_lan_status(0)") == 2
+assert lan_start.count("metadata_status = update_lan_status_with_startup_identity(") == 2
+assert "0, lan_ipaddr, lan_netmsk, wan_route_mode" in lan_start
 
 lan_start_tight = "".join(lan_start.split())
 assert "intstart_errno=0;" in lan_start_tight
@@ -1468,7 +1477,7 @@ for operation, diagnostic in (
      'logmessage(LOGNAME,"LANDHCPclientlaunchfailed'),
     ("operation_status=notify_run_detect_internet(60);",
      'logmessage(LOGNAME,"LANInternetmonitorstartupincomplete'),
-    ("operation_status=lan_up_manual_with_snapshot(lan_ifname,lan_dname,lan_gateway,lan_dns1,lan_dns2);",
+    ("operation_status=lan_up_manual_with_snapshot(lan_ifname,lan_dname,lan_gateway,lan_dns1,lan_dns2,lan_ipaddr,lan_netmsk,wan_route_mode);",
      'logmessage(LOGNAME,"manualLANgateway/resolversetupfailed'),
     ("operation_status=add_static_lan_routes(lan_ifname);",
      'logmessage(LOGNAME,"LANstaticrouteinstallationfailed'),
@@ -1488,7 +1497,7 @@ protocol_match = 'lan_proto_status=rc_wan_nvram_match_status(0,lan_proto_text,"1
 protocol_resolve = 'lan_proto_status=lan_dhcp_ap_mode_resolve(lan_proto_status,lan_proto_dhcp,&lan_proto_dhcp);'
 protocol_error = "if(lan_proto_status!=0)"
 protocol_dhcp = "elseif(lan_proto_dhcp)"
-manual_setup = "operation_status=lan_up_manual_with_snapshot(lan_ifname,lan_dname,lan_gateway,lan_dns1,lan_dns2);"
+manual_setup = "operation_status=lan_up_manual_with_snapshot(lan_ifname,lan_dname,lan_gateway,lan_dns1,lan_dns2,lan_ipaddr,lan_netmsk,wan_route_mode);"
 assert protocol_field in lan_start_compact
 assert identity_snapshot in lan_start_compact
 assert protocol_match in lan_start_compact
@@ -1575,7 +1584,8 @@ assert "resolver_ipv4_nameserver_is_usable(dns1_ip)" in manual_start
 assert 'nvram_safe_get("lan_dns1")' not in manual_start
 assert 'nvram_safe_get("lan_dns2")' not in manual_start
 assert "dhcp_lease_static_resolver_uses_gateway(" in manual_start
-assert "metadata_status = update_lan_status(0)" in manual_start
+assert "metadata_status = update_lan_status_with_startup_identity(" in manual_start
+assert "startup_address, startup_netmask, startup_route_mode" in manual_start
 assert "rc_first_service_start_status(status, metadata_status)" in manual_start
 assert manual_setup in lan_start_compact
 
