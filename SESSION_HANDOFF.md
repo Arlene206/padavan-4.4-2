@@ -1,28 +1,23 @@
 # SESSION HANDOFF — 2027-01-01 continuation
 
-## Verified repository state
-
+## Repository state
 - Repository: Arlene206/padavan-4.4-2
-- Main before this checker repair: ada94627dd7f60ce810fcec27c04511a0cbc2e1d
-- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (unchanged; do not modify).
-- Startup recovery and branch verification were completed once earlier; do not repeat without new evidence or an expected-SHA conflict.
+- Main before this checker correction: 0524d30951129e5f6464db1ec4e1abe7586d45dc
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (untouched).
+- Startup recovery/branch inventory completed once earlier; do not repeat without a new conflict or evidence.
 
-## Latest implementation and CI
+## Current source and CI
+- PID 1 SIGHUP no-work event maps to SIG_IGN in commit 325592f1514e69f2a738b991b5e35d9f1334f472; PID 1 wait Actions #53107431417 passed.
+- mdev workflow contract fix ada94627dd7f60ce810fcec27c04511a0cbc2e1d had mdev #53107687655 PASS and HTTPD #53107687622 PASS. XY-C1 host-only validation run #53107687612 PASS with actual compile/TRX/artifact steps SKIPPED.
+- Main 0524d30951129e5f6464db1ec4e1abe7586d45dc updated one process-lifecycle checker stale assertion, but exact process workflow #53108096858 FAILED at the next stale assertion (line 7097), expecting direct identity snapshot/MAC/bridge operations inside miniupnpd_restart_preflight_locked(). Production delegates to miniupnpd_lan_live_identity_status("restart"), whose ordered body does readiness, transactional snapshot, MAC validation, live bridge probe, and final readiness recheck.
+- This commit changes only that stale source checker and asserts the helper delegation plus ordered helper implementation. Exact Actions for this correction SHA must confirm the final checker and whole process regression.
+- No local repository build, firmware/TRX result, or hardware L4 claim.
 
-- Product commit 325592f1514e69f2a738b991b5e35d9f1334f472 maps PID 1's no-work SIGHUP event to SIG_IGN; SIGUSR1/SIGUSR2/SIGALRM retain the work handler. Its exact PID 1 emergency wait regression #53107431417 passed.
-- Main workflow-checker follow-up ada94627dd7f60ce810fcec27c04511a0cbc2e1d updated the mdev security contract for the HUP policy. Exact mdev #53107687655 PASS; HTTPD #53107687622 PASS; XY-C1 firmware validation #53107687612 PASS; selected MiniUPnP, 802.1x, workflow guard and AI handoff runs on that SHA also PASS.
-- Exact process-lifecycle regression #53107431486 (older source SHA 325592f) failed only in the final check_process_lifecycle_integration.py source assertion at line 6712. The assertion demanded a direct miniupnpd_lan_startup_readiness_status("firewall restart") call inside the firewall restart function, while production deliberately routes through miniupnpd_lan_live_identity_status("firewall restart"); that helper performs both startup-tuple validations around the live bridge probe. All preceding process inventory/lifecycle tests in that job passed.
-- Current commit updates the checker to recognize and verify this helper delegation; product code is unchanged. Exact process-lifecycle Actions for this checker-fix SHA are the next required verification.
-- No full local firmware build or physical router test is claimed. Inspect XY-C1 TRX creation and artifact upload on its exact job before asserting artifact evidence.
-
-## First task for the next continuation
-
-Fetch exact-SHA Actions for this checker repair; inspect the process-lifecycle job and require Verify shared-library and RC integration boundaries to pass, along with its earlier GNU89/ASan/UBSan policy binaries. Then verify XY-C1 TRX creation and artifact upload on its exact run, and continue the next distinct process/session/wait source slice. Do not repeat startup recovery or the completed LAN/MiniUPnP analysis.
+## First task next
+Fetch exact-SHA Actions for this checker correction. Require the Process inventory and lifecycle fail-closed regression to pass all steps, especially Verify shared-library and RC integration boundaries. Then proceed with process inventory source optimization for unrelated PIDs: avoid reading arbitrarily large/inaccessible cmdline when the mandatory /proc/PID/stat comm already disproves a daemon match, while preserving a second stat generation check so PID reuse/exec cannot be misreported as absent. Add dedicated C regressions for >4095-byte cmdline errors and PID reuse. This is the next product task; do not repeat startup, LAN, MiniUPnP or SIGHUP reviews.
 
 ## Commit discipline
-
-For each logical task, use one complete Git tree and one parent commit, then fast-forward main only with force=false and expected_sha equal to the fetched parent. Keep commits atomic, inspect the exact new SHA Actions, and do not touch the frozen backup.
-
+Each logical change uses one complete Git tree and one parent; update main only with force=false and expected_sha equal to fetched parent. Keep the backup untouched and update this handoff in source/test commits.
 
 # SESSION HANDOFF — continuation snapshot (2026-12-31)
 

@@ -1,3 +1,13 @@
+## 2027-01-01 — Fix the remaining MiniUPnP restart source contract
+
+- Parent main: 0524d30951129e5f6464db1ec4e1abe7586d45dc. Exact process-lifecycle workflow run #53108096858 on this SHA passed all preceding production regressions, including proc inventory, service lifecycle, PID identity and bounded child wait. Its final Python integration checker failed at line 7097 with ValueError: substring not found.
+- The remaining stale assertion required miniupnpd_lan_identity_snapshot(), MAC validation and bridge probing to appear directly inside miniupnpd_restart_preflight_locked(). Production intentionally centralizes these checks in miniupnpd_lan_live_identity_status("restart"); the latter checks readiness, takes a transactional identity snapshot, validates the MAC, probes the live bridge/address, then checks readiness again. The restart preflight delegates to this helper only after process inventory says the daemon is running.
+- Updated the source contract to assert the delegation in the restart preflight and verify the ordered checks inside the shared helper. This is checker-only; production code unchanged.
+- Exact process workflow #53108096858 remains a checker failure (not a production test failure). The checker repair must be re-run at its own exact SHA. The earlier stale direct firewall readiness check had already been corrected in this script; this second stale expectation was exposed at the next assertion.
+- No full local build/test or router hardware validation is claimed.
+
+---
+
 ## 2027-01-01 — Repair stale process-lifecycle MiniUPnP source contract
 
 - Parent main: `ada94627dd7f60ce810fcec27c04511a0cbc2e1d`. Exact process-lifecycle job `#53107431486` on `325592f1514e69f2a738b991b5e35d9f1334f472` reached the final shared-library/RC integration checker after the preceding procfs, service lifecycle, PID identity, child wait, and other production regressions passed. It failed at `scripts/check_process_lifecycle_integration.py:6712` with `ValueError: substring not found`.

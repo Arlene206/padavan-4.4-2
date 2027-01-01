@@ -7094,12 +7094,22 @@ miniupnpd_restart = c_function_body(
     services_source, "miniupnpd_restart_preflight_locked(void)"
 )
 miniupnpd_restart_compact = "".join(miniupnpd_restart.split())
-restart_snapshot = miniupnpd_restart_compact.index("miniupnpd_lan_identity_snapshot(")
-restart_mac = miniupnpd_restart_compact.index("miniupnpd_lan_hwaddr_status(lan_hwaddr,lan_mac)")
-restart_live = miniupnpd_restart_compact.index(
-    "miniupnpd_lan_interface_check_live(lan_ifname,lan_addr)"
+restart_live_gate = miniupnpd_restart_compact.index(
+    'miniupnpd_lan_live_identity_status("restart")'
 )
-assert restart_snapshot < restart_mac < restart_live
+live_identity = c_function_body(
+    services_source, "miniupnpd_lan_live_identity_status(const char *operation)"
+)
+live_identity_compact = "".join(live_identity.split())
+assert "miniupnpd_lan_identity_snapshot(" in live_identity_compact
+assert "miniupnpd_lan_hwaddr_status(lan_hwaddr,lan_mac)" in live_identity_compact
+assert "miniupnpd_lan_interface_check_live(lan_ifname,lan_addr)" in live_identity_compact
+assert live_identity_compact.index(
+    "miniupnpd_lan_identity_snapshot("
+) < live_identity_compact.index("miniupnpd_lan_hwaddr_status(") < live_identity_compact.index(
+    "miniupnpd_lan_interface_check_live("
+)
+assert "miniupnpd_lan_startup_readiness_status(operation)" in live_identity_compact
 miniupnpd_policy_test = (
     root / "trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c"
 ).read_text()
