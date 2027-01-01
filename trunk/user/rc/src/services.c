@@ -5702,11 +5702,11 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status,
 	/* infosvr, LLTD and networkmap bind or scan on br0. Do not launch them
 	 * after start_lan() has failed to confirm the bridge interface. */
 	lan_readiness_status = lan_interface_readiness_status();
+	lan_readiness_error = lan_readiness_status > 0 ?
+		lan_readiness_status : EIO;
 	lan_bound_services_start_allowed =
 		rc_lan_interface_bound_services_start_allowed(lan_readiness_status);
 	if (!lan_bound_services_start_allowed) {
-		lan_readiness_error = lan_readiness_status > 0 ?
-			lan_readiness_status : EIO;
 		logmessage(LOGNAME,
 			   "skipping br0-bound infosvr/LLTD/networkmap startup because LAN interface readiness is not confirmed (status=%d)",
 			   lan_readiness_error);
@@ -5833,16 +5833,18 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status,
 			start_status = rc_service_start_status_with_errno(
 				start_status, bridge_forward_delay_status, bridge_forward_delay_errno);
 		}
-	} else {
-		{
-			int iptv_start_status, iptv_start_errno;
+	} else if (lan_bound_services_start_allowed) {
+		int iptv_start_status, iptv_start_errno;
 
-			errno = 0;
-			iptv_start_status = start_iptv_proxies(IFNAME_BR);
-			iptv_start_errno = errno;
-			start_status = rc_service_start_status_with_errno(
-				start_status, iptv_start_status, iptv_start_errno);
-		}
+		errno = 0;
+		iptv_start_status = start_iptv_proxies(IFNAME_BR);
+		iptv_start_errno = errno;
+		start_status = rc_service_start_status_with_errno(
+			start_status, iptv_start_status, iptv_start_errno);
+	} else {
+		logmessage(LOGNAME,
+			   "skipping AP IPTV proxy startup because LAN interface readiness is not confirmed (status=%d)",
+			   lan_readiness_error);
 	}
 #if defined(APP_SKIPDBV2)
 	{

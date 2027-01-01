@@ -184,9 +184,21 @@ boot_start = function_body(
 boot_start_compact = "".join(boot_start.split())
 assert '#include "bridge_init_policy.h"' in boot_services
 assert "lan_readiness_status=lan_interface_readiness_status();" in boot_start_compact
+assert "lan_readiness_error=lan_readiness_status>0?lan_readiness_status:EIO;" in boot_start_compact
 assert "lan_bound_services_start_allowed=rc_lan_interface_bound_services_start_allowed(lan_readiness_status);" in boot_start_compact
 assert "if(!lan_bound_services_start_allowed)" in boot_start_compact
 assert "start_status=rc_first_service_start_status(start_status,lan_readiness_error);" in boot_start_compact
+iptv_call = boot_start_compact.index("iptv_start_status=start_iptv_proxies(IFNAME_BR);")
+iptv_guard = boot_start_compact.rfind("if(lan_bound_services_start_allowed){", 0, iptv_call)
+iptv_skip = boot_start_compact.index(
+    "logmessage(LOGNAME,\"skipping AP IPTV proxy startup because LAN interface readiness is not confirmed",
+    iptv_call,
+)
+iptv_status = boot_start_compact.index(
+    "start_status=rc_service_start_status_with_errno(start_status,iptv_start_status,iptv_start_errno);",
+    iptv_call,
+)
+assert 0 <= iptv_guard < iptv_call < iptv_status < iptv_skip
 infosvr_guarded_call = (
     "if(lan_bound_services_start_allowed){"
     "intinfosvr_start_status,infosvr_start_errno;"
