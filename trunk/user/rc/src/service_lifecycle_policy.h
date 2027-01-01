@@ -424,6 +424,49 @@ service_lifecycle_confirm_validated_absence(
 	return SERVICE_LIFECYCLE_STOPPED;
 }
 
+
+static inline enum service_lifecycle_result
+service_lifecycle_confirm_probe_absence(
+	const struct service_lifecycle_target *target,
+	const struct service_lifecycle_ops *ops, void *context)
+{
+	struct process_snapshot current;
+	enum process_presence state;
+	size_t i;
+	int saved_errno;
+
+	memset(&current, 0, sizeof(current));
+	state = service_lifecycle_scan_target(target, ops, context, &current);
+	if (state == PROCESS_PRESENCE_UNKNOWN) {
+		saved_errno = current.error > 0 ? current.error :
+			(errno > 0 ? errno : EIO);
+		process_snapshot_release(&current);
+		errno = saved_errno;
+		return SERVICE_LIFECYCLE_UNKNOWN;
+	}
+	if (!service_lifecycle_snapshot_matches_presence(state, &current)) {
+		process_snapshot_release(&current);
+		errno = EIO;
+		return SERVICE_LIFECYCLE_UNKNOWN;
+	}
+
+	for (i = 0; i < current.count; i++) {
+		if (!service_lifecycle_target_contains(target, &current.items[i])) {
+			process_snapshot_release(&current);
+			errno = EAGAIN;
+			return SERVICE_LIFECYCLE_CHANGED;
+		}
+		/* A captured identity returned after validating ABSENT: contradictory. */
+		process_snapshot_release(&current);
+		errno = EAGAIN;
+		return SERVICE_LIFECYCLE_UNKNOWN;
+	}
+
+	process_snapshot_release(&current);
+	errno = 0;
+	return SERVICE_LIFECYCLE_STOPPED;
+}
+
 static inline void
 service_lifecycle_release_targets(struct service_lifecycle_target *targets,
 				  size_t count)
@@ -778,6 +821,9 @@ service_lifecycle_probe_targets(struct service_lifecycle_target *targets,
 			return SERVICE_LIFECYCLE_UNKNOWN;
 		}
 		if (state == PROCESS_PRESENCE_ABSENT) {
+			int target_running = 0;
+			enum service_lifecycle_result absence_result;
+
 			/*
 			 * The authority path or process-name scan may stop reporting a
 			 * selected identity before that exact process generation exits.
@@ -796,12 +842,21 @@ service_lifecycle_probe_targets(struct service_lifecycle_target *targets,
 				}
 				if (identity_state == PROCESS_PRESENCE_RUNNING) {
 					*any_running = 1;
+					target_running = 1;
 					continue;
 				}
 				if (identity_state != PROCESS_PRESENCE_ABSENT) {
 					process_snapshot_release(&current);
 					errno = EIO;
 					return SERVICE_LIFECYCLE_UNKNOWN;
+				}
+			}
+			if (!target_running) {
+				absence_result = service_lifecycle_confirm_probe_absence(
+					&targets[i], ops, context);
+				if (absence_result != SERVICE_LIFECYCLE_STOPPED) {
+					process_snapshot_release(&current);
+					return absence_result;
 				}
 			}
 		}

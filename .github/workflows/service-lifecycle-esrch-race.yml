@@ -73,6 +73,8 @@ jobs:
           assert "test_esrch_after_signal_race_is_confirmed_absent();" in test
           assert "test_process_replacement_after_preflight_validation_blocks_notification" in test
           assert "test_process_replacement_after_preflight_validation_blocks_notification();" in test
+          assert "test_process_replacement_after_probe_absence_validation_blocks_stop_success" in test
+          assert "test_process_replacement_after_probe_absence_validation_blocks_stop_success();" in test
           assert "test_esrch_without_confirmed_exit_remains_failure" in test
           assert "test_esrch_without_confirmed_exit_remains_failure();" in test
           assert "test_esrch_pidfile_target_confirms_process_exit" in test

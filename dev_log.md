@@ -1,19 +1,20 @@
-## 2027-01-02 — Reject service notification when a same-name generation replaces a vanished PID
+## 2027-01-01 — Fence same-name process replacement across signal and stop-wait validation
 
 - Base SHA: `27c1208e1a38164961415e0c8a16889acee1c1d9`; resulting commit: THIS COMMIT (service lifecycle policy, GNU89 fake-ops regression, and exact test workflow assertion).
 - Found a service-name target TOCTOU in `service_lifecycle_signal_targets()`: the initial and preflight inventory could contain PID A; a later exact-PID validation could report A absent after A exited, while PID B with the same service name appeared after the preflight rescan. The old `PROCESS_PRESENCE_ABSENT` branch silently skipped A and returned `STOPPED`, so reload/notification callers saw success although no signal reached B.
 - Added a generation-aware selector rescan before accepting an absent identity and skipping its signal. A new same-name identity outside the captured set returns `SERVICE_LIFECYCLE_CHANGED/EAGAIN`; unreadable/inconsistent state remains fail-closed. Existing behavior for an ordinary exit with no replacement remains STOPPED.
 - Added a deterministic injected interleaving: preflight sees A, the second validation drops A and publishes B, and notification must return CHANGED with zero signals. The ESRCH race workflow now requires this test to be registered and runs it under GNU89, ASan and UBSan.
-- Immediate diff review found the injection trigger counter was initially declared on the fake context but accessed on a fake service; a follow-up test-only commit moves it to the owning struct before CI. Local compile/test not run (no local checkout/toolchain); exact push Actions remain pending. This is source-level host-test coverage, not a physical-router L4 result.
+- Immediate diff review found the injection trigger counter was initially declared on the fake context but accessed on a fake service; test-only follow-up `29a5c17` moved it to the owning struct. Exact `29a5c17` Actions passed service ESRCH #53191849244, watchdog #53191849160, process inventory #53191849444, process fail-closed #53191849199, NVRAM audit #53191849596, MiniUPnP #53191849309/#49334/#49289/#49282/#49253/#49177, 802.1x #53191849263, AP/router #53191849295, HTTPD #53191849163 and AI docs #53191849469. XY-C1 validation job #53191849281 passed but uploaded no artifact, so current-source TRX/L3 artifact is unverified.
+- Follow-up review found the analogous wait-probe race: the probe could scan ABSENT, validate the original PID absent, and miss a same-name replacement published during validation. THIS COMMIT adds a post-validation tri-state rescan and a fake-process regression. Exact-SHA Actions are pending; local checkout/toolchain and physical router are unavailable.
 
-## 2027-01-02 — Fix embedded WAN DHCP workflow contract for graceful ZeroConf stop
+## 2027-01-01 — Fix embedded WAN DHCP workflow contract for graceful ZeroConf stop
 
 - Base SHA: `23c04bbba41a010ff6fa2554bc1e33be3fa5d612`; resulting commit: THIS COMMIT (one duplicated inline workflow assertion plus handoff/log update; no production C changes).
 - The exact `23c04bb` WAN DHCP callback run #53191146860 failed at the workflow's embedded Python source contract (job #164716569399, assertion line 1858). All 36 preceding test/compile/source checks passed, including the ZeroConf shutdown GNU89/ASan/UBSan regression and the WAN retry-intent checker; the embedded workflow block still expected `kill_services(services, 3, 1)` in `wan_viptv_dynamic_stop_callback()`.
 - Production `net_wan.c` correctly uses bounded non-forced `kill_services(services, 30, 0)`. Updated the embedded contract to the actual graceful-stop behavior. WAN route run #53191146878 already PASS on `23c04bb`; the other exact runs shown in the same push batch (AI docs, MiniUPnP test families, 802.1X and HTTPD) also PASS.
 - No production source behavior is changed. Local checkout/toolchain and physical router remain unavailable; current-source XY-C1 Build/TRX/artifact and router L4 are NOT VERIFIED.
 
-## 2027-01-02 — Align WAN DHCP retry and VLAN source contracts with graceful ZeroConf stop
+## 2027-01-01 — Align WAN DHCP retry and VLAN source contracts with graceful ZeroConf stop
 
 - Base SHA: `a4a4d257c235bde09f6648b0b5da359ef8bd85bd`; resulting commit: THIS COMMIT (two host source-contract corrections and current handoff checkpoint; no production C changes).
 - Exact WAN DHCP callback #53190844236 failed at `check_wan_dhcp_retry_intent.py`: the IPTV dynamic stop callback is now required to drain `zcip-viptv` non-forcibly with `kill_services(services,30,0)`, but the checker still expected the old `(3,1)` force-kill.

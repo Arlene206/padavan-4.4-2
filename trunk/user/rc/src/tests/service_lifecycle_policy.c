@@ -1172,6 +1172,49 @@ test_process_replacement_after_preflight_validation_blocks_notification(void)
 	assert(service.add_unexpected_after_first_scan == 1);
 }
 
+
+static void
+test_process_replacement_after_probe_absence_validation_blocks_stop_success(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	struct service_lifecycle_target target;
+	int any_running = 1;
+
+	memset(&service, 0, sizeof(service));
+	service.name = "ntpd";
+	service.present = 1;
+	fake_setup(&context, &service, 1);
+	memset(&target, 0, sizeof(target));
+	target.name = "ntpd";
+
+	/* Capture and preflight the original PID before it exits. */
+	assert(service_lifecycle_preflight(&target, 1, &fake_ops, &context, 1) ==
+	       SERVICE_LIFECYCLE_STOPPED);
+	assert(context.validations == 1);
+
+	/*
+	 * The probe's first scan is now empty. Its subsequent exact-PID validation
+	 * observes A absent while the fake publishes same-name generation B.
+	 */
+	service.present = 0;
+	service.publish_unexpected_after_validations = 2;
+	service.unexpected_identity = service.identity;
+	service.unexpected_identity.pid += 1000;
+	service.unexpected_identity.start_time += 10000;
+
+	errno = 0;
+	assert(service_lifecycle_probe_targets(&target, 1, &fake_ops, &context,
+					       &any_running) ==
+	       SERVICE_LIFECYCLE_CHANGED);
+	assert(errno == EAGAIN);
+	assert(any_running == 0);
+	assert(context.validations == 2);
+	assert(service.present == 0);
+	assert(service.add_unexpected_after_first_scan == 1);
+	process_snapshot_release(&target.initial);
+}
+
 static void
 test_pidfile_notification_preflights_all_targets(void)
 {
@@ -1710,6 +1753,7 @@ main(void)
 	test_new_pid_during_preflight_is_eagain();
 	test_disappearance_before_signal_is_not_signalled();
 	test_process_replacement_after_preflight_validation_blocks_notification();
+	test_process_replacement_after_probe_absence_validation_blocks_stop_success();
 	test_esrch_after_signal_race_is_confirmed_absent();
 	test_esrch_without_confirmed_exit_remains_failure();
 	test_esrch_after_signal_race_accepts_replacement_generation();
