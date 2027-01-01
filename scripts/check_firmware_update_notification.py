@@ -626,8 +626,9 @@ stop_calls = (
     "vlmcsd_dns_stop_refresh_status = restart_dhcpd();",
     "pppoe_stop_status = set_passthrough_pppoe(0);",
 )
-for index, call in enumerate(stop_calls):
-    call_pos = flash.index(call)
+search_from = 0
+for call in stop_calls:
+    call_pos = flash.index(call, search_from)
     reset_pos = flash.rfind("errno = 0;", 0, call_pos)
     capture_pos = flash.index(
         "saved_errno = firmware_update_stop_first_errno(", call_pos
@@ -635,11 +636,9 @@ for index, call in enumerate(stop_calls):
     assert reset_pos >= 0 and reset_pos < call_pos < capture_pos, (
         "each firmware stop must clear errno and capture its result"
     )
-    if index + 1 < len(stop_calls):
-        next_pos = flash.index(stop_calls[index + 1], call_pos + len(call))
-        assert capture_pos < next_pos, (
-            "the first errno must be captured before the next independent stop"
-        )
+    search_from = capture_pos + len(
+        "saved_errno = firmware_update_stop_first_errno("
+    )
 assert flash.count("saved_errno = firmware_update_stop_first_errno(") == len(stop_calls)
 vpn_stop_failure = block(flash, "if (stop_status != 0)")
 assert "saved_errno ? saved_errno : EIO" in vpn_stop_failure

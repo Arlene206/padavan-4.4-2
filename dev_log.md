@@ -1,3 +1,9 @@
+## 2026-12-31 — Align firmware-update KMS DNS stop gate in detect-internet checker
+
+- Parent main: e813b910da169b7e75b5ba367ca3e9a33a2af6ad. Detect-internet run #53091477763 passed the GNU89/ASan/UBSan signal deferral, checked probe endpoint, EINTR socket retry, bounded daemon readiness and Internet-status NVRAM retry regressions. Its source integration checker then failed at line 554 because the embedded contract still searched for the pre-KMS gate `if (upnp_stop_status != 0 || service_stop_status != 0)`. The production abort gate now also requires `vlmcsd_dns_stop_refresh_status == 0` after the optional VLMCSD DNS refresh.
+- Updated the embedded checker to require the DNS refresh and errno capture before the abort decision, and to match the updated KMS convergence diagnostic. Also fixed the dedicated firmware update checker to walk duplicate VPN-lock-release call sites in source order using a moving cursor; its stop list already includes the optional DNS refresh.
+- This is a checker-only commit; `rc.c` production code is unchanged. Storage-hotplug #53091376902 and XY-C1 #53091376877 were IN_PROGRESS at last check; LAN bridge policy #53091213749 passed. No local tests, new firmware L3 or hardware L4 are claimed.
+
 ## 2027-01-01 — Fix detect-internet firmware stop-order source checker
 
 - Parent main: 6ded678c6029eb507562c2c48ae3e8a55550fd2c. Exact detect-internet workflow run #53090952028 failed only in its embedded checker at line 535. The loop used `flash.index(call)`; the VPN lock-release operation occurs first in the snapshot-failure cleanup path and again in the success stop path, so the checker paired the later release with the earlier occurrence and then searched forward for the wrong errno capture.

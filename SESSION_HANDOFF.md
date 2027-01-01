@@ -4,31 +4,30 @@ Continue repository work as one persistent developer. Each logical slice uses on
 
 ## Current repository state
 
-- Parent main before this checker correction: 6ded678c6029eb507562c2c48ae3e8a55550fd2c. Frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
-- LAN bridge mode-snapshot source fix d315c3ad0a6b4815119c22800b180ab49c596856 has passed the exact bridge policy workflow after checker correction: LAN bridge run #53091213749 SUCCESS; GNU89/ASan/UBSan bridge initialization policy, EINTR wait, stop-stage, error provenance, rollback-wait and source-check steps all passed. The checker-variable correction is in 8c1c82de4241f4cb449b62d960501bc41bd8e48b.
-- Exact current head 6ded678c6029eb507562c2c48ae3e8a55550fd2c contains the firmware stop-gate checker correction: `check_storage_safe_remove.py` now asserts that both printer/IPTV stop failure and optional VLMCSD DNS refresh failure block firmware flash. The first storage-hotplug run #53090951936 failed at that now-corrected stale assertion; its source/storage regression steps had passed. Exact-head storage rerun #53091376902 is IN_PROGRESS.
-- A separate exact run #53090952028 (from ff9aa2055773178f00c3d6d48f55bfa3807902e8) failed only in the detect-internet workflow's embedded firmware-stop-order checker: `flash.index()` matched the preflight-failure VPN-lock-release occurrence, not the success-path release; the success-path `release_status` errno capture is after the VPN stop calls. The checker also omitted the conditional `vlmcsd_dns_stop_refresh_status = restart_dhcpd()` error-capture operation from its stop-call list. This commit fixes the source-order walk by advancing a cursor after each capture and adds the DNS refresh call to the list; production C is unchanged.
-- Exact LAN source validation still needs firmware L3: XY-C1 #53091050181 and both DBDC board jobs #53091050069 were IN_PROGRESS at the last check. Current XY-C1 run #53091376877 is also IN_PROGRESS. Older wireless product verification remains only for exact source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8 and cannot be transferred to newer DHCPv6/LAN source changes.
-- DHCPv6 IA publication #53090141615 passed on checker child a8592cd95f38eb905891ab8a2e46ca5662cc0206; the production per-IA invalid T1>T2 discard fix is in b4a48dfd77a013311a36006051d84e17fbce6465. XY-C1 on that earlier source #53090035735 was still in progress when last checked.
-- Local checkout/host execution is unavailable in this session; do not claim local GNU89/ASan/UBSan execution. Physical-router L4 remains NOT VERIFIED.
+- Parent main before this firmware-stop checker correction: e813b910da169b7e75b5ba367ca3e9a33a2af6ad. Frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- LAN bridge stale-mode guard source commit d315c3ad0a6b4815119c22800b180ab49c596856 passed the exact LAN bridge regression #53091213749 after checker correction; GNU89/ASan/UBSan bridge policy, EINTR wait, stop-stage, error-provenance, rollback-wait and source-check steps all passed. The checker fix is 8c1c82de4241f4cb449b62d960501bc41bd8e48b.
+- Firmware-update rollback source change ff9aa2055773178f00c3d6d48f55bfa3807902e8 adds checked `restart_dhcpd()` convergence after VLMCSD stop. `check_storage_safe_remove.py` was aligned at 6ded678c6029eb507562c2c48ae3e8a55550fd2c to require this optional DNS failure in the firmware abort gate. Its storage-hotplug rerun #53091376902 was IN_PROGRESS at last check.
+- Detect-internet exact run #53091477763 (on e813b910da169b7e75b5ba367ca3e9a33a2af6ad) passed GNU89/ASan/UBSan signal deferral, probe endpoint, EINTR fresh-socket, detached readiness, and NVRAM retry regressions, then failed only in embedded source checker line 554: it still expected the old `if (upnp_stop_status != 0 || service_stop_status != 0)` abort condition and omitted the conditional VLMCSD DNS refresh call/capture. This commit aligns that embedded gate and the dedicated `check_firmware_update_notification.py` stop-call loop with the actual DNS convergence branch and sequential duplicate call sites. Production C is unchanged.
+- LAN production source still needs exact XY-C1 Build/TRX/artifact and applicable DBDC board builds. XY-C1 #53091376877 and DBDC #53091050069 were IN_PROGRESS at last check; older wireless L3 applies only to source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8.
+- DHCPv6 IA publication #53090141615 passed on checker child a8592cd95f38eb905891ab8a2e46ca5662cc0206; per-IA invalid-T1>T2 discard behavior is in b4a48dfd77a013311a36006051d84e17fbce6465. That source also requires its own firmware-build result before claiming L3.
+- Local checkout/host execution is unavailable; do not claim local GNU89/ASan/UBSan execution. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Check the exact-head detect-internet signal workflow rerun after the embedded checker correction. Confirm VPN-lock-release occurrence pairing and DNS-refresh error capture are both validated.
-2. Check storage-hotplug #53091376902 and exact-head XY-C1 Build/TRX/artifact. Also inspect earlier DBDC board runs; do not claim firmware L3 until the exact production-source SHA is covered.
-3. If a workflow fails, inspect the first failing assertion/step and fix only the real stale contract or a reproduced source defect. Continue to a separate P1 source-backed bug after these validations.
+1. Check exact-head detect-internet and firmware-update source-check Actions after this checker correction. Confirm both the VPN lock-release duplicate call sites and conditional KMS DNS refresh failure gate are covered.
+2. Check storage-hotplug #53091376902 and XY-C1/DDBC firmware build/TRX/artifact results for the current production source. Do not transfer older L3 evidence across production source changes.
+3. Once validations pass, continue a separate P1 source-backed runtime issue. If a check fails, fix its first real assertion rather than weakening the required fail-closed gate.
 
 ## Verification boundary
 
-- LAN bridge regression #53091213749 PASS on source commit d315c3ad0a6b4815119c22800b180ab49c596856; checker-only follow-up 8c1c82de4241f4cb449b62d960501bc41bd8e48b does not change LAN production source.
-- Storage-hotplug #53090951936 failed only on the stale firmware stop-gate assertion, corrected at 6ded678c6029eb507562c2c48ae3e8a55550fd2c; exact-head rerun #53091376902 is pending.
-- Detect-internet run #53090952028 failed on the embedded source-order checker for duplicate VPN-lock-release call site and missing conditional KMS DNS refresh entry. The current commit corrects that checker only; exact-head rerun is pending.
-- The LAN source still requires a fresh XY-C1 Build/TRX/artifact and applicable DBDC builds. Previous wireless L3 is only for exact SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8. No physical-router L4 result.
+- LAN bridge regression #53091213749 PASS on production source d315c3ad0a6b4815119c22800b180ab49c596856; later checker/docs changes do not alter that production slice.
+- Detect-internet #53091477763 failed only at the stale embedded firmware abort predicate after five earlier policy regressions passed; this commit updates that assertion and the duplicate-call site iteration in the dedicated checker.
+- Storage-hotplug #53091376902 was running with the updated KMS DNS abort-gate contract. Exact XY-C1 #53091376877 and earlier DBDC #53091050069 were in progress. No new firmware L3 or physical-router L4 is claimed.
 - Local GNU89/ASan/UBSan execution was NOT RUN in this session.
 
 ## Exact first action for the next GPT
 
-Fetch live main, immutable backup and exact-head Actions for the checker-correction commit. Inspect detect-internet, storage-hotplug and XY-C1 first; fix the first failure or record PASS, then continue with a new source-backed P1 task.
+Fetch live main, immutable backup and exact-head Actions for the checker-correction commit. Inspect detect-internet source checks, storage-hotplug and XY-C1/DDBC first; resolve the first remaining failure or record PASS before continuing.
 
 ## Mandatory handoff checkpoint
 

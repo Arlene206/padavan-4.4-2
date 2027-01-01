@@ -644,12 +644,21 @@ jobs:
           upnp_capture = flash.index(
               "saved_errno = firmware_update_stop_first_errno(", upnp_stop_call
           )
-          service_stop_call = flash.index("service_stop_status = stop_services_without_usb_printer(0);")
+          service_stop_call = flash.index(
+              "service_stop_status = stop_services_without_usb_printer(0);"
+          )
           service_capture = flash.index(
               "saved_errno = firmware_update_stop_first_errno(", service_stop_call
           )
+          dns_refresh_call = flash.index(
+              "vlmcsd_dns_stop_refresh_status = restart_dhcpd();", service_stop_call
+          )
+          dns_refresh_capture = flash.index(
+              "saved_errno = firmware_update_stop_first_errno(", dns_refresh_call
+          )
           service_stop_abort = flash.index(
-              "if (upnp_stop_status != 0 || service_stop_status != 0)"
+              "if (upnp_stop_status != 0 || service_stop_status != 0 ||",
+              dns_refresh_capture,
           )
           service_stop_return = flash.index("return -1;", service_stop_abort)
           custom_shutdown = flash.index('doSystem("%s %d", script_name, 0)')
@@ -666,10 +675,13 @@ jobs:
           assert (
               upnp_stop_call < upnp_capture < printer_stop_call < printer_capture
               < printer_abort < printer_abort_return < service_stop_call
-              < service_capture < service_stop_abort < service_stop_return
-              < custom_shutdown
+              < service_capture < dns_refresh_call < dns_refresh_capture
+              < service_stop_abort < service_stop_return < custom_shutdown
           )
-          assert "firmware update aborted: UPnP or checked services did not stop" in flash
+          assert (
+              "firmware update aborted: UPnP, checked services, or KMS DNS convergence failed"
+              in flash
+          )
           assert "first errno=%d" in flash
 
           lan_stop = body(lan, "stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)")
