@@ -1,3 +1,10 @@
+## 2027-01-01 — Correct WAN IPv4 snapshot oversized-address fixture
+
+- Base SHA: ba9c8bb8c6116efe73844b42a840abd64fb96da3; successor commit SHA: THIS COMMIT.
+- Exact Firewall Startup Stability run #53168354110 failed in the new WAN IPv4 snapshot C test. The supposedly oversized fixture `203.0.113.12345` is only 15 bytes and therefore fits a 16-byte buffer with its NUL terminator.
+- Corrected the fixture to `203.0.113.123456` (16 bytes), which must return ENAMETOOLONG for the 16-byte destination. Production policy was not changed; prior tests and the new C compilation passed before the bad assertion.
+- Exact-head Actions for this correction must verify the full workflow before proceeding to the PPPoE-MAN/interface tuple audit.
+
 ## 2027-01-02 00:51 UTC+8 — Snapshot WAN IPv4 address and protocol together
 
 - Base SHA: d1b928d405d46485005aa15acf386e5238136d3e; resulting commit SHA: THIS COMMIT (resolve the live main ref during the next recovery).

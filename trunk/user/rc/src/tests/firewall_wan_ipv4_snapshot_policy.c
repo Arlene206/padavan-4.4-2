@@ -215,7 +215,7 @@ test_oversized_fields_fail_and_discard_the_pair(void)
 	struct firewall_wan_ipv4_snapshot snapshot;
 
 	fake_init(&fake, 0);
-	fake.generations[0].ipaddr = "203.0.113.12345";
+	fake.generations[0].ipaddr = "203.0.113.123456";
 	memset(&snapshot, 0x5a, sizeof(snapshot));
 	assert(read_snapshot(0, &fake, &snapshot) == ENAMETOOLONG);
 	assert(fake.end_calls == 1);

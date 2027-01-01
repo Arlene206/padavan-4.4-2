@@ -19,12 +19,12 @@
 
 - Prior exact-main Firewall Startup Stability #53167373836 on `d1b928d405d46485005aa15acf386e5238136d3e`: PASS.
 - Prior exact-head AI handoff docs #53167373761 and HTTPD Authentication/Security #53167373786: PASS.
-- New WAN IPv4 snapshot C regression: PENDING exact-head Actions on this commit; configured for GNU89, `-Wall -Wextra -Werror`, ASan and UBSan against repository headers.
+- New WAN IPv4 snapshot C regression: FAILED on exact SHA `ba9c8bb8c6116efe73844b42a840abd64fb96da3`, run #53168354110. The oversized fixture `203.0.113.12345` was actually 15 bytes and fit the 16-byte destination including NUL; this commit corrects it to a 16-byte string, which must be rejected. All earlier workflow steps, including the IPv4 C compile, passed.
 - Target firmware L3 build: NOT RUN. Hardware L4 validation: NOT RUN.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect Firewall Startup Stability, HTTPD Authentication/Security and AI handoff documentation Actions for this WAN snapshot commit. Match each `head_sha` exactly and repair any checker/test failure before additional production changes.
+1. Fetch live `main` and inspect Firewall Startup Stability, HTTPD Authentication/Security and AI handoff documentation Actions for this test-fixture correction. Match each `head_sha` exactly and confirm the corrected oversized-address test passes before additional production changes.
 2. If those checks pass, continue the P1 firewall WAN consistency review into the PPPoE-MAN selector and WAN interface/protocol generation, checking whether values that jointly choose manual-interface rules are still independently read; patch only a confirmed mixed-generation case.
 3. Preserve the frozen backup and completed WAN/USB fixes; no branch, PR, force-push or L3/L4 claims.
 
