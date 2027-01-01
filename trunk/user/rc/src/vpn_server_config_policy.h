@@ -109,6 +109,51 @@ vpn_server_config_type_supported(int type, int openvpn_available)
 
 
 /*
+ * Validate the VPN server enable flag and backend selector from one NVRAM
+ * transaction. A disabled server has no backend, so vpns_type is irrelevant
+ * and must not turn an otherwise-safe disabled state into a read failure.
+ * Outputs are published only after the complete enabled configuration passes.
+ */
+static inline int
+vpn_server_config_start_snapshot_status(int enable_read_status,
+                                        int enable_read_errno,
+                                        const char *enable_value,
+                                        int type_read_status,
+                                        int type_read_errno,
+                                        const char *type_value,
+                                        int openvpn_available,
+                                        int *enabled, int *type)
+{
+	int parsed_enabled = 0, parsed_type = 0;
+	int status;
+
+	if (!enabled || !type)
+		return EINVAL;
+	status = vpn_server_config_enable_status(enable_read_status,
+						 enable_read_errno,
+						 enable_value, &parsed_enabled);
+	if (status != 0)
+		return status;
+	if (!parsed_enabled) {
+		*enabled = 0;
+		*type = 0;
+		return 0;
+	}
+	status = vpn_server_config_type_status(type_read_status,
+					       type_read_errno,
+					       type_value, &parsed_type);
+	if (status != 0)
+		return status;
+	status = vpn_server_config_type_supported(parsed_type, openvpn_available);
+	if (status != 0)
+		return status;
+	*enabled = parsed_enabled;
+	*type = parsed_type;
+	return 0;
+}
+
+
+/*
  * get_our_hostname() falls back to the product ID when the configured
  * computer name is invalid. Validate that fallback too before embedding it
  * as an unquoted token in the PPP options file.

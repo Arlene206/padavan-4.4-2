@@ -1,3 +1,9 @@
+## 2027-01-01 11:06:06 UTC+8 — Make VPN startup enable/backend selection transactional
+
+- Base `main`: `5bb1d7981c1e8120eac172363380a031f5a6ed93`; resulting commit: THIS COMMIT. Both `start_vpn_server_locked()` and `reapply_vpn_server_locked()` previously checked `vpns_enable` and `vpns_type` through separate NVRAM reads. A concurrent UI update could combine the enabled flag from one generation with a backend selector from another.
+- Added `vpn_server_read_start_config_snapshot_status()`: it reads `vpns_enable` and, only when enabled, `vpns_type` inside one `nvram_transaction`; preserves the first error, requires transaction-close success, and publishes neither output on failure. The early enable-only read remains for the disabled fast path and AP-mode precedence; final pair validation precedes the remote listener and service side effects.
+- Added `vpn_server_config_start_snapshot_status()` and host policy regression cases for disabled short-circuit despite type-read failure, missing-type default, supported/unavailable OpenVPN, malformed selectors, read failures, null outputs, and output stability on failure. Exact-head VPN CI still needs to validate the checker and host binary; local host tests/firmware build NOT RUN (no local checkout). Firmware L3 and physical-router L4 NOT VERIFIED.
+
 ## 2027-01-01 10:54:08 UTC+8 — Align AP startup errno checker with captured mode API
 
 - Base `main`: `32fb4eb4d61fe5bb446e54142bc234e4e4382f30`; resulting commit: THIS COMMIT. Wireless radio state run #53078449148 failed at `scripts/check_wireless_radio_control_error.py:788`: the checker expected `mode_status` and `ap_mode_status` diagnostics inside `start_wifi_ap_*_internal()`, but the production API now reads/validates `mode_x` and RT AP/router mode in dedicated preflight helpers before those internal functions are called.

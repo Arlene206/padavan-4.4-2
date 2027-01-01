@@ -717,6 +717,70 @@ vpn_server_read_type_status(int *type)
 	return status;
 }
 
+/*
+ * Startup/reapply must not combine vpns_enable from one NVRAM generation
+ * with vpns_type from another. The initial enable-only read in each caller
+ * preserves the fast disabled path; this final gate is authoritative and
+ * runs before listener or daemon side effects.
+ */
+static int
+vpn_server_read_start_config_snapshot_status(int *enabled, int *type)
+{
+	struct nvram_transaction transaction;
+	char *enable_value = NULL, *type_value = NULL;
+	int enable_read_status, enable_read_errno;
+	int type_read_status = 0, type_read_errno = 0;
+	int parsed_enabled = 0, parsed_type = 0;
+	int openvpn_available, result, end_status, saved_errno = 0;
+
+	if (!enabled || !type) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	if (nvram_transaction_begin(&transaction) != 0) {
+		result = errno > 0 ? errno : EIO;
+		errno = result;
+		return result;
+	}
+	errno = 0;
+	enable_read_status = nvram_transaction_get(&transaction,
+						   "vpns_enable", &enable_value);
+	enable_read_errno = errno;
+	result = vpn_server_config_enable_status(enable_read_status,
+						 enable_read_errno,
+						 enable_value, &parsed_enabled);
+	if (result == 0 && parsed_enabled) {
+		errno = 0;
+		type_read_status = nvram_transaction_get(&transaction,
+							 "vpns_type", &type_value);
+		type_read_errno = errno;
+	}
+#if defined(APP_OPENVPN)
+	openvpn_available = 1;
+#else
+	openvpn_available = 0;
+#endif
+	if (result == 0)
+		result = vpn_server_config_start_snapshot_status(
+			enable_read_status, enable_read_errno, enable_value,
+			type_read_status, type_read_errno, type_value,
+			openvpn_available, &parsed_enabled, &parsed_type);
+	if (result != 0)
+		saved_errno = result;
+	end_status = nvram_transaction_end(&transaction);
+	if (end_status != 0 && result == 0) {
+		result = errno > 0 ? errno : EIO;
+		saved_errno = result;
+	}
+	if (result != 0) {
+		errno = saved_errno > 0 ? saved_errno : result;
+		return result;
+	}
+	*enabled = parsed_enabled;
+	*type = parsed_type;
+	return 0;
+}
+
 
 static int
 vpn_server_transaction_copy_text(struct nvram_transaction *transaction,
@@ -1152,6 +1216,19 @@ start_vpn_server_locked(void)
 		return vpn_server_stop_with_shared_restore_locked(
 			"after AP-mode start rejection");
 
+	config_status = vpn_server_read_start_config_snapshot_status(
+		&enabled, &i_type);
+	if (config_status != 0) {
+		logmessage(VPNS_LOG_NAME,
+			   "cannot read or validate VPN server configuration snapshot; refusing startup (errno=%d)",
+			   config_status);
+		return vpn_server_stop_after_policy_read_failure_locked(
+			"after VPN server configuration snapshot failure", config_status);
+	}
+	if (!enabled)
+		return vpn_server_stop_with_shared_restore_locked(
+			"after disabled VPN start");
+
 	config_status = services_remote_listener_start_status("VPN server");
 	if (config_status != 0) {
 		saved_errno = config_status;
@@ -1159,18 +1236,9 @@ start_vpn_server_locked(void)
 			    "after remote VPN authorization rejection") != 0)
 			logmessage(VPNS_LOG_NAME,
 				   "VPN server containment after remote authorization rejection failed (status=%d)",
-				   errno ? errno : EIO);
+			   errno ? errno : EIO);
 		errno = saved_errno;
 		return -1;
-	}
-
-	config_status = vpn_server_read_type_status(&i_type);
-	if (config_status != 0) {
-		logmessage(VPNS_LOG_NAME,
-			   "cannot read or validate VPN server type; refusing startup (errno=%d)",
-			   config_status);
-		return vpn_server_stop_after_policy_read_failure_locked(
-			"after VPN server type read failure", config_status);
 	}
 
 #if defined(APP_OPENVPN)
@@ -1948,14 +2016,18 @@ reapply_vpn_server_locked(void)
 		return vpn_server_stop_with_shared_restore_locked(
 			"after AP-mode reapply rejection");
 
-	config_status = vpn_server_read_type_status(&i_type);
+	config_status = vpn_server_read_start_config_snapshot_status(
+		&enabled, &i_type);
 	if (config_status != 0) {
 		logmessage(VPNS_LOG_NAME,
-			   "cannot read or validate VPN server type; refusing reapply (errno=%d)",
+			   "cannot read or validate VPN server configuration snapshot; refusing reapply (errno=%d)",
 			   config_status);
 		return vpn_server_stop_after_policy_read_failure_locked(
-			"after VPN server reapply type read failure", config_status);
+			"after VPN server reapply configuration snapshot failure", config_status);
 	}
+	if (!enabled)
+		return vpn_server_stop_with_shared_restore_locked(
+			"after disabled VPN reapply");
 #if defined(APP_OPENVPN)
 	if (i_type == 2) {
 		config_status = services_remote_listener_start_status("VPN server");

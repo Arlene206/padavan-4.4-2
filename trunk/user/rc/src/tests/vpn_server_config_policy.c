@@ -128,7 +128,57 @@ test_type_backend_error_fails_closed(void)
 }
 
 static void
-test_server_hostname_token_validation(void)
+test_start_config_snapshot_validates_enable_and_type_together(void)
+{
+	int enabled = -1, type = 77;
+
+	/* Disabled state ignores type lookup failure and publishes no backend. */
+	assert(vpn_server_config_start_snapshot_status(
+		0, 0, NULL, -1, EACCES, NULL, 0, &enabled, &type) == 0);
+	assert(enabled == 0 && type == 0);
+
+	/* Missing type preserves the historical PPTP default when enabled. */
+	enabled = -1;
+	type = 77;
+	assert(vpn_server_config_start_snapshot_status(
+		1, 0, "1", 0, 0, NULL, 0, &enabled, &type) == 0);
+	assert(enabled == 1 && type == 0);
+
+	/* Valid backends and OpenVPN build availability. */
+	enabled = -1;
+	type = 77;
+	assert(vpn_server_config_start_snapshot_status(
+		1, 0, "1", 1, 0, "1", 0, &enabled, &type) == 0);
+	assert(enabled == 1 && type == 1);
+	assert(vpn_server_config_start_snapshot_status(
+		1, 0, "1", 1, 0, "2", 1, &enabled, &type) == 0);
+	assert(type == 2);
+
+	/* Enabled configuration failures leave caller outputs untouched. */
+	enabled = 9;
+	type = 77;
+	assert(vpn_server_config_start_snapshot_status(
+		-1, EACCES, NULL, 0, 0, NULL, 1, &enabled, &type) == EACCES);
+	assert(enabled == 9 && type == 77);
+	assert(vpn_server_config_start_snapshot_status(
+		1, 0, "1", -1, EIO, NULL, 1, &enabled, &type) == EIO);
+	assert(enabled == 9 && type == 77);
+	assert(vpn_server_config_start_snapshot_status(
+		1, 0, "1", 1, 0, "2", 0, &enabled, &type) == ENOTSUP);
+	assert(enabled == 9 && type == 77);
+	assert(vpn_server_config_start_snapshot_status(
+		1, 0, "1", 1, 0, "3", 1, &enabled, &type) == EINVAL);
+	assert(enabled == 9 && type == 77);
+	assert(vpn_server_config_start_snapshot_status(
+		1, 0, "1", 1, 0, "bad", 1, &enabled, &type) == EINVAL);
+	assert(enabled == 9 && type == 77);
+	assert(vpn_server_config_start_snapshot_status(
+		0, 0, NULL, 0, 0, NULL, 0, NULL, &type) == EINVAL);
+	assert(vpn_server_config_start_snapshot_status(
+		0, 0, NULL, 0, 0, NULL, 0, &enabled, NULL) == EINVAL);
+}
+
+
 {
 	assert(vpn_server_config_hostname_status("Padavan") == 0);
 	assert(vpn_server_config_hostname_status("RT-AX88U") == 0);
@@ -449,6 +499,7 @@ main(void)
 	test_type_build_support_requires_openvpn_feature();
 	test_type_rejects_malformed_and_unknown_values();
 	test_type_backend_error_fails_closed();
+	test_start_config_snapshot_validates_enable_and_type_together();
 	test_server_hostname_token_validation();
 	test_int_missing_and_empty_values_use_default();
 	test_int_accepts_only_complete_bounded_decimal();

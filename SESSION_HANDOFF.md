@@ -4,31 +4,29 @@ Continue repository work as one persistent developer. Each logical slice uses on
 
 ## Current repository state
 
-- Parent `main`: `32fb4eb4d61fe5bb446e54142bc234e4e4382f30`; this commit updates the wireless error-propagation checker, root development log and this checkpoint.
+- Parent `main`: `5bb1d7981c1e8120eac172363380a031f5a6ed93`; this commit adds transactional VPN start/reapply selector validation and host regression coverage.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. Historical `work/*` refs are not development branches. `main` only; no PRs.
-- APCLI/WDS bridge startup reuses checked mode selectors captured by `init_bridge()`. AP startup takes explicit `mode_x`; RT AP additionally takes a captured AP/router-mode value. Selector read/snapshot validation occurs in dedicated preflight helpers before AP internal startup.
-- This commit updates `scripts/check_wireless_radio_control_error.py`: internal AP checks now cover remaining guest/iNIC/auth preflight errors, while mode-read, mode-snapshot and AP/router-mode read helpers are independently checked for errno restoration after diagnostics. Production C is unchanged.
+- VPN start and reapply now capture `vpns_enable` and, when enabled, `vpns_type` in a single NVRAM transaction; transaction close is checked before outputs are published. The initial enable-only read remains to preserve disabled fast-path and AP-mode precedence. The final pair check runs before listener/daemon side effects.
+- This commit changes `vpn_server.c`, `vpn_server_config_policy.h`, `tests/vpn_server_config_policy.c`, and the root development log/handoff. The independent type reader remains available for other code paths.
 
 ## Active task
 
-Close the wireless radio error-propagation validation slice. The latest exact-head failure came from stale test expectations inside AP internals, not a demonstrated production bug. Run the corrected checker through exact-head Actions, fix the first new failure, then resume a distinct unfinished roadmap task.
+Validate the VPN transactional startup/reapply slice through exact-head Actions. Repair checker/test failures without weakening transaction and fail-closed guarantees, then resume a distinct unfinished roadmap item.
 
 ## Verification boundary
 
-- Exact parent Wireless run #53078449148 FAILED at `scripts/check_wireless_radio_control_error.py:788` with `ValueError: substring not found`. It searched for mode-read and AP/router-mode diagnostics inside `start_wifi_ap_*_internal()`; current source performs those operations in dedicated `wireless_ap_startup_*_status()` helpers before the internals. Corrected the checks to follow the current API and preserve errno assertions at the actual preflight helpers.
-- That run had passed the guest/AP schedule checks and 802.1X br0 readiness contract before the failing step. This commit does not change C.
-- The previously queried one text-policy job #53078449145 was SUCCESS but is not confirmation that the Process lifecycle workflow passed; enumerate exact workflow runs by name on the new head.
-- XY-C1 #53078449103 was still in dependency/ccache setup at last inspection; Build XY-C1, TRX verification and artifact upload were pending. Re-check all runs on this commit.
-- Local Python/host execution NOT RUN (no local checkout). This commit's exact-head Actions are pending.
-- Firmware L3 NOT VERIFIED until Build + TRX + artifact upload all pass on one exact production-input SHA. Physical-router L4 NOT VERIFIED.
+- The confirmed defect was two separate NVRAM generations supplying the VPN server enabled flag and backend type in both startup and reapply.
+- Policy tests cover disabled short-circuit, missing-type default, valid/unsupported OpenVPN, malformed type, failed enable/type reads, null outputs and unchanged outputs on error.
+- The runtime helper checks begin/get/conditional get/end, preserves first error and only writes caller outputs after transaction closure.
+- Local host tests/firmware build NOT RUN (no local checkout); exact-head Actions are pending. Firmware L3 NOT VERIFIED until Build + TRX verification + artifact upload all pass on one production-input SHA. Physical-router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and exact push Actions for this commit. Inspect Wireless radio control checker, the actual Process lifecycle workflow, AI handoff and XY-C1 Build/TRX/artifact state. Fix the first causal failure.
+Fetch live `main` and exact push Actions for this commit. Inspect VPN stability/policy tests, AI handoff, workflow-size guard and XY-C1 Build/TRX/artifact status. Fix the first causal failure.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, inspect live `main`, the frozen backup, exact-head Actions, validation boundary and the exact next action. Update this file only when facts materially change; otherwise leave it untouched and do not create a no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, inspect live `main`, frozen backup, exact-head Actions, validation boundary and exact next action. Update this file only when those facts materially change; otherwise leave untouched and create no no-op commit.
 
 ## Completed work to avoid repeating
 
