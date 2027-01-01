@@ -1868,7 +1868,7 @@ require(storage_start.count("rc_first_service_start_status(") == 9 and
             "service_status = run_aria_with_start_state(&aria_run_started);",
             "firewall_status = restart_firewall();",
             "start_status = rc_first_service_start_status(start_status, firewall_status);",
-            "samba_nmbd_presence_may_have_changed(",
+            "samba_nmbd_dhcp_refresh_required(",
             "notify_rc_status(RCN_RESTART_DHCPD)",
         )) and
         storage_start.index("firewall_status = restart_firewall();") <
@@ -1880,7 +1880,10 @@ samba_start = storage_start_compact.index("service_status=run_samba();", nmbd_be
 nmbd_after = storage_start_compact.index(
     'nmbd_after_presence=process_inventory_scan("nmbd"', samba_start)
 wins_change = storage_start_compact.index(
-    "samba_nmbd_presence_may_have_changed(", nmbd_after)
+    "samba_nmbd_dhcp_refresh_required(", nmbd_after)
+require("nmbd_before_presence,nmbd_after_presence,service_status)" in
+        storage_start_compact[wins_change:],
+        "failed-start WINS reconciliation must include the Samba launch status")
 wins_refresh = storage_start_compact.index(
     "wins_refresh_status=notify_rc_status(RCN_RESTART_DHCPD);", wins_change)
 wins_aggregate = storage_start_compact.index(

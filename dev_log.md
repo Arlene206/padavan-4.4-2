@@ -1,3 +1,12 @@
+## 2027-01-01 — Align storage hotplug WINS source contract and restore handoff checkpoint accuracy
+
+- Base SHA: `b5386798872e624e2ff14ac6a8c625279ccd3068`; resulting commit: THIS COMMIT.
+- The networkmap signal/lifecycle workflow #53183573661 PASS, including the GNU89 ARP snapshot regression and source checker; workflow-size #53183573627 PASS. Process lifecycle #53183573753, HTTPD #53183573601, 802.1X #53183573623 and six MiniUPnP checks #53183573619/#53183573626/#53183573653/#53183573655/#53183573658/#53183573687 PASS.
+- AI docs #53183573689 failed only because the handoff omitted the exact mandatory-checkpoint sentence; restored the repository-required wording.
+- Storage hotplug #53183103293 on product SHA 1752e307 completed FAIL after its test steps passed. Its source checker still expected samba_nmbd_presence_may_have_changed(), while the caller uses samba_nmbd_dhcp_refresh_required(before, after, service_status). Updated the stale contract and added an assertion that the launch status participates in that reconciliation call.
+- On exact SHA 06c859, Samba #53183358139 PASS. On the networkmap source SHA, XY-C1 #53183573710 and NVRAM transaction audit #53183573633 were still in progress at last poll.
+- A local clone/host-test attempt failed because the container could not resolve github.com; no local compile/test is claimed. The exact networkmap GitHub Actions host regression did pass.
+- Next: verify storage-hotplug and AI docs on THIS COMMIT, then close pending XY-C1/NVRAM checks before selecting a distinct caller-backed P1 task.
 ## 2027-01-01 — Snapshot networkmap ARP inputs in one checked NVRAM transaction
 
 - Base SHA: `06c8590ad710f3303b2e24de352fcf1f17ea73f6`; resulting commit: THIS COMMIT.
