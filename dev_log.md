@@ -1,3 +1,13 @@
+## 2027-01-01 — Repair stale process-lifecycle MiniUPnP source contract
+
+- Parent main: `ada94627dd7f60ce810fcec27c04511a0cbc2e1d`. Exact process-lifecycle job `#53107431486` on `325592f1514e69f2a738b991b5e35d9f1334f472` reached the final shared-library/RC integration checker after the preceding procfs, service lifecycle, PID identity, child wait, and other production regressions passed. It failed at `scripts/check_process_lifecycle_integration.py:6712` with `ValueError: substring not found`.
+- The failure is a stale source assertion, not a runtime regression: the checker looked for a direct call to `miniupnpd_lan_startup_readiness_status("firewall restart")` in `restart_firewall_with_upnp_lifecycle_lock_status()`. Production correctly delegates this step to `miniupnpd_lan_live_identity_status("firewall restart")`, which checks the startup LAN tuple before the live bridge/address probe and checks it again after the probe. Listener revocation and firewall-table restore occur only after this helper succeeds.
+- Updated the checker to assert the live-identity helper call and independently verify both startup-tuple checks and the live bridge probe inside the helper. The ordering assertion still requires listener revocation and firewall mutation to occur after the helper returns. No production code was changed.
+- The prior process-lifecycle run was on SHA `325592f...`; this checker repair is committed separately and must be re-run on its exact SHA. Current main `ada94627dd7f60ce810fcec27c04511a0cbc2e1d` has mdev run `#53107687655` PASS, HTTPD run `#53107687622` PASS and XY-C1 firmware validation run `#53107687612` PASS. Other selected MiniUPnP, 802.1x, workflow guard and AI handoff regressions on that SHA also passed. Inspect XY-C1 TRX verification and artifact upload steps separately before asserting an artifact result.
+- Exact-source in-memory assertions for the new checker: PASS. No full local checkout is available, so the complete Python integration checker has not been run locally. No router hardware L4 claim is made.
+
+---
+
 ## 2027-01-01 — Align mdev PID 1 contract with the SIGHUP no-op wakeup fix
 
 - Parent main: `325592f1514e69f2a738b991b5e35d9f1334f472`. Exact PID 1 emergency shutdown/wait run `#53107431417` passed on the SIGHUP-ignore commit `325592f1514e69f2a738b991b5e35d9f1334f472`, including GNU89/Werror/ASan/UBSan compilation and execution of both PID 1 policy regressions plus `check_pid1_signal_contract.py` and `check_pid1_emergency_shutdown_wait.py`.

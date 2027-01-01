@@ -6709,8 +6709,24 @@ assert "miniupnpd_firewall_restart_preflight_status(" in firewall_restart_compac
 firewall_presence_gate = firewall_restart_compact.index(
     "if (presence == PROCESS_PRESENCE_RUNNING)"
 )
+# Firewall restart delegates the complete LAN readiness check to the
+# live-identity helper; that helper validates the saved boot tuple before
+# probing the bridge and rechecks it afterward.
 firewall_lan_gate = firewall_restart_compact.index(
-    'miniupnpd_lan_startup_readiness_status("firewall restart")'
+    'miniupnpd_lan_live_identity_status("firewall restart")'
+)
+firewall_live_identity = c_function_body(
+    lifecycle_services_ex,
+    "miniupnpd_lan_live_identity_status(const char *operation)",
+)
+firewall_live_identity_compact = "".join(firewall_live_identity.split())
+assert firewall_live_identity_compact.count(
+    "miniupnpd_lan_startup_readiness_status(operation)"
+) == 2
+assert "miniupnpd_lan_interface_check_live(lan_ifname,lan_addr)" in firewall_live_identity_compact
+assert (
+    "returnminiupnpd_lan_startup_readiness_status(operation);"
+    in firewall_live_identity_compact
 )
 firewall_listener_revoke = firewall_restart_compact.index(
     "services_set_upnp_runtime_start_allowed(0);", firewall_lan_gate

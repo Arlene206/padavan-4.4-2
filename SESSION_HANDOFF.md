@@ -1,28 +1,27 @@
-# SESSION HANDOFF — 2026-12-31 continuation
+# SESSION HANDOFF — 2027-01-01 continuation
 
 ## Verified repository state
 
 - Repository: Arlene206/padavan-4.4-2
-- Main immediately before this workflow-checker correction: 325592f1514e69f2a738b991b5e35d9f1334f472
-- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (unchanged; do not move).
-- Startup recovery and branch inventory were completed once earlier in this development pass. Do not repeat unless an expected-SHA update fails or new evidence requires it.
+- Main before this checker repair: ada94627dd7f60ce810fcec27c04511a0cbc2e1d
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (unchanged; do not modify).
+- Startup recovery and branch verification were completed once earlier; do not repeat without new evidence or an expected-SHA conflict.
 
-## PID 1 SIGHUP findings and current change
+## Latest implementation and CI
 
-- Do not revive commit e1e9e57d260be9d7778076c7fc8bf99dc1af443c's false assertion that ordinary default SIGHUP kills PID 1; vendored Linux 4.4 marks global/container child reapers SIGNAL_UNKILLABLE and ignores ordinary default-disposition signals. The unnecessary fatal/block gate was reverted in 1dfbce3d838b2b737f32fd67457ee7adf44ac029.
-- Current product commit 325592f1514e69f2a738b991b5e35d9f1334f472 uses SIG_IGN for SIGHUP because its event handler created no pending work while it could wake sigsuspend()/synchronous waitpid without progress. SIGUSR1/SIGUSR2/SIGALRM retain catch_sig_event. A GNU89/ASan/UBSan standalone smoke passed, and exact PID 1 workflow #53107431417 passed both full C policy binaries and both Python PID 1 source contracts.
-- On exact 325592f, mdev security #53107431328 failed only in its inline workflow source checker: stale locator expected the old blanket `sa.sa_handler = catch_sig_event;` assignment. All preceding C regressions and boot shell tests passed. This correction updates that workflow checker to assert the per-signal policy helper and SIGHUP test; it does not change production behavior. The corrected workflow's exact Actions must be checked on the correction SHA.
-- e1's other historical checker failures #53106838950/#53106838888 were from its unnecessary signature change and should not be repeated; those changes were reverted.
-- Exact 325 SHA status at last poll: pass — PID 1 wait #53107431417, process lifecycle #53107431409, AP/router mode #53107431385, MiniUPnP NFQUEUE #53107431411, MiniUPnP network/lease #53107431337, MiniUPnP UDP #53107431365, parser #53107431402, SSDP #53107431442, HTTPD #53107431392, DNSMasq #53107431382, notification queue #53107431399, 802.1x #53107431347, RC timezone #53107431394, AI handoff #53107431414. Failed — mdev checker #53107431328 (corrected in this commit). Still running at last poll — XY-C1 #53107431342, Wireless DBDC #53107431375, NVRAM #53107431419, USB storage #53107431517, fail-closed process inventory #53107431486. Query their exact-SHA status again; do not treat previous statuses as current.
-- No same-SHA firmware/TRX artifact or physical router L4 result is claimed.
+- Product commit 325592f1514e69f2a738b991b5e35d9f1334f472 maps PID 1's no-work SIGHUP event to SIG_IGN; SIGUSR1/SIGUSR2/SIGALRM retain the work handler. Its exact PID 1 emergency wait regression #53107431417 passed.
+- Main workflow-checker follow-up ada94627dd7f60ce810fcec27c04511a0cbc2e1d updated the mdev security contract for the HUP policy. Exact mdev #53107687655 PASS; HTTPD #53107687622 PASS; XY-C1 firmware validation #53107687612 PASS; selected MiniUPnP, 802.1x, workflow guard and AI handoff runs on that SHA also PASS.
+- Exact process-lifecycle regression #53107431486 (older source SHA 325592f) failed only in the final check_process_lifecycle_integration.py source assertion at line 6712. The assertion demanded a direct miniupnpd_lan_startup_readiness_status("firewall restart") call inside the firewall restart function, while production deliberately routes through miniupnpd_lan_live_identity_status("firewall restart"); that helper performs both startup-tuple validations around the live bridge probe. All preceding process inventory/lifecycle tests in that job passed.
+- Current commit updates the checker to recognize and verify this helper delegation; product code is unchanged. Exact process-lifecycle Actions for this checker-fix SHA are the next required verification.
+- No full local firmware build or physical router test is claimed. Inspect XY-C1 TRX creation and artifact upload on its exact job before asserting artifact evidence.
 
 ## First task for the next continuation
 
-Check the exact Actions for the workflow-checker correction SHA, especially mdev security #53107431328's replacement run. Ensure the updated inline contract succeeds and review first failing logs. Also resolve the remaining 325 exact-SHA in-progress Build/TRX/DBDC/NVRAM/USB/process-inventory jobs; where a new main SHA supersedes them, do not attribute those old results to the new code. Then continue a distinct P1 process/session/wait or service-lifecycle source review.
+Fetch exact-SHA Actions for this checker repair; inspect the process-lifecycle job and require Verify shared-library and RC integration boundaries to pass, along with its earlier GNU89/ASan/UBSan policy binaries. Then verify XY-C1 TRX creation and artifact upload on its exact run, and continue the next distinct process/session/wait source slice. Do not repeat startup recovery or the completed LAN/MiniUPnP analysis.
 
-## Continuation rules
+## Commit discipline
 
-Keep each logical change atomic. Build one complete Git tree and commit parented to latest main, then update main only with force=false and expected_sha set to the fetched main SHA. Never modify the frozen backup. Do not create documentation-only commits just to record completed CI; update this handoff with the next source or checker task.
+For each logical task, use one complete Git tree and one parent commit, then fast-forward main only with force=false and expected_sha equal to the fetched parent. Keep commits atomic, inspect the exact new SHA Actions, and do not touch the frozen backup.
 
 
 # SESSION HANDOFF — continuation snapshot (2026-12-31)
