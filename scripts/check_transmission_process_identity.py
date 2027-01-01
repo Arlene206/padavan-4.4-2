@@ -126,8 +126,21 @@ assert 'late scan signalled a recycled PID or missed the valid daemon' in test
 assert '[ -z "$transmission_process_pids" ]' in test
 
 start_pos = source.index("func_start()")
-stop_pos = source.index("\nfunc_stop()", start_pos)
+stop_pos = source.index("\nfunc_restart()", start_pos)
 start_body = source[start_pos:stop_pos]
+executable_helper_pos = source.index("transmission_require_executable()")
+executable_helper_end = source.index("\\n}\\n", executable_helper_pos)
+executable_helper = source[executable_helper_pos:executable_helper_end]
+assert '[ -f "$SVC_PATH" ] && [ -x "$SVC_PATH" ]' in executable_helper
+assert "return 127" in executable_helper
+assert start_body.index("transmission_require_executable") < start_body.index("transmission_require_storage_root")
+restart_pos = source.index("func_restart()")
+restart_end = source.index("\\n}\\n", restart_pos)
+restart_body = source[restart_pos:restart_end]
+assert restart_body.index("transmission_require_executable") < restart_body.index("if func_stop; then") < restart_body.index("if func_start; then")
+assert 'restart)\\n\\tfunc_restart\\n\\ttransmission_lifecycle_action_status=$?\\n\\t;;' in source
+assert "Transmission restart preserves the live daemon when replacement executable is unavailable: PASS" in test
+assert "Transmission direct start rejects non-executable image before storage mutation: PASS" in test
 wait_pos = start_body.index("if transmission_wait_started; then")
 readiness_status_pos = start_body.index("transmission_readiness_status=$?", wait_pos)
 rollback_call_pos = start_body.index(

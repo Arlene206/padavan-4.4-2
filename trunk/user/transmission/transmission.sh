@@ -31,6 +31,17 @@ transmission_start_fail()
 	echo "[FAILED]"
 	return 1
 }
+
+# Do not take the active daemon offline unless its replacement image is
+# present as a regular executable at the exact launch path.
+transmission_require_executable()
+{
+	if [ -n "$SVC_PATH" ] && [ -f "$SVC_PATH" ] && [ -x "$SVC_PATH" ]; then
+		return 0
+	fi
+	logger -t "$SVC_NAME" "Cannot start or restart: Transmission executable is missing or not executable ($SVC_PATH)" >/dev/null 2>&1 || true
+	return 127
+}
 transmission_require_storage_root()
 {
     # The C storage publisher deliberately exposes /mnt/transmission as a
@@ -866,7 +877,15 @@ func_start()
 		1) ;;
 		*) transmission_start_fail "cannot verify existing daemon identity"; return 2 ;;
 	esac
-	
+
+	if transmission_require_executable; then
+		:
+	else
+		tr_executable_status=$?
+		echo "[FAILED]"
+		return "$tr_executable_status"
+	fi
+
 	echo -n "Starting $SVC_NAME:."
 	
 	transmission_require_storage_root || return 1
@@ -1065,6 +1084,32 @@ func_start()
 	fi
 }
 
+func_restart()
+{
+	# Preflight before func_stop: the executable bit may have changed while
+	# the still-running daemon continues to match its original inode.
+	if transmission_require_executable; then
+		:
+	else
+		tr_restart_executable_status=$?
+		echo "[FAILED]"
+		return "$tr_restart_executable_status"
+	fi
+
+	if func_stop; then
+		:
+	else
+		tr_restart_stop_status=$?
+		return "$tr_restart_stop_status"
+	fi
+	if func_start; then
+		return 0
+	else
+		tr_restart_start_status=$?
+		return "$tr_restart_start_status"
+	fi
+}
+
 func_stop()
 {
 	if transmission_process_state; then
@@ -1219,14 +1264,8 @@ reload)
 	transmission_lifecycle_action_status=$?
 	;;
 restart)
-	func_stop
-	transmission_lifecycle_stop_status=$?
-	if [ "$transmission_lifecycle_stop_status" -eq 0 ]; then
-		func_start
-		transmission_lifecycle_action_status=$?
-	else
-		transmission_lifecycle_action_status=$transmission_lifecycle_stop_status
-	fi
+	func_restart
+	transmission_lifecycle_action_status=$?
 	;;
 esac
 if ! optware_lifecycle_lock_leave_daemon_service; then

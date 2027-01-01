@@ -97,6 +97,55 @@ reset_state() {
   TEST_TERM_STUCK=0; TEST_SIGNAL_FAILURE=0
   make_proc 1 init "$TEST_SPOOF_BIN" 1001
 }
+# A missing or non-executable replacement must be rejected before stop.
+# The non-executable fixture deliberately retains a stable inode, so the
+# existing process inventory still recognizes the running daemon.
+reset_state
+make_proc 123 transmission-daemon "$TEST_BIN" 6051
+SVC_PATH="$TMP_DIR/missing/transmission-daemon"
+if func_restart > "$TMP_DIR/missing-restart.out" 2>&1; then
+  fail "restart accepted a missing replacement executable"
+else
+  restart_status=$?
+fi
+[ "$restart_status" -eq 127 ] || fail "missing replacement returned the wrong status ($restart_status)"
+[ -d "$TEST_PROC_ROOT/123" ] || fail "missing replacement stopped the active daemon"
+[ ! -s "$EVENTS" ] || fail "missing replacement sent a signal before failing"
+
+: > "$TMP_DIR/non-executable-transmission"
+chmod 644 "$TMP_DIR/non-executable-transmission"
+reset_state
+SVC_PATH="$TMP_DIR/non-executable-transmission"
+make_proc 123 transmission-daemon "$SVC_PATH" 6052
+if func_restart > "$TMP_DIR/non-executable-restart.out" 2>&1; then
+  fail "restart accepted a non-executable replacement"
+else
+  restart_status=$?
+fi
+[ "$restart_status" -eq 127 ] || fail "non-executable replacement returned the wrong status ($restart_status)"
+[ -d "$TEST_PROC_ROOT/123" ] || fail "non-executable replacement stopped the active daemon"
+[ ! -s "$EVENTS" ] || fail "non-executable replacement sent a signal before failing"
+echo "Transmission restart preserves the live daemon when replacement executable is unavailable: PASS"
+
+# Direct start must reject an unusable image before storage setup or NVRAM reads.
+reset_state
+SVC_PATH="$TMP_DIR/non-executable-transmission"
+(
+  transmission_require_storage_root() {
+    printf '%s\n' storage-root >> "$EVENTS"
+    return 0
+  }
+  if func_start > "$TMP_DIR/non-executable-start.out" 2>&1; then
+    start_status=0
+  else
+    start_status=$?
+  fi
+  [ "$start_status" -eq 127 ] || exit 1
+  [ ! -s "$EVENTS" ] || exit 1
+) || fail "direct start reached storage setup with a non-executable image"
+echo "Transmission direct start rejects non-executable image before storage mutation: PASS"
+SVC_PATH="$TEST_BIN"
+
 reset_state
 # A zero start_time is not a usable Transmission process-generation token.
 make_proc 123 transmission-daemon "$TEST_BIN" 0
