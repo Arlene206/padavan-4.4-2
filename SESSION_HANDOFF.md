@@ -4,32 +4,30 @@ Continue repository work as one persistent developer. Each logical slice uses on
 
 ## Current repository state
 
-- Parent `main`: `b4a0f5635301bd18087f3050f86294aed60499fd`; this commit repairs Wireless and Process lifecycle source-contract workflows and restores the required handoff checkpoint. Fetch live `main` at the next takeover to resolve this commit's exact SHA.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. Existing `work/*` refs are historical inventory only; do not switch to, update or delete them. `main` is the sole development branch. No PRs.
-- APCLI bridge startup reuses the checked RT/WL mode selector captured by `init_bridge()` through `mode_snapshot_valid/mode_snapshot`; WDS uses that same captured selector. AP startup has a distinct `mode_x` API, and RT AP additionally accepts the captured AP/router mode. Legacy public APIs retain their checked read path.
-- This commit repairs `.github/workflows/wireless-radio-state.yml`: closes malformed inline Python function-signature literals, separates AP `mode_x` from APCLI/WDS `mode_snapshot_valid`, repairs mixed bridge-membership selectors and checks current AP public/cleanup/snapshot wrappers. It also repairs `.github/workflows/process-lifecycle-regression.yml` to expect the six snapshot-aware AP/WDS/APCLI startup calls, cleanup reporting and RT AP result ordering. Production C is unchanged.
-- Predecessor `b4a0f5635301bd18087f3050f86294aed60499fd` updated the guest-LAN and modem/WAN checkers for the APCLI snapshot-aware internals/wrappers.
+- Parent `main`: `47552bbc54784db32c2c52ff53e7b603094cdddb`; this commit normalizes one AP selector assertion exposed by the corrected wireless source-contract workflow.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. Historical `work/*` refs are not development branches; `main` only. No PRs.
+- APCLI/WDS bridge startup reuses RT/WL mode selectors captured by `init_bridge()`; AP startup uses a distinct `mode_x` selector and RT AP additionally receives its AP/router-mode snapshot.
+- The prior commit `47552bbc54784db32c2c52ff53e7b603094cdddb` repaired malformed inline Python signature literals and aligned the Wireless and Process lifecycle workflow contracts with the actual AP/WDS/APCLI mode-snapshot startup wrappers. This commit corrects the compacted AP band selector literal only; production C remains unchanged.
 
 ## Active task
 
-Close the bridge wireless snapshot validation slice. The b4 Wireless failure was an inline Python syntax error, not a production C failure; Process lifecycle still asserted against an obsolete AP cleanup wrapper. Both source contracts are updated here. Once their exact-head runs pass, move to a distinct unfinished priority item in `REFACTOR_ROADMAP.md`.
+Finish exact-head Wireless and Process lifecycle validation for the bridge snapshot checker updates. The latest Wireless run got past Python parsing and all earlier guest policy/source contracts; it reached one assertion whose expected text failed to account for whitespace removal inside string literals. Continue on the first new failing assertion or transition into the next unfinished priority task when these workflows pass.
 
 ## Verification boundary
 
-- Exact b4a0f5635301bd18087f3050f86294aed60499fd Wireless radio state #53077748189 FAILED with `SyntaxError: unterminated string literal` in the inline source checker (stdin line 1137), after guest LAN policy tests and earlier guest/bridge source contracts passed. The malformed AP/APCLI/WDS signature locators and stale AP wrapper expectations are repaired in this commit.
-- Exact b4a0f5635301bd18087f3050f86294aed60499fd Process lifecycle #53077748093 FAILED at the bridge startup status assertion: expected `start_wifi_ap_rt_with_cleanup_status`, but live `init_bridge()` uses the snapshot-aware wrapper. Updated the checker for the RT/WL AP, WDS and APCLI wrapper calls.
-- Exact b4a0f5635301bd18087f3050f86294aed60499fd AI handoff #53077748083 FAILED because the handoff omitted the required accuracy-checkpoint statement and section headings; those exact required strings are restored here.
-- WAN DHCP callback #53077748125 and WAN route status #53077748109 PASSED. XY-C1 #53077748142 remained in Build XY-C1 at last poll; TRX and artifact upload were pending.
-- Workflow source contracts were compared against current `net_wifi.c` and `net_lan.c`. Local Python/host execution NOT RUN (no local checkout). Exact-head Actions for THIS COMMIT are PENDING.
-- Firmware L3 NOT VERIFIED until Build, TRX verification and artifact upload all pass on one exact production-input SHA. Physical-router L4 NOT VERIFIED.
+- Exact parent Wireless radio state #53078305012 failed at inline checker script line 295: `public_body` is whitespace-compacted, so source literal `"5GHz AP"` becomes `"5GHzAP"`. The source itself passes the checked key/value pair; only the assertion's expected compact spelling was wrong. Corrected here.
+- Exact parent Process lifecycle #53078304955 was still in progress at the last poll (three successful steps, currently inventory/status checks); the updated bridge snapshot assertions had not yet executed.
+- Exact parent AI handoff #53078304939 PASSED. XY-C1 #53078304930 was still installing build dependencies/ccache; Build, TRX verification and artifact upload were pending.
+- Previous exact b4 WAN DHCP callback #53077748125 and WAN route status #53077748109 PASSED. No new result for this checker commit is available yet.
+- Local host/Python tests are NOT RUN (no local checkout). Firmware L3 requires Build + TRX + artifact upload to pass on the same exact production-source SHA; physical-router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and exact `push` Actions for that SHA. Inspect Wireless radio state, Process lifecycle and AI handoff first-failure status; verify XY-C1 Build, TRX and artifact upload. Repair the first causal regression, then continue a distinct unfinished roadmap task.
+Fetch live `main` and exact-head `push` Actions. Inspect Wireless radio state and Process lifecycle first-failure logs; verify XY-C1 Build/TRX/artifact. Fix the next causal issue without weakening source or rollback semantics.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, inspect live `main`, the frozen backup, exact-head Actions, validation boundary and the exact next action. Update this file only when one of those facts materially changes; if it remains accurate, leave it untouched and make no no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, inspect live `main`, the frozen backup, exact-head Actions, validation boundary and the exact next action. Update this file only when those facts materially change; otherwise leave it untouched and do not create a no-op commit.
 
 ## Completed work to avoid repeating
 

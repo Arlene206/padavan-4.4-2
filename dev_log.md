@@ -1,3 +1,9 @@
+## 2027-01-01 10:51:32 UTC+8 — Normalize compacted AP band selector assertion
+
+- Parent `main`: `47552bbc54784db32c2c52ff53e7b603094cdddb`. Wireless radio state #53078305012 parsed and executed the repaired inline source-contract checker, then failed at script line 295. The checker normalizes function bodies with `"".join(body.split())`, which also removes the embedded space in the literal `"5GHz AP"`; the assertion incorrectly retained that space. Changed the expected compact form to `"5GHzAP","wl_mode_x"`. No production source changed.
+- Exact parent Process lifecycle #53078304955 was still running its process inventory checks (3 successful steps; status propagation/bridge snapshot assertions not yet reached). AI handoff #53078304939 PASS. XY-C1 #53078304930 was still installing dependencies before Build; TRX/artifact pending. No L3 claim.
+- The previous source-contract edit was checked against the actual `start_wifi_ap_wl()` helper, which passes `"5GHz AP", "wl_mode_x"` to the checked NVRAM selector reader. Local Python execution NOT RUN; this is an assertion-normalization correction supported by the exact CI traceback. This commit's exact-head Actions remain PENDING.
+
 ## 2027-01-01 10:50:06 UTC+8 — Repair wireless/process bridge snapshot source contracts
 
 - Base `main`: `b4a0f5635301bd18087f3050f86294aed60499fd`; resulting commit: THIS COMMIT. Wireless radio state #53077748189 failed in its inline Python source-contract block with `SyntaxError: unterminated string literal` after guest LAN policy tests passed. The malformed signatures came from AP/APCLI/WDS function-body locators; repaired with source-accurate prefixes: AP uses `mode_x`, APCLI/WDS use `mode_snapshot_valid/mode_snapshot`. Replaced obsolete AP public/cleanup checks with current mode-read, mode-snapshot, RT AP-mode resolution and cleanup-result assertions.

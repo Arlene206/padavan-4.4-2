@@ -3680,7 +3680,7 @@ jobs:
                   assert "returnstart_wifi_ap_wl_internal(radio_on,mode_x,cleanup_failure_status_out);" in status_body
                   assert "returnstart_wifi_ap_wl_internal(radio_on,mode_x,cleanup_failure_status_out);" in snapshot_body
                   internal_signature = "start_wifi_ap_wl_internal(int radio_on, int mode_x,"
-                  assert '"5GHz AP","wl_mode_x"' in public_body
+                  assert '"5GHzAP","wl_mode_x"' in public_body
               else:
                   assert "wireless_ap_startup_ap_mode_read_status(&is_ap_mode)" in public_body
                   assert "returnstart_wifi_ap_rt_internal(radio_on,mode_x,is_ap_mode,NULL);" in public_body
