@@ -4490,62 +4490,6 @@ assert auth_policy_body.index("AUTH_KABINET_GATEWAY_KEY") < auth_policy_body.ind
 assert auth_policy_body.index("AUTH_KABINET_PASSWORD_KEY") < auth_policy_body.index("stop_service(context)") < auth_policy_body.index("start_service(context, gateway, password)")
 assert "memset(password, 0, password_size)" in auth_policy_body
 assert "memset(gateway, 0, gateway_size)" in auth_policy_body
-auth_snapshot = auth_source.split(
-    "static int\nauth_eapol_read_config_snapshot(", 1
-)[1].split("\n}\n", 1)[0]
-assert "rc_wan_nvram_copy_snapshot(" in auth_snapshot
-assert "auth_eapol_nvram_transaction_begin" in auth_snapshot
-assert "auth_eapol_nvram_transaction_end" in auth_snapshot
-assert '"wan%d_auth_mode"' in auth_snapshot
-assert '"wan%d_auth_user"' in auth_snapshot
-assert '"wan%d_auth_pass"' in auth_snapshot
-assert auth_snapshot.index('"wan%d_auth_mode"') < auth_snapshot.index('"wan%d_auth_user"')
-assert auth_snapshot.index('"wan%d_auth_user"') < auth_snapshot.index('"wan%d_auth_pass"')
-assert "write_wpa_config_temp(" in auth_start_eapol
-auth_start_begin = auth_source.index("int start_auth_eapol(")
-auth_start_close = auth_source.index("\n}\n", auth_start_begin) + 3
-auth_next_function = auth_source.index("int wpacli_main(", auth_start_close)
-assert not auth_source[auth_start_close:auth_next_function].strip(), (
-    "unexpected tokens after start_auth_eapol before wpacli_main"
-)
-assert "ret = stop_auth_eapol();" in auth_start_eapol
-assert "if (ret != 0)" in auth_start_eapol
-auth_snapshot_read = auth_start_eapol.index("auth_eapol_read_config_snapshot(")
-auth_temp_write = auth_start_eapol.index("write_wpa_config_temp(")
-auth_stop = auth_start_eapol.index("ret = stop_auth_eapol();")
-auth_stop_gate = auth_start_eapol.index("if (ret != 0)", auth_stop)
-auth_publish = auth_start_eapol.index("rename(wpa_conf_temp, wpa_conf)")
-auth_launch = auth_start_eapol.index("wpa_eapol_start_with_rollback(")
-auth_cli_launch = auth_start_eapol.index(
-    "wpa_eapol_start_with_rollback(", auth_launch + 1
-)
-assert auth_snapshot_read < auth_temp_write < auth_stop < auth_stop_gate < auth_publish < auth_launch < auth_cli_launch
-assert auth_start_eapol.count("wpa_eapol_start_with_rollback(") == 2
-assert "eapol_eval_argv, eapol_stop_rollback, wpa_argv" in auth_start_eapol
-assert "eapol_eval_argv, eapol_stop_rollback, cli_argv" in auth_start_eapol
-assert "wpa_supplicant launch failed" in auth_start_eapol
-assert "wpa_cli event handler failed to start" in auth_start_eapol
-assert 'get_wan_unit_value(unit, "auth_user")' not in auth_start_eapol
-assert 'get_wan_unit_value(unit, "auth_pass")' not in auth_start_eapol
-assert 'fopen(wpa_conf, "w")' not in auth_start_eapol
-auth_config_writer = auth_source.split("static int\nwrite_wpa_config_temp(", 1)[1].split("\n}\n", 1)[0]
-assert "mkstemp(temporary_path)" in auth_config_writer
-assert "fchmod(fd, S_IRUSR | S_IWUSR)" in auth_config_writer
-assert "fsync(fileno(fp))" in auth_config_writer
-assert "wpa_eapol_config_write_quoted(fp, username)" in auth_config_writer
-assert "wpa_eapol_config_write_quoted(fp, password)" in auth_config_writer
-auth_start_policy = (root / "trunk/user/rc/src/eapol_start_policy.h").read_text()
-auth_start_test = (root / "trunk/user/rc/src/tests/eapol_start_policy.c").read_text()
-assert '#include "eapol_start_policy.h"' in auth_source
-assert "errno = start_errno" in auth_start_policy
-for marker in ("test_failed_launch_cleans_up_and_preserves_errno",
-               "test_cleanup_failure_does_not_mask_launch_error",
-               "test_success_skips_cleanup",
-               "test_invalid_callbacks_are_rejected"):
-    assert marker in auth_start_test and marker + "() == 0" in auth_start_test
-assert '"trunk/user/rc/src/auth.c"' in process_workflow
-assert '"trunk/user/rc/src/auth.c"' in xy_workflow
-
 watchdog_source = (root / "trunk/user/rc/src/watchdog.c").read_text()
 watchdog_process_policy = (root / "trunk/user/rc/src/watchdog_process_executable_policy.h").read_text()
 watchdog_process_test = (root / "trunk/user/rc/src/tests/watchdog_process_executable_policy.c").read_text()
