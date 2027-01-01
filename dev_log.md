@@ -1,3 +1,10 @@
+## 2027-01-01 12:31 UTC+8 — Fix wireless restart snapshot checker function lookup
+
+- Parent main: 20dbe5a1b92c144f2d183bbf14f1bca348a414ae. Exact Wireless radio-state runs #53087986546 and #53087891245 failed at scripts/check_wireless_radio_control_error.py:1073: the checker searched for literal escaped \\n\\t characters inside the C signature instead of matching its actual definition. Changed the locator to the stable wireless_restart_start_snapshot_status( prefix; production C and policy tests are unchanged.
+- The source file contains one function definition before its three call sites, so the prefix selects the definition. The checker must still verify transaction callbacks, schedule/mode/APCLI selectors and restart call ordering.
+- Product-source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8 already has exact XY-C1 Build/TRX/artifact PASS (#53086714796; artifact #18381026693, 13,092,316 bytes) and both DBDC board builds/RC/TRX/artifacts PASS (#53086715121).
+- New exact-head Actions are pending after this atomic checker/handoff/log commit. No local host execution is claimed; physical-router L4 remains NOT VERIFIED.
+
 ## 2027-01-01 11:34:00 UTC+8 — Align DBDC rollback peer-start marker with restart snapshot API
 
 - Parent main `ab2bb7c7523749d41cd0f45d8fd10474e12cb543`: Wireless radio state #53082811713 PASS, HTTPD Authentication #53082811777 PASS, workflow-size guard #53082811761 PASS. The updated restart source checker and policy binary pass.

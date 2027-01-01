@@ -1071,7 +1071,7 @@ def main() -> None:
     # Mode, AP/router, scheduled radio targets and AP-client selectors all
     # belong to one NVRAM generation for a complete radio restart.
     start_snapshot = compact(function_body(
-        source, "wireless_restart_start_snapshot_status(\\n\\tint resolve_wl_radio_target, int resolve_rt_radio_target,"
+        source, "wireless_restart_start_snapshot_status("
     ))
     require(
         "wireless_restart_start_snapshot_read(" in start_snapshot and
