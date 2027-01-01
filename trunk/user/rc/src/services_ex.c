@@ -3611,19 +3611,78 @@ miniupnpd_lan_startup_readiness_status(const char *operation)
 }
 
 
+/*
+ * The persisted startup tuple alone does not prove that br0 still carries
+ * the configured address or hardware identity. Running MiniUPnP instances
+ * must pass both the NVRAM-generation check and the live-interface probes
+ * before an idempotent start, update, restart or firewall rebuild is allowed.
+ */
 static int
-miniupnpd_restart_preflight_locked(void)
+miniupnpd_lan_live_identity_status(const char *operation)
 {
 	char lan_addr[NVRAM_MAX_VALUE_LEN + 1];
 	char lan_ifname[IFNAMSIZ];
 	char lan_mask[NVRAM_MAX_VALUE_LEN + 1];
 	char lan_hwaddr[NVRAM_MAX_VALUE_LEN + 1];
 	unsigned char lan_mac[6];
+	enum miniupnpd_lan_interface_status lan_status;
+	int status;
+
+	status = miniupnpd_lan_startup_readiness_status(operation);
+	if (status != 0)
+		return status;
+
+	status = miniupnpd_lan_identity_snapshot(
+		lan_addr, sizeof(lan_addr), lan_mask, sizeof(lan_mask),
+		lan_hwaddr, sizeof(lan_hwaddr), lan_ifname, sizeof(lan_ifname));
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "miniupnpd %s aborted: cannot read complete live LAN identity (status=%d)",
+			   operation, status);
+		return status;
+	}
+
+	if (!is_valid_ipv4(lan_addr) || !is_valid_ipv4(lan_mask) ||
+	    !ipv4_netmask_is_contiguous(lan_mask)) {
+		errno = EINVAL;
+		logmessage(LOGNAME,
+			   "miniupnpd %s aborted: live LAN IPv4 identity is invalid",
+			   operation);
+		return EINVAL;
+	}
+
+	status = miniupnpd_lan_hwaddr_status(lan_hwaddr, lan_mac);
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "miniupnpd %s aborted: live LAN hardware address is invalid (status=%d)",
+			   operation, status);
+		return status;
+	}
+
+	lan_status = miniupnpd_lan_interface_check_live(lan_ifname, lan_addr);
+	if (lan_status != MINIUPNPD_LAN_INTERFACE_READY) {
+		status = miniupnpd_lan_interface_status_error(lan_status);
+		errno = status;
+		logmessage(LOGNAME,
+			   "miniupnpd %s aborted: live LAN interface %s is not ready (status=%d, errno=%d)",
+			   operation, lan_ifname, lan_status, status);
+		return status;
+	}
+
+	/* Catch a concurrent NVRAM change during the live-interface probe. */
+	return miniupnpd_lan_startup_readiness_status(operation);
+}
+
+
+static int
+miniupnpd_restart_preflight_locked(void)
+{
 	int should_stop = 0;
 	int status;
 	int scan_error = 0;
 	enum process_presence state;
-	enum miniupnpd_lan_interface_status lan_status;
 
 	status = miniupnpd_read_stop_policy(&should_stop);
 	if (status != 0) {
@@ -3648,48 +3707,7 @@ miniupnpd_restart_preflight_locked(void)
 		return status;
 	}
 
-	status = miniupnpd_lan_startup_readiness_status("restart");
-	if (status != 0)
-		return status;
-
-	if ((status = miniupnpd_lan_identity_snapshot(
-		     lan_addr, sizeof(lan_addr),
-		     lan_mask, sizeof(lan_mask),
-		     lan_hwaddr, sizeof(lan_hwaddr),
-		     lan_ifname, sizeof(lan_ifname))) != 0) {
-		errno = status;
-		logmessage(LOGNAME,
-			   "miniupnpd restart aborted before stop: cannot read complete LAN identity (status=%d)",
-			   status);
-		return status;
-	}
-	if (!is_valid_ipv4(lan_addr) || !is_valid_ipv4(lan_mask) ||
-	    !ipv4_netmask_is_contiguous(lan_mask)) {
-		errno = EINVAL;
-		logmessage(LOGNAME,
-			   "miniupnpd restart aborted before stop: LAN IPv4 identity is invalid");
-		return EINVAL;
-	}
-
-	status = miniupnpd_lan_hwaddr_status(lan_hwaddr, lan_mac);
-	if (status != 0) {
-		errno = status;
-		logmessage(LOGNAME,
-			   "miniupnpd restart aborted before stop: LAN hardware address is invalid (status=%d)",
-			   status);
-		return status;
-	}
-
-	lan_status = miniupnpd_lan_interface_check_live(lan_ifname, lan_addr);
-	if (lan_status != MINIUPNPD_LAN_INTERFACE_READY) {
-		status = miniupnpd_lan_interface_status_error(lan_status);
-		errno = status;
-		logmessage(LOGNAME,
-			   "miniupnpd restart aborted before stop: live LAN interface %s is not ready (status=%d, errno=%d)",
-			   lan_ifname, lan_status, status);
-		return status;
-	}
-	return 0;
+	return miniupnpd_lan_live_identity_status("restart");
 }
 
 static int
@@ -3769,7 +3787,7 @@ start_upnp_locked(void)
 	 * Otherwise a stale MiniUPnP instance can make start_upnp() report
 	 * success after LAN address/netmask/route-mode changed underneath it.
 	 */
-	lan_identity_status = miniupnpd_lan_startup_readiness_status("start");
+	lan_identity_status = miniupnpd_lan_live_identity_status("start");
 	if (lan_identity_status != 0)
 		return lan_identity_status;
 
@@ -4184,7 +4202,7 @@ update_upnp_locked(int allow_start)
 		return stop_upnp_locked();
 	}
 
-	service_policy_status = miniupnpd_lan_startup_readiness_status("update");
+	service_policy_status = miniupnpd_lan_live_identity_status("update");
 	if (service_policy_status != 0) {
 		process_snapshot_release(&snapshot);
 		rc_service_lifecycle_restore_errno(service_policy_status);
@@ -4329,13 +4347,13 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 	 */
 	if (presence == PROCESS_PRESENCE_RUNNING) {
 		preflight_status =
-			miniupnpd_lan_startup_readiness_status("firewall restart");
+			miniupnpd_lan_live_identity_status("firewall restart");
 		if (preflight_status != 0) {
 			if (firewall_rules_status_out)
 				*firewall_rules_status_out = preflight_status;
 			errno = preflight_status;
 			logmessage(LOGNAME,
-				   "firewall restart aborted before table restore: LAN bridge startup identity is not ready (status=%d); preserving existing UPnP mappings",
+				   "firewall restart aborted before table restore: live LAN identity is not ready (status=%d); preserving existing UPnP mappings",
 				   preflight_status);
 			return miniupnpd_lifecycle_lock_finish(
 				lock_fd, preflight_status,

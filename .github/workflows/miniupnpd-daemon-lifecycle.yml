@@ -107,10 +107,21 @@ jobs:
           assert "LAN bridge startup identity is not ready" in readiness
           assert "errno = status;" in readiness
 
+          live_identity = function_body(
+              source, "miniupnpd_lan_live_identity_status(const char *operation)"
+          )
+          assert "miniupnpd_lan_startup_readiness_status(operation)" in live_identity
+          assert "miniupnpd_lan_identity_snapshot(" in live_identity
+          assert "is_valid_ipv4(lan_addr)" in live_identity
+          assert "ipv4_netmask_is_contiguous(lan_mask)" in live_identity
+          assert "miniupnpd_lan_hwaddr_status(lan_hwaddr, lan_mac)" in live_identity
+          assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in live_identity
+          assert "return miniupnpd_lan_startup_readiness_status(operation);" in live_identity
+
           start = function_body(source, "start_upnp_locked(void)")
           service_policy = start.index("miniupnpd_read_stop_policy(&should_stop)")
           authorization = start.index("services_upnp_start_authorization_status()")
-          lan_readiness = start.index('miniupnpd_lan_startup_readiness_status("start")')
+          lan_readiness = start.index('miniupnpd_lan_live_identity_status("start")')
           process_scan = start.index("miniupnpd_process_presence(&scan_error)")
           running_fast_path = start.index(
               "if (state == PROCESS_PRESENCE_RUNNING)"
@@ -125,16 +136,15 @@ jobs:
           restart_policy = restart.index("miniupnpd_read_stop_policy(&should_stop)")
           restart_scan = restart.index("miniupnpd_process_presence(&scan_error)")
           restart_running = restart.index("if (state != PROCESS_PRESENCE_RUNNING)")
-          restart_readiness = restart.index('miniupnpd_lan_startup_readiness_status("restart")')
-          restart_snapshot = restart.index("miniupnpd_lan_identity_snapshot(")
+          restart_readiness = restart.index('miniupnpd_lan_live_identity_status("restart")')
           assert (
-              restart_policy < restart_scan < restart_running
-              < restart_readiness < restart_snapshot
+              restart_policy < restart_scan < restart_running < restart_readiness
           )
+          assert "miniupnpd_lan_identity_snapshot(" not in restart
 
           update = function_body(source, "update_upnp_locked(int allow_start)")
           update_stop_policy = update.index("if (should_stop)")
-          update_readiness = update.index('miniupnpd_lan_startup_readiness_status("update")')
+          update_readiness = update.index('miniupnpd_lan_live_identity_status("update")')
           update_lease_check = update.index("check_if_file_exist_status(")
           update_signal = update.index("miniupnpd_signal_snapshot(")
           assert (
@@ -158,10 +168,9 @@ jobs:
           assert "nvram_transaction_get" in source
           assert "nvram_transaction_end" in source
           restart = function_body(source, "miniupnpd_restart_preflight_locked(void)")
-          restart_snapshot = restart.index("miniupnpd_lan_identity_snapshot(")
-          restart_mac = restart.index("miniupnpd_lan_hwaddr_status(lan_hwaddr, lan_mac)")
-          restart_live = restart.index("miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)")
-          assert restart_snapshot < restart_mac < restart_live
+          restart_live = restart.index('miniupnpd_lan_live_identity_status("restart")')
+          assert "miniupnpd_lan_interface_check_live(" not in restart[:restart_live]
+          assert "miniupnpd_lan_identity_snapshot(" not in restart
           policy = Path("trunk/user/rc/src/miniupnpd_daemon_policy.h").read_text()
           assert '#include "ether_addr_parse_policy.h"' in policy
           assert "miniupnpd_lan_identity_snapshot_with(" in policy
@@ -269,7 +278,7 @@ jobs:
               "if (presence == PROCESS_PRESENCE_RUNNING)"
           )
           lan_gate = restart.index(
-              'miniupnpd_lan_startup_readiness_status("firewall restart")'
+              'miniupnpd_lan_live_identity_status("firewall restart")'
           )
           revoke = restart.index(
               "services_set_upnp_runtime_start_allowed(0);", lan_gate
@@ -277,6 +286,7 @@ jobs:
           restore = restart.index("restart_firewall_rules(&router_mode)")
           assert inventory < inventory_gate < running_gate < lan_gate < revoke < restore
           assert "preserving existing UPnP mappings" in restart[lan_gate:revoke]
+          assert "live LAN identity is not ready" in restart[lan_gate:revoke]
           assert "return miniupnpd_lifecycle_lock_finish(" in restart[lan_gate:revoke]
           print("firewall restart refuses to destroy live UPnP mappings when LAN startup identity is stale: PASS")
           PY
