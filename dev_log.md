@@ -1,3 +1,8 @@
+## 2027-01-01 — Synchronize inline WAN DHCP workflow teardown-count assertion
+
+- WAN DHCP callback run #53127446883 on `e744c011e4c92b30f799a30e35e9f64d030ed066` failed only at “Verify WAN callback applies interface before publishing lease state”. Its embedded Python checker in `.github/workflows/wan-dhcp-callback-stability.yml` still asserted 11 compact `route_status_accumulate(status,operation_status)` calls in `wan6_down()`; the native privacy cleanup adds two calls, so 13 is correct. The separate `scripts/check_modem_wan_start_status.py` assertion had already been updated to 13.
+- Updated the workflow's duplicated inline assertion to 13. No production source changed. This was a stale source-contract assertion, not a compiler or sanitizer failure; preceding steps in the job passed.
+- On `e744...`: WAN route status #53127446907 PASS, USB modem identity #53127446933 PASS, Firewall Startup #53127446940 PASS. Process inventory #53127447030 and XY-C1 #53127446877 were still running at last poll; this new SHA must be checked independently.
 ## 2027-01-01 — Update process-inventory source guard for WAN IPv6 teardown aggregation
 
 - Process inventory #53127100830 on `50c45159e55ce361f0c0c7e869c4cab8724df886` failed at `scripts/check_modem_wan_start_status.py`: its exact assertion expected 11 `route_status_accumulate(status, operation_status)` calls in `wan6_down()`. The native-WAN privacy reset adds two independent cleanup operations (requested interface and saved previous interface), bringing the correct count to 13. Earlier steps, including relevant RC/IPv6 GNU89 sanitizer tests, passed; this was a stale source-checker assertion.

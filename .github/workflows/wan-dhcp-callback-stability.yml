@@ -1895,7 +1895,7 @@ jobs:
           # Presence probes complete before any interface mutation; the checked
           # SIT stop helper distinguishes absence from an indeterminate lookup.
           assert wan6_down_compact.index("wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)") < teardown_positions[0]
-          assert wan6_down_compact.count("status=route_status_accumulate(status,operation_status);") == 11
+          assert wan6_down_compact.count("status=route_status_accumulate(status,operation_status);") == 13
           previous_interface = wan6_down_compact.index("wan6_teardown_select_ifname(")
           clear_routes = wan6_down_compact.index("operation_status=clear_if_route6(wan6_ifname);")
           clear_neigh = wan6_down_compact.index("operation_status=clear_if_neigh6(wan6_ifname);")

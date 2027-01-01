@@ -1,15 +1,14 @@
-# 2027-01-01 接力状态（WAN IPv6 隐私清理与 exact-SHA CI 修正）
+# 2027-01-01 接力状态（WAN IPv6 teardown + 双层 CI 断言修正）
 
-- 当前 main 的源码 parent：`50c45159e55ce361f0c0c7e869c4cab8724df886`；本次修正 parent：`5e4c67b1bbcfab0542525975e18af6ed20cc4a12`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
-- WAN IPv6 teardown fix：`wan6_down()` 对请求和保存的旧 native WAN 接口复位 `use_tempaddr=0`，排除 SIT，保留 first-error 聚合；新增 policy C 测试与 IPv6 源码契约。
-- Git tree 恢复：`ce126768...` 的插件 `create_tree(base_tree_sha=...)` 曾丢弃未显式传入的目录项；`50c45159...` 已从完整原始树自底向上恢复。Compare `0dc1...`→`50c45159...` 仅 6 个预期修改，无删除，root 15 项完整。后续每个目录 tree 必须显式传入全部 entries，禁止依赖 base_tree 隐式 merge。
-- Process inventory #53127100830 (SHA `50c45159...`) FAIL：159-step job 中 scripts/check_modem_wan_start_status.py 的旧断言仍要求 `wan6_down()` 的 route_status_accumulate 数量为 11；两个 native privacy cleanup 新增两个聚合点，正确数量为 13。较早 C 回归步骤通过；失败并非编译或 sanitizer 错误。
-- 该 SHA IPv6 service #53127100916、WAN6 native rollback #53127102536、XY-C1 #53127102689 和 WAN6 static DNS #53127103853 在上次检查仍 QUEUED；无线 DBDC #53127100524 IN_PROGRESS。不可把 parent 的旧 PASS 当成当前 SHA 验收。
-- 无本地编译器/路由器；未执行本地 C/Python 测试或设备验证。
+- 当前 main parent：`e744c011e4c92b30f799a30e35e9f64d030ed066`；WAN IPv6 privacy teardown production/test commit：`50c45159e55ce361f0c0c7e869c4cab8724df886`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
+- WAN IPv6 teardown 修复：native 请求接口及保存的旧 native 接口都清理 `use_tempaddr`，SIT 排除；first-error 聚合保留。C policy test 和 IPv6 service-type / WAN6 rollback exact SHA workflows 在 `50c45159...` 已 PASS。
+- Process inventory #53127447030 on `e744...` IN_PROGRESS；USB modem identity #53127446933 PASS；WAN route status #53127446907 PASS；Firewall Startup #53127446940 PASS；XY-C1 #53127446877 IN_PROGRESS。
+- WAN DHCP callback #53127446883 on `e744...` FAIL：唯一失败步骤 “Verify WAN callback applies interface before publishing lease state”，定位到 `.github/workflows/wan-dhcp-callback-stability.yml` 内联 checker 仍要求 `wan6_down_compact` 聚合次数为 11；production 已增加两个 privacy cleanup，正确值 13。上一层 `scripts/check_modem_wan_start_status.py` 已在 `e744...` 更新为 13，但 workflow 内联断言遗漏。本提交同步为 13；失败是静态断言，不是 GNU89 编译/sanitizer。
+- 本地没有编译器/路由器；无本地编译和设备验证声明。
 
 ## 下一项
-1. 验证本次 checker count 修正后的 Process exact-SHA Action；继续排查 IPv6/route/XY-C1 当前 SHA 的 queued 结果。
-2. 继续独立 P1 源码问题；新增生产改动必须有 GNU89 回归与 exact-SHA Actions。
+1. 检查修正后 exact-SHA 的 WAN DHCP callback、Process inventory 和 XY-C1；FAIL 时读首个失败步骤日志。
+2. 继续独立且有源码证据的 P1 缺陷，先补 GNU89 回归再提交。
 
 ---
 
