@@ -575,6 +575,10 @@ int start_wifi_wds_wl_with_cleanup_status(int radio_on,
 					    int *cleanup_failure_status_out);
 int start_wifi_wds_rt_with_cleanup_status(int radio_on,
 					    int *cleanup_failure_status_out);
+int start_wifi_wds_wl_with_mode_snapshot_and_cleanup_status(
+	int radio_on, int mode_x, int *cleanup_failure_status_out);
+int start_wifi_wds_rt_with_mode_snapshot_and_cleanup_status(
+	int radio_on, int mode_x, int *cleanup_failure_status_out);
 int start_wifi_apcli_wl(int radio_on);
 int start_wifi_apcli_rt(int radio_on);
 int start_wifi_apcli_wl_with_cleanup_status(int radio_on,

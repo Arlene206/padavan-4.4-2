@@ -618,6 +618,14 @@ test_wds_start_snapshot_resolve_uses_one_coherent_active_configuration(void)
 		0, 5, 1, 0, 1, 0, 2, &mode_x, &wds_count) != EINVAL ||
 	    mode_x != 0 || wds_count != 0)
 		return 1;
+	if (wireless_radio_wds_start_snapshot_resolve(
+		0, INT_MIN, 1, 0, 1, 0, 2, &mode_x, &wds_count) != EINVAL ||
+	    mode_x != 0 || wds_count != 0)
+		return 1;
+	if (wireless_radio_wds_start_snapshot_resolve(
+		0, INT_MAX, 1, 0, 1, 0, 2, &mode_x, &wds_count) != EINVAL ||
+	    mode_x != 0 || wds_count != 0)
+		return 1;
 
 	/* Radio-off and non-WDS modes do not consume WDS-only fields. */
 	if (wireless_radio_wds_start_snapshot_resolve(

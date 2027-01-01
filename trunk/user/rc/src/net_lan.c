@@ -1210,8 +1210,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			   "blocking LAN bridge because 2.4GHz AP rollback is incomplete (status=%d)",
 			   rt_ap_cleanup_status);
 	}
-	operation_status = start_wifi_wds_rt_with_cleanup_status(
-		rt_radio_on, &rt_wds_cleanup_status);
+	operation_status = start_wifi_wds_rt_with_mode_snapshot_and_cleanup_status(
+		rt_radio_on, rt_mode_x, &rt_wds_cleanup_status);
 	rc_bridge_init_record(&bridge_status, "2.4GHz WDS radio startup", operation_status);
 	if (rt_wds_cleanup_status != 0) {
 		rc_bridge_init_record(&bridge_status,
@@ -1254,8 +1254,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			   "blocking LAN bridge because 5GHz AP rollback is incomplete (status=%d)",
 			   wl_ap_cleanup_status);
 	}
-	operation_status = start_wifi_wds_wl_with_cleanup_status(
-		wl_radio_on, &wl_wds_cleanup_status);
+	operation_status = start_wifi_wds_wl_with_mode_snapshot_and_cleanup_status(
+		wl_radio_on, wl_mode_x, &wl_wds_cleanup_status);
 	rc_bridge_init_record(&bridge_status, "5GHz WDS radio startup", operation_status);
 	if (wl_wds_cleanup_status != 0) {
 		rc_bridge_init_record(&bridge_status,
@@ -1300,8 +1300,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			   "blocking LAN bridge because 5GHz AP rollback is incomplete (status=%d)",
 			   wl_ap_cleanup_status);
 	}
-	operation_status = start_wifi_wds_wl_with_cleanup_status(
-		wl_radio_on, &wl_wds_cleanup_status);
+	operation_status = start_wifi_wds_wl_with_mode_snapshot_and_cleanup_status(
+		wl_radio_on, wl_mode_x, &wl_wds_cleanup_status);
 	rc_bridge_init_record(&bridge_status, "5GHz WDS radio startup", operation_status);
 	if (wl_wds_cleanup_status != 0) {
 		rc_bridge_init_record(&bridge_status,
@@ -1344,8 +1344,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			   "blocking LAN bridge because 2.4GHz AP rollback is incomplete (status=%d)",
 			   rt_ap_cleanup_status);
 	}
-	operation_status = start_wifi_wds_rt_with_cleanup_status(
-		rt_radio_on, &rt_wds_cleanup_status);
+	operation_status = start_wifi_wds_rt_with_mode_snapshot_and_cleanup_status(
+		rt_radio_on, rt_mode_x, &rt_wds_cleanup_status);
 	rc_bridge_init_record(&bridge_status, "2.4GHz WDS radio startup", operation_status);
 	if (rt_wds_cleanup_status != 0) {
 		rc_bridge_init_record(&bridge_status,

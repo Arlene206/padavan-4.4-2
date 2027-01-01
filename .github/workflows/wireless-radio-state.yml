@@ -229,18 +229,46 @@ jobs:
           assert "test_guest_activation_radio_and_mode_share_one_snapshot" in guest_tests
           assert "test_guest_activation_snapshot_failures_discard_partial_state" in guest_tests
 
-          # WDS mode/apply/count are intentionally read together in one NVRAM transaction.
+          # Bridge radio_on and mode_x are read in one preflight transaction;
+          # WDS apply/count remain transactional, without a second mode read.
+          lan = (rc / "net_lan.c").read_text()
+          header = (rc / "rc.h").read_text()
+          bridge = function_body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
+          compact_bridge = "".join(bridge.split())
+          for band, radio, mode in ((0, "rt_radio_on", "rt_mode_x"),
+                                    (1, "wl_radio_on", "wl_mode_x")):
+              call = (
+                  f"start_wifi_wds_{'wl' if band else 'rt'}_with_mode_snapshot_and_cleanup_status"
+                  f"({radio},{mode},"
+              )
+              assert compact_bridge.count(call) == 2
+          assert "start_wifi_wds_rt_with_mode_snapshot_and_cleanup_status(" in header
+          assert "start_wifi_wds_wl_with_mode_snapshot_and_cleanup_status(" in header
           for signature, band in (
-              ("start_wifi_wds_wl_internal(int radio_on, int *cleanup_failure_status_out)", 1),
-              ("start_wifi_wds_rt_internal(int radio_on, int *cleanup_failure_status_out)", 0),
+              ("start_wifi_wds_wl_internal(int radio_on, int mode_snapshot_valid,", 1),
+              ("start_wifi_wds_rt_internal(int radio_on, int mode_snapshot_valid,", 0),
           ):
               body = function_body(source, signature)
               compact = "".join(body.split())
               assert (
-                  f"wireless_wds_start_snapshot_status({band},radio_on,&i_mode_x,&wds_count)"
-                  in compact
-              )
+                  f"wireless_wds_start_snapshot_status({band},radio_on,mode_snapshot_valid,"
+                  "mode_snapshot,&i_mode_x,&wds_count)"
+              ) in compact
               assert "wireless_nvram_get_int_status(" not in body
+          snapshot = function_body(source, "wireless_wds_start_snapshot_status(")
+          assert "wireless_radio_mode_x_resolve(0, mode_snapshot, &mode_value)" in snapshot
+          assert "if (!mode_snapshot_valid)" in snapshot
+          assert "nvram_transaction_end(&transaction)" in snapshot
+          for signature, key in (
+              ("start_wifi_wds_wl_with_cleanup_status(", "wl_mode_x"),
+              ("start_wifi_wds_rt_with_cleanup_status(", "rt_mode_x"),
+          ):
+              body = function_body(source, signature)
+              assert "start_wifi_wds_" in body
+              assert "0, 0, cleanup_failure_status_out" in body or "0, 0, NULL" in body
+          assert "INT_MIN, 1, 0, 1, 0, 2" in tests
+          assert "INT_MAX, 1, 0, 1, 0, 2" in tests
+          print("Bridge WDS startup reuses the captured radio mode snapshot: PASS")
 
           assert "test_wireless_radio_mode_x_status" in tests
           assert "wireless_radio_mode_x_status(-1)" in tests
