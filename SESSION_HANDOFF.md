@@ -64,50 +64,11 @@ One complete Git tree and one parent per logical task. Advance main only with `f
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and is read-only.
 - Rolling log window was restored in `869e4425d50aada9b3fd63d40737f8d10da2adc8`; root `dev_log.md` now retains 112 complete dated records. This source task adds the 113th; do not truncate or rotate before 120.
 
-## Active task
-- Found an iperf3 availability gap: `func_restart()` previously called `func_stop()` before `func_start()` checked whether `IPERF3_BIN` was executable. If the replacement binary was removed or lost execute permission, a working server was stopped and restart returned 127.
-- This atomic slice adds a shared binary preflight helper used by start and restart, and an active-server regression asserting no signal/launch when the replacement is non-executable.
-
-## Verification boundary
-- AI handoff validation #53114678740 on parent `869e442...` PASS; process inventory #53114678739 PASS. DNS Forwarder lifecycle #53114533113 on `6767c911...` PASS. XY-C1 #53114533058 on `6767c911...` was still in progress at the last poll; no later firmware evidence assumed.
-- No local checkout or shell/Python/build runner is available. The new iperf3 fixture and POSIX syntax still require exact-head Actions.
-- XY-C1 source-build L3 has only been proven on `cd71a7c5106acbd397b2eeac8cd042b703566d8a`, artifact #18390307464 (13,093,641 bytes; SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`). No physical-router L4.
-
-## Exact first action for the next GPT
-1. Check the exact-head `iperf3 process lifecycle regression` run for this commit. Inspect the first failed step/log and correct any test or source issue in a new atomic commit.
-2. Check the AI handoff documentation workflow for the same SHA, preserving the 20–119 complete root-log entry window.
-3. Poll XY-C1 #53114533058 on `6767c911...` to completion, but claim L3 only if Build, TRX verification and artifact upload all pass on that exact SHA.
-4. Continue another source-backed lifecycle/rollback issue after iperf3 closes; do not re-audit completed WireGuard, DDNSTO or DNS Forwarder work without new evidence.
-
-## Commit discipline
-One complete tree and one parent per logical task; advance `main` only with `force=false` and the freshly fetched expected SHA. Never force-push or modify the frozen backup.
-
----
-# SESSION HANDOFF — 2027-01-01 continuation
-
-## Current Git state
-- Repository: `Arlene206/padavan-4.4-2`.
-- Current parent for the development-log recovery: `6767c9111bb2c8d46fa5509b1f12b8f329ad2bd6`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- Startup protocol/branch audit completed once; do not repeat without new evidence.
-- No local checkout/test runner is available. Exact-SHA Actions are required; do not claim local shell/Python/GNU89/ASan/UBSan/firmware results.
-
-## WireGuard and DDNSTO status
-- WireGuard lifecycle #53113624556 and AI handoff #53113624506 passed on `2b49aa6df1b1bd9fc0adf72cd7bb2f8475c5b0fa`; process inventory fail-closed #53113624731 later completed PASS.
-- XY-C1 #53113624567 on `2b49aa6...` passed host-only validation, but Build XY-C1, TRX verification and artifact upload were SKIPPED. No firmware L3 evidence for that SHA.
-- DDNSTO production fix `be976ce7b83bb29be90ae83e198b6f1ae9ca6498` preflights executable and identity before restart teardown. Exact lifecycle #53114044951 on `c6c8079bf6e57e19e00bb01ad60a9a0756a54d3c` passed shell syntax, lifecycle tests, and source checker; AI handoff #53114044912 passed.
-- DDNSTO checker guard was refined in `bdc0873c6911bc1e6cd3556ce9a8fe491b7f39cc` and checker ordering fixed in `9da84ad127119d2732ac0c47fd6f2ae1d9ebe368`. Exact DDNSTO #53114290778 and AI handoff #53114290719 on `9da84ad...` PASS.
-
-## DNS Forwarder restart preflight — current slice
-- Found a service-availability defect in `trunk/user/dns-forwarder/dns-forwarder.sh`: locked `restart` checked `dns_forwarder_enable`, stopped the active daemon, then `func_start()` read `dns_forwarder_bind`, `dns_forwarder_port`, and `dns_forwarder_server`. A checked-NVRAM backend failure in any replacement setting could leave a previously running daemon stopped.
-- The source change extracts a complete bind/port/server snapshot before restart teardown and reuses it after a successful stop. Direct start retains checked-read behavior; failed preflight preserves the active process; failed stop clears cached configuration and never starts a second daemon.
-- Added lifecycle regressions injecting backend failure for each enable/bind/port/server selector while a daemon is active, asserting no signal and no replacement launch. Successful restart checks each selector is read exactly once. Updated `scripts/check_dns_forwarder_launch.py` to enforce preflight → stop → reuse and rollback function separation.
-- The atomic commit changes DNS Forwarder launcher, shell lifecycle test, launch-path checker, `SESSION_HANDOFF.md`, and `dev_log.md`. Exact Actions are pending; no local execution is claimed.
-
-## DNS Forwarder executable preflight follow-up
-- Review found one remaining gap in the restart transaction: the prepared NVRAM snapshot did not verify that `/usr/bin/dns-forwarder` was still executable. A deleted or permission-damaged replacement binary could therefore still cause the active daemon to be stopped before `start-stop-daemon` failed.
-- This follow-up moves the executable check into `dns_forwarder_prepare_start_config()`, ahead of all checked setting reads and, more importantly, ahead of restart's stop. It adds a regression that removes execute permission from the replacement image and verifies the existing process receives no signal and no replacement launch occurs.
-- Exact b48 DNS Forwarder run #53114445598 was in progress at handoff time; poll it and this follow-up's exact-head run separately.
+## Active task — Aria2 checked-NVRAM restart preflight
+- Main source parent: `8b2ba5b7fb467fd659095f1dbe2464d79c22d2f5`.
+- Aria2 restart now uses `aria_prepare_start_settings()` to capture checked `aria_pport`, `aria_rport`, and `http_proto` before stopping a working daemon, then reuses the snapshot. Failure clears the partial cache and returns before stop/start.
+- Exact run #53115521755 on this SHA: all five `sh -n` checks passed. The Python source-contract check failed before shell regressions with `ValueError: substring not found` at `restart_end = source.index("\\n}\\n\\ncase", restart_pos)`. The source has three newlines between the end of `func_restart()` and the top-level case statement, so this checker boundary was too strict. No production-shell failure was reached.
+- This follow-up locates the function's unindented closing brace directly (`\\n}\\n`), rather than coupling it to the number of blank lines before the dispatch case. All runtime tests remain to be rerun on the new exact SHA.
 
 ## First task next
 1. Verify the AI handoff documentation workflow on the log-recovery commit. The exact b48 run #53114445711 and exact 6767 run #53114533059 failed because root `dev_log.md` was reduced to one/two entries; this commit restores the previous 109-entry root log plus three current records, while preserving all 101 archived shards and `docs/dev-log/INDEX.md`.

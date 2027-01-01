@@ -208,7 +208,7 @@ start_guard = 'if [ "${aria_start_settings_ready:-0}" != 1 ]; then'
 assert start_guard in start_body
 assert start_body.index(start_guard) < start_body.index("if aria_read_start_settings; then")
 restart_pos = source.index("func_restart()")
-restart_end = source.index("\n}\n\ncase", restart_pos)
+restart_end = source.index("\n}\n", restart_pos)
 restart_body = source[restart_pos:restart_end]
 assert restart_body.index("aria_prepare_start_settings") < restart_body.index("if func_stop; then") < restart_body.index("if func_start; then")
 assert "aria_clear_start_settings" in restart_body

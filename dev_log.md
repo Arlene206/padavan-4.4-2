@@ -1,3 +1,12 @@
+## 2027-01-01 — Make Aria2 restart checker independent of blank-line formatting
+
+- Parent main: `8b2ba5b7fb467fd659095f1dbe2464d79c22d2f5`. Exact run #53115521755 passed all shell syntax checks, then failed the Python source checker with `ValueError: substring not found` at the expected two-newline delimiter after `func_restart()`. The source has an extra blank line before the top-level case dispatch; production source was not implicated and all runtime regression steps were skipped.
+- Relaxed the checker to delimit the function at its unindented closing brace, independent of whitespace before the next top-level construct.
+- No Aria2 production/test shell changes in this follow-up. Fresh exact-head Python checker, Optware lock, checked-NVRAM restart and process lifecycle Actions are required.
+- Result: THIS COMMIT.
+
+---
+
 ## 2027-01-01 — Preserve Aria2 during restart NVRAM preflight failure
 
 - Parent main: `a536cd6de97a681a29e5186ba12e9c45850a07d0`. Aria2 restart called `func_stop()` before `func_start()` read checked NVRAM selectors `aria_pport`, `aria_rport`, and `http_proto`; a transient backend failure could stop a healthy daemon without valid replacement settings.
