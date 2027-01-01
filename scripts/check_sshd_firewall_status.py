@@ -99,7 +99,7 @@ print("SSH public-firewall failure listener shutdown contract: PASS")
 # SSH/Dropbear detach from their launcher: verify the child, not eval(), before
 # reporting success. Also gate the broad stop wrapper on a known initial state.
 start_wrapper = body(SERVICES, "start_sshd_unlocked(void)")
-start = body(SERVICES, "start_sshd_with_mode(int sshd_mode)")
+start = body(SERVICES, "start_sshd_with_mode(int sshd_mode, int binary_preflight_done)")
 mode_reader = body(SERVICES, "sshd_enabled_mode_read(int *sshd_mode)")
 mode_policy = body(POLICY, "sshd_nvram_mode_status(")
 start_policy = body(POLICY, "sshd_start_postcondition(")
@@ -116,7 +116,7 @@ assert "if (parsed < 0 || parsed > 2)" in mode_policy
 assert "api_result == 0" in mode_policy
 assert "if (api_result < 0)" in mode_policy
 assert "sshd_enabled_mode_read(&sshd_mode)" in start_wrapper
-assert "start_sshd_with_mode(sshd_mode)" in start_wrapper
+assert "start_sshd_with_mode(sshd_mode, 0)" in start_wrapper
 assert 'nvram_get_int("sshd_enable")' not in start_wrapper
 assert 'nvram_get_int("sshd_enable")' not in start
 assert "test_checked_sshd_enable_mode_read();" in TEST
@@ -238,7 +238,7 @@ assert start_order == tuple(sorted(start_order))
 assert "sshd_enabled_mode_read(&sshd_mode)" in restart
 assert restart.index("sshd_enabled_mode_read(&sshd_mode)") < restart.index("before_state = sshd_process_presence(&scan_error);")
 assert restart.index("sshd_enabled_mode_read(&sshd_mode)") < restart.index("stop_status = stop_sshd_unlocked();")
-assert "start_sshd_with_mode(sshd_mode)" in restart
+assert "start_sshd_with_mode(sshd_mode, 0)" in restart
 assert 'nvram_get_int("sshd_enable")' not in restart
 assert "before_state = sshd_process_presence(&scan_error);" in restart
 assert "if (!sshd_restart_before_state_allows_stop(before_state))" in restart

@@ -116,7 +116,7 @@ assert "manual restart aborted" in run_internal
 protected_listener_functions = (
     ("start_httpd_locked(int restart_fw)", "HTTPD"),
     ("start_telnetd_unlocked(void)\n{", "telnetd"),
-    ("start_sshd_with_mode(int sshd_mode)", "SSH"),
+    ("start_sshd_with_mode(int sshd_mode, int binary_preflight_done)", "SSH"),
     ("start_ss(void)", "Shadowsocks"),
     ("restart_ss(void)", "Shadowsocks"),
     ("start_ttyd_with_mode(int ttyd_mode)", "ttyd"),

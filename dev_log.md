@@ -1,3 +1,9 @@
+## 2027-01-01 — Synchronize SSH helper signature consumers
+
+- Updating `start_sshd_with_mode` to accept the selected-binary-preflight flag caused three independent source-contract consumers to keep using the former one-argument signature: Telnetd protected-listener checker, SSH firewall checker, and the PID 1 notification workflow's embedded Python contract. Their Actions failed at source lookup, not runtime test execution.
+- Updated all three function locators and both wrapper call assertions (normal start uses flag 0; explicit restart uses flag 1). The dedicated SSH rollback checker signature was synchronized in the preceding commit.
+- Exact follow-up Actions pending; FRP lifecycle and process inventory already PASS on predecessor SHA `49e88d0...`.
+
 ## 2027-01-01 — Correct SSH source checker signature and handoff byte cap
 
 - Exact SSH #53123704967 on `49e88d0bee2e432f1035bbce6ed63edb355f82aa` passed C policy compilation, detached rollback, lifecycle lock, PID identity and OpenSSH missing/non-executable shell regression. The final source checker failed because a second helper lookup still searched for the old `start_sshd_with_mode(int sshd_mode)` signature; updated all remaining lookups to include the new preflight flag.

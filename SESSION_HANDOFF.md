@@ -1,16 +1,10 @@
-# 2027-01-01 接力更新（SSH binary preflight / Actions 修正）
+# 2027-01-01 接力状态（SSH binary preflight 与跨检查器同步）
 
-- 当前 parent：`49e88d0bee2e432f1035bbce6ed63edb355f82aa`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，只读。
-- SSH exact workflow #53123704967：C policy、detached rollback、lifecycle lock、PID identity、OpenSSH host-key 及新 binary preservation 测试均 PASS；最后 source checker FAIL，根因是旧的 `start_sshd_with_mode(int sshd_mode)` 签名有第二处未同步更新。新提交已把 checker 所有旧签名改为带 `binary_preflight_done` 的定义。
-- 同一 SHA #53123704948 FRP lifecycle 全部步骤 PASS；#53123704968 process inventory PASS。#53123704980 AI handoff docs 因 SESSION_HANDOFF UTF-8 为 65,978 bytes（上限 65,536）FAIL；本提交同时压缩本节最新接力，保留历史记录并降低文件体积。
-- #53123704961 XY-C1 在上次查询仍处于 Build 阶段；不得记录 firmware L3。没有本地 checkout / shell / Python / 交叉工具链或硬件 L4。
-- FRP 修复最终 exact-SHA PASS：`2c44109b08d48e997a858d2f65a163987602ac36` 的 FRP lifecycle #53123253392、process inventory #53123253378、AI docs #53123253520 均 PASS；后续更高 SSH SHA #49e88 的 FRP lifecycle #53123704948 与 process inventory #53123704968 也 PASS。
-
-## 下一轮第一项
-
-1. 查询本 checker/handoff 修正提交的 SSH #53123704967 和 AI docs #53123704980 exact-head 重跑结果，另查 XY-C1 #53123704961 是否完成 Build/TRX/artifact。
-2. 若 SSH checker 再失败，依据第一处日志修复；C policy 与 shell regression 在前一 SHA 已 PASS，不重复审计。
-3. 然后继续独立源码稳定性切片，保持 main-only、单 tree/单 commit、expected SHA 更新。
+- main parent：`33072c0e532d8311df8cf968a875db371364e4f8`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，只读。
+- SSH #53123704967 在 `49e88d0...` 的 C policy、rollback、锁、PID identity、host-key shell 测试全 PASS；末尾 checker 因一处旧函数签名 FAIL。#33072 已更新 SSH checker，待 exact-head 验证。
+- 发现同一 C 函数签名变化还使 Telnetd #53123704630、PID1 notification #53123704747、SSH firewall checker #53123704914 的 source contract FAIL；本提交同步更新三个检查器的定义和 start/restart 调用参数。
+- AI docs #53123704980 曾因 handoff UTF-8 65,978 bytes 超限；前一提交已缩到 64,841 bytes，本次头部再压缩。FRP lifecycle #53123704948 与 process inventory #53123704968 在 SHA `49e88d0...` 均 PASS。XY-C1 #53123704961 仍待最终 Build/TRX/artifact。
+- 下一步：检查本提交 SSH、Telnetd、PID1 queue、SSH firewall、AI docs 的 exact-SHA Actions；完成后继续独立代码切片。无本地路由器 L4 结论。
 
 ---
 

@@ -376,7 +376,7 @@ jobs:
           sshd_presence = function_body(services, "sshd_process_presence(int *scan_error)")
           sshd_start_wrapper = function_body(services, "start_sshd(void)")
           sshd_start_unlocked = function_body(services, "start_sshd_unlocked(void)")
-          sshd_start = function_body(services, "start_sshd_with_mode(int sshd_mode)")
+          sshd_start = function_body(services, "start_sshd_with_mode(int sshd_mode, int binary_preflight_done)")
           assert "process_inventory_scan(process_name, &snapshot)" in sshd_presence_for_name
           assert "process_snapshot_release(&snapshot);" in sshd_presence_for_name
           assert '"dropbear"' in sshd_states and '"sshd"' in sshd_states
@@ -387,7 +387,7 @@ jobs:
           assert "start_sshd_unlocked()" in sshd_start_wrapper
           assert "sshd_lifecycle_lock_finish(lock_fd, status, \"start\")" in sshd_start_wrapper
           assert "sshd_enabled_mode_read(&sshd_mode)" in sshd_start_unlocked
-          assert "start_sshd_with_mode(sshd_mode)" in sshd_start_unlocked
+          assert "start_sshd_with_mode(sshd_mode, 0)" in sshd_start_unlocked
           assert 'nvram_get_int("sshd_enable")' not in sshd_start_unlocked
           assert "if (sshd_mode != 1 && sshd_mode != 2)" in sshd_start
           assert "sshd_process_name_for_mode(sshd_mode)" in sshd_start
