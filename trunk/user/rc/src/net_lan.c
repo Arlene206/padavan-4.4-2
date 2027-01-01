@@ -94,8 +94,15 @@ static int lan_bridge_config_mode_override_valid;
 /* start_lan() must not re-enable a bridge whose required topology failed. */
 static int lan_bridge_start_allowed;
 static int lan_bridge_start_block_status = EIO;
-/* 0 only after the LAN bridge IP/interface setup has succeeded. */
+/*
+ * 0 only after br0 setup and confirmation that its address, netmask and
+ * route-mode still match the current NVRAM generation.
+ */
 static int lan_interface_start_status = EIO;
+static char lan_startup_identity_address[16];
+static char lan_startup_identity_netmask[16];
+static char lan_startup_identity_route_mode[32];
+static int lan_startup_identity_valid;
 
 static int
 lan_sethostname_status(const char *name, size_t length)
@@ -127,6 +134,7 @@ static int lan_nvram_get_checked(void *context, const char *param_name, char **v
 static int lan_dhcp_snapshot_begin(void *opaque);
 static int lan_dhcp_snapshot_get(void *opaque, const char *name, char **value);
 static int lan_dhcp_snapshot_end(void *opaque);
+static int lan_startup_identity_matches_current_nvram(void);
 static int lan_dhcp_hosts_retry_marker_update(int retry_pending);
 static int lan_dhcp_hosts_retry_fallback_update(int retry_pending);
 
@@ -2659,10 +2667,64 @@ update_hosts_ap(void)
 	return status;
 }
 
+static int
+lan_startup_identity_matches_current_nvram(void)
+{
+	struct nvram_transaction transaction;
+	struct rc_wan_nvram_snapshot_field fields[3];
+	char current_address[16] = {0};
+	char current_netmask[16] = {0};
+	char current_route_mode[32] = {0};
+	int status;
+
+	if (!lan_startup_identity_valid)
+		return EIO;
+
+	fields[0].param_name = "lan_ipaddr";
+	fields[0].destination = current_address;
+	fields[0].destination_size = sizeof(current_address);
+	fields[1].param_name = "lan_netmask";
+	fields[1].destination = current_netmask;
+	fields[1].destination_size = sizeof(current_netmask);
+	fields[2].param_name = "wan_route_x";
+	fields[2].destination = current_route_mode;
+	fields[2].destination_size = sizeof(current_route_mode);
+
+	errno = 0;
+	status = rc_wan_nvram_copy_snapshot(
+		fields, 3, lan_dhcp_snapshot_begin, lan_dhcp_snapshot_get,
+		lan_dhcp_snapshot_end, &transaction);
+	if (status != 0)
+		return rc_lan_interface_failure_status(status, errno);
+
+	return lan_dhcp_runtime_snapshot_matches_startup_interface(
+		lan_startup_identity_address, lan_startup_identity_netmask,
+		lan_startup_identity_route_mode, current_address,
+		current_netmask, current_route_mode);
+}
+
+
 int
 lan_interface_readiness_status(void)
 {
-	return rc_lan_interface_failure_status(lan_interface_start_status, 0);
+	int status;
+
+	status = rc_lan_interface_failure_status(lan_interface_start_status, 0);
+	if (status != 0)
+		return status;
+
+	status = lan_startup_identity_matches_current_nvram();
+	if (status != 0) {
+		lan_interface_start_status =
+			rc_lan_interface_failure_status(status, 0);
+		logmessage(LOGNAME,
+			   "cannot verify LAN startup identity against current NVRAM; blocking bridge-bound services (status=%d)",
+			   lan_interface_start_status);
+		rc_service_lifecycle_restore_errno(lan_interface_start_status);
+		return lan_interface_start_status;
+	}
+
+	return 0;
 }
 
 static int
@@ -2702,6 +2764,8 @@ start_lan(int is_ap_mode, int do_wait)
 	int ipv6_type, ipv6_type_status;
 #endif
 
+/* Invalidate the previous tuple before any early return from this attempt. */
+	lan_startup_identity_valid = 0;
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	operation_status = rc_bridge_init_mode_snapshot_take(
 		&lan_startup_bridge_mode_snapshot, is_ap_mode,
@@ -2820,6 +2884,13 @@ start_lan(int is_ap_mode, int do_wait)
 		errno = lan_interface_start_status;
 		return lan_interface_start_status;
 	}
+	snprintf(lan_startup_identity_address,
+		 sizeof(lan_startup_identity_address), "%s", lan_ipaddr);
+	snprintf(lan_startup_identity_netmask,
+		 sizeof(lan_startup_identity_netmask), "%s", lan_netmsk);
+	snprintf(lan_startup_identity_route_mode,
+		 sizeof(lan_startup_identity_route_mode), "%s", wan_route_mode);
+	lan_startup_identity_valid = 1;
 	lan_interface_start_status = 0;
 
 	/*

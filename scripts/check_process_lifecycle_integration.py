@@ -3387,6 +3387,34 @@ lan_status_legacy_wrapper = c_function_body(
     net_lan_dhcp, "update_lan_status(int is_auto)"
 )
 assert "update_lan_status_with_startup_identity(" in lan_status_legacy_wrapper
+lan_readiness = c_function_body(
+    net_lan_dhcp, "lan_interface_readiness_status(void)"
+)
+lan_identity_check = c_function_body(
+    net_lan_dhcp, "lan_startup_identity_matches_current_nvram(void)"
+)
+assert "lan_startup_identity_matches_current_nvram()" in lan_readiness
+assert "lan_startup_identity_valid" in lan_identity_check
+for key in ("lan_ipaddr", "lan_netmask", "wan_route_x"):
+    assert key in lan_identity_check
+assert "rc_wan_nvram_copy_snapshot(" in lan_identity_check
+assert "lan_dhcp_runtime_snapshot_matches_startup_interface(" in lan_identity_check
+for saved_value in (
+    "lan_startup_identity_address",
+    "lan_startup_identity_netmask",
+    "lan_startup_identity_route_mode",
+):
+    assert saved_value in lan_identity_check
+assert "lan_interface_start_status =" in lan_readiness
+assert "cannot verify LAN startup identity against current NVRAM" in lan_readiness
+lan_start_identity_valid = lan_start_source.index("lan_startup_identity_valid = 1;")
+lan_start_status_ready = lan_start_source.index("lan_interface_start_status = 0;", lan_start_identity_valid)
+lan_start_ifup = lan_start_source.index(
+    "operation_status = ifconfig(lan_ifname, IFUP, lan_ipaddr, lan_netmsk);"
+)
+assert lan_start_ifup < lan_start_identity_valid < lan_start_status_ready
+assert "lan_startup_identity_valid = 0;" in lan_start_source
+
 assert "is_auto, NULL, NULL, NULL" in lan_status_legacy_wrapper
 lan_status_mode_resolve = lan_status_update.index(
     "status = lan_dhcp_runtime_mode_resolve("
@@ -3431,6 +3459,8 @@ assert "test_runtime_gateway_mode_uses_coherent_snapshot();" in lan_dhcp_runtime
 assert "lan_dhcp_runtime_snapshot_failure_requires_startup_identity(" in lan_dhcp_runtime_policy
 assert "test_runtime_snapshot_failure_requires_verified_startup_identity" in lan_dhcp_runtime_test
 assert "test_runtime_snapshot_failure_requires_verified_startup_identity();" in lan_dhcp_runtime_test
+assert "test_runtime_snapshot_must_match_configured_interface_generation" in lan_dhcp_runtime_test
+assert "test_runtime_snapshot_must_match_configured_interface_generation();" in lan_dhcp_runtime_test
 
 hosts_retry = c_function_body(
     net_lan_dhcp,
