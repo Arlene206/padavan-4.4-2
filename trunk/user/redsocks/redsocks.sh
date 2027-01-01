@@ -511,6 +511,12 @@ local redsocks_config_tmp_dir="" redsocks_config_tmp="" redsocks_config_status r
 		logger -t "$BINARY_NAME" "CONFIG FILE NOT FOUND"
 		return 0
 	fi
+	# Do not take a healthy daemon offline until its replacement executable
+	# has been verified. A missing image otherwise fails only after func_stop.
+	if [ ! -f "$BINARY_PATH" ] || [ ! -x "$BINARY_PATH" ]; then
+		logger -t "$BINARY_NAME" "Redsocks executable is missing or not executable: $BINARY_PATH"
+		return 127
+	fi
 	redsocks_config_paths_validate || {
 		logger -t "$BINARY_NAME" "unsafe Redsocks config directory or target path"
 		return 1

@@ -75,6 +75,29 @@ if func_restart; then fail "restart accepted an out-of-range replacement port"; 
 [ "$mock_stop_count" -eq 0 ] && [ "$mock_launch_count" -eq 0 ] ||
 fail "invalid replacement port stopped or relaunched the live daemon"
 
+# Missing or non-executable replacement binaries must be rejected before
+# stopping a healthy daemon, even when a valid config already exists.
+ARG2=; ARG3=
+printf 'valid config\\n' > "$REDSOCKS_CONF"
+valid_binary="$BINARY_PATH"
+BINARY_PATH="$TEST_TMP/missing/redsocks"
+mock_process_state=running; mock_stop_count=0; mock_launch_count=0
+if func_restart; then fail "restart accepted missing executable"; else status=$?; fi
+[ "$status" -eq 127 ] && [ "$mock_process_state" = running ] &&
+[ "$mock_stop_count" -eq 0 ] && [ "$mock_launch_count" -eq 0 ] ||
+fail "missing executable stopped or relaunched the live daemon"
+
+BINARY_PATH="$TEST_TMP/non-executable/redsocks"
+mkdir -p "$TEST_TMP/non-executable"
+: > "$BINARY_PATH"
+chmod 644 "$BINARY_PATH"
+mock_process_state=running; mock_stop_count=0; mock_launch_count=0
+if func_restart; then fail "restart accepted non-executable binary"; else status=$?; fi
+[ "$status" -eq 127 ] && [ "$mock_process_state" = running ] &&
+[ "$mock_stop_count" -eq 0 ] && [ "$mock_launch_count" -eq 0 ] ||
+fail "non-executable binary stopped or relaunched the live daemon"
+BINARY_PATH="$valid_binary"
+
 # UNKNOWN process inventory must fail closed before teardown or launch.
 ARG2=; ARG3=
 printf 'valid config\\n' > "$REDSOCKS_CONF"

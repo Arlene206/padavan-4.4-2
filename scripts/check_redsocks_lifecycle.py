@@ -6,6 +6,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/redsocks/redsocks.sh"
 TEST = ROOT / "scripts/tests/redsocks_lifecycle.sh"
+RESTART_TEST = ROOT / "trunk/user/redsocks/tests/redsocks_restart_preflight.sh"
 WORKFLOW = ROOT / ".github/workflows/redsocks-lifecycle.yml"
 source = SOURCE.read_text()
 test = TEST.read_text()
@@ -157,6 +158,16 @@ require('[[ "$port" =~ ^[0-9]{1,5}$ ]]' in port_normalize and
         'numeric=$((10#$port))' in port_normalize and
         '[ "$numeric" -ge 1 ] && [ "$numeric" -le 65535 ]' in port_normalize,
         "SOCKS5 port must be a decimal value in 1..65535 and normalized before config emission")
+binary_gate = 'if [ ! -f "$BINARY_PATH" ] || [ ! -x "$BINARY_PATH" ]; then'
+require(start.index('if [ ! -f "$REDSOCKS_CONF" ]') <
+        start.index(binary_gate) <
+        start.index("if redsocks_process_state"),
+        "replacement executable must be verified before stopping an existing daemon")
+require('BINARY_PATH="$TEST_TMP/missing/redsocks"' in RESTART_TEST and
+        'BINARY_PATH="$TEST_TMP/non-executable/redsocks"' in RESTART_TEST and
+        'missing executable stopped or relaunched the live daemon' in RESTART_TEST and
+        'non-executable binary stopped or relaunched the live daemon' in RESTART_TEST,
+        "restart preflight regression must prove missing and non-executable binaries preserve the active daemon")
 require(start.index('if [ ! -f "$REDSOCKS_CONF" ]') <
         start.index('redsocks_ipv4_valid "$SOCKS5_IP"') <
         start.index("if redsocks_process_state") and
