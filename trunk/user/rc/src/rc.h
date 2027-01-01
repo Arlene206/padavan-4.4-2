@@ -585,6 +585,10 @@ int start_wifi_apcli_wl_with_cleanup_status(int radio_on,
 					    int *cleanup_failure_status_out);
 int start_wifi_apcli_rt_with_cleanup_status(int radio_on,
 					    int *cleanup_failure_status_out);
+int start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(
+	int radio_on, int mode_x, int *cleanup_failure_status_out);
+int start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(
+	int radio_on, int mode_x, int *cleanup_failure_status_out);
 int reconnect_apcli(const char *ifname_apcli, int force);
 int  is_need_8021x(char *auth_mode);
 int start_8021x_wl(void);

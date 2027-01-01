@@ -210,6 +210,42 @@ jobs:
           print("No-5GHz AP wrapper remains a no-op: PASS")
           print("Bridge AP startup reuses the captured wireless mode snapshot: PASS")
 
+          # Bridge AP-client startup must reuse the checked bridge mode value.
+          for band, radio, mode in ((0, "rt_radio_on", "rt_mode_x"),
+                                    (1, "wl_radio_on", "wl_mode_x")):
+              call = (
+                  f"start_wifi_apcli_{'wl' if band else 'rt'}_with_mode_snapshot_and_cleanup_status"
+                  f"({radio},{mode},"
+              )
+              assert compact_bridge.count(call) == 2
+          assert "start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(" in header
+          assert "start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(" in header
+          for signature, band in (
+              ("start_wifi_apcli_wl_internal(int radio_on, int mode_snapshot_valid,", 1),
+              ("start_wifi_apcli_rt_internal(int radio_on, int mode_snapshot_valid,", 0),
+          ):
+              body = function_body(source, signature)
+              compact = "".join(body.split())
+              assert (
+                  f"wireless_apcli_start_snapshot_status({band},radio_on,"
+                  "1,mode_snapshot_valid,mode_snapshot,&i_mode_x,"
+              ) in compact or (
+                  f"wireless_apcli_start_snapshot_status({band},radio_on,"
+                  "bridge_managed,mode_snapshot_valid,mode_snapshot,&i_mode_x,"
+              ) in compact
+          snapshot = function_body(source, "wireless_apcli_start_snapshot_status(")
+          assert "wireless_radio_mode_x_resolve(" in snapshot
+          assert "0, mode_snapshot, &mode_value" in snapshot
+          assert "if (!mode_snapshot_valid)" in snapshot
+          assert "nvram_transaction_end(&transaction)" in snapshot
+          for signature in (
+              "start_wifi_apcli_wl_with_cleanup_status(",
+              "start_wifi_apcli_rt_with_cleanup_status(",
+          ):
+              body = function_body(source, signature)
+              assert "0, 0, cleanup_failure_status_out" in body
+          print("Bridge AP-client startup reuses the captured mode snapshot: PASS")
+
           # Guest activation must read the radio-enable flag and mode selector
           # in one NVRAM generation, never as independent scalar reads.
           guest_policy = (rc / "wireless_guest_isolation_policy.h").read_text()

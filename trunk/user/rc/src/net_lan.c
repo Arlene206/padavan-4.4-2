@@ -1223,8 +1223,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			   "blocking LAN bridge because 2.4GHz WDS rollback is incomplete (status=%d)",
 			   rt_wds_cleanup_status);
 	}
-	operation_status = start_wifi_apcli_rt_with_cleanup_status(
-		rt_radio_on, &rt_apcli_cleanup_status);
+	operation_status = start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(
+		rt_radio_on, rt_mode_x, &rt_apcli_cleanup_status);
 	rc_bridge_init_record(&bridge_status, "2.4GHz APCLI radio startup", operation_status);
 	if (rt_apcli_cleanup_status != 0) {
 		rc_bridge_init_record(&bridge_status,
@@ -1267,8 +1267,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			   "blocking LAN bridge because 5GHz WDS rollback is incomplete (status=%d)",
 			   wl_wds_cleanup_status);
 	}
-	operation_status = start_wifi_apcli_wl_with_cleanup_status(
-		wl_radio_on, &wl_apcli_cleanup_status);
+	operation_status = start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(
+		wl_radio_on, wl_mode_x, &wl_apcli_cleanup_status);
 	rc_bridge_init_record(&bridge_status, "5GHz APCLI radio startup", operation_status);
 	if (wl_apcli_cleanup_status != 0) {
 		rc_bridge_init_record(&bridge_status,
@@ -1313,8 +1313,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			   "blocking LAN bridge because 5GHz WDS rollback is incomplete (status=%d)",
 			   wl_wds_cleanup_status);
 	}
-	operation_status = start_wifi_apcli_wl_with_cleanup_status(
-		wl_radio_on, &wl_apcli_cleanup_status);
+	operation_status = start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(
+		wl_radio_on, wl_mode_x, &wl_apcli_cleanup_status);
 	rc_bridge_init_record(&bridge_status, "5GHz APCLI radio startup", operation_status);
 	if (wl_apcli_cleanup_status != 0) {
 		rc_bridge_init_record(&bridge_status,
@@ -1357,8 +1357,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			   "blocking LAN bridge because 2.4GHz WDS rollback is incomplete (status=%d)",
 			   rt_wds_cleanup_status);
 	}
-	operation_status = start_wifi_apcli_rt_with_cleanup_status(
-		rt_radio_on, &rt_apcli_cleanup_status);
+	operation_status = start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(
+		rt_radio_on, rt_mode_x, &rt_apcli_cleanup_status);
 	rc_bridge_init_record(&bridge_status, "2.4GHz APCLI radio startup", operation_status);
 	if (rt_apcli_cleanup_status != 0) {
 		rc_bridge_init_record(&bridge_status,

@@ -1391,9 +1391,11 @@ failed:
  */
 static int
 wireless_apcli_start_snapshot_status(int is_5g, int radio_on,
-				     int check_ap_mode, int *mode_x,
-				     int *ssid_configured, int *is_wisp,
-				     int *is_ap_mode, int *sta_auto)
+				     int check_ap_mode,
+				     int mode_snapshot_valid, int mode_snapshot,
+				     int *mode_x, int *ssid_configured,
+				     int *is_wisp, int *is_ap_mode,
+				     int *sta_auto)
 {
 	struct nvram_transaction transaction;
 	const char *mode_key, *ssid_key, *wisp_key, *sta_auto_key;
@@ -1407,7 +1409,8 @@ wireless_apcli_start_snapshot_status(int is_5g, int radio_on,
 
 	if (!mode_x || !ssid_configured || !is_wisp || !is_ap_mode ||
 	    !sta_auto || (is_5g != 0 && is_5g != 1) ||
-	    (check_ap_mode != 0 && check_ap_mode != 1))
+	    (check_ap_mode != 0 && check_ap_mode != 1) ||
+	    (mode_snapshot_valid != 0 && mode_snapshot_valid != 1))
 		return EINVAL;
 	*mode_x = 0;
 	*ssid_configured = 0;
@@ -1430,8 +1433,12 @@ wireless_apcli_start_snapshot_status(int is_5g, int radio_on,
 		goto failed;
 	}
 
-	mode_status = wireless_apcli_snapshot_int(
-		&transaction, mode_key, &mode_value);
+	if (mode_snapshot_valid)
+		mode_status = wireless_radio_mode_x_resolve(
+			0, mode_snapshot, &mode_value);
+	else
+		mode_status = wireless_apcli_snapshot_int(
+			&transaction, mode_key, &mode_value);
 	if (mode_status == 0 && radio_on &&
 	    (mode_value == 3 || mode_value == 4)) {
 		ssid_status = wireless_apcli_snapshot_text(
@@ -3705,7 +3712,9 @@ start_wifi_wds_rt_with_mode_snapshot_and_cleanup_status(
 }
 
 static int
-start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)
+start_wifi_apcli_wl_internal(int radio_on, int mode_snapshot_valid,
+				 int mode_snapshot,
+				 int *cleanup_failure_status_out)
 {
 	if (cleanup_failure_status_out)
 		*cleanup_failure_status_out = 0;
@@ -3720,8 +3729,9 @@ start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)
 	int operation_status, operation_errno;
 
 	mode_status = wireless_apcli_start_snapshot_status(
-		1, radio_on, 1, &i_mode_x, &ssid_configured, &is_wisp,
-		&is_ap_mode, &sta_auto);
+		1, radio_on, 1, mode_snapshot_valid, mode_snapshot,
+		&i_mode_x, &ssid_configured, &is_wisp, &is_ap_mode,
+		&sta_auto);
 	if (mode_status != 0) {
 		errno = mode_status;
 		logmessage(LOGNAME,
@@ -3791,6 +3801,9 @@ start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)
 	return wireless_radio_startup_result_with_status(
 		all_started, cleanup_status);
 #else
+	(void)radio_on;
+	(void)mode_snapshot_valid;
+	(void)mode_snapshot;
 	return 0;
 #endif
 }
@@ -3798,7 +3811,7 @@ start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)
 int
 start_wifi_apcli_wl(int radio_on)
 {
-	return start_wifi_apcli_wl_internal(radio_on, NULL);
+	return start_wifi_apcli_wl_internal(radio_on, 0, 0, NULL);
 }
 
 int
@@ -3807,13 +3820,26 @@ start_wifi_apcli_wl_with_cleanup_status(int radio_on,
 {
 	if (!cleanup_failure_status_out)
 		return -EINVAL;
-	return start_wifi_apcli_wl_internal(radio_on,
-					    cleanup_failure_status_out);
+	return start_wifi_apcli_wl_internal(
+		radio_on, 0, 0, cleanup_failure_status_out);
+}
+
+int
+start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(
+	int radio_on, int mode_x, int *cleanup_failure_status_out)
+{
+	if (!cleanup_failure_status_out)
+		return -EINVAL;
+	*cleanup_failure_status_out = 0;
+	return start_wifi_apcli_wl_internal(
+		radio_on, 1, mode_x, cleanup_failure_status_out);
 }
 
 
 static int
-start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)
+start_wifi_apcli_rt_internal(int radio_on, int mode_snapshot_valid,
+				 int mode_snapshot,
+				 int *cleanup_failure_status_out)
 {
 	int all_started = 1;
 	const char *ifname_apcli = IFNAME_2G_APCLI;
@@ -3836,8 +3862,9 @@ start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	bridge_managed = 1;
 #endif
 	mode_status = wireless_apcli_start_snapshot_status(
-		0, radio_on, bridge_managed, &i_mode_x, &ssid_configured,
-		&is_wisp, &is_ap_mode, &sta_auto);
+		0, radio_on, bridge_managed, mode_snapshot_valid,
+		mode_snapshot, &i_mode_x, &ssid_configured, &is_wisp,
+		&is_ap_mode, &sta_auto);
 	if (mode_status != 0) {
 		errno = mode_status;
 		logmessage(LOGNAME,
@@ -3915,7 +3942,7 @@ else {
 int
 start_wifi_apcli_rt(int radio_on)
 {
-	return start_wifi_apcli_rt_internal(radio_on, NULL);
+	return start_wifi_apcli_rt_internal(radio_on, 0, 0, NULL);
 }
 
 int
@@ -3924,8 +3951,19 @@ start_wifi_apcli_rt_with_cleanup_status(int radio_on,
 {
 	if (!cleanup_failure_status_out)
 		return -EINVAL;
-	return start_wifi_apcli_rt_internal(radio_on,
-					    cleanup_failure_status_out);
+	return start_wifi_apcli_rt_internal(
+		radio_on, 0, 0, cleanup_failure_status_out);
+}
+
+int
+start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(
+	int radio_on, int mode_x, int *cleanup_failure_status_out)
+{
+	if (!cleanup_failure_status_out)
+		return -EINVAL;
+	*cleanup_failure_status_out = 0;
+	return start_wifi_apcli_rt_internal(
+		radio_on, 1, mode_x, cleanup_failure_status_out);
 }
 
 
