@@ -24,9 +24,11 @@
 #include <gpioutils.h>
 
 #define GPIO_BTN_INSTANCE_LOCK_FILE "/tmp/gpio_btn.lock"
+#define GPIO_BTN_READY_LOCK_FILE "/tmp/gpio_btn.ready"
 
-/* Keep the lock descriptor open for the detached daemon lifetime. */
+/* Keep both descriptors open for the detached daemon lifetime. */
 static int gpio_btn_instance_lock_fd = -1;
+static int gpio_btn_ready_lock_fd = -1;
 
 #ifdef GPIO_BTN_DBG
 #define btn_dbg(fmt, args...) logmessage("gpio_btn", fmt, ## args)
@@ -377,11 +379,62 @@ gpio_btn_startup_wait(void)
 		gpio_btn_service_wait, NULL, 1U);
 }
 
+/*
+ * The daemon acquires this lock only after its netlink socket is initialized.
+ * A process-table sighting without the lock is startup-in-progress, not ready.
+ */
+static int
+gpio_btn_wait_for_ready(int wait_for_startup)
+{
+	int attempt, scan_error, ready, status;
+	enum process_presence presence;
+
+	for (attempt = 0; attempt < GPIO_BTN_START_WAIT_ATTEMPTS; attempt++) {
+		presence = gpio_btn_process_presence(&scan_error);
+		if (presence == PROCESS_PRESENCE_UNKNOWN) {
+			status = scan_error > 0 ? scan_error : EIO;
+			if (!gpio_btn_start_scan_retryable_unknown(presence, scan_error)) {
+				errno = status;
+				return status;
+			}
+		} else {
+			errno = 0;
+			status = gpio_btn_instance_lock_probe(
+				GPIO_BTN_READY_LOCK_FILE, &ready);
+			if (status != 0) {
+				if (errno <= 0)
+					errno = status;
+				return status;
+			}
+			status = gpio_btn_start_readiness_status(
+				0, presence, ready);
+			if (status == 0) {
+				errno = 0;
+				return 0;
+			}
+			if (status != EAGAIN &&
+			    !(wait_for_startup && status == ESRCH)) {
+				errno = status;
+				return status;
+			}
+		}
+		if (attempt + 1 < GPIO_BTN_START_WAIT_ATTEMPTS) {
+			status = gpio_btn_startup_wait();
+			if (status != 0) {
+				if (errno <= 0)
+					errno = status;
+				return status;
+			}
+		}
+	}
+	errno = ETIMEDOUT;
+	return ETIMEDOUT;
+}
+
 int start_gpio_btn(void)
 {
 	int launch_status;
 	int status;
-	int attempt;
 	int preflight_attempt;
 	int retry_scan;
 	int scan_error;
@@ -396,8 +449,16 @@ int start_gpio_btn(void)
 		status = gpio_btn_start_preflight_scan_status(
 			presence, scan_error, (unsigned int)preflight_attempt,
 			GPIO_BTN_START_WAIT_ATTEMPTS, &retry_scan);
-		if (presence == PROCESS_PRESENCE_RUNNING)
-			return 0;
+		if (presence == PROCESS_PRESENCE_RUNNING) {
+			status = gpio_btn_wait_for_ready(0);
+			if (status != 0) {
+				logmessage("gpio_btn",
+					   "Cannot verify running button daemon readiness (status=%d)",
+					   status);
+				errno = status;
+			}
+			return status;
+		}
 		if (presence == PROCESS_PRESENCE_ABSENT)
 			break;
 		if (presence != PROCESS_PRESENCE_UNKNOWN) {
@@ -427,8 +488,6 @@ int start_gpio_btn(void)
 			return status;
 		}
 	}
-	if (presence == PROCESS_PRESENCE_RUNNING)
-		return 0;
 
 	errno = 0;
 	launch_status = eval("/sbin/gpio_btn");
@@ -444,54 +503,18 @@ int start_gpio_btn(void)
 	}
 
 	/* eval() waits for the daemonizing launcher, not the detached child. */
-	status = gpio_btn_startup_wait();
+	status = gpio_btn_wait_for_ready(1);
 	if (status != 0) {
 		start_errno = errno > 0 ? errno : status;
 		status = gpio_btn_start_failure_recover(status, start_errno);
-		logmessage("gpio_btn", "Cannot complete button daemon startup grace wait (status=%d)",
+		logmessage("gpio_btn", "Button daemon did not publish readiness (status=%d)",
 			   status);
+		errno = status;
 		return status;
 	}
-	for (attempt = 0; attempt < GPIO_BTN_START_WAIT_ATTEMPTS; attempt++) {
-		presence = gpio_btn_process_presence(&scan_error);
-		status = gpio_btn_start_policy_status(launch_status, presence);
-		if (presence == PROCESS_PRESENCE_RUNNING)
-			return 0;
-		if (presence == PROCESS_PRESENCE_UNKNOWN) {
-			status = scan_error > 0 ? scan_error : EIO;
-			if (!gpio_btn_start_scan_retryable_unknown(
-				    presence, scan_error)) {
-				logmessage("gpio_btn",
-					   "Cannot verify button daemon startup (status=%d)",
-					   status);
-				break;
-			}
-			if (attempt + 1 >= GPIO_BTN_START_WAIT_ATTEMPTS) {
-				status = ETIMEDOUT;
-				errno = status;
-				logmessage("gpio_btn",
-					   "Transient process identity races exhausted button daemon readiness checks");
-				break;
-			}
-			/* EAGAIN is a transient procfs identity race, not proof of absence. */
-		}
-		if (attempt + 1 < GPIO_BTN_START_WAIT_ATTEMPTS) {
-			status = gpio_btn_startup_wait();
-			if (status != 0) {
-				start_errno = errno > 0 ? errno : status;
-				status = gpio_btn_start_failure_recover(status, start_errno);
-				logmessage("gpio_btn", "Cannot complete button daemon readiness wait (status=%d)",
-					   status);
-				return status;
-			}
-		}
-	}
-
-	logmessage("gpio_btn", "Button daemon did not remain running after startup (status=%d)", status);
-	start_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
-	status = gpio_btn_start_failure_recover(status, start_errno);
-	return status;
+	return 0;
 }
+
 
 static int
 gpio_btn_signal_setup_operation(void *context,
@@ -571,6 +594,21 @@ int btn_main(int argc, char *argv[])
 	oom_score_adjust(pid, OOM_SCORE_ADJ_MIN);
 
 	fd = btn_uevent_init();
+
+	/*
+	 * Publish readiness only after successful netlink subscriber setup.
+	 * The caller verifies lock ownership instead of inferring readiness from procfs.
+	 */
+	instance_lock_status = gpio_btn_instance_lock_acquire(
+		GPIO_BTN_READY_LOCK_FILE, &gpio_btn_ready_lock_fd);
+	if (instance_lock_status != 0) {
+		logmessage("gpio_btn",
+			   "Cannot publish button daemon readiness (status=%d)",
+			   instance_lock_status);
+		close(fd);
+		errno = instance_lock_status;
+		return EXIT_FAILURE;
+	}
 
 	memset(&btn_ev, 0, sizeof(btn_ev));
 

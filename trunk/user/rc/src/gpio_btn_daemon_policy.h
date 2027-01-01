@@ -46,6 +46,25 @@ gpio_btn_start_policy_status(int launch_status,
 	return EIO;
 }
 
+/* Process presence is not readiness until the daemon owns its ready lock. */
+static inline int
+gpio_btn_start_readiness_status(int launch_status,
+				enum process_presence daemon_presence,
+				int ready)
+{
+	if (launch_status != 0)
+		return launch_status;
+	if (daemon_presence == PROCESS_PRESENCE_UNKNOWN ||
+	    (daemon_presence != PROCESS_PRESENCE_RUNNING &&
+	     daemon_presence != PROCESS_PRESENCE_ABSENT))
+		return EIO;
+	if (ready != 0 && ready != 1)
+		return EINVAL;
+	if (ready)
+		return 0;
+	return daemon_presence == PROCESS_PRESENCE_ABSENT ? ESRCH : EAGAIN;
+}
+
 /*
  * Procfs identity can change while a detached launcher is publishing its
  * PID-file/executable identity. Only UNKNOWN/EAGAIN is retryable during the

@@ -60,6 +60,8 @@ storage_script = read("trunk/user/scripts/files/sbin/mtd_storage.sh")
 policy = read("trunk/user/rc/src/gpio_btn_daemon_policy.h")
 signal_policy = read("trunk/user/rc/src/gpio_btn_signal_policy.h")
 signal_test = read("trunk/user/rc/src/tests/gpio_btn_daemon_policy.c")
+lock_policy = read("trunk/user/rc/src/gpio_btn_instance_lock_policy.h")
+lock_test = read("trunk/user/rc/src/tests/gpio_btn_instance_lock_policy.c")
 wait_policy = read("trunk/user/rc/src/service_wait_policy.h")
 process_inventory = read("trunk/user/shared/src/process_inventory.h")
 test = read("trunk/user/rc/src/tests/gpio_btn_daemon_policy.c")
@@ -96,12 +98,13 @@ start = function_body(gpio, "int start_gpio_btn(void)")
 existing = start.index("presence = gpio_btn_process_presence(&scan_error);")
 preflight_status = start.index("gpio_btn_start_preflight_scan_status(", existing)
 running_gate = start.index("presence == PROCESS_PRESENCE_RUNNING", preflight_status)
-absent_gate = start.index("presence == PROCESS_PRESENCE_ABSENT", running_gate)
+running_ready = start.index("gpio_btn_wait_for_ready(0)", running_gate)
+absent_gate = start.index("presence == PROCESS_PRESENCE_ABSENT", running_ready)
 invalid_state_gate = start.index("presence != PROCESS_PRESENCE_UNKNOWN", absent_gate)
 preflight_wait = start.index("status = gpio_btn_startup_wait();", invalid_state_gate)
 launch = start.index('launch_status = eval("/sbin/gpio_btn");')
 assert (
-    existing < preflight_status < running_gate < absent_gate <
+    existing < preflight_status < running_gate < running_ready < absent_gate <
     invalid_state_gate < preflight_wait < launch
 )
 launch_errno_reset = start.rindex("errno = 0;", 0, launch)
@@ -122,29 +125,41 @@ assert "gpio_btn_service_wait" in startup_wait
 assert "SERVICE_WAIT_MAX_INTERRUPTS" in wait_policy
 assert "seconds = remaining;" in wait_policy
 
-grace = start.index("status = gpio_btn_startup_wait();", launch_error)
-grace_error = start.index("if (status != 0)", grace)
-grace_return = start.index("return status;", grace_error)
-retry = start.index("attempt < GPIO_BTN_START_WAIT_ATTEMPTS", grace_return)
-first_probe = start.index("presence = gpio_btn_process_presence(&scan_error);", retry)
-assert (
-    existing < preflight_status < running_gate < absent_gate <
-    invalid_state_gate < preflight_wait < launch < launch_error <
-    grace < grace_error < grace_return < retry < first_probe
-)
-assert 'gpio_btn_start_policy_status(launch_status, presence)' in start
+ready_wait = function_body(gpio, "gpio_btn_wait_for_ready(int wait_for_startup)")
+ready_compact = "".join(ready_wait.split())
+assert "gpio_btn_process_presence(&scan_error)" in ready_wait
+assert "gpio_btn_start_scan_retryable_unknown(presence,scan_error)" in ready_compact
+assert "gpio_btn_instance_lock_probe(GPIO_BTN_READY_LOCK_FILE,&ready)" in ready_compact
+assert "gpio_btn_start_readiness_status(0,presence,ready)" in ready_compact
+assert "attempt+1<GPIO_BTN_START_WAIT_ATTEMPTS" in ready_compact
+assert "errno=ETIMEDOUT;" in ready_compact
+assert "gpio_btn_startup_wait()" in ready_wait
+
+launch_ready = start.index("status = gpio_btn_wait_for_ready(1);", launch_error)
+ready_error = start.index("if (status != 0)", launch_ready)
+ready_errno = start.index("start_errno = errno > 0 ? errno : status;", ready_error)
+ready_recover = start.index("status = gpio_btn_start_failure_recover(status, start_errno);", ready_errno)
+ready_log = start.index('logmessage("gpio_btn", "Button daemon did not publish readiness', ready_recover)
+ready_return = start.index("return status;", ready_log)
+assert launch_error < launch_ready < ready_error < ready_errno < ready_recover < ready_log < ready_return
 assert "gpio_btn_start_failure_status(status, start_errno)" in start
 failure_recover = start.index("status = gpio_btn_start_failure_recover(status, start_errno);", launch_error)
 failure_normalize = start.index("status = gpio_btn_start_failure_status(status, start_errno);", failure_recover)
 failure_log = start.index('logmessage("gpio_btn", "Failed to launch button service', failure_normalize)
 failure_return = start.index("return status;", failure_log)
 assert failure_recover < failure_normalize < failure_log < failure_return
+assert start.count("gpio_btn_start_failure_recover(status, start_errno)") == 2
 assert "gpio_btn_start_failure_status" in policy
 assert "test_negative_launcher_failure_uses_saved_errno" in test
 assert "test_negative_launcher_failure_uses_saved_errno() == 0" in test
 assert "test_eval_launcher_exit_status_is_not_errno" in test
 assert "test_eval_launcher_exit_status_is_not_errno() == 0" in test
 assert "rc_service_eval_failure_errno(17, 0) == EIO" in test
+assert "gpio_btn_start_readiness_status" in policy
+assert "test_ready_lock_is_required_for_a_running_daemon" in test
+assert "gpio_btn_instance_lock_probe_with_ops" in lock_policy
+assert "test_probe_distinguishes_ready_from_unready_lock" in lock_test
+assert "test_probe_rejects_symlink_and_bad_arguments" in lock_test
 
 boot_start = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
 boot_compact = "".join(boot_start.split())
@@ -155,8 +170,8 @@ assert (
     "start_status,gpio_btn_start_status,gpio_btn_start_errno);"
 ) in boot_compact
 assert "rc_first_service_start_status(start_status,start_gpio_btn())" not in boot_compact
-assert "if (presence == PROCESS_PRESENCE_UNKNOWN)" in start[first_probe:]
-assert start.count("gpio_btn_start_failure_recover(status, start_errno)") == 4
+assert "if (presence == PROCESS_PRESENCE_UNKNOWN)" in ready_wait
+assert start.count("gpio_btn_start_failure_recover(status, start_errno)") == 2
 rollback_stop = function_body(gpio, "gpio_btn_start_rollback_stop(void *context)")
 rollback_scan = function_body(gpio, "gpio_btn_start_rollback_scan(void *context, int *scan_error)")
 rollback = function_body(gpio, "gpio_btn_start_failure_recover(int failure_status, int failure_errno)")
@@ -170,19 +185,22 @@ assert 'gpio_btn_service_wait' in rollback
 assert 'PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS' in rollback
 assert '3U' in rollback
 assert 'errno = saved_errno;' in rollback
-unknown_post = start.index("if (presence == PROCESS_PRESENCE_UNKNOWN)", first_probe)
-unknown_break = start.index("break;", unknown_post)
-retry_wait = start.index("status = gpio_btn_startup_wait();", unknown_break)
-retry_error = start.index("if (status != 0)", retry_wait)
-retry_return = start.index("return status;", retry_error)
-assert unknown_break < retry_wait < retry_error < retry_return
 assert "sleep(" not in start
 assert "pids(" not in start
 assert "return status;" in start
-assert "Button daemon did not remain running" in start
+assert "Button daemon did not publish readiness" in start
 assert "Cannot verify button daemon state" in start
 
 main = function_body(gpio, "int btn_main(int argc, char *argv[])")
+main_compact = "".join(main.split())
+assert "static int gpio_btn_ready_lock_fd = -1;" in gpio
+assert 'GPIO_BTN_READY_LOCK_FILE "/tmp/gpio_btn.ready"' in gpio
+assert main_compact.index("daemon(0,0)") < main_compact.index(
+    "gpio_btn_instance_lock_acquire(GPIO_BTN_INSTANCE_LOCK_FILE,&gpio_btn_instance_lock_fd)"
+) < main_compact.index("fd=btn_uevent_init()") < main_compact.index(
+    "gpio_btn_instance_lock_acquire(GPIO_BTN_READY_LOCK_FILE,&gpio_btn_ready_lock_fd)"
+) < main_compact.index('logmessage("gpio_btn","service started.")')
+assert "Cannot publish button daemon readiness" in main
 signal_setup = function_body(
     gpio,
     "gpio_btn_signal_setup_operation(void *context,"
@@ -450,6 +468,8 @@ assert "exit $result" in storage_script
 paths = (
     ".github/workflows/gpio-btn-lifecycle.yml",
     "trunk/user/rc/src/gpio_btn.c",
+    "trunk/user/rc/src/gpio_btn_instance_lock_policy.h",
+    "trunk/user/rc/src/tests/gpio_btn_instance_lock_policy.c",
     "trunk/user/rc/src/btn_action.c",
     "trunk/user/rc/src/wan_button_toggle_policy.h",
     "trunk/user/rc/src/tests/wan_button_toggle_policy.c",

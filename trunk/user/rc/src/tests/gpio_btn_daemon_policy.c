@@ -28,6 +28,19 @@ test_missing_daemon_fails_start(void)
 }
 
 static int
+test_ready_lock_is_required_for_a_running_daemon(void)
+{
+	CHECK(gpio_btn_start_readiness_status(0, PROCESS_PRESENCE_RUNNING, 0) == EAGAIN);
+	CHECK(gpio_btn_start_readiness_status(0, PROCESS_PRESENCE_RUNNING, 1) == 0);
+	CHECK(gpio_btn_start_readiness_status(0, PROCESS_PRESENCE_ABSENT, 0) == ESRCH);
+	CHECK(gpio_btn_start_readiness_status(0, PROCESS_PRESENCE_ABSENT, 1) == 0);
+	CHECK(gpio_btn_start_readiness_status(0, PROCESS_PRESENCE_UNKNOWN, 1) == EIO);
+	CHECK(gpio_btn_start_readiness_status(0, PROCESS_PRESENCE_RUNNING, 2) == EINVAL);
+	CHECK(gpio_btn_start_readiness_status(EBUSY, PROCESS_PRESENCE_RUNNING, 0) == EBUSY);
+	return 0;
+}
+
+static int
 test_unknown_inventory_fails_closed(void)
 {
 	CHECK(gpio_btn_start_policy_status(0, PROCESS_PRESENCE_UNKNOWN) == EIO);
@@ -266,6 +279,7 @@ main(void)
 {
 	CHECK(test_running_daemon_satisfies_start() == 0);
 	CHECK(test_missing_daemon_fails_start() == 0);
+	CHECK(test_ready_lock_is_required_for_a_running_daemon() == 0);
 	CHECK(test_launcher_error_is_preserved() == 0);
 	CHECK(test_negative_launcher_failure_uses_saved_errno() == 0);
 	CHECK(test_eval_launcher_exit_status_is_not_errno() == 0);

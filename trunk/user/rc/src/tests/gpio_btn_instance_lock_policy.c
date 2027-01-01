@@ -58,6 +58,56 @@ static int acquire_lock(const char *path, int *fd)
 		path, fd, test_open, test_stat, test_flock, test_close);
 }
 
+static int probe_lock(const char *path, int *locked)
+{
+	return gpio_btn_instance_lock_probe_with_ops(
+		path, locked, test_open, test_stat, test_flock, test_close);
+}
+
+static void test_probe_distinguishes_ready_from_unready_lock(void)
+{
+	char path[] = "/tmp/padavan-gpio-btn-ready.XXXXXX";
+	int seed, owner = -1, locked = -1;
+
+	seed = mkstemp(path);
+	assert(seed >= 0);
+	assert(fchmod(seed, 0600) == 0);
+	assert(close(seed) == 0);
+	fake_stat_state = STAT_VALID;
+	assert(probe_lock(path, &locked) == 0 && locked == 0);
+	assert(acquire_lock(path, &owner) == 0 && owner >= 0);
+	assert(probe_lock(path, &locked) == 0 && locked == 1);
+	assert(close(owner) == 0);
+	assert(probe_lock(path, &locked) == 0 && locked == 0);
+	assert(unlink(path) == 0);
+}
+
+static void test_probe_rejects_symlink_and_bad_arguments(void)
+{
+	char target[] = "/tmp/padavan-gpio-btn-ready-target.XXXXXX";
+	char link_path[] = "/tmp/padavan-gpio-btn-ready-link.XXXXXX";
+	int target_fd, link_fd, locked = 1;
+
+	target_fd = mkstemp(target);
+	assert(target_fd >= 0);
+	assert(fchmod(target_fd, 0600) == 0);
+	assert(close(target_fd) == 0);
+	link_fd = mkstemp(link_path);
+	assert(link_fd >= 0);
+	assert(close(link_fd) == 0);
+	assert(unlink(link_path) == 0);
+	assert(symlink(target, link_path) == 0);
+	fake_stat_state = STAT_VALID;
+	assert(probe_lock(link_path, &locked) == ELOOP);
+	assert(errno == ELOOP && locked == 0);
+	assert(unlink(link_path) == 0);
+	assert(unlink(target) == 0);
+	assert(probe_lock(NULL, &locked) == EINVAL);
+	assert(errno == EINVAL && locked == 0);
+	assert(gpio_btn_instance_lock_probe_with_ops(
+		"/tmp/unused", NULL, test_open, test_stat, test_flock, test_close) == EINVAL);
+}
+
 static void test_metadata_validation(void)
 {
 	struct stat metadata;
@@ -176,6 +226,8 @@ int main(void)
 	test_untrusted_lock_files_close_descriptor();
 	test_symlink_lock_path_is_rejected();
 	test_exclusive_lock_contention_and_release();
+	test_probe_distinguishes_ready_from_unready_lock();
+	test_probe_rejects_symlink_and_bad_arguments();
 	test_invalid_arguments_fail_closed();
 	puts("GPIO button daemon singleton advisory-lock regression: PASS");
 	return 0;
