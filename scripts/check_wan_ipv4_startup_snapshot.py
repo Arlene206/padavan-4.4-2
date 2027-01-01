@@ -62,7 +62,7 @@ assert "candidate.pppoe_idle_time" in policy and '"wan%d_pppoe_idletime"' in pol
 assert "test_pppoe_idle_time_failure_invalidates_startup_tuple" in test
 assert "candidate.auth_mode" in policy and '"wan%d_auth_mode"' in policy
 startup_policy_compact = "".join(policy.split())
-assert '#include "ap_mode_read_policy.h"' in policy
+assert '#include "../../shared/src/ap_mode_read_policy.h"' in policy
 route_read = 'rc_wan_nvram_copy_value(get_value,context,"wan_route_x",route_mode,sizeof(route_mode))'
 route_parse = "rc_ap_mode_read_status(1,0,route_mode,&candidate.is_ap_mode)"
 assert route_read in startup_policy_compact and route_parse in startup_policy_compact

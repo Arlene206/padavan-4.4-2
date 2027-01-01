@@ -1,3 +1,9 @@
+## 2026-12-31 rolling-window rotation — part-100
+- [part-100.md](2026/12/part-100.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-31 — align DNSMasq WINS DHCP advertisement with Samba service default** through **2026-12-31 — Correct WAN DHCP source contract return-count expectation**; 111039 UTF-8 bytes; Git blob `720aa0ec3981fa2ec5dffb35b7ff85ff71a61106`.
+- The pre-rotation root `dev_log.md` contained 120 dated records (source blob `8e5443946f89972d9d6d0c33b72cd400bcecf878`). The oldest 100 are archived without rewriting; the newest 20 remain, followed by this new milestone (21 root records total).
+
+| `docs/dev-log/2026/12/part-100.md` | 100 | 2026-12-31 — align DNSMasq WINS DHCP advertisement with Samba service default → 2026-12-31 — Correct WAN DHCP source contract return-count expectation | 111039 | `720aa0ec3981fa2ec5dffb35b7ff85ff71a61106` |
+
 ## 2026-12-31 rolling-window rotation — part-099
 - 2026-12-31 — [ZeroTier route-count generation guard](../../dev_log.md#2026-12-31--zerotier-route-count-generation-guard)
 - 2026-12-31 — [ZeroTier static-route row transaction](../../dev_log.md#2026-12-31--zerotier-static-route-row-transaction)

@@ -8,30 +8,40 @@ This repository is maintained continuously across ChatGPT conversations. Recover
 
 ## Current repository state
 
-- Parent SHA for the C-function source-checker parser fix: `4a98c3155242354a2b01cccfca0cf0ba3df2369f`. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- WAN AP-mode preflight uses one function-scope snapshot before WAN side effects and reuses it in the loop. The shared AP-mode header is now included by a relative path so host policy builds do not depend on extra include flags.
-- Updated C function extractors in: `scripts/check_wan_dns_read_status.py`. Their brace scanner now ignores comments and quoted strings/chars; this addresses the reported unterminated-function source parser diagnostic without weakening source ordering checks.
-- Exact-head Actions must revalidate both the header include and source parser. No local compiler/test or physical hardware validation is claimed.
+- Parent main SHA for this checker and handoff repair: `35634509b41f3017a35085be1dfc9c316ddced4a`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- WAN startup uses one checked function-scope snapshot, captured before the unit loop and before WAN side effects. The shared AP-mode policy include is relative to `wan_ipv4_startup_snapshot_policy.h`.
+- Exact 0030190 WAN DHCP callback #53066604808 passed the GNU89 snapshot policy executable, then failed `check_wan_ipv4_startup_snapshot.py` because its source contract expected the obsolete direct include `ap_mode_read_policy.h`. This commit updates that assertion to the committed relative include.
+- Exact 0030190 AI handoff #53066605037 failed because the handoff lacked the validator's exact sentence `The checkpoint is mandatory; a document edit is conditional.`; this sentence and the `Before context exhaustion` checkpoint rule are included here.
+- Exact 0030190 Process inventory #53066604904 and AP/router mode checked-consumer #53066604823 passed. HTTPD #53066604832 and observed MiniUPnP/802.1x regressions also passed.
+- Exact 3563450 parent Actions at checkpoint: WAN route #53066908260 and AI handoff #53066908203 were in progress; HTTPD and MiniUPnP runs were also queued/in progress. These are parent evidence, not validation for this successor.
+- No local compilation, exact-current-SHA L3 firmware/TRX/artifact validation, or physical-router L4 result is claimed.
 
 ## Active task
 
-1. Inspect exact-head WAN IPv4, WAN DNS/route, WAN callback, VPN, modem, firewall and AI handoff runs after the recent parser and include changes.
-2. Fix the first remaining causal compile or assertion failure; preserve checked reads and single-generation snapshot ordering.
-3. Confirm the XY-C1 build/TRX/artifact chain for one exact production SHA before claiming L3.
+1. Inspect exact-`push` Actions for this checker/handoff repair SHA: WAN DHCP callback, AI handoff, XY-C1 and any triggered WAN route check.
+2. Retrieve the first failing step/log for any failure; the expected WAN snapshot include contract is now aligned with the actual header.
+3. Verify XY-C1 build, TRX and artifact stages on one exact production SHA before claiming L3.
+4. After these checks pass, continue review of delayed services and arbitrary startup scripts that can run after `init_router()` caches AP/router mode.
 
 ## Verification boundary
 
-- Prior exact-head runs reported a host compile include-path failure and a WAN function-extractor error; fixes have been committed but no exact-head PASS has yet been recorded.
-- No local compilation or hardware L4 result is claimed.
+- Exact 0030190 WAN DHCP #53066604808: host policy binary PASS; source checker failed solely on the stale direct include literal.
+- Exact 0030190 AI handoff #53066605037: failed the mandatory end-of-session checkpoint sentence check; corrected here.
+- Exact 0030190 Process #53066604904 and AP/router checked-consumer #53066604823 passed. Pending older-SHA XY-C1 #53066604778, Wireless DBDC #53066604792 and NVRAM #53066605075 are not current-SHA verification.
+- Exact 3563450 WAN route #53066908260 and AI handoff #53066908203 were still in progress at last poll.
+- No local L2 compile/test, L3 target build/TRX/artifact verification or L4 physical-router test claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head WAN IPv4 and WAN route jobs for the relative include/parser corrections.
-2. Retrieve the first failing job logs and repair the precise problem.
-3. Verify XY-C1 Build, TRX verification and artifact upload on one SHA.
+1. Fetch live `main`, frozen backup and exact-head push runs for this commit. Inspect WAN DHCP and AI handoff first; then follow XY-C1 through Build, TRX verification and artifact upload on the same SHA.
+2. Fix any first causal failure without weakening the one-snapshot-before-side-effects invariant.
+3. Continue the delayed boot-service/custom startup-script AP/router mode audit once the current WAN and handoff checks are green.
+
 ## Mandatory handoff checkpoint
 
-Before ending, reconcile the live main SHA, frozen backup, exact-head Actions, validation boundary, active task and first action against this file. Update only if materially stale; never create a no-op SHA-synchronization commit.
+The checkpoint is mandatory; a document edit is conditional.
+
+Before context exhaustion, reconcile the live main SHA, frozen backup, exact-head Actions, validation boundary, active task and first action against this file. Update only if materially stale; never create a no-op SHA-synchronization commit.
 
 ## Completed work to avoid repeating
 
