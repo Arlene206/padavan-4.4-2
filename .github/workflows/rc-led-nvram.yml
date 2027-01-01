@@ -13,6 +13,8 @@ on:
       - "trunk/user/rc/src/tests/detect_link_nvram_policy.c"
       - "trunk/user/rc/src/rc_led_nvram_policy.h"
       - "trunk/user/rc/src/tests/rc_led_nvram_policy.c"
+      - "trunk/user/rc/src/rc_led_boot_policy.h"
+      - "trunk/user/rc/src/tests/rc_led_boot_policy.c"
   pull_request:
     paths:
       - ".github/workflows/rc-led-nvram.yml"
@@ -23,6 +25,8 @@ on:
       - "trunk/user/rc/src/tests/detect_link_nvram_policy.c"
       - "trunk/user/rc/src/rc_led_nvram_policy.h"
       - "trunk/user/rc/src/tests/rc_led_nvram_policy.c"
+      - "trunk/user/rc/src/rc_led_boot_policy.h"
+      - "trunk/user/rc/src/tests/rc_led_boot_policy.c"
 
 permissions:
   contents: read
@@ -41,6 +45,15 @@ jobs:
             -o "$RUNNER_TEMP/rc-led-nvram-policy"
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/rc-led-nvram-policy"
+      - name: Compile and run PID 1 boot LED status regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/rc_led_boot_policy.c \
+            -o "$RUNNER_TEMP/rc-led-boot-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/rc-led-boot-policy"
       - name: Verify LED control propagates checked NVRAM read failures
         run: |
           python3 - <<'PY'
@@ -53,6 +66,8 @@ jobs:
           detect_test = Path("trunk/user/rc/src/tests/detect_link_nvram_policy.c").read_text()
           policy = Path("trunk/user/rc/src/rc_led_nvram_policy.h").read_text()
           test = Path("trunk/user/rc/src/tests/rc_led_nvram_policy.c").read_text()
+          boot_policy = Path("trunk/user/rc/src/rc_led_boot_policy.h").read_text()
+          boot_test = Path("trunk/user/rc/src/tests/rc_led_boot_policy.c").read_text()
           integer_test = Path("trunk/user/rc/src/tests/rc_integer_parse_policy.c").read_text()
 
           def function_body(signature):
@@ -125,7 +140,46 @@ jobs:
           assert control.index("led_front_t") < control.index("gpio_led_set(")
 
           wrapper = function_body("void\nLED_CONTROL(int gpio_led, int flag)")
-          assert "rc_led_control_one(gpio_led, flag)" in wrapper
+          assert "(void)rc_led_control_status(gpio_led, flag)" in wrapper
+          led_status = function_body("rc_led_control_status(int gpio_led, int flag)")
+          assert "return rc_led_control_one(gpio_led, flag)" in led_status
+          assert "rc_led_control_one(LED_WIFI, !flag)" in led_status
+          assert "rc_led_control_one(LED_PWR, !flag)" in led_status
+          assert "rc_led_control_one(LED_WAN, 0)" in led_status
+
+          boot_control = function_body(
+              "rc_led_boot_control(void *context, int gpio_led, int flag)"
+          )
+          assert "rc_led_control_status(gpio_led, flag)" in boot_control
+          boot_init = function_body("init_gpio_leds_buttons(void)")
+          assert "rc_led_boot_initialize_status(" in boot_init
+          assert "rc_led_boot_control, NULL, LED_WIFI, LED_PWR, LED_ON" in boot_init
+          router_init = function_body("init_router(void)")
+          assert "gpio_led_init_status = init_gpio_leds_buttons();" in router_init
+          assert "gpio_led_init_errno = errno;" in router_init
+          optional_merge = router_init.index(
+              "boot_services_status = nvram_restore_optional_status;"
+          )
+          led_merge = router_init.index(
+              "gpio_led_init_status, gpio_led_init_errno"
+          )
+          rwfs_merge = router_init.index(
+              "boot_services_status, rwfs_mount_status"
+          )
+          assert optional_merge < led_merge < rwfs_merge
+          assert "boot LED initialization incomplete" in router_init
+
+          assert '#include "rc_led_boot_policy.h"' in source
+          for marker in (
+              "test_first_failure_is_preserved_and_second_led_is_attempted",
+              "test_power_indicator_failure_is_reported",
+              "test_missing_errno_on_negative_failure_becomes_eio",
+              "test_positive_status_remains_authoritative",
+              "test_success_preserves_incoming_errno",
+              "test_null_control_is_rejected",
+          ):
+              assert marker in boot_test
+          assert "rc_service_start_status_with_errno(" in boot_policy
           for marker in (
               "test_atoi_compatible_prefixes",
               "test_int_boundaries",

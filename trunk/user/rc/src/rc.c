@@ -59,6 +59,7 @@
 #include "rc_eeprom_mac_cli_policy.h"
 #include "rc_led_cli_policy.h"
 #include "rc_led_nvram_policy.h"
+#include "rc_led_boot_policy.h"
 #include "storage_ata_eject_cli_policy.h"
 #include "storage_bulk_eject_cli_policy.h"
 #include "rc_factory_reset_cli_policy.h"
@@ -564,13 +565,20 @@ set_timezone(void)
 	return rc_timezone_kernel_update_after_env(status, setkernel_tz);
 }
 
-static void
+static int rc_led_control_status(int gpio_led, int flag);
+
+static int
+rc_led_boot_control(void *context, int gpio_led, int flag)
+{
+	(void)context;
+	return rc_led_control_status(gpio_led, flag);
+}
+
+static int
 init_gpio_leds_buttons(void)
 {
-	/* allow WiFi hw-led  */
-	LED_CONTROL(LED_WIFI, LED_ON);
-	/* show PWR soft-led  */
-	LED_CONTROL(LED_PWR, LED_ON);
+	return rc_led_boot_initialize_status(
+		rc_led_boot_control, NULL, LED_WIFI, LED_PWR, LED_ON);
 }
 
 static int
@@ -4226,41 +4234,49 @@ rc_led_control_one(int gpio_led, int flag)
 	return 0;
 }
 
-#if defined (BOARD_K2P)
-void
-LED_CONTROL(int gpio_led, int flag)
+static int
+rc_led_control_status(int gpio_led, int flag)
 {
+#if defined (BOARD_K2P)
+	int status;
+
 	switch (gpio_led) {
 	case LED_PWR:
-		if (rc_led_control_one(LED_WIFI, !flag) != 0)
-			return;
-		if (rc_led_control_one(LED_WAN, 0) != 0)
-			return;
+		status = rc_led_control_one(LED_WIFI, !flag);
+		if (status != 0)
+			return status;
+		status = rc_led_control_one(LED_WAN, 0);
+		if (status != 0)
+			return status;
 		break;
 	case LED_WIFI:
-		if (rc_led_control_one(LED_PWR, !flag) != 0)
-			return;
-		if (rc_led_control_one(LED_WAN, 0) != 0)
-			return;
+		status = rc_led_control_one(LED_PWR, !flag);
+		if (status != 0)
+			return status;
+		status = rc_led_control_one(LED_WAN, 0);
+		if (status != 0)
+			return status;
 		break;
 	case LED_WAN:
-		if (rc_led_control_one(LED_PWR, 0) != 0)
-			return;
-		if (rc_led_control_one(LED_WIFI, !flag) != 0)
-			return;
+		status = rc_led_control_one(LED_PWR, 0);
+		if (status != 0)
+			return status;
+		status = rc_led_control_one(LED_WIFI, !flag);
+		if (status != 0)
+			return status;
 		break;
 	default:
 		break;
 	}
-	(void)rc_led_control_one(gpio_led, flag);
+#endif
+	return rc_led_control_one(gpio_led, flag);
 }
-#else
+
 void
 LED_CONTROL(int gpio_led, int flag)
 {
-	(void)rc_led_control_one(gpio_led, flag);
+	(void)rc_led_control_status(gpio_led, flag);
 }
-#endif
 
 int
 init_crontab(void)
@@ -4390,6 +4406,7 @@ init_router(void)
 	int storage_save_status, dnsmasq_start_status;
 	int boot_modules_status, boot_services_status;
 	int rwfs_mount_status;
+	int gpio_led_init_status, gpio_led_init_errno;
 	int firewall_startup_status = 0, upnp_start_allowed;
 	int boot_scripts_start_allowed;
 	int vpn_server_start_allowed;
@@ -4490,7 +4507,13 @@ init_router(void)
 		return INIT_ROUTER_RESULT_FATAL;
 	}
 
-	init_gpio_leds_buttons();
+	errno = 0;
+	gpio_led_init_status = init_gpio_leds_buttons();
+	gpio_led_init_errno = errno;
+	if (gpio_led_init_status != 0)
+		logmessage(LOGNAME,
+			   "boot LED initialization incomplete (status=%d)",
+			   gpio_led_init_status);
 
 	{
 		int nvram_commit_status;
@@ -4566,6 +4589,8 @@ init_router(void)
 #endif
 	/* Preserve optional setup failures in chronological first-error order. */
 	boot_services_status = nvram_restore_optional_status;
+	boot_services_status = rc_service_start_status_with_errno(
+		boot_services_status, gpio_led_init_status, gpio_led_init_errno);
 	boot_services_status = rc_first_service_start_status(
 		boot_services_status, rwfs_mount_status);
 	boot_services_status = rc_first_service_start_status(
