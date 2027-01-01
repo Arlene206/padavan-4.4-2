@@ -1,3 +1,11 @@
+## 2027-01-01 11:21:00 UTC+8 — Reconcile VPN slice, firmware build and wireless/process regressions
+
+- Live main at checkpoint: `9dec1f62371207899257160e08617b4b8a9ccf3f`; backup unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact production-input SHA `64320aad1cf9fd8f40ae116a1d026e423154c53b` completed XY-C1 Firmware Validation #53079960289 successfully, including Build XY-C1, TRX verification and artifact upload. Artifact `XY-C1-firmware-64320aad1cf9fd8f40ae116a1d026e423154c53b` exists (13,091,565 bytes). DBDC production cross-build, NVRAM transaction audit, process lifecycle inventory and process fail-closed Actions on the same SHA passed.
+- The four commits after `64320` modify only VPN regression/checker/handoff/log files; compare confirms no production source changed. VPN lifecycle later passed on `7b25e80`; current Firewall Startup passed on `9dec1f6`. The earlier failures were stale test/checker contracts and were repaired in d06/c29/7b/9dec.
+- Current exact-main push Actions all completed successfully: Firewall Startup, HTTPD, MiniUPnP network/lease, UDP framing, select bounds, 802.1x, AI handoff, SSDP, NFQUEUE and options parser. Wireless radio-state #53078706137 and process fail-closed #53078304955 passed on descendants carrying the current wireless/process source tree.
+- Local compile/test commands remain NOT RUN because there is no local checkout and container DNS access is unavailable. Router hardware L4 remains NOT VERIFIED. Next development slice is the remaining wireless bridge/APCLI restart snapshot-consumer audit, not another VPN/LAN/WAN re-audit.
+
 ## 2027-01-01 11:13:00 UTC+8 — Separate raw and compacted VPN listener assertions
 
 - Base `main`: `7b25e8089fba046461745838dfba7e29d8b9900e`; resulting commit: THIS COMMIT. Exact parent Firewall Startup run #53080547281 failed at line 345 because the compact-token change had also rewritten a raw-source assertion to `"VPNserver"`; the actual C source correctly contains `"VPN server"`. Restored the raw `vpn_start_body` and `vpn_reapply_body` assertions to the source spelling, while retaining `"VPNserver"` only for the two checks against whitespace-compacted function bodies. This keeps listener authorization coverage and normalized execution ordering independently checked.

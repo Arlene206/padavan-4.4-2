@@ -4,25 +4,26 @@ Continue repository work as one persistent developer. Each logical slice uses on
 
 ## Current repository state
 
-- Parent `main`: `7b25e8089fba046461745838dfba7e29d8b9900e`; this commit separates raw-source VPN listener authorization assertions from normalized compacted-body ordering assertions. The preceding commit aligned VPN lifecycle startup/reapply/PPTP contracts with the transactional selector snapshot.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; marker read, branch immutable. Development remains main-only. PR #1 is closed and unmerged.
-- Production VPN C source is unchanged. Startup/reapply final enable/backend pair remains a single NVRAM snapshot; transaction close precedes output publication and listener authorization.
+- Live `main`: `9dec1f62371207899257160e08617b4b8a9ccf3f`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Main-only development; PR #1 is closed/unmerged.
+- VPN startup and reapply now obtain the final `vpns_enable` / conditional `vpns_type` pair from one NVRAM transaction. The transaction close result is checked before outputs are published and before listener startup. The hostname-token test function declaration was restored; lifecycle and firewall source contracts now assert the shared snapshot helper and distinct raw-source versus compacted-body listener spellings.
+- Production-source comparison: `9dec1f62371207899257160e08617b4b8a9ccf3f` is four commits ahead of VPN production-input SHA `64320aad1cf9fd8f40ae116a1d026e423154c53b`. The only changed files in that range are VPN regression/checker and handoff/log files; no production C/header/build input changed after `64320`.
 
 ## Active task
 
-Validate the full VPN transactional selector slice on the next exact `main` SHA. Inspect VPN server lifecycle and Firewall Startup logs first; then reconcile pending NVRAM transaction, process inventory, and XY-C1 firmware runs. Fix causal failures without weakening transaction or fail-closed behavior; continue independent repository work when Actions are pending.
+Continue P1 network/wireless/router-state generation-consistency review. Reopen only a concrete multi-key startup/restart decision where adjacent NVRAM reads can mix generations or failed reads collapse into absent/disabled state. Start with remaining wireless bridge/AP-client restart consumers and their snapshot handoff; retain current AP/router, WDS and APCLI fail-closed guarantees. Do not repeat already-validated LAN runtime, WAN startup, or VPN snapshot audits without new evidence.
 
 ## Verification boundary
 
-- Parent SHA `7b25e8089fba046461745838dfba7e29d8b9900e`: Firewall Startup #53080547281 FAILED at line 345 because the checker compared a compacted string against a raw source body. This commit restores the raw literal and keeps compacted `"VPNserver"` only in order assertions.
-- Parent VPN lifecycle #53080547267 had no visible failure in the latest log tail and had reached its process-presence checks; its final job conclusion must be read live, not inferred from the log tail.
-- Earlier c29 Firewall Startup #53080441136 failed on the normalized listener order token; 7b25e80 repaired that compacted token but accidentally changed two raw assertions. The current commit resolves the distinction.
-- Parent d06 VPN lifecycle #53080383423 failed obsolete type-reader expectations; later lifecycle contract update 7b25e80 now checks the transactional helper. Parent NVRAM #53080383424, Process inventory #53080383427 and XY-C1 #53080383446 were still running at their last recorded check; reconcile exact SHA and inspect XY-C1 Build/TRX/artifact.
-- Local GNU89/ASan/UBSan and Python tests NOT RUN (no local checkout; container cannot resolve GitHub). Exact-head Actions are the executable validation gate. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Exact production SHA `64320aad1cf9fd8f40ae116a1d026e423154c53b`: XY-C1 Firmware Validation #53079960289 COMPLETED SUCCESS. Build XY-C1, TRX output verification, and artifact upload all SUCCESS; artifact `XY-C1-firmware-64320aad1cf9fd8f40ae116a1d026e423154c53b` is present (13,091,565 bytes). Wireless DBDC production cross-build #53079960099, NVRAM transaction audit #53079960108, Process lifecycle inventory #53079960063 and Process inventory/lifecycle fail-closed #53079960260 all PASS on that SHA. WAN DHCP callback #53077748125 PASS on descendant `b4a0f5635301bd18087f3050f86294aed60499fd`, whose network production inputs are unchanged.
+- VPN lifecycle: exact run #53079960144 initially FAILED because the hostname-token regression function definition was missing; d06 restored it. VPN server lifecycle #53080547267 PASS on `7b25e8089fba046461745838dfba7e29d8b9900e`; no VPN production source changed after `64320`.
+- Firewall Startup: #53079960175 and #53080547281 failed on stale transaction/literal source assertions. The latest main's exact Firewall Startup #53080690434 PASS; raw source `"VPN server"` checks and compacted `"VPNserver"` order checks are distinct.
+- Exact main `9dec1f62371207899257160e08617b4b8a9ccf3f` push workflows: Firewall Startup #53080690434, HTTPD #53080690422, MiniUPnP network/lease #53080690482, UDP framing #53080690473, select bounds #53080690480, 802.1x #53080690384, AI handoff #53080690443, SSDP #53080690410, NFQUEUE #53080690429 and options parser #53080690479 all COMPLETED SUCCESS.
+- Wireless radio state #53078706137 PASS on `5bb1d7981c1e8120eac172363380a031f5a6ed93`; Process inventory/lifecycle regression #53078304955 PASS on `47552bbc54784db32c2c52ff53e7b603094cdddb`. Those runs include the current wireless and process production-source trees; no corresponding production source changed afterward.
+- Local GNU89/ASan/UBSan, local firmware compilation and Python test execution NOT RUN: no local checkout and container DNS/network access is unavailable. GitHub Actions provided the results above. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and exact push Actions for THIS COMMIT. Inspect VPN lifecycle and Firewall Startup first: confirm the policy binary, snapshot-aware startup/reapply/PPTP contracts, close-before-output semantics, fail-closed listener containment, and distinct raw/compacted listener assertions. Then reconcile NVRAM transaction, Process inventory, XY-C1 Build/TRX/artifact, AI handoff and workflow-size-guard. Fix any causal failure, and proceed with independent high-priority roadmap work while checks are pending.
+Fetch live `main` and backup; confirm the above SHAs. Inspect the remaining wireless bridge/AP-client restart call graph in `net_wifi.c`, `wireless_restart_policy.h` and `services.c`; trace every selector consumed across AP/WDS/APCLI startup/restart boundaries. If a reproducible split-generation or error-to-absent defect exists, add a focused policy regression and source checker, patch production source, commit atomically and inspect all exact-SHA Actions. If none exists in that slice, move to the next unchecked network/router-state consumer in `REFACTOR_ROADMAP.md`; do not stop at another plan or document-only pass.
 
 ## Mandatory handoff checkpoint
 
