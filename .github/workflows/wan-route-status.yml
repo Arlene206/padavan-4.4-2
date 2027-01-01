@@ -1546,7 +1546,7 @@ jobs:
           man_pause_log = man_down.index("Internet monitor pause incomplete during MAN teardown", man_pause_accumulate)
           route_snapshot_helper = body(
               wan,
-              "wan_man_gateway_route_snapshot_read(int unit, struct wan_man_gateway_route_snapshot *snapshot)",
+              "wan_man_gateway_route_snapshot_read(",
           )
           route_snapshot_compact = "".join(route_snapshot_helper.split())
           clear_snapshot = route_snapshot_compact.index("memset(snapshot,0,sizeof(*snapshot));")

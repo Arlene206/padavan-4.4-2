@@ -2,34 +2,34 @@
 
 ## Current repository state
 
-- WAN teardown implementation base: `613725aa411369ed29ac72efbbab63cb4c2fc4db`; the latest source-checker correction is `861ecf56a06f15ddeb46dd2082aa93e135b70b35`. Resolve current live `main` before any further write.
+- Latest verified base before this atomic correction: `866014698aa5243d91b61bdf3a8640fe9a3fb2e9`; the new commit SHA must be read from live `main`.
+- MAN route teardown implementation: `4330ed0d907a6adb02db930ffd3e5202622f0d99`; supporting snapshot initialization fix: `8e966b2af96b7b3262e2626f2ba4fa1abff32890`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve byte-for-byte and read-only.
 - Continue only on `main`; no feature branch, PR or force-push.
 - No local target cross-toolchain or physical router is available. Host Actions do not establish target firmware or hardware validation.
 
 ## Active task
 
-### Unify MAN route teardown with the coherent route/selector snapshot
+### Make the WAN route workflow recognize the split-line MAN snapshot definition
 
-- `add_man_gateway_routes()` already reads the MAN gateway, address, netmask, DNS list, WAN protocol, modem ownership and DNS mode inside one NVRAM transaction. `man_down_internal()` still used a legacy four-key snapshot and then independently read the three selectors, allowing route data and cleanup policy to describe different NVRAM generations.
-- Refactored teardown to consume `wan_man_gateway_route_snapshot_read()` for both route tuple and selectors. On required-tuple failure it still performs only the separately checked gateway fallback for idempotent default-route removal; partial address/netmask/DNS data stays invalidated.
-- A defensive follow-up zeroes the snapshot before rejecting a negative unit, so the gateway-only fallback cannot inspect uninitialized stack bytes; WAN teardown Actions enforce this ordering.
-- Added teardown-specific selector resolution: unknown protocol is cleared, unknown modem ownership and DNS mode permit idempotent removal of stale scoped DNS routes, while confirmed modem ownership/manual DNS still suppress it. Added GNU89 regression tests and a workflow source contract.
-- WAN teardown run `#53173248865` on `5168a6dedb345b76df9a664215c360409df78ae8` passed, including the MAN route policy regression and the corrected `check_wan_manual_gateway.py` contract.
-- WAN route operation status run `#53173248847` on `5168a6dedb345b76df9a664215c360409df78ae8` failed at `scripts/check_wan_dns_read_status.py:778` because that checker still demanded the old standalone protocol and `dnsenable_x` reads. Updated the checker in `861ecf56a06f15ddeb46dd2082aa93e135b70b35`; the exact-head rerun reached the next stale contract in the workflow itself.
-- The preceding firewall MAN endpoint slice is committed at `613725aa411369ed29ac72efbbab63cb4c2fc4db`; its exact-head Firewall Startup Stability, HTTPD Security, WAN route, WAN DHCP, NVRAM audit, AI handoff and workflow-size checks passed. XY-C1 and Wireless DBDC were still pending at the last poll.
+- MAN teardown now reads the MAN gateway/address/netmask/DNS tuple and protocol/modem/DNS selectors from one seven-field NVRAM transaction via `wan_man_gateway_route_snapshot_read()`. It retains a checked gateway-only fallback after required-tuple failure and invalidates partial route data.
+- Teardown uses conservative cleanup selector defaults when optional selectors are unknown; confirmed modem ownership/manual DNS still suppress DNS-route removal. Policy tests and WAN teardown source checks were updated.
+- The WAN route workflow's embedded contract was successively updated to remove stale expectations for the deleted four-key helper and standalone selectors. Its new `body()` extractor then failed because the C function signature has a newline immediately after `wan_man_gateway_route_snapshot_read(`, while the checker supplied the complete signature on one line.
+- This slice changes only the extraction anchor to the unique function-name prefix; the seven-read transaction, key ordering, selector reads, close/invalidation and call-site assertions remain.
 
 ## Verification boundary
 
-- Base main SHA for this checker correction: `5168a6dedb345b76df9a664215c360409df78ae8`.
-- On `861ecf56a06f15ddeb46dd2082aa93e135b70b35`, WAN teardown stability and AI handoff docs passed; all other triggered regressions (MiniUPnP and 802.1x) passed.
-- WAN route operation status run `#53173611051` failed later in its embedded source contract: `.github/workflows/wan-route-status.yml` still called `body(wan, "wan_man_gateway_snapshot(")`, although that legacy four-key helper was removed when MAN teardown adopted the seven-key reader. The updated `scripts/check_wan_dns_read_status.py` contract had passed by this point. This commit changes the workflow to inspect the seven-key transaction, required-key ordering, selector reads, transaction close/invalidation and the new MAN teardown call.
-- Earlier MAN endpoint firewall slice `613725aa411369ed29ac72efbbab63cb4c2fc4db` had Firewall Startup Stability, HTTPD Security, WAN route, WAN DHCP, NVRAM audit, AI handoff and workflow-size checks PASS.
+- Exact base SHA: `866014698aa5243d91b61bdf3a8640fe9a3fb2e9`.
+- Prior exact-head WAN teardown stability `#53173248865` and AI handoff docs `#53173248835` passed on `5168a6dedb345b76df9a664215c360409df78ae8`.
+- WAN route status `#53173611051` on `861ecf56a06f15ddeb46dd2082aa93e135b70b35` failed on a workflow-level stale call to the removed `wan_man_gateway_snapshot()`; `scripts/check_wan_dns_read_status.py` had already passed after its correction.
+- WAN route status `#53173975885` on `866014698aa5243d91b61bdf3a8640fe9a3fb2e9` failed at the next workflow-level source extractor: Python line 696 called `body()` with the full one-line snapshot reader signature, but the actual C definition splits after the opening parenthesis. The preceding MAN pause/log assertions passed. This correction switches to the function-name prefix.
+- At last observation, the other 11 workflows triggered by `866014698aa5243d91b61bdf3a8640fe9a3fb2e9` were still in progress; inspect exact run IDs/head SHA after this commit.
+- Local standalone host C test: NOT RUN. Target firmware L3 build and router hardware L4 validation: NOT RUN.
 
 ## Exact first action for the next GPT
 
-1. Verify the exact-head WAN route operation status and AI handoff documentation Actions for this workflow-contract update. On `861ecf56a06f15ddeb46dd2082aa93e135b70b35`, WAN teardown stability, AI handoff docs and the other triggered MiniUPnP/802.1x regressions passed; WAN route status failed only on the obsolete helper extraction.
-2. When WAN route status passes, continue the next unfinished stability item in `REFACTOR_ROADMAP.md`; do not reopen MAN teardown without a new concrete defect.
+1. Verify exact-head WAN route status and AI handoff documentation for this signature-anchor correction; inspect every triggered workflow on the new SHA and diagnose any FAIL from complete logs.
+2. If WAN route status passes, continue the next unfinished stability item in `REFACTOR_ROADMAP.md`; do not reopen MAN teardown without a new concrete defect.
 3. Preserve the frozen backup and completed WAN/USB fixes. Do not claim an unrun target build or hardware test.
 
 ## Mandatory handoff checkpoint

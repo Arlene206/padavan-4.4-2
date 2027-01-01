@@ -1,3 +1,10 @@
+## 2027-01-01 — Match split-line MAN route snapshot signature in workflow
+
+- Base SHA: 866014698aa5243d91b61bdf3a8640fe9a3fb2e9.
+- WAN route operation status #53173975885 failed in its embedded source contract. The helper extraction passed its MAN teardown pause/log assertions, then called `body()` with the one-line signature `wan_man_gateway_route_snapshot_read(int unit, ...)`; the actual C definition splits immediately after `read(`. Python raised `ValueError: substring not found`.
+- Changed the workflow extractor anchor to the unique `wan_man_gateway_route_snapshot_read(` prefix. Retained the checks for snapshot clearing, invalid-unit rejection, seven NVRAM reads, ordered required keys and selectors, transaction close/invalidation and teardown call site.
+- New exact-head WAN route status run and all triggered Actions must be verified before proceeding.
+
 ## 2027-01-01 — Update WAN route status workflow for coherent MAN teardown
 
 - Base SHA: 861ecf56a06f15ddeb46dd2082aa93e135b70b35.
