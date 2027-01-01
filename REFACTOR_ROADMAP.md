@@ -683,6 +683,7 @@ Detailed pre-dashboard notes through 2026-11-25 are superseded by the consolidat
    - 2026-12-31: The follow-up DNSMasq workflow then reached a second stale assertion still requiring the old `else if (wins_enabled)` form; replaced it with direct checks for the live-nmbd helper and explicit external WINS path.
    - 2026-12-31: Storage hotplug validation found the source checker still assumed a manual C-level iperf3 stop/scan/start, while the current implementation delegates to a single locked shell transaction. Updated the checker to validate the existing shell-side tri-state recovery and lock instead.
    - 2026-12-31: Checker now matches all `dnsmasq_read_*option` helpers by key rather than assuming a specific helper name; verify exact-head CI.
+   - 2027-01-01: Firmware-update teardown/rollback now refreshes DNSMasq after stopping a previously running VLMCSD and after every abort restore attempt, preventing stale `_VLMCS._tcp` publication when daemon restoration fails; exact Process/XY-C1 validation pending.
    - 2026-12-31: First regex-based key-aware checker attempt failed to compile; replaced with compact helper/key token assertions.
    - 2026-12-31: Rollback checker now consumes DHCP policy flags from the unified NVRAM snapshot and rejects separate reads instead of requiring legacy standalone helper calls.
 

@@ -71,6 +71,17 @@ assert all(name in background_snapshot for name in (
     "firmware_update_snapshot_wireguard_service", "firmware_update_snapshot_aliddns_service",
     "firmware_update_snapshot_shadowsocks_service"
 ))
+
+# DNSMasq remains active when firmware preparation stops VLMCSD. Keep its
+# generated KMS SRV record synchronized with the daemon's live process state.
+restore_compact = "".join(background_restore.split())
+restore_refresh = restore_compact.index(
+    "firmware_update_service_should_restore(snapshot,FIRMWARE_UPDATE_SERVICE_VLMCSD)"
+)
+assert restore_compact.index("for(i=0;i<count;i++)") < restore_refresh
+assert restore_compact.index("dns_refresh_status=restart_dhcpd();", restore_refresh) > restore_refresh
+assert restore_compact.index("errno=saved_errno;", restore_refresh) > restore_refresh
+
 assert all(macro in background_snapshot for macro in (
     "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3", "APP_TTYD", "APP_ZEROTIER",
     "firmware_update_snapshot_shadowsocks_service"
@@ -612,6 +623,7 @@ stop_calls = (
     "upnp_stop_status = stop_upnp();",
     "usb_stop_status = stop_usb_printer_spoolers_with_rollback();",
     "service_stop_status = stop_services_without_usb_printer(0);",
+    "vlmcsd_dns_stop_refresh_status = restart_dhcpd();",
     "pppoe_stop_status = set_passthrough_pppoe(0);",
 )
 for index, call in enumerate(stop_calls):
@@ -666,13 +678,19 @@ assert flash.index(upnp_stop_call) < flash.index(services_stop_call)
 upnp_failure = block(flash, "if (upnp_stop_status != 0)")
 assert "MiniUPnPd did not stop" in upnp_failure
 assert "first errno=%d" in upnp_failure
-stop_failure = block(flash, "if (upnp_stop_status != 0 || service_stop_status != 0)")
+stop_failure = block(flash, "if (upnp_stop_status != 0 || service_stop_status != 0 ||")
 assert "rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);" in stop_failure
 assert "firmware_update_restore_background_services(&background_services);" in stop_failure
 assert "first errno=%d" in stop_failure
 assert "return -1;" in stop_failure
-assert flash.index("if (upnp_stop_status != 0 || service_stop_status != 0)") < flash.index("storage_time_status = storage_save_time(60)")
-assert flash.index("if (upnp_stop_status != 0 || service_stop_status != 0)") < flash.index(write_call)
+assert flash.index("if (upnp_stop_status != 0 || service_stop_status != 0 ||") < flash.index("storage_time_status = storage_save_time(60)")
+flash_compact = "".join(flash.split())
+assert "vlmcsd_dns_stop_refresh_status != 0" in flash
+assert flash_compact.index("service_stop_status=stop_services_without_usb_printer(0);") < flash_compact.index(
+    "vlmcsd_dns_stop_refresh_status=restart_dhcpd();"
+) < flash_compact.index("vlmcsd_dns_stop_refresh_status!=0")
+
+assert flash.index("if (upnp_stop_status != 0 || service_stop_status != 0 ||") < flash.index(write_call)
 assert '#include "service_wait_policy.h"' in rc_source
 assert "sleep(1);" not in flash, "pre-flash wait must not be shortened by EINTR"
 pre_flash_wait = "service_wait_seconds(1)"

@@ -1,3 +1,10 @@
+## 2027-01-01 — Reconcile KMS DNS publication across firmware-update rollback
+
+- Parent main: a8592cd95f38eb905891ab8a2e46ca5662cc0206. Firmware preparation stops VLMCSD through `stop_services_without_usb_printer()` while DNSMasq remains running; the existing `_VLMCS._tcp` configuration therefore survived a stop transition. Rollback restored VLMCSD through the generic background-service loop but did not rebuild DNSMasq, so a failed daemon restoration could leave a stale KMS SRV record.
+- Added a live-process-based DNSMasq refresh after successful VLMCSD teardown and after all firmware-abort restoration attempts. A failed stop-side refresh aborts firmware preparation and enters rollback; the rollback refresh then republishes only if the daemon is actually RUNNING. First firmware-update errno remains sticky.
+- Extended `check_firmware_update_notification.py` to enforce stop → DNS convergence → continue/abort ordering and refresh after rollback. Existing Process lifecycle and XY-C1 workflows execute this source contract.
+- No local checkout/test runner was available. Exact-head GNU89/ASan/UBSan and firmware Build/TRX/artifact Actions are pending; no L3 or router L4 claim.
+
 ## 2026-12-31 — Align DHCPv6 source checker with per-IA timer discard
 
 - Exact source commit b4a48dfd77a013311a36006051d84e17fbce6465 triggered DHCPv6 IA publication run #53090035746. The GNU89/ASan/UBSan DHCPv6 rate-limit policy binary passed; source integration checker then failed at line 274 because it still expected the removed local `timer_status`. No IA test failure occurred; subsequent test steps were skipped.

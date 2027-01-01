@@ -3334,6 +3334,27 @@ firmware_update_restore_background_services(
 		firmware_update_restore_one_service(
 			snapshot, order[i], process_name, start_service);
 	}
+#if defined(APP_VLMCSD)
+	/*
+	 * The firmware stop group leaves DNSMasq running. Rebuild its KMS SRV
+	 * record only after every rollback start attempt, using live procfs state
+	 * so a failed VLMCSD restore cannot leave a stale advertisement.
+	 */
+	if (firmware_update_service_should_restore(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_VLMCSD)) {
+		int dns_refresh_status, dns_refresh_errno;
+
+		errno = 0;
+		dns_refresh_status = restart_dhcpd();
+		dns_refresh_errno = errno;
+		if (dns_refresh_status != 0)
+			logmessage(LOGNAME,
+				   "DNSMasq KMS discovery refresh after firmware-update service rollback failed (status=%d, errno=%d)",
+				   dns_refresh_status,
+				   dns_refresh_errno > 0 ? dns_refresh_errno :
+				   (dns_refresh_status > 0 ? dns_refresh_status : EIO));
+	}
+#endif
 	errno = saved_errno;
 }
 
@@ -3370,6 +3391,10 @@ flash_firmware(void)
 	int storage_time_status, storage_mtd_status;
 	int flash_status;
 	int misc_stop_status;
+	int vlmcsd_dns_stop_refresh_status = 0;
+#if defined(APP_VLMCSD)
+	int vlmcsd_dns_stop_refresh_errno = 0;
+#endif
 	int restore_detect_wan;
 	void *storage_snapshot = NULL;
 	struct firmware_update_service_snapshot background_services = { 0, 0 };
@@ -3517,10 +3542,31 @@ flash_firmware(void)
 	service_stop_status = stop_services_without_usb_printer(0);
 	saved_errno = firmware_update_stop_first_errno(
 		service_stop_status, errno, saved_errno);
-	if (upnp_stop_status != 0 || service_stop_status != 0) {
+#if defined(APP_VLMCSD)
+	/* stop_services() stops VLMCSD but leaves DNSMasq running. */
+	if (service_stop_status == 0 &&
+	    firmware_update_service_should_restore(
+		    &background_services, FIRMWARE_UPDATE_SERVICE_VLMCSD)) {
+		errno = 0;
+		vlmcsd_dns_stop_refresh_status = restart_dhcpd();
+		vlmcsd_dns_stop_refresh_errno = errno;
+		saved_errno = firmware_update_stop_first_errno(
+			vlmcsd_dns_stop_refresh_status,
+			vlmcsd_dns_stop_refresh_errno, saved_errno);
+		if (vlmcsd_dns_stop_refresh_status != 0)
+			logmessage(LOGNAME,
+				   "firmware update KMS DNS refresh after VLMCSD stop failed (status=%d, errno=%d)",
+				   vlmcsd_dns_stop_refresh_status,
+				   vlmcsd_dns_stop_refresh_errno > 0 ?
+				   vlmcsd_dns_stop_refresh_errno : EIO);
+	}
+#endif
+	if (upnp_stop_status != 0 || service_stop_status != 0 ||
+	    vlmcsd_dns_stop_refresh_status != 0) {
 		logmessage(LOGNAME,
-			   "firmware update aborted: UPnP or checked services did not stop (UPnP=%d, services=%d, first errno=%d)",
+			   "firmware update aborted: UPnP, checked services, or KMS DNS convergence failed (UPnP=%d, services=%d, KMS refresh=%d, first errno=%d)",
 			   upnp_stop_status, service_stop_status,
+			   vlmcsd_dns_stop_refresh_status,
 			   saved_errno ? saved_errno : EIO);
 		firmware_update_restore_background_services(&background_services);
 		rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);
