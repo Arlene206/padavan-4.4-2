@@ -666,8 +666,8 @@ assert "AUTH_KABINET_RESTART_SKIP_STATUS" in kabinet_auth_validation
 for selector in ("wan_route_x", "wan0_proto", "wan0_ifname_t", "wan_auth_mode"):
     assert '"' + selector + '"' in KABINET_START_CONFIG_POLICY_SOURCE
 assert "get_wan_unit_proto_checked_status(" not in kabinet_rollback
-assert 'get_wan_unit_value_int_status(0, "auth_mode"' not in kabinet_rollback
-assert "return start_auth_kabinet();" in kabinet_rollback, (
+assert 'get_wan_unit_value_int_status(0,"auth_mode"' not in kabinet_rollback
+assert "returnstart_auth_kabinet();" in kabinet_rollback, (
     "firmware Kabinet rollback must validate its selector with the credential transaction"
 )
 
