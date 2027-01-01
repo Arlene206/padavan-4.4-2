@@ -14,8 +14,8 @@
 ## Active task
 
 - The exact XY-C1 production build on `f5d43515` has now finished successfully, so its prior pending validation gate is closed. Continue the P1 RC/PID 1/service-lifecycle and network-state consistency review from concrete caller/callee evidence; do not repeat completed AP-listener, WINS, storage hotplug, NFS or Aria2 audits absent new evidence.
-- Previous docs tip `f7398db7` failed the AI handoff validator because it lacked the literal `Before context exhaustion`. The corrective commit `c6c7444` added that phrase and required headings; exact run #53136442809 on SHA `c6c744459b95e6ae401d65279407d22e415e1280` completed SUCCESS. This handoff checkpoint SHA `b2d3f1d6c2e35243544769e9bf23ca135c5d2e8b` was validated by AI handoff documentation run #53137010523 (completed SUCCESS).
-- P1 review starting point: continue boot/shutdown service status propagation from `rc.c` call sites into `services.c`, especially the distinction between best-effort power-down logging and failures that should prevent subsequent state transitions. Require a reproducible missed status/unsafe transition before editing.
+- Previous docs tip `f7398db7` failed the AI handoff validator because it lacked the literal `Before context exhaustion`. Corrective commit `c6c7444` passed AI handoff #53136442809; checkpoint `b2d3f1d6` passed #53137010523; this checkpoint's parent `5225d51b8949d349676a6b961f89371c92ba2c9c` passed AI handoff #53137783590. All three were documentation-contract validations, not source/build regressions.
+- P1 review pass checked `init_router()`/PID 1 main loop, `start_services_once()`, `shutdown_router()`/`stop_services_internal()`, `handle_notifications()`, protected-listener runtime reconciliation, and PPP/WAN startup/teardown status paths. The suspicious return/status paths found in this pass were either explicitly aggregated or protected by per-listener fail-closed checks; no additional source defect was confirmed. Avoid repeating these exact slices without new evidence. Next inspect remaining network lifecycle callers and transitions, requiring a reproducible lost status or unsafe state transition before editing.
 
 ## Verification boundary
 
@@ -24,13 +24,13 @@ Production-source SHA `f5d4351592a0fb8903cb7bb8fe49bac893a9bb36`:
 - PASS: both DBDC targets in #53134894821 (JCG-836PRO / BOARD_MT7615_DBDC and JCG-Q10Pro / BOARD_MT7915_DBDC).
 - PASS: NVRAM transaction audit #53134894660; Process inventory/lifecycle #53134894779; Wireless radio state #53134894725; Firewall Startup #53134894827.
 - PASS on source-containing descendants: USB storage hotplug #53134986137 on `9bae1ca3`; VPN Firewall Startup #53134687272 on `1e60ba4b`; PID 1 notification queue #53135328083 on `8a84f03f`.
-- Exact docs SHA `f7398db78c6055d1cc57ed288ad6bf1fdf91501a`: MiniUPnP NFQUEUE, SSDP header, network/lease text, UDP datagram, select descriptor and options-parser checks PASS; 802.1x event-loop/descriptor/RADIUS safety PASS. AI handoff #53136181754 failed because of the missing literal phrase. Corrective docs SHA `c6c744459b95e6ae401d65279407d22e415e1280` passed AI handoff #53136442809; checkpoint SHA `b2d3f1d6c2e35243544769e9bf23ca135c5d2e8b` passed AI handoff #53137010523.
+- Exact docs SHA `f7398db78c6055d1cc57ed288ad6bf1fdf91501a`: MiniUPnP NFQUEUE, SSDP header, network/lease text, UDP datagram, select descriptor and options-parser checks PASS; 802.1x event-loop/descriptor/RADIUS safety PASS. AI handoff #53136181754 failed because of the missing literal phrase. Corrective docs SHA `c6c744459b95e6ae401d65279407d22e415e1280` passed #53136442809; docs checkpoint SHA `b2d3f1d6c2e35243544769e9bf23ca135c5d2e8b` passed #53137010523; latest checkpoint parent `5225d51b8949d349676a6b961f89371c92ba2c9c` passed #53137783590.
 - XY-C1 run #53134986146 on `9bae1ca3` was host-only with production build/TRX/artifact skipped; do not use it for L3. The later exact production SHA `f5d43515` run above is the L3 evidence.
 - No physical-router L4 test has been performed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and backup refs; verify the AI handoff documentation run for the new checkpoint commit containing this file. The immediately preceding checkpoint SHA `b2d3f1d6` passed #53137010523.
+1. Refresh live `main` and backup refs; verify AI handoff validation for the new checkpoint commit containing this file. Parent SHA `5225d51b` passed AI handoff #53137783590.
 2. Continue the P1 boot/shutdown service lifecycle review from the `rc.c` to `services.c` call graph. A pending Action is not a stop condition; record its exact run/SHA and proceed with independent work.
 3. For any new defect, change source, add a focused regression and source/build contract, commit one complete tree atomically, then inspect Actions attached to that exact commit SHA.
 
