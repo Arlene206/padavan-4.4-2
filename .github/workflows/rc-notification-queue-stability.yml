@@ -234,6 +234,21 @@ jobs:
           assert "return !stop_handle && queue_pending" in policy
           assert "rc_notify_merge_action_result" in policy
           assert "operation_status != 0" in policy
+          for event_name, restart_call in (
+              ("RCN_RESTART_WIFI5", "restart_wifi_wl(0, 1)"),
+              ("RCN_RESTART_WIFI2", "restart_wifi_rt(0, 1)"),
+          ):
+              branch_start = handler.index(
+                  "else if (!strcmp(entry->d_name, " + event_name + "))"
+              )
+              branch_end = handler.index("\\n\\t\\telse if", branch_start + 1)
+              branch_compact = "".join(handler[branch_start:branch_end].split())
+              expected_dispatch = (
+                  "action_result=rc_notify_merge_action_result(action_result," +
+                  restart_call.replace(" ", "") + ");"
+              )
+              assert expected_dispatch in branch_compact
+              assert "<0" not in branch_compact
           reboot_event = function_body(
               handler, "if (!strcmp(entry->d_name, RCN_RESTART_REBOOT))"
           )

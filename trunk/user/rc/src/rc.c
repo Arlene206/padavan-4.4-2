@@ -6519,13 +6519,13 @@ handle_notifications(void)
 		}
 		else if (!strcmp(entry->d_name, RCN_RESTART_WIFI5))
 		{
-			if (restart_wifi_wl(0, 1) < 0)
-				action_result = -1;
+			action_result = rc_notify_merge_action_result(
+				action_result, restart_wifi_wl(0, 1));
 		}
 		else if (!strcmp(entry->d_name, RCN_RESTART_WIFI2))
 		{
-			if (restart_wifi_rt(0, 1) < 0)
-				action_result = -1;
+			action_result = rc_notify_merge_action_result(
+				action_result, restart_wifi_rt(0, 1));
 		}
 		else if (!strcmp(entry->d_name, "control_wifi_guest_wl"))
 		{
