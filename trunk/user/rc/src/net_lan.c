@@ -1196,7 +1196,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	if (rt_guest_state_status == 0) {
 		rt_guest_start_attempted = rt_radio_on != 0;
 		rt_ap_start_status = start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status(
-			rt_radio_on, rt_mode_x, &rt_ap_cleanup_status);
+			rt_radio_on, rt_mode_x, is_ap_mode, &rt_ap_cleanup_status);
 	} else {
 		rt_ap_start_status = rt_guest_state_status;
 	}
@@ -1330,7 +1330,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	if (rt_guest_state_status == 0) {
 		rt_guest_start_attempted = rt_radio_on != 0;
 		rt_ap_start_status = start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status(
-			rt_radio_on, rt_mode_x, &rt_ap_cleanup_status);
+			rt_radio_on, rt_mode_x, is_ap_mode, &rt_ap_cleanup_status);
 	} else {
 		rt_ap_start_status = rt_guest_state_status;
 	}

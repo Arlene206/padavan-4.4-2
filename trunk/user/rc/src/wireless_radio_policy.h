@@ -34,6 +34,25 @@ wireless_radio_mode_x_resolve(int read_status, int mode, int *resolved_mode)
 }
 
 /*
+ * Resolve AP/router mode before selecting the RT3352 guest bridge. Invalid
+ * values and read failures must not leave an earlier mode in the output slot.
+ */
+static inline int
+wireless_ap_startup_ap_mode_resolve(int read_status, int mode_value,
+                                    int *is_ap_mode)
+{
+	if (!is_ap_mode)
+		return EINVAL;
+	*is_ap_mode = 0;
+	if (read_status != 0)
+		return read_status;
+	if (mode_value != 0 && mode_value != 1)
+		return EINVAL;
+	*is_ap_mode = mode_value;
+	return 0;
+}
+
+/*
  * The iNIC is enabled unless its disable flag is exactly 1. A checked-read
  * failure must never be coerced to zero, which would silently power it up.
  * Initialize the output to disabled so every error is fail-closed.

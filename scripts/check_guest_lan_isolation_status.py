@@ -754,7 +754,11 @@ for public_name, key, internal_name in (
     public_body = "".join(function_body(wifi, public_name + "(int radio_on)").split())
     assert "wireless_ap_startup_mode_read_status(" in public_body
     assert f'"{key}"' in public_body
-    assert f"return{internal_name}(radio_on,mode_x,NULL);" in public_body
+    if public_name == "start_wifi_ap_rt":
+        assert "wireless_ap_startup_ap_mode_read_status(&is_ap_mode);" in public_body
+        assert "returnstart_wifi_ap_rt_internal(radio_on,mode_x,is_ap_mode,NULL);" in public_body
+    else:
+        assert "returnstart_wifi_ap_wl_internal(radio_on,mode_x,NULL);" in public_body
 
     status_body = "".join(
         function_body(wifi, public_name + "_with_cleanup_status(int radio_on,").split()
@@ -763,10 +767,17 @@ for public_name, key, internal_name in (
     assert "*cleanup_failure_status_out=0;" in status_body
     assert "wireless_ap_startup_mode_read_status(" in status_body
     assert f'"{key}"' in status_body
-    assert (
-        f"return{internal_name}(radio_on,mode_x,cleanup_failure_status_out);"
-        in status_body
-    )
+    if public_name == "start_wifi_ap_rt":
+        assert "wireless_ap_startup_ap_mode_read_status(&is_ap_mode);" in status_body
+        assert (
+            "returnstart_wifi_ap_rt_internal(radio_on,mode_x,is_ap_mode,"
+            "cleanup_failure_status_out);" in status_body
+        )
+    else:
+        assert (
+            "returnstart_wifi_ap_wl_internal(radio_on,mode_x,cleanup_failure_status_out);"
+            in status_body
+        )
 
     snapshot_body = "".join(
         function_body(
@@ -776,7 +787,17 @@ for public_name, key, internal_name in (
     assert "if(!cleanup_failure_status_out)return-EINVAL;" in snapshot_body
     assert "*cleanup_failure_status_out=0;" in snapshot_body
     assert "wireless_ap_startup_mode_snapshot_status(" in snapshot_body
-    assert f"return{internal_name}(radio_on,mode_x,cleanup_failure_status_out);" in snapshot_body
+    if public_name == "start_wifi_ap_rt":
+        assert "wireless_ap_startup_ap_mode_resolve(0,ap_mode_snapshot,&resolved_ap_mode);" in snapshot_body
+        assert (
+            "returnstart_wifi_ap_rt_internal(radio_on,mode_x,resolved_ap_mode,"
+            "cleanup_failure_status_out);" in snapshot_body
+        )
+    else:
+        assert (
+            "returnstart_wifi_ap_wl_internal(radio_on,mode_x,cleanup_failure_status_out);"
+            in snapshot_body
+        )
 
 wl_public = function_body(wifi, "start_wifi_ap_wl(int radio_on)")
 wl_status = function_body(wifi, "start_wifi_ap_wl_with_cleanup_status(int radio_on,")
@@ -803,6 +824,10 @@ wl_snapshot_pos = init_bridge.index(
 rt_start_pos = init_bridge.index(
     "rt_ap_start_status = start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status("
 )
+assert (
+    "start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status("
+    "rt_radio_on, rt_mode_x, is_ap_mode, &rt_ap_cleanup_status)"
+) in init_bridge
 wl_start_pos = init_bridge.index(
     "wl_ap_start_status = start_wifi_ap_wl_with_mode_snapshot_and_cleanup_status("
 )
@@ -1252,7 +1277,11 @@ start5_stage = start_5g_compact.index("restart_guest_lan_isolation()", start5_at
 start5_up = start_5g_compact.index("guest_control_status=wireless_guest_interface_control_status(IFNAME_5G_GUEST,1)")
 assert start5_down < start5_attach < start5_stage < start5_up
 
-start_2g = function_body(wifi, "start_wifi_ap_rt_internal(int radio_on, int mode_x,")
+start_2g = function_body(
+    wifi, "start_wifi_ap_rt_internal(int radio_on, int mode_x, int ap_mode_snapshot,"
+)
+assert "get_ap_mode_status(" not in start_2g
+assert "wireless_ap_startup_ap_mode_resolve(" in start_2g
 start_2g_compact = "".join(start_2g.split())
 start2_down = start_2g_compact.index("guest_control_status=wireless_guest_interface_control_status(IFNAME_2G_GUEST,0)")
 start2_attach = start_2g_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_2G_GUEST,1)")

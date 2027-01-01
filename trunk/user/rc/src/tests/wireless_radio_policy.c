@@ -276,6 +276,32 @@ test_wireless_radio_mode_x_status(void)
 }
 
 static int
+test_wireless_ap_mode_snapshot_resolve_is_binary_and_fails_closed(void)
+{
+	int is_ap_mode = -1;
+
+	if (wireless_ap_startup_ap_mode_resolve(0, 0, &is_ap_mode) != 0 ||
+	    is_ap_mode != 0)
+		return 1;
+	if (wireless_ap_startup_ap_mode_resolve(0, 1, &is_ap_mode) != 0 ||
+	    is_ap_mode != 1)
+		return 1;
+	is_ap_mode = -1;
+	if (wireless_ap_startup_ap_mode_resolve(EIO, 1, &is_ap_mode) != EIO ||
+	    is_ap_mode != 0)
+		return 1;
+	is_ap_mode = -1;
+	if (wireless_ap_startup_ap_mode_resolve(0, -1, &is_ap_mode) != EINVAL ||
+	    is_ap_mode != 0)
+		return 1;
+	is_ap_mode = -1;
+	if (wireless_ap_startup_ap_mode_resolve(0, 2, &is_ap_mode) != EINVAL ||
+	    is_ap_mode != 0)
+		return 1;
+	return wireless_ap_startup_ap_mode_resolve(0, 1, NULL) != EINVAL;
+}
+
+static int
 test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed(void)
 {
 	int mode = 99, ssid_configured = 1, is_wisp = 1;
@@ -3003,6 +3029,7 @@ int
 main(void)
 {
 	if (test_wireless_radio_mode_x_status() ||
+	    test_wireless_ap_mode_snapshot_resolve_is_binary_and_fails_closed() ||
 	    test_apcli_rollback_keeps_bridge_when_interface_stop_fails() ||
 	    test_apcli_cleanup_failure_is_separate_from_primary_start_failure() ||
 	    test_apcli_failure_errno_preserves_primary_and_cleanup_causes() ||

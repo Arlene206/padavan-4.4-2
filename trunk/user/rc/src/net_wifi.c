@@ -2978,7 +2978,7 @@ start_wifi_ap_wl_with_mode_snapshot_and_cleanup_status(
 }
 
 static int
-start_wifi_ap_rt_internal(int radio_on, int mode_x,
+start_wifi_ap_rt_internal(int radio_on, int mode_x, int ap_mode_snapshot,
 			  int *cleanup_failure_status_out)
 {
 	int all_started = 1;
@@ -3000,12 +3000,16 @@ start_wifi_ap_rt_internal(int radio_on, int mode_x,
 	int inic_disabled = 0, inic_enabled = 0, policy_status;
 	int is_ap_mode = 0, ap_mode_status;
 #endif
+#if !defined(USE_RT3352_MII)
+	(void)ap_mode_snapshot;
+#endif
 #if defined(USE_RT3352_MII)
-	ap_mode_status = get_ap_mode_status(&is_ap_mode);
+	ap_mode_status = wireless_ap_startup_ap_mode_resolve(
+		0, ap_mode_snapshot, &is_ap_mode);
 	if (ap_mode_status != 0) {
 		errno = ap_mode_status;
 		logmessage(LOGNAME,
-			   "2.4GHz iNIC startup aborted: cannot verify AP/router mode (status=%d)",
+			   "2.4GHz iNIC startup aborted: invalid AP/router mode snapshot (status=%d)",
 			   ap_mode_status);
 		rc_service_lifecycle_restore_errno(ap_mode_status);
 		return -ap_mode_status;
@@ -3284,16 +3288,42 @@ isolation_status = restart_guest_lan_isolation();
 		all_started, cleanup_status);
 }
 
+static int
+wireless_ap_startup_ap_mode_read_status(int *is_ap_mode)
+{
+	int mode_value = 0;
+	int read_status = 0;
+	int status;
+
+#if defined(USE_RT3352_MII)
+	read_status = get_ap_mode_status(&mode_value);
+#endif
+	status = wireless_ap_startup_ap_mode_resolve(
+		read_status, mode_value, is_ap_mode);
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "2.4GHz iNIC startup aborted: cannot verify AP/router mode (status=%d)",
+			   status);
+		rc_service_lifecycle_restore_errno(status);
+	}
+	return status;
+}
+
 int
 start_wifi_ap_rt(int radio_on)
 {
 	int mode_x = 0;
+	int is_ap_mode = 0;
 	int status = wireless_ap_startup_mode_read_status(
 		"2.4GHz radio", "rt_mode_x", &mode_x);
 
 	if (status != 0)
 		return -status;
-	return start_wifi_ap_rt_internal(radio_on, mode_x, NULL);
+	status = wireless_ap_startup_ap_mode_read_status(&is_ap_mode);
+	if (status != 0)
+		return -status;
+	return start_wifi_ap_rt_internal(radio_on, mode_x, is_ap_mode, NULL);
 }
 
 int
@@ -3301,6 +3331,7 @@ start_wifi_ap_rt_with_cleanup_status(int radio_on,
 					    int *cleanup_failure_status_out)
 {
 	int mode_x = 0;
+	int is_ap_mode = 0;
 	int status;
 
 	if (!cleanup_failure_status_out)
@@ -3310,14 +3341,19 @@ start_wifi_ap_rt_with_cleanup_status(int radio_on,
 		"2.4GHz radio", "rt_mode_x", &mode_x);
 	if (status != 0)
 		return -status;
+	status = wireless_ap_startup_ap_mode_read_status(&is_ap_mode);
+	if (status != 0)
+		return -status;
 	return start_wifi_ap_rt_internal(
-		radio_on, mode_x, cleanup_failure_status_out);
+		radio_on, mode_x, is_ap_mode, cleanup_failure_status_out);
 }
 
 int
 start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status(
-	int radio_on, int mode_x, int *cleanup_failure_status_out)
+	int radio_on, int mode_x, int ap_mode_snapshot,
+	int *cleanup_failure_status_out)
 {
+	int resolved_ap_mode = 0;
 	int status;
 
 	if (!cleanup_failure_status_out)
@@ -3326,8 +3362,18 @@ start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status(
 	status = wireless_ap_startup_mode_snapshot_status("2.4GHz radio", mode_x);
 	if (status != 0)
 		return -status;
+	status = wireless_ap_startup_ap_mode_resolve(
+		0, ap_mode_snapshot, &resolved_ap_mode);
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "2.4GHz radio startup aborted: invalid AP/router mode snapshot (status=%d)",
+			   status);
+		rc_service_lifecycle_restore_errno(status);
+		return -status;
+	}
 	return start_wifi_ap_rt_internal(
-		radio_on, mode_x, cleanup_failure_status_out);
+		radio_on, mode_x, resolved_ap_mode, cleanup_failure_status_out);
 }
 
 static int
