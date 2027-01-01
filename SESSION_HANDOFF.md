@@ -1,3 +1,41 @@
+# SESSION HANDOFF — 2026-12-31 continuation
+
+## Verified repository state
+
+- Repository: `Arlene206/padavan-4.4-2`
+- Main at handoff write: `899a5d1780e725d4d224e25e4057c6972a67cdae`
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not move it).
+- Startup recovery and branch audit were completed once earlier in this development pass. Do not repeat the audit unless a ref update conflict or new evidence requires it.
+
+## Work completed in this continuation
+
+- `cb3bfcbfd24f4c6957ca54b4287b6b3b3238d4c9` — atomically snapshot 2.4/5 GHz 802.1X startup settings in one NVRAM transaction; add policy and C regression.
+- `bab2b98a68ff7335f071436593abc0b7204a31e` — align 802.1X snapshot regression/checker contracts.
+- `7cdfa19a3ec8c6b74c8637786bcdec065c714b46` — correct snapshot key assertions in the radio-state workflow.
+- `561c3f07a315b1b614b267817158297599d42a78` — assert post-AP-recheck snapshot ordering in workflow.
+- `03695473f28f8fc33826bf7272e2af0f90bb8606` — update post-VIF AP recheck locator after the startup flow refactor.
+- `2c84f128b8042e3a68c7e14cf04e655eb247a16b` — align snapshot-backed authenticator and br0 readiness assertions.
+- `40de74bb26ecd311934b15701be97590063b5f9e` — fix compact-string assertion in MiniUPnP restart checker.
+- `b24c98c431b04eb6217215280e682759640fe9a3` — correct the process-presence enum source in the MiniUPnP checker.
+- `899a5d1780e725d4d224e25e4057c6972a67cdae` — follow the extracted MiniUPnP live LAN identity helper in the checker.
+
+## Verified test / CI evidence
+
+- 802.1X coherent-startup regression workflow run `#53104298594`, SHA `bab2b98a68ff7335f071436593abc0b7204a31e`: **PASS**.
+- MiniUPnP config-stability run `#53105650986`, expected SHA `899a5d1780e725d4d224e25e4057c6972a67cdae`: **SUCCESS** (check the run details/logs before asserting a final result).
+- The 802.1X source regression is hosted at `trunk/user/rc/src/tests/wireless_auth_start_snapshot_policy.c`; the production wiring checker is `scripts/check_wireless_auth_start_rollback.py`.
+- No full production firmware/TRX artifact build or physical-router L4 verification is claimed here.
+
+## First task for the next continuation
+
+Continue the PID 1 child-session/wait review, using the current `init.c`, `pid1_sync_child_wait_policy.h`, `pid1_signal_policy.h`, and their existing C regression tests. Specifically verify the synchronous child-wait fallback and its signal/wakeup semantics; do not change it based only on a theoretical race. Identify a reproducible defect, add a focused regression, then implement the smallest source fix and verify the matching Actions SHA. If no defect is confirmed, move to the next explicitly pending item in `REFACTOR_ROADMAP.md` rather than repeatedly auditing completed work.
+
+## Continuation rules
+
+Keep commits small and atomic. Build a complete Git tree and commit before updating `main` with `force=false` and `expected_sha` set to the fetched main SHA. On CI failure, inspect the exact failing job log and fix the cause; do not relabel stale-sha results as current PASS.
+
+---
+
 # SESSION HANDOFF — continuation snapshot (2026-12-31)
 
 This note supersedes older handoff details only where the current repository state below is newer. Do not repeat the already completed startup audit.

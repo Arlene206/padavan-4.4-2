@@ -594,3 +594,14 @@ Verification limitation: no physical router hardware/L4 test was available. Do n
 - Added policy regression coverage for target-read ordering and fail-closed target-read failure.
 - Aligned static CI contracts with the snapshot flow and strengthened DBDC peer-target ordering checks through `d1833e21b9e4f7e2329cf6fc02a2e7c46f596624`.
 - Local compile/host execution/cross-build was not available in this session; GitHub Actions state is recorded in `SESSION_HANDOFF.md`. No hardware runtime verification claimed.
+
+## 2026-12-31 — autonomous continuation
+
+- Confirmed the frozen backup ref remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Main before this handoff-only commit: `899a5d1780e725d4d224e25e4057c6972a67cdae`.
+- Landed a coherent NVRAM snapshot for the RSSI driver thresholds and optional 802.1X auth selector on both bands, plus C regression and source/workflow contracts (see commit list in `SESSION_HANDOFF.md`).
+- 802.1X regression run `#53104298594` on `bab2b98a68ff7335f071436593abc0b7204a31e`: PASS.
+- MiniUPnP config stability run `#53105650986` on the expected `899a5d1780e725d4d224e25e4057c6972a67cdae` SHA: `SUCCESS`; exact run remains the authority for final status.
+- No production firmware/TRX artifact or physical-router verification claimed.
+- Next source-review task: PID 1 synchronous child wait and signal/wakeup semantics; implement only after confirming a reproducible defect.
+
