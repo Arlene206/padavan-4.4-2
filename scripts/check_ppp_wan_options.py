@@ -325,6 +325,8 @@ for name in ("test_pppoe_options","test_pptp_and_l2tp_options",
 
 require('1, 1, 0, "eth0", fake_joint_snapshot_begin' in test,
         "invalid-mode snapshot regression must supply expected interface to the current API")
+require(test.count("assert(fake.text_calls == 2 && fake.int_calls == 0);") == 2,
+        "both protocol and interface mismatch tests must read the complete identity pair before rejecting")
 push, pr = workflow.split("  pull_request:", 1)
 for path in ("trunk/user/rc/src/ppp_wan_option_policy.h",
              "trunk/user/rc/src/tests/ppp_wan_option_policy.c",

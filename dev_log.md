@@ -1,3 +1,8 @@
+## 2026-12-31 — Assert both identity fields are read before PPP generation mismatch rejection
+
+- Exact 83a WAN route #53061150319 passed compilation but failed the new protocol mismatch regression: the test expected one text read, while the snapshot intentionally reads both protocol and interface before comparing the identity pair. Updated the assertion from one to two text reads, preserving zero integer option reads.
+- Tightened `check_ppp_wan_options.py` to require both protocol- and interface-mismatch test cases to assert the two-read/no-option-read boundary. AI handoff docs #53061150336 passed on 83a; XY-C1 #53061150604 was in progress. Exact-SHA validation pending.
+
 ## 2026-12-31 — Snapshot WAN DHCP startup options in one NVRAM generation
 
 - Found that `start_udhcpc_wan()` read unit hostname, vendor class and global dynamic-route request flag in three separate checked reads. A UI update between them could launch a client with an option tuple that never existed as one configuration generation.

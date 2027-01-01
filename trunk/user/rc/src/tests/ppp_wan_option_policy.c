@@ -594,7 +594,7 @@ test_joint_snapshot_rejects_changed_startup_identity(void)
 		fake_joint_snapshot_read_int, fake_joint_snapshot_read_text,
 		fake_joint_snapshot_end, &fake, &option_values, &text_values) == EAGAIN);
 	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.locked);
-	assert(fake.text_calls == 1 && fake.int_calls == 0);
+	assert(fake.text_calls == 2 && fake.int_calls == 0);
 	assert(memcmp(&option_values, &zero_options, sizeof(option_values)) == 0);
 	assert(memcmp(&text_values, &zero_text_values, sizeof(text_values)) == 0);
 

@@ -8,29 +8,30 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 ## Current repository state
 
-- Main parent for this follow-up: `f0a5e883a593087bc4d3f2c8703a03e66e3dfb85`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- PPP generation-consistency change is in `791bd2788ef655aae96954ab39bff3972019c6ea`; follow-up `f0a5e883a593087bc4d3f2c8703a03e66e3dfb85` migrated the last invalid-mode test call to the new API.
-- Exact 791bd WAN route regression #53060806797 FAILED at compile time. Compiler identified (1) the new snapshot helper called `ppp_wan_option_text_values_read()` with four rather than five arguments, omitting `is_pptp`; (2) the invalid-mode test had not yet passed the new expected-interface argument. The latter is fixed in f0a5e8; this follow-up fixes the missing `is_pptp` and pins its forwarding in the source checker.
-- Exact f0a5e8 WAN route regression #53061004357 was IN_PROGRESS at last poll. XY-C1 #53061004401 was IN_PROGRESS with Build XY-C1 pending, TRX and artifact pending. AI docs #53061004428 queued; process inventory #53061004292 running. No L3 or L4 claim.
-- No local checkout/compiler execution is available.
+- Live main parent for this regression adjustment: `2f6b6208a6840f3db0cadae48ef1e30ee7927187`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- PPP generation-consistency guard in `791bd2788ef655aae96954ab39bff3972019c6ea` compares `wanN_proto` and `wanN_ifname` in the later PPP option transaction before option reads/session side effects. Follow-ups `f0a5e883a593087bc4d3f2c8703a03e66e3dfb85` and `83a74a2571b873271d81f7f8880e9aea858e95d5` fixed the invalid-mode API call and the missing PPTP argument to the option text reader.
+- Exact 83a WAN route run #53061150319 compiled and reached the new identity regression, then failed because the protocol-mismatch assertion expected one text read. The implementation intentionally reads both `proto` and `ifname` before comparing the complete pair; this commit updates the first mismatch case to expect two reads and zero integer option reads, with the source checker requiring both mismatch cases to have that behavior.
+- Exact 83a AI docs #53061150336 PASS. XY-C1 #53061150604 was IN_PROGRESS at last poll. Main advanced concurrently to `2f6b` with an independent WAN DHCP startup snapshot change (one transaction for hostname, VCI and dynamic-route intent; tests/checker included). Exact 2f6 Actions were queued or in progress at last poll.
+- No local checkout/compiler execution. Firmware L3 requires Build+TRX+artifact PASS on one SHA; physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Inspect exact-head WAN route regression after the missing is_pptp fix; resolve any first failing compiler/checker/test issue.
-2. Inspect exact-head XY-C1 Build/TRX/artifact; require all PASS on the same source SHA for L3.
-3. Continue P1 startup/rollback generation-consistency review.
+1. Inspect exact-head WAN route operation status Actions for the corrected two-field identity read assertion.
+2. Inspect exact-head XY-C1 Build, TRX and artifact. No L3 claim until all three pass on the same SHA.
+3. Continue P1 review for cross-generation WAN/service startup decisions and rollback.
 
 ## Verification boundary
 
-- 791bd WAN route Actions failed at compile time due to missing `is_pptp` argument and old invalid-mode test API call.
-- f0a5e8 fixed the invalid-mode test API call; its WAN route job #53061004357 was in progress before this correction.
-- This correction is not yet committed or CI-verified. Physical-router L4 NOT VERIFIED.
+- 83a WAN route #53061150319: compile passed; test failed at `fake.text_calls == 1` in protocol mismatch case. Source code reads both identity fields before comparison.
+- 83a AI handoff docs #53061150336 PASS; XY-C1 #53061150604 was still running.
+- 2f6 independent WAN-DHCP snapshot commit is present on main; its exact-head Actions were queued/in progress.
+- This regression adjustment awaits exact-SHA validation. No local test or physical-router L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect latest WAN route status regression. Confirm the text-values helper receives both mode flags, then fix its first new failure.
-2. Inspect exact-head XY-C1 Build, TRX and artifact upload.
-3. Resume next distinct P1 startup/rollback consistency defect.
+1. Fetch live main and inspect its exact-head WAN route regression; confirm both mismatch cases read protocol+interface and no integer options.
+2. Inspect exact-head XY-C1 Build/TRX/artifact.
+3. Resume another distinct P1 startup/rollback consistency defect.
 
 ## Mandatory handoff checkpoint
 
