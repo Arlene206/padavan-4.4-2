@@ -18,19 +18,30 @@ typedef struct {
 	int wl_mode_x;
 } rc_bridge_wireless_state_t;
 
+typedef int (*rc_bridge_wireless_snapshot_transaction_fn)(void *context);
 typedef int (*rc_bridge_wireless_int_reader_fn)(void *context,
 						 const char *name,
 						 int *value);
 
-/* Resolve every bridge radio selector before changing hardware or interfaces. */
-static inline int
-rc_bridge_wireless_state_read(rc_bridge_wireless_int_reader_fn read_int,
-			      void *context, int read_rt_mode,
-			      int has_wl, rc_bridge_wireless_state_t *state)
-{
-	int status;
+typedef struct {
+	rc_bridge_wireless_snapshot_transaction_fn begin;
+	rc_bridge_wireless_int_reader_fn read_int;
+	rc_bridge_wireless_snapshot_transaction_fn end;
+} rc_bridge_wireless_state_snapshot_ops_t;
 
-	if (!read_int || !state ||
+/*
+ * Resolve every bridge radio selector from one NVRAM generation before
+ * changing hardware or interfaces. Always close a successful transaction;
+ * the first selector-read error takes precedence over a close error.
+ */
+static inline int
+rc_bridge_wireless_state_read(
+	const rc_bridge_wireless_state_snapshot_ops_t *ops, void *context,
+	int read_rt_mode, int has_wl, rc_bridge_wireless_state_t *state)
+{
+	int status, end_status;
+
+	if (!ops || !ops->begin || !ops->read_int || !ops->end || !state ||
 	    (read_rt_mode != 0 && read_rt_mode != 1) ||
 	    (has_wl != 0 && has_wl != 1))
 		return EINVAL;
@@ -40,26 +51,30 @@ rc_bridge_wireless_state_read(rc_bridge_wireless_int_reader_fn read_int,
 	state->wl_radio_on = 0;
 	state->wl_mode_x = 0;
 
-	status = read_int(context, "rt_radio_x", &state->rt_radio_on);
+	status = ops->begin(context);
 	if (status != 0)
 		goto fail;
-	if (read_rt_mode) {
-		status = read_int(context, "rt_mode_x", &state->rt_mode_x);
+
+	status = ops->read_int(context, "rt_radio_x", &state->rt_radio_on);
+	if (status == 0 && read_rt_mode) {
+		status = ops->read_int(context, "rt_mode_x", &state->rt_mode_x);
 		status = wireless_radio_mode_x_resolve(
 			status, state->rt_mode_x, &state->rt_mode_x);
-		if (status != 0)
-			goto fail;
 	}
-	if (has_wl) {
-		status = read_int(context, "wl_radio_x", &state->wl_radio_on);
-		if (status != 0)
-			goto fail;
-		status = read_int(context, "wl_mode_x", &state->wl_mode_x);
-		status = wireless_radio_mode_x_resolve(
-			status, state->wl_mode_x, &state->wl_mode_x);
-		if (status != 0)
-			goto fail;
+	if (status == 0 && has_wl) {
+		status = ops->read_int(context, "wl_radio_x", &state->wl_radio_on);
+		if (status == 0) {
+			status = ops->read_int(context, "wl_mode_x", &state->wl_mode_x);
+			status = wireless_radio_mode_x_resolve(
+				status, state->wl_mode_x, &state->wl_mode_x);
+		}
 	}
+
+	end_status = ops->end(context);
+	if (status == 0)
+		status = end_status;
+	if (status != 0)
+		goto fail;
 	return 0;
 
 fail:
