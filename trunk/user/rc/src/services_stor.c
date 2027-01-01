@@ -7853,13 +7853,62 @@ start_stor_apps(void)
 	}
 #endif
 #if defined (APP_SMBD)
-	errno = 0;
-	service_status = run_samba();
-	first_error_errno = rc_first_service_start_errno(
-		first_error_errno, service_status, errno);
-	if (service_status != 0)
-		logmessage("Storage", "Samba startup did not reach its daemon postconditions");
-	start_status = rc_first_service_start_status(start_status, service_status);
+	{
+		struct process_snapshot nmbd_before_snapshot, nmbd_after_snapshot;
+		enum process_presence nmbd_before_presence, nmbd_after_presence;
+		int wins_enabled = 0, wins_state_known = 0;
+		int wins_selector_status, wins_refresh_status, wins_refresh_errno;
+
+		memset(&nmbd_before_snapshot, 0, sizeof(nmbd_before_snapshot));
+		memset(&nmbd_after_snapshot, 0, sizeof(nmbd_after_snapshot));
+		errno = 0;
+		nmbd_before_presence = process_inventory_scan(
+			"nmbd", &nmbd_before_snapshot);
+
+		errno = 0;
+		service_status = run_samba();
+		first_error_errno = rc_first_service_start_errno(
+			first_error_errno, service_status, errno);
+		if (service_status != 0)
+			logmessage("Storage", "Samba startup did not reach its daemon postconditions");
+		start_status = rc_first_service_start_status(start_status, service_status);
+
+		/*
+		 * Storage hotplug starts Samba through this shared path rather than
+		 * restart_smbd(). If run_samba() creates or loses nmbd, PID 1 must
+		 * republish DNSMasq's process-gated local WINS DHCP option.
+		 */
+		errno = 0;
+		nmbd_after_presence = process_inventory_scan(
+			"nmbd", &nmbd_after_snapshot);
+		if (samba_nmbd_presence_may_have_changed(
+			    nmbd_before_presence, nmbd_after_presence)) {
+			errno = 0;
+			wins_selector_status = samba_read_boolean_status(
+				"wins_enable", 1, &wins_enabled);
+			wins_state_known = (wins_selector_status == 0);
+			if (samba_wins_dhcp_refresh_required(
+				    wins_enabled, wins_state_known, 1)) {
+				errno = 0;
+				wins_refresh_status = notify_rc_status(RCN_RESTART_DHCPD);
+				wins_refresh_errno = errno;
+				if (wins_refresh_status != 0) {
+					if (wins_refresh_errno <= 0)
+						wins_refresh_errno = EIO;
+					first_error_errno = rc_first_service_start_errno(
+						first_error_errno, wins_refresh_status,
+						wins_refresh_errno);
+					start_status = rc_first_service_start_status(
+						start_status, wins_refresh_status);
+					logmessage("Storage",
+						   "cannot queue DNSMasq refresh after nmbd presence change (status=%d, errno=%d)",
+						   wins_refresh_status, wins_refresh_errno);
+				}
+			}
+		}
+		process_snapshot_release(&nmbd_before_snapshot);
+		process_snapshot_release(&nmbd_after_snapshot);
+	}
 #endif
 #if defined (APP_NFSD)
 	errno = 0;

@@ -786,6 +786,25 @@ jobs:
           assert "nvram_match(" not in restart_smbd
           assert "samba_status = run_samba();" in restart_smbd
           assert "if (samba_status != 0)" in restart_smbd
+
+          start_stor_apps = function_body(stor, "start_stor_apps(void)")
+          before_nmbd_scan = start_stor_apps.index(
+              'nmbd_before_presence = process_inventory_scan(')
+          run_samba_start = start_stor_apps.index("service_status = run_samba();")
+          after_nmbd_scan = start_stor_apps.index(
+              'nmbd_after_presence = process_inventory_scan(')
+          presence_change_gate = start_stor_apps.index(
+              "samba_nmbd_presence_may_have_changed(")
+          wins_refresh_gate = start_stor_apps.index(
+              "samba_wins_dhcp_refresh_required(")
+          queue_refresh = start_stor_apps.index(
+              "notify_rc_status(RCN_RESTART_DHCPD)")
+          assert before_nmbd_scan < run_samba_start < after_nmbd_scan
+          assert after_nmbd_scan < presence_change_gate < wins_refresh_gate < queue_refresh
+          assert "process_snapshot_release(&nmbd_before_snapshot)" in start_stor_apps
+          assert "process_snapshot_release(&nmbd_after_snapshot)" in start_stor_apps
+          assert "rc_first_service_start_errno(" in start_stor_apps[queue_refresh:]
+          assert "rc_first_service_start_status(" in start_stor_apps[queue_refresh:]
           restart_lock = restart_smbd.index("storage_operation_lock_acquire(file_lock)")
           assert restart_lock < restart_smbd.index("stop_status = stop_samba_locked(1)")
           assert restart_smbd.index("stop_status = stop_samba_locked(1)") < restart_smbd.index('samba_require_daemon_absent("smbd"')
@@ -847,7 +866,8 @@ jobs:
                         "SAMBA_STORAGE_RESTART_ACTION_START_SAMBA",
                         "SAMBA_STORAGE_RESTART_ACTION_START_WINS",
                         "SAMBA_STORAGE_RESTART_ACTION_ABORT",
-                        "samba_wins_dhcp_refresh_required"):
+                        "samba_wins_dhcp_refresh_required",
+                        "samba_nmbd_presence_may_have_changed"):
               assert token in process_policy
           for token in ("samba_fastpath_should_enable(1, PROCESS_PRESENCE_RUNNING)",
                         "samba_fastpath_should_enable(1, PROCESS_PRESENCE_ABSENT)",
@@ -864,6 +884,7 @@ jobs:
                         "samba_wins_dhcp_refresh_required(1, 1, 1)",
                         "samba_wins_dhcp_refresh_required(0, 1, 1)",
                         "samba_wins_dhcp_refresh_required(0, 0, 1)",
+                        "samba_nmbd_presence_may_have_changed(",
                         "Samba process action, identity-bound signal and WINS DHCP refresh policy: PASS"):
               assert token in process_test
 

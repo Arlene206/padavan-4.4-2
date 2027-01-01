@@ -84,4 +84,19 @@ samba_wins_dhcp_refresh_required(int wins_enabled, int wins_state_known,
 		return 1;
 	return wins_enabled == 1;
 }
+
+/*
+ * Storage hotplug may call run_samba() without passing through restart_smbd().
+ * Treat incomplete identities as a possible presence change so DNSMasq is
+ * re-evaluated conservatively; stable, complete states need no refresh.
+ */
+static int
+samba_nmbd_presence_may_have_changed(enum process_presence before,
+                                     enum process_presence after)
+{
+	if ((before == PROCESS_PRESENCE_ABSENT ||
+	     before == PROCESS_PRESENCE_RUNNING) && before == after)
+		return 0;
+	return 1;
+}
 #endif

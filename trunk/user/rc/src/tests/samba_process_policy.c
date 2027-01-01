@@ -79,6 +79,26 @@ int main(void)
 	assert(samba_wins_dhcp_refresh_required(1, 1, 0) == 0);
 	assert(samba_wins_dhcp_refresh_required(-1, 0, 0) == 0);
 	assert(samba_wins_dhcp_refresh_required(1, 2, 1) == 1);
+	assert(samba_nmbd_presence_may_have_changed(
+	       PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT) == 0);
+	assert(samba_nmbd_presence_may_have_changed(
+	       PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING) == 0);
+	assert(samba_nmbd_presence_may_have_changed(
+	       PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_RUNNING) == 1);
+	assert(samba_nmbd_presence_may_have_changed(
+	       PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_ABSENT) == 1);
+	assert(samba_nmbd_presence_may_have_changed(
+	       PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_RUNNING) == 1);
+	assert(samba_nmbd_presence_may_have_changed(
+	       PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_UNKNOWN) == 1);
+	assert(samba_nmbd_presence_may_have_changed(
+	       (enum process_presence)9, PROCESS_PRESENCE_RUNNING) == 1);
+	assert(samba_wins_dhcp_refresh_required(
+	       1, 1, samba_nmbd_presence_may_have_changed(
+	           PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_RUNNING)) == 1);
+	assert(samba_wins_dhcp_refresh_required(
+	       1, 1, samba_nmbd_presence_may_have_changed(
+	           PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING)) == 0);
 	assert(samba_storage_restart_action_for(1, 1) ==
 	       SAMBA_STORAGE_RESTART_ACTION_START_SAMBA);
 	assert(samba_storage_restart_action_for(1, 0) ==
