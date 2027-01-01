@@ -159,7 +159,7 @@ stop_error_errno = compact(
 )
 assert "if(status>0)returnstatus;" in stop_error_errno
 assert "if(status==INT_MIN)returnEIO;" in stop_error_errno
-assert "if(status< -1)return-status;" in stop_error_errno
+assert "if(status<-1)return-status;" in stop_error_errno
 assert "returnoperation_errno>0?operation_errno:EIO;" in stop_error_errno
 
 listener_stop_tests = (RC / "tests/firewall_startup_policy.c").read_text()
