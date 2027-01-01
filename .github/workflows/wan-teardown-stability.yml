@@ -628,13 +628,16 @@ jobs:
           assert ppp_stop.index(clear_call) < ppp_stop.index(
               "stop_status = stop_vpn_client_under_lifecycle_lock();") < ppp_stop.index(
               "stop_status = kill_services(svcs_ppp, 6, 1);")
-          checked_proto_read = "proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);"
-          checked_proto_error = "if (proto_status != 0)"
+          checked_proto_parse = "proto_status = wan_ipv4_startup_protocol_parse("
           checked_proto_log = "cannot determine WAN protocol during stop; continuing conservative teardown"
-          assert stop.index(clear_call) < stop.index(clear_log) < stop.index(
-              checked_proto_read) < stop.index(checked_proto_error) < stop.index(
-              checked_proto_log) < stop.index(
-              "stop_status = stop_vpn_client_under_lifecycle_lock();")
+          monitor_pause = "pause_status = notify_pause_detect_internet();"
+          vpn_stop = "stop_status = stop_vpn_client_under_lifecycle_lock();"
+          assert "teardown_snapshot.proto" in stop
+          assert checked_proto_parse in stop
+          assert "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in stop
+          assert stop.index(checked_proto_parse) < stop.index(monitor_pause)
+          assert stop.index(monitor_pause) < stop.index(clear_call) < stop.index(clear_log)
+          assert stop.index(clear_log) < stop.index(checked_proto_log) < stop.index(vpn_stop)
           final_status = "stop_status = wan_teardown_first_error_status("
           callback_cleanup = "callback_cleanup_status = remove_cb_links("
           final_gate = "if (stop_status != 0)"

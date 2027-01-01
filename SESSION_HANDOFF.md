@@ -1,18 +1,16 @@
-# 2027-01-01 接力状态（WAN teardown checker whitespace 修正）
+# 2027-01-01 接力状态（WAN teardown snapshot 协议契约同步）
 
-- main parent：`b0b42692850c35ff28bf98766b7fbeb8b5294a3a`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
-- 生产基线：WAN IPv6 native teardown 清理 `use_tempaddr`（`50c45159...`）；WAN DHCP deconfig 单次 checked proto sample（`949083...`）。
-- `949083...`：WAN DHCP #53128619153、Process inventory #53128619214/#53128619298、IPv6 service #53128619273、WAN route #53128619208、WAN sysfs #53128619282 均 PASS。
-- `949083...` 的 XY-C1 #53128619047 与 Wireless DBDC #53128619146 最近仍为 IN_PROGRESS；继续按各自原始 source SHA 查最终 Build/TRX 状态。
-- `b0b4269...` 的 WAN teardown #53129150488 在内联 source contract 第 163 行 FAIL：`wan_ifname_copy()` 的实参另起一行，逐字断言误判。相关 policy binaries 与之前的 source checks 已 PASS；这是 checker 格式敏感，不是生产代码失败。
-- 本提交只把两条接口复制断言改为使用既有的 `stop_compact`，按去空白文本匹配；不改生产 C。精确 SHA 的 WAN teardown Actions 尚待确认。
+- main parent：`dd2f0d07c1b0b6d3f1571d6b0a6979be987303c1`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
+- 生产基线：WAN IPv6 native teardown 清理 `use_tempaddr`（`50c45159...`）；WAN DHCP deconfig 用单次 checked proto sample（`949083...`）。
+- `949083...`：WAN DHCP callback #53128619153、Process inventory #53128619214/#53128619298、IPv6 service #53128619273、WAN route #53128619208、WAN sysfs #53128619282 PASS；XY-C1 #53128619047 与 Wireless DBDC #53128619146 尚待最终状态。
+- `dd2f0d0...` exact SHA：10/11 push workflows PASS；WAN teardown #53129342575 FAIL，两个 interface-copy whitespace 检查已通过，随后第 546 行仍要求 `stop_wan_locked()` 在取消 deferred reconnect 后重新调用 `get_wan_unit_proto_checked_status()`。生产从同一 `teardown_snapshot.proto` 解析协议，并在 pause 前完成；这是旧 source contract 未同步，不是生产逻辑测试失败。
+- 当前修复只同步该 workflow 契约：检查 snapshot proto 在 monitor pause 前解析、禁止第二次独立读取、保持 pause→deferred-reconnect clear→保守协议日志→VPN stop 顺序；不改生产 C。
 - 无本地编译器/路由器；不声明本地编译或设备验证。
 
 ## 下一项
-1. 检查本提交 exact-SHA WAN teardown；继续跟踪 `949083...` 的 XY-C1 / DBDC Build、TRX 和 artifact 结果。
-2. 继续 P1 源码审查；发现可复现缺陷时补回归测试并小步提交。
+1. 检查新 SHA 的 exact-SHA WAN teardown、AI handoff 与其他失败 Actions；跟踪 `949083...` 的 XY-C1 Build/TRX/artifact 及 DBDC 两板。
+2. 继续 P1 源码审查；发现明确缺陷时补 GNU89 回归并小步提交。
 
----
 ---
 
 # 2027-01-01 接力更新（FRP cron fixture 路径格式修正）

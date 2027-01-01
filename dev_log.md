@@ -1,3 +1,9 @@
+## 2027-01-01 — Align WAN teardown protocol contract with the transactional snapshot
+
+- Exact WAN teardown #53129342575 on `dd2f0d07c1b0b6d3f1571d6b0a6979be987303c1` passed both corrected multiline interface-copy checks, then failed at inline checker line 546. It still expected `stop_wan_locked()` to call `get_wan_unit_proto_checked_status()` after deferred-reconnect cancellation.
+- Production already reads the protocol from the initial coherent transaction: it parses `teardown_snapshot.proto` before pausing the monitor, then preserves the parse status during conservative teardown. Replaced the stale assertion with ordering checks for snapshot parse → monitor pause → deferred reconnect clear/log → VPN stop, and forbids a second independent proto read. Checker-only; no production C changed.
+- On exact SHA `dd2f0d0...`, 10/11 push workflows passed; only WAN teardown failed. Exact replacement-SHA validation is required. XY-C1 #53128619047 and Wireless DBDC #53128619146 on production SHA `949083...` still require final-state verification.
+
 ## 2027-01-01 — Normalize multiline interface-copy checks in WAN teardown workflow
 
 - Exact WAN teardown run #53129150488 on `b0b42692850c35ff28bf98766b7fbeb8b5294a3a` failed at inline Python source-contract line 163: production formats `wan_ifname_copy()` with its arguments on the next line, while the replacement checker searched for the joined call. The preceding C policy binaries and other source-contract checks passed.
