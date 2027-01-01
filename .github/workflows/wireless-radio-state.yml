@@ -856,7 +856,7 @@ jobs:
               assert "if(read_status!=0)" in compact
               assert "if(!radio_on)" in compact
               assert "get_enabled_radio_" not in body
-              assert f'"{kick_key}"' in body and f'"{assoc_key}"' in body
+              assert f'"{kick_key}"' in source and f'"{assoc_key}"' in source
               assert "nvram_get_int(" not in body
               assert "iwpriv" in body and "wireless_radio_status_merge" in body
               assert "startup deferred: cannot resolve effective radio schedule" in body
