@@ -650,7 +650,7 @@ for unavailable_exe in "$TEST_TMP/missing/zerotier-one" "$TEST_ZEROTIER_NONEXEC_
 	test_proc_reset
 	# Keep a same-name live generation in procfs. For the non-executable
 	# case its inode matches exactly, proving the mode check is independent.
-	test_proc_add 4321 "$TEST_ZEROTIER_EXE" "$unavailable_exe" "$config_path"
+	test_proc_add 4321 "$unavailable_exe" "$unavailable_exe" "$config_path"
 	if start_zero; then
 		fail "start accepted unavailable replacement executable $unavailable_exe"
 	else
