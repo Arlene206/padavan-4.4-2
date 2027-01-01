@@ -684,6 +684,8 @@ test_conflicting_renewal_preserves_last_good_lease_retry_intent(void)
 	assert(dhcp_wan_bound_overlap_is_rejected_renewal(1, 1, 0));
 	/* A LAN change can make the last-known-good address unsafe too. */
 	assert(!dhcp_wan_bound_overlap_is_rejected_renewal(1, 1, 1));
+	/* Invalid/missing old tuple cannot prove that the active address is safe. */
+	assert(!dhcp_wan_bound_overlap_is_rejected_renewal(1, 1, -1));
 
 	/* A newly conflicting candidate is rejected while the previous address
 	 * remains safe. If that previous address has become conflicting too, the

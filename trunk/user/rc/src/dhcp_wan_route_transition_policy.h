@@ -303,9 +303,10 @@ dhcp_wan_bound_retry_required(int lease_error, int route_setup_status,
 }
 
 /*
- * Reject a conflicting renewal while the previous lease is still safe. If
- * the current interface address also overlaps (for example, LAN was widened
- * after the last DHCP callback), let BOUND clear it and clean up its routes.
+ * Preserve a conflicting RENEW only when the prior lease is proven safe.
+ * previous_overlaps_lan is tri-state: only 0 means a valid old tuple was
+ * checked and did not overlap. A positive value or UNKNOWN (-1) must take
+ * the full BOUND path so an unsafe or unverifiable live address is not kept.
  */
 static inline int
 dhcp_wan_bound_overlap_is_rejected_renewal(int overlaps_lan, int is_renew_mode,

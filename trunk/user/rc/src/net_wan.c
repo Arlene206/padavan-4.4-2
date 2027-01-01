@@ -11055,10 +11055,13 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	interface_context.ifname = wan_ifname;
 
 	overlaps_lan = is_same_subnet2(wan_ip, lan_ip, wan_nm, lan_nm);
-	previous_overlaps_lan =
-		dhcp_lease_ipv4_host_is_valid(old_ip, old_mask) &&
-		dhcp_lease_ipv4_host_is_valid(lan_ip, lan_nm) &&
-		is_same_subnet2(old_ip, lan_ip, old_mask, lan_nm);
+	/* Missing or malformed prior metadata is UNKNOWN, never "safe". */
+	previous_overlaps_lan = -1;
+	if (dhcp_lease_ipv4_host_is_valid(old_ip, old_mask) &&
+	    dhcp_lease_ipv4_host_is_valid(lan_ip, lan_nm)) {
+		previous_overlaps_lan = is_same_subnet2(
+			old_ip, lan_ip, old_mask, lan_nm);
+	}
 	if (dhcp_wan_bound_overlap_is_rejected_renewal(
 		overlaps_lan, is_renew_mode, previous_overlaps_lan)) {
 		logmessage(log_prefix,
@@ -11610,10 +11613,13 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 
 	i_err = 0;
 	overlaps_lan = is_same_subnet2(ip, lan_ip, nm, lan_nm);
-	previous_overlaps_lan =
-		dhcp_lease_ipv4_host_is_valid(old_ip, old_mask) &&
-		dhcp_lease_ipv4_host_is_valid(lan_ip, lan_nm) &&
-		is_same_subnet2(old_ip, lan_ip, old_mask, lan_nm);
+	/* Missing or malformed prior metadata is UNKNOWN, never "safe". */
+	previous_overlaps_lan = -1;
+	if (dhcp_lease_ipv4_host_is_valid(old_ip, old_mask) &&
+	    dhcp_lease_ipv4_host_is_valid(lan_ip, lan_nm)) {
+		previous_overlaps_lan = is_same_subnet2(
+			old_ip, lan_ip, old_mask, lan_nm);
+	}
 	if (dhcp_wan_bound_overlap_is_rejected_renewal(
 		overlaps_lan, is_renew_mode, previous_overlaps_lan)) {
 		logmessage(log_prefix,
