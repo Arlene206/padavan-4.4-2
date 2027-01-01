@@ -1,3 +1,11 @@
+## 2027-01-01 — Guard DDNSTO test helper sed continuations
+
+- Parent main: c6c8079bf6e57e19e00bb01ad60a9a0756a54d3c. Exact DDNSTO run #53114044951 on c6 passed both shell syntax checks, the full DDNSTO lifecycle fixture including restart preflight regressions, and scripts/check_ddnsto_lifecycle.py. AI handoff #53114044912 also passed.
+- The prior two fixture commits had left a repeat-prone quoting hazard in test setup; the corrected three helper lines now all end with one continuation slash. Added a Python source-contract guard that rejects a missing or doubled trailing slash for any imported helper.
+- No production source change. Fresh exact-SHA DDNSTO run is required to validate this checker guard.
+- Result: THIS COMMIT.
+
+---
 ## 2027-01-01 — Correct the remaining DDNSTO helper-extraction continuation
 
 - Parent main: `2e6f09501c8dc32cc6b4535be4be9596541298c4`. The previous sed continuation fix corrected the new prepare and launch helper entries but left the clear-settings helper entry with two trailing backslashes. Sed would still receive a literal backslash argument and fail before exercising lifecycle assertions.
