@@ -188,6 +188,9 @@ test_runtime_protected_listener_start_requires_verified_firewall(void)
 {
 	assert(firewall_startup_policy_protected_listener_start_status(1) == 0);
 	assert(firewall_startup_policy_protected_listener_start_status(0) == EACCES);
+	/* Only the canonical grant value may bypass the fail-closed start gate. */
+	assert(firewall_startup_policy_protected_listener_start_status(2) == EACCES);
+	assert(firewall_startup_policy_protected_listener_start_status(-1) == EACCES);
 }
 
 static void
@@ -510,6 +513,30 @@ test_runtime_listener_revocation_stops_existing_listeners(void)
 	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
 		0, NULL, 1) == EINVAL);
 	assert(errno == EINVAL);
+}
+
+
+static void
+test_runtime_listener_stop_noncanonical_allow_status_fails_closed(void)
+{
+	const firewall_startup_policy_listener_stop_fn stop_functions[] = {
+		runtime_listener_stop_first,
+		runtime_listener_stop_second,
+		runtime_listener_stop_third
+	};
+	size_t stop_count = sizeof(stop_functions) / sizeof(stop_functions[0]);
+
+	/* A malformed positive grant must not bypass containment. */
+	runtime_listener_stop_calls = 0;
+	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
+		2, stop_functions, stop_count) == EIO);
+	assert(runtime_listener_stop_calls == 3);
+
+	/* Negative error-like values are not an authorization grant either. */
+	runtime_listener_stop_calls = 0;
+	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
+		-1, stop_functions, stop_count) == EIO);
+	assert(runtime_listener_stop_calls == 3);
 }
 
 
@@ -1002,6 +1029,7 @@ main(void)
 	test_runtime_listener_mode_recovers_after_unverified_boot_mode();
 	test_router_boot_listener_runtime_mode_reconciliation();
 	test_runtime_listener_revocation_stops_existing_listeners();
+	test_runtime_listener_stop_noncanonical_allow_status_fails_closed();
 	test_boot_listener_preflight_attempts_all_groups_and_preserves_each_errno();
 	test_boot_listener_preflight_ap_mode_still_stops_remote_and_upnp();
 	test_boot_listener_preflight_skips_all_groups_when_authorized();

@@ -151,7 +151,7 @@ firewall_startup_policy_protected_listeners_boot_allowed_checked(
 static inline int
 firewall_startup_policy_protected_listener_start_status(int start_allowed)
 {
-	return start_allowed ? 0 : EACCES;
+	return start_allowed == 1 ? 0 : EACCES;
 }
 
 /* Reconcile router-boot mode changes before any queued service operation. */
@@ -242,7 +242,7 @@ firewall_startup_policy_stop_protected_listeners_if_denied(
 	int first_errno = 0;
 	int incoming_errno = errno;
 
-	if (start_allowed)
+	if (start_allowed == 1)
 		return 0;
 	if (stop_count != 0 && stop_functions == NULL) {
 		errno = EINVAL;

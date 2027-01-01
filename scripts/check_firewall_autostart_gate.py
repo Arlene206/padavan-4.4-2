@@ -201,11 +201,22 @@ stop_errno = function_body(
     firewall_startup_policy_source,
     "firewall_startup_policy_listener_stop_error_errno("
 )
+stop_policy = function_body(
+    firewall_startup_policy_source,
+    "firewall_startup_policy_stop_protected_listeners_if_denied("
+)
+start_status = function_body(
+    firewall_startup_policy_source,
+    "firewall_startup_policy_protected_listener_start_status("
+)
+assert "start_allowed == 1" in stop_policy
+assert "start_allowed == 1" in start_status
 assert "if (status > 0)" in stop_errno
 assert "if (status == INT_MIN)" in stop_errno
 assert "if (status < -1)" in stop_errno
 assert "operation_errno > 0 ? operation_errno : EIO" in stop_errno
 for marker in (
+    "test_runtime_listener_stop_noncanonical_allow_status_fails_closed",
     "test_runtime_listener_stop_normalizes_status_before_errno",
     "runtime_listener_stop_positive_status_with_other_errno",
     "runtime_listener_stop_negative_errno_without_errno",

@@ -147,6 +147,11 @@ assert refresh_compact.index("rc_service_lifecycle_restore_errno(stop_errno);") 
 stop_policy = compact(
     body(POLICY, "firewall_startup_policy_stop_protected_listeners_if_denied(")
 )
+protected_start_status = compact(
+    body(POLICY, "firewall_startup_policy_protected_listener_start_status(")
+)
+assert "returnstart_allowed==1?0:EACCES;" in protected_start_status
+assert "if(start_allowed==1)return0;" in stop_policy
 assert "errno=0;status=stop_functions[i]();operation_errno=errno;" in stop_policy
 assert (
     "first_status=status;first_errno=firewall_startup_policy_listener_stop_error_errno("
@@ -171,6 +176,8 @@ for case in (
 ):
     assert case in listener_stop_tests, "missing listener status regression: " + case
 assert "test_runtime_listener_stop_normalizes_status_before_errno();" in listener_stop_tests
+assert "test_runtime_listener_stop_noncanonical_allow_status_fails_closed" in listener_stop_tests
+assert "test_runtime_listener_stop_noncanonical_allow_status_fails_closed();" in listener_stop_tests
 
 snapshot_remove = compact(
     body(
