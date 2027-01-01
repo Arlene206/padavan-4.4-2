@@ -647,7 +647,7 @@ jobs:
               snapshot = (
                   "wireless_apcli_start_snapshot_status("
                   + band + ",radio_on," + need_router_mode
-                  + ",&i_mode_x,&ssid_configured,&is_wisp,&is_ap_mode,&sta_auto)"
+                  + ",mode_snapshot_valid,mode_snapshot,&i_mode_x,&ssid_configured,&is_wisp,&is_ap_mode,&sta_auto)"
               )
               assert snapshot in compact, f"{signature}: all AP-client selectors must share one snapshot"
               assert "get_ap_mode_status(&is_ap_mode)" not in body
@@ -2966,8 +2966,8 @@ jobs:
 
           init_bridge_compact = "".join(init_bridge.split())
           for band, cleanup_name, wrapper in (
-              ("2.4GHz", "rt_wds_cleanup_status", "start_wifi_wds_rt_with_cleanup_status"),
-              ("5GHz", "wl_wds_cleanup_status", "start_wifi_wds_wl_with_cleanup_status"),
+              ("2.4GHz", "rt_wds_cleanup_status", "start_wifi_wds_rt_with_mode_snapshot_and_cleanup_status"),
+              ("5GHz", "wl_wds_cleanup_status", "start_wifi_wds_wl_with_mode_snapshot_and_cleanup_status"),
           ):
               assert f"operation_status={wrapper}(" in init_bridge_compact
               assert f"if({cleanup_name}!=0){{" in init_bridge_compact
