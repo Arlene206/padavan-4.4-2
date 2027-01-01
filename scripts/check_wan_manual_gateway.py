@@ -295,25 +295,23 @@ def main() -> None:
 
     teardown_policy = (ROOT / "trunk/user/rc/src/wan_teardown_policy.h").read_text()
     teardown_test = (ROOT / "trunk/user/rc/src/tests/wan_teardown_policy.c").read_text()
-    snapshot = function_body(
+    route_snapshot_reader = function_body(
         SOURCE,
-        "wan_man_gateway_snapshot(char *gateway, size_t gateway_size,",
+        "wan_man_gateway_route_snapshot_read(int unit, struct wan_man_gateway_route_snapshot *snapshot)",
     )
-    compact_snapshot = "".join(snapshot.split())
+    compact_snapshot = "".join(route_snapshot_reader.split())
+    clear_output = compact_snapshot.index("memset(snapshot,0,sizeof(*snapshot));")
+    reject_invalid_unit = compact_snapshot.index("if(unit<0)")
     read_snapshot = compact_snapshot.index(
-        "snapshot_status=rc_wan_nvram_copy_snapshot("
+        "wan_nvram_transaction_begin_callback(&transaction)"
     )
-    invalidate_on_error = compact_snapshot.index(
-        "if(snapshot_status!=0)", read_snapshot
-    )
+    invalidate_on_error = compact_snapshot.index("if(status!=0)", read_snapshot)
     invalidate_call = compact_snapshot.index(
         "wan_teardown_invalidate_man_gateway_snapshot(",
         invalidate_on_error,
     )
-    return_status = compact_snapshot.index(
-        "returnsnapshot_status;", invalidate_call
-    )
-    assert read_snapshot < invalidate_on_error < invalidate_call < return_status
+    return_status = compact_snapshot.index("returnstatus;", invalidate_call)
+    assert clear_output < reject_invalid_unit < read_snapshot < invalidate_on_error < invalidate_call < return_status
     assert "wan_teardown_invalidate_man_gateway_snapshot(" in teardown_policy
     invalidator = "".join(function_body(
         teardown_policy, "wan_teardown_invalidate_man_gateway_snapshot("
@@ -329,16 +327,19 @@ def main() -> None:
     compact_down = "".join(man_down.split())
     snapshot_failure = compact_down.index("if(snapshot_status!=0)")
     gateway_fallback = compact_down.index(
-        'rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"wanx_gateway",man_gate,sizeof(man_gate_storage))',
+        'rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"wanx_gateway",snapshot.gateway,sizeof(snapshot.gateway))',
         snapshot_failure,
     )
-    protocol_read = compact_down.index(
-        "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto);",
+    selector_resolve = compact_down.index(
+        "selector_status=wan_teardown_man_dns_route_remove_options_resolve(",
         gateway_fallback,
     )
+    assert "get_wan_unit_proto_checked_status(" not in man_down
+    assert "get_usb_modem_wan_status(" not in man_down
+    assert 'get_wan_unit_value_int_status(unit,"dnsenable_x"' not in compact_down
     route_gateway_gate = compact_down.index(
         "if(dhcp_wan_route_transition_old_gateway_is_valid(man_gate))",
-        protocol_read,
+        selector_resolve,
     )
     host_route_gate = compact_down.index(
         "wan_ipv4_legacy_literal_is_usable_unicast(man_addr)&&dhcp_lease_netmask_is_valid(man_mask)&&!is_same_subnet(man_gate,man_addr,man_mask)",
@@ -349,7 +350,8 @@ def main() -> None:
         "dhcp_wan_route_transition_man_gateway_snapshot_status(man_gate,1,wan_ipv4_legacy_literal_is_usable_unicast(man_addr),dhcp_lease_netmask_is_valid(man_mask))"
         in compact_down
     )
-    assert snapshot_failure < gateway_fallback < protocol_read < route_gateway_gate < host_route_gate < dns_loop
+    assert snapshot_failure < gateway_fallback < selector_resolve < route_gateway_gate < host_route_gate < dns_loop
+    assert "test_man_dns_route_removal_options_allow_cleanup_with_unknown_selectors" in teardown_test
     assert "cannot read MAN gateway fallback during teardown" in man_down
 
     multicast_stop = compact_down.index(

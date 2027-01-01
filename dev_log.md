@@ -1,3 +1,9 @@
+## 2027-01-01 — Align MAN teardown source checker with unified route snapshot
+
+- WAN teardown run #53172864405 on 4330ed0d907a6adb02db930ffd3e5202622f0d99 failed at `scripts/check_wan_manual_gateway.py:298`: it still required the deleted four-field `wan_man_gateway_snapshot()` helper. Earlier in the same job, route-state, bridge rollback, bridge IPv6 and WAN teardown status checks passed; the stale helper assertion stopped the job before its C compilation step.
+- Replaced the obsolete assertion with checks for coherent seven-field transaction ordering, output invalidation, initialize-before-invalid-unit validation, the gateway-only fallback and teardown selector resolution. Added assertions that independent selector getters are absent and that the new cleanup-policy regression is registered.
+- Exact-head WAN teardown Actions for this correction are required.
+
 ## 2027-01-01 — Clear MAN route snapshot before invalid-unit rejection
 
 - Follow-up to `4330ed0d907a6adb02db930ffd3e5202622f0d99`: the route snapshot helper previously rejected `unit < 0` before clearing its output, while MAN teardown's deliberate gateway-only fallback could then inspect an uninitialized gateway buffer.
