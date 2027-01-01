@@ -135,7 +135,10 @@ assert 'if Read_ini; then\n    Main\nelse' in script
 assert 'Saved SmartDNS resolver state is invalid; preserving DNSMasq configuration' in script
 assert 'exit "$smartdns_ini_status"' in script
 assert 'SMARTDNS_STATUS=45' in autostart_test
-assert 'SmartDNS autostart failed (status=45)' in autostart_test
+assert 'SMARTDNS_NOTIFY_STATUS=45' in autostart_test
+assert "protected-listener:smartdns" in autostart_test
+assert 'SmartDNS start request rejected (status=45)' in autostart_test
+assert 'autostart bypassed PID 1 while dispatching SmartDNS' in autostart_test
 assert 'autostart consumed malformed SmartDNS saved state' in autostart_test
 assert 'cmp -s "$TMP_DIR/dnsmasq.before" "$TMP_DIR/storage/dnsmasq/dnsmasq.conf"' in autostart_test
 assert 'cmp -s "$TMP_DIR/smartdns-state.before" "$TMP_DIR/storage/smartdns_conf.ini"' in autostart_test

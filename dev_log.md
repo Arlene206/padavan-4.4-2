@@ -1,3 +1,10 @@
+## 2027-01-01 09:41 UTC+8 — Align SmartDNS lifecycle checker with PID 1 dispatch
+
+- The exact `df12b7b77ad7e6371b031f839a57176e36c05bb4` Process inventory/lifecycle workflow #53069634308 failed at step 5, `Validate SmartDNS process-state and stop postconditions`. SmartDNS process lifecycle regression itself passed; the following static checker failed at `scripts/check_smartdns_lifecycle.py:138` because it still required the removed `SmartDNS autostart failed (status=45)` text. The updated autostart fixture now correctly expects PID 1's `SmartDNS start request rejected (status=45)` diagnostic.
+- Updated the checker to require the PID 1 notifier stub, nonzero notification result and new diagnostic, preserving the explicit assertion that SmartDNS is not launched directly. The optional-start shell test at step 87 remained SKIPPED behind the earlier checker failure, so it is not yet verified.
+- On source SHA `2a5bfb04f9595567a542d1e4e5ddbda0d62f5f66`, XY-C1 #53068761827 later FAILED at Build XY-C1 (step 60); compilation stopped because `wan_ipv4_startup_snapshot_policy.h` included a shared header using a source-relative path unavailable in the copied build tree. The shared header is staged at `trunk/stage/include/shared`; next fix is to include it through that staged include directory and add the shared source include path to the host regression compile.
+- Parent exact-head results: Process inventory #53069634336 PASS; Process lifecycle #53069634308 FAIL at the stale SmartDNS source-check assertion. Exact-head Actions for this checker correction are PENDING. No local test, compile, firmware/TRX/artifact or router verification is claimed.
+
 ## 2027-01-01 09:26 UTC+8 — Align delayed listener regression with PID 1 dispatch
 
 - Exact-main Process inventory/lifecycle workflow #53068761971 failed at step 87, `Verify optional add-on boot startup status propagation`. The first causal error was `AdGuardHome start was not attempted`: the fixture still expected a direct shell launcher after delayed protected-listener startup had correctly moved to PID 1's `notify_protected_listener` queue. Production authorization code was not implicated.

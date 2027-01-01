@@ -8,37 +8,38 @@ This repository is maintained continuously across ChatGPT conversations. Recover
 
 ## Current repository state
 
-- Latest pre-fix main checkpoint: `2d21ea4712befd3cb0d59985574a02466d767420` (handoff-only checkpoint commit; exact AI handoff documentation workflow #53069163528 PASS). Product-source baseline: `2a5bfb04f9595567a542d1e4e5ddbda0d62f5f66`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- Delayed protected listeners dispatch through PID 1 using `notify_protected_listener`; the helper is unconditional top-level in `autostart.sh`, and all six launch calls are standalone. This audit is complete; do not repeat it.
-- Exact source-SHA Firewall Startup #53068761808 PASS. Exact Process inventory/lifecycle #53068761971 FAILED at step 87 because its optional-start fixture still expected a direct AdGuardHome launch. The first causal error was `AdGuardHome start was not attempted`; production authorization code was not implicated.
-- Exact source-SHA XY-C1 #53068761827 was IN_PROGRESS in cross-build job 164331070496 at last inspection. Do not claim L3 until Build XY-C1, TRX verification and artifact upload all pass on one exact SHA.
-- Legacy PR #1 is already closed/unmerged. Its 17 commits are not in current main ancestry, but its touched AliDDNS/CA/HMAC paths have since evolved on main with session-helper support, bounded HMAC I/O, transactional CA-store publication and expanded source contracts/regression workflows. Do not overwrite current main with old patches; finish any remaining semantic parity spot-check read-only.
+- Pre-correction main: `df12b7b77ad7e6371b031f839a57176e36c05bb4`, the PID 1 listener-fixture correction. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged. Source baseline with the listener dispatch is `2a5bfb04f9595567a542d1e4e5ddbda0d62f5f66`.
+- Delayed protected listeners dispatch through PID 1 using `notify_protected_listener`; the unconditional helper-scope correction is complete. Six call sites are standalone; do not repeat that audit.
+- Exact source-SHA Firewall Startup #53068761808 PASS. Exact Process lifecycle #53068761971 first failed because the old fixture expected direct AdGuardHome start; the test was corrected in `df12b7b77ad7e6371b031f839a57176e36c05bb4`.
+- On `df12b7b77ad7e6371b031f839a57176e36c05bb4`, Process inventory #53069634336 PASS, but Process inventory/lifecycle #53069634308 FAILED at step 5: `scripts/check_smartdns_lifecycle.py:138` still expected obsolete `SmartDNS autostart failed (status=45)`. The SmartDNS lifecycle test itself passed; the new checker commit updates this stale static assertion. Step 87's optional-start shell test was SKIPPED behind the early checker failure and remains unverified.
+- XY-C1 #53068761827 on source SHA `2a5bfb04` has now FAILED at Build XY-C1 (step 60); TRX validation and artifact upload were skipped. Cause: `wan_ipv4_startup_snapshot_policy.h` uses `../../shared/src/ap_mode_read_policy.h`, which is not resolvable from the copied build tree. Logs confirm `ap_mode_read_policy.h` is installed in `trunk/stage/include/shared` and the RC compiler has that include directory. Fix include form to `<ap_mode_read_policy.h>`, and add `-I trunk/user/shared/src` to the host regression compile invocation.
+- Legacy PR #1 is closed/unmerged. Do not overwrite evolved main files with old PR patches; finish any semantic parity audit read-only if needed.
 
-## Active task
+## Active tasks
 
-1. Update `trunk/user/scripts/tests/autostart_optional_start_status.sh` for the PID 1 `notify_protected_listener` interface. This atomic change adds a queue stub, asserts AdGuardHome/SmartDNS/ABSENT Shadowsocks queue behavior, rejects direct protected-listener launches, checks nonzero notification diagnostics, and preserves independent DDNSTO/FRP startup and NVRAM fail-closed behavior.
-2. Verify this commit's exact-head Process inventory/lifecycle and Firewall Startup Actions. If Process fails again, inspect the first failed step/log; do not weaken the authorization contract.
-3. Recheck XY-C1 on this commit; inspect Build, TRX and artifact-upload steps on the same SHA before any L3 claim.
-4. Once this regression is green, continue the roadmap's P1 service-lifecycle/rollback review and inspect other delayed boot launchers without reopening the completed six-listener dispatch change.
+1. Correct `scripts/check_smartdns_lifecycle.py` to assert the PID 1 SmartDNS notification path and its new failure diagnostic. This commit also documents the current CI boundary.
+2. Fix the independent XY-C1 compile failure by using the staged shared header include and adding the shared source include path to the host regression compile. Update the checker if any source-contract assertion needs to follow the include change.
+3. Verify this commit's exact-head Process inventory/lifecycle run; confirm step 5 passes and that step 87 now executes and passes.
+4. Trigger and inspect XY-C1 on the compile-fix commit; only claim L3 if Build, TRX and artifact upload all succeed on that same SHA.
+5. Continue the roadmap P1 service-lifecycle/rollback review after these failures are corrected.
 
 ## Verification boundary
 
-- Parent source SHA `2a5bfb04f9595567a542d1e4e5ddbda0d62f5f66`: Firewall Startup #53068761808 PASS; Process inventory/lifecycle #53068761971 FAIL at stale fixture step 87; XY-C1 #53068761827 IN_PROGRESS (job 164331070496).
-- Documentation-only parent checkpoint `2d21ea4712befd3cb0d59985574a02466d767420`: AI handoff documentation workflow #53069163528 PASS.
-- This commit's exact-head Actions remain PENDING until fetched. Local shell syntax and test execution are NOT RUN because no local checkout/runtime is available.
-- No local C compile, MIPS firmware/TRX/artifact validation or physical-router L4 test is claimed.
+- `df12b7b77ad7e6371b031f839a57176e36c05bb4` Process inventory #53069634336 PASS; Process inventory/lifecycle #53069634308 FAIL at step 5 due stale static checker assertion. The corrected checker commit's exact-head runs are PENDING.
+- Source SHA `2a5bfb04`: Firewall Startup #53068761808 PASS; Process lifecycle #53068761971 FAIL at prior fixture contract; XY-C1 #53068761827 FAIL at Build due missing shared-header include path. TRX/artifact steps skipped.
+- Local shell syntax/tests and local compile are NOT RUN. No L3 TRX/artifact or physical-router L4 PASS is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and exact-head push runs for this commit. Inspect Process inventory/lifecycle first; confirm step 87 executes and passes, or repair its first causal failure.
-2. Check exact-head XY-C1 and follow the firmware job through Build, TRX and artifact upload; retain the L3 boundary unless all stages pass.
-3. Continue the roadmap's next P1 service-lifecycle/rollback item and inspect other delayed launch paths without repeating the completed listener authorization audit.
+1. Fetch the corrected checker's exact-head Actions; inspect Process inventory/lifecycle first and verify step 5 and step 87.
+2. Correct the staged AP-mode header include and host-test include flags, then check exact-head XY-C1 Build/TRX/artifact results.
+3. Continue P1 lifecycle/rollback review using current exact source, without redoing the already-completed PID 1 listener dispatch work.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
 
-Before context exhaustion, reconcile the live main SHA, frozen backup, exact-head Actions, validation boundary, active task and first action against this file. Update only if materially stale; never create a no-op SHA-synchronization commit.
+Before context exhaustion, reconcile live main, frozen backup, exact-head Actions, validation boundaries and the first next task. Only update when materially stale; never create a no-op SHA synchronization commit.
 
 ## Completed work to avoid repeating
 
