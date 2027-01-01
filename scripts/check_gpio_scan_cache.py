@@ -24,7 +24,7 @@ def function_body(signature):
 for name, cache, directory, mask in (
     ("search_gpio_btn", "btns", "dts_dir", "found_btns"),
 ):
-    body = function_body(name)
+    body = function_body(f"{name}(void)")
     assert f"static int {cache} = -1;" in body
     assert f"gpio_scan_cache_needs_refresh({cache})" in body
     assert f"opendir({directory})" in body
