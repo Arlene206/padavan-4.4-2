@@ -22,8 +22,8 @@ workflow = workflow_path.read_text()
 
 for helper_name in ('ddnsto_clear_start_config', 'ddnsto_prepare_start_config', 'ddnsto_launch_prepared'):
     helper_lines = [line for line in test.splitlines() if "'/^" + helper_name + "() {" in line]
-    require(len(helper_lines) == 1 and helper_lines[0].endswith("\\") and not helper_lines[0].endswith("\\\\"),
-            f"{helper_name} sed extraction must end in exactly one POSIX continuation")
+    assert len(helper_lines) == 1 and helper_lines[0].endswith("\\") and not helper_lines[0].endswith("\\\\"), \
+        f"{helper_name} sed extraction must end in exactly one POSIX continuation"
 shared_makefile = (ROOT / "trunk/user/shared/Makefile").read_text()
 xy_workflow = xy_workflow_path.read_text()
 

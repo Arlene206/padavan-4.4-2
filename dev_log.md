@@ -1,3 +1,11 @@
+## 2027-01-01 — Fix DDNSTO source-checker guard ordering
+
+- Parent main: bdc0873c6911bc1e6cd3556ce9a8fe491b7f39cc. Exact run #53114149967 passed both shell syntax checks and the entire DDNSTO lifecycle fixture, including the restart preflight cases. The Python checker then failed with NameError because the newly inserted helper-sed guard called require() before that function was declared.
+- Replaced that early require() call with a direct assert. The source checker now validates each helper extraction line has exactly one trailing POSIX continuation without relying on later definitions.
+- This is a test-checker-only correction; production code and lifecycle shell fixture are unchanged. Fresh exact-head DDNSTO Actions are required.
+- Result: THIS COMMIT.
+
+---
 ## 2027-01-01 — Guard DDNSTO test helper sed continuations
 
 - Parent main: c6c8079bf6e57e19e00bb01ad60a9a0756a54d3c. Exact DDNSTO run #53114044951 on c6 passed both shell syntax checks, the full DDNSTO lifecycle fixture including restart preflight regressions, and scripts/check_ddnsto_lifecycle.py. AI handoff #53114044912 also passed.

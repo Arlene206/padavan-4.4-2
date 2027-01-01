@@ -2,29 +2,29 @@
 
 ## Current Git state
 - Repository: Arlene206/padavan-4.4-2.
-- Main parent for this checker guard: c6c8079bf6e57e19e00bb01ad60a9a0756a54d3c.
+- Current parent for DDNSTO checker fix: bdc0873c6911bc1e6cd3556ce9a8fe491b7f39cc.
 - Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only.
-- Startup protocol and branch inventory recovered once; do not repeat startup audit.
-- No local checkout/test runner is available. Exact-SHA Actions verify shell/Python tests.
+- Startup recovery and branch inventory already completed once; do not repeat the audit.
+- No local shell/Python/test runner is available; GitHub Actions provide executable verification.
 
-## DDNSTO restart preflight — source change and exact tests
-- Production fix: be976ce7b83bb29be90ae83e198b6f1ae9ca6498. Enabled restart preflights the executable and captures checked ddnsto_id before stopping the working daemon, then reuses that identity for launch; disabled restart stays stop-only. Added restart regressions for missing executable, identity-read failure and single-read reuse.
-- Fixture correction commits: 2e6f09501c8dc32cc6b4535be4be9596541298c4 and c6c8079bf6e57e19e00bb01ad60a9a0756a54d3c. The first normalized two of three sed helper-import continuations; exact run #53113987847 still failed with sed: can't read \\: No such file or directory. The second normalized the remaining line.
-- Exact run #53114044951 on c6c8079... PASS: both shell syntax checks, DDNSTO lifecycle regression (including new restart cases), and scripts/check_ddnsto_lifecycle.py all passed. AI handoff #53114044912 also PASS. Process inventory #53114044989 still running at last poll; three MiniUPnP matrix runs and other unrelated checks pending/in progress.
-- This checker-only follow-up requires the three newly added helper sed options to each have exactly one trailing backslash, preventing recurrence of the previous fixture break. Its exact-head DDNSTO run is required before claiming guard PASS.
+## DDNSTO restart preflight and tests
+- Source fix be976ce7b83bb29be90ae83e198b6f1ae9ca6498 moves executable and checked identity preflight before restart tears down an active daemon; cached identity is reused for launch.
+- Fixture correction commits 2e6f09501c8dc32cc6b4535be4be9596541298c4 and c6c8079bf6e57e19e00bb01ad60a9a0756a54d3 fixed the three helper-import sed continuations. Exact run #53114044951 on c6 passed shell syntax, all DDNSTO lifecycle regressions, and the existing Python source checker.
+- Checker-guard commit bdc0873c6911bc1e6cd3556ce9a8fe491b7f39cc added a guard for one trailing continuation slash, but exact run #53114149967 failed in the checker step after the lifecycle shell regression passed. Python raised NameError because the new guard called require() before require() was defined. This is a checker-order bug, not a product or shell-test failure.
+- This correction uses a direct assert for the helper-line guard, removing the forward reference. Re-run exact-SHA DDNSTO workflow to close it.
 
 ## First task next
-1. Inspect exact Actions on the resulting checker-guard SHA. Confirm DDNSTO shell regression and source checker PASS; then poll the c6 process-inventory and MiniUPnP pending runs.
-2. The production DDNSTO code is covered by PASS run #53114044951 on c6c8079... Do not transfer that result blindly to a later head unless DDNSTO paths are unchanged and exact-head workflow also passes.
-3. Continue one independent source-backed P1 service-lifecycle/rollback defect. Do not repeat prior PID1, LAN, MiniUPnP, WAN, procps or WireGuard audits absent new evidence.
-4. XY-C1 source-build L3 only when Build + TRX verification + artifact upload pass on the same production source SHA. No physical-router L4 has been performed.
+1. Check exact Actions on the resulting checker-order correction SHA. Require DDNSTO shell regression and Python source checker PASS.
+2. Poll process inventory run #53114044989 and all outstanding MiniUPnP matrix runs from c6; then poll relevant workflows on the new head.
+3. Continue the next distinct, source-backed service-lifecycle/rollback issue. Avoid re-auditing PID1 wait/recovery, LAN identity, MiniUPnP, WAN snapshot, BusyBox procps, and WireGuard without fresh evidence.
+4. XY-C1 firmware L3 requires Build, TRX verification, and artifact upload all PASS for the same source SHA; physical-router L4 remains unperformed.
 
 ## Firmware evidence boundary
-- Exact-source XY-C1 Build/TRX/artifact L3 verified only for cd71a7c5106acbd397b2eeac8cd042b703566d8a, artifact #18390307464, 13,093,641 bytes, SHA-256 2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6.
-- Later source commits require their own exact-source build evidence; no hardware L4 claim.
+- Exact-source XY-C1 Build/TRX/artifact L3 is verified only for cd71a7c5106acbd397b2eeac8cd042b703566d8a, artifact #18390307464, 13,093,641 bytes, SHA-256 2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6.
+- No later-source L3 or physical hardware L4 claim.
 
 ## Commit discipline
-One complete Git tree and one parent per logical task. Advance main only with force=false and expected_sha equal to fetched parent. Do not modify the frozen backup. Pending Actions do not block independent work.
+One complete Git tree and one parent per logical task. Update main only with force=false and expected_sha equal to the fetched parent. Frozen backup stays untouched; pending Actions do not block independent work.
 
 ---
 # SESSION HANDOFF — continuation snapshot (2026-12-31)
