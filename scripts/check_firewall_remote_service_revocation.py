@@ -85,22 +85,35 @@ assert "firewall_startup_policy_listener_groups_contained(" in refresh_compact
 pending_optware = compact(
     body(SERVICES, "services_pending_optware_revoke_status(void)")
 )
-assert (
-    "#if defined(USE_NAND_FLASH) || defined(USE_STORAGE)\n"
-    "\tint status;\n"
-    "#endif"
-) in body(SERVICES, "services_pending_optware_revoke_status(void)")
-assert "rwfs_optware_firewall_revoke_status()" in pending_optware
-assert "#if defined(USE_NAND_FLASH)" in body(
+pending_optware_source = body(
     SERVICES, "services_pending_optware_revoke_status(void)"
 )
-assert (
-    "#if defined(USE_STORAGE)\n"
-    "\tstatus = storage_optware_firewall_revoke_status();\n"
-    "\tif (status != 0)\n"
-    "\t\treturn status;\n"
-    "#endif"
-) in body(SERVICES, "services_pending_optware_revoke_status(void)")
+assert "firewall_startup_policy_collect_status_probe_failures(" in pending_optware
+assert "services_probe_rwfs_optware_firewall_revoke" in pending_optware
+assert "services_probe_storage_optware_firewall_revoke" in pending_optware
+assert "sizeof(probes)/sizeof(probes[0])" in pending_optware
+assert "if(status!=0)returnstatus;" not in pending_optware
+assert "rwfs_optware_firewall_revoke_status()" in body(
+    SERVICES, "services_probe_rwfs_optware_firewall_revoke(void *context)"
+)
+assert "storage_optware_firewall_revoke_status()" in body(
+    SERVICES, "services_probe_storage_optware_firewall_revoke(void *context)"
+)
+probe_collector = compact(
+    body(POLICY, "firewall_startup_policy_collect_status_probe_failures(")
+)
+assert "for(i=0;i<probe_count;i++)" in probe_collector
+assert "status=probes[i](context)" in probe_collector
+assert "if(status!=0&&first_status==0)" in probe_collector
+assert "elseerrno=incoming_errno;" in probe_collector
+startup_test = (RC / "tests/firewall_startup_policy.c").read_text()
+for marker in (
+    "test_independent_status_probes_all_run_and_preserve_first_failure",
+    "test_independent_status_probes_normalize_errno_statuses",
+    "test_independent_status_probes_restore_errno_on_success",
+    "test_independent_status_probes_reject_invalid_input_and_continue",
+):
+    assert marker in startup_test
 storage_status_prototype = HEADER.index(
     "int storage_optware_firewall_revoke_status(void);"
 )
