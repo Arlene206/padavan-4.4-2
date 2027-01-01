@@ -64,6 +64,27 @@ assert 'nvram_get_int("dhcp_verbose")' not in prepare
 assert 'nvram_get_int("dhcp_lease")' not in prepare
 
 
+startup_snapshot = function_body(
+    POLICY, "dnsmasq_startup_nvram_snapshot_read(")
+startup_compact = "".join(startup_snapshot.split())
+for token in (
+    'rc_wan_nvram_copy_value(get_value,context,"wan_route_x",wan_route_mode,sizeof(wan_route_mode))',
+    'rc_ap_mode_read_status(1,0,wan_route_mode,&snapshot_ap_mode)',
+    'rc_ap_mode_snapshot_matches(is_ap_mode,snapshot_ap_mode)',
+):
+    assert token in startup_compact, token
+assert startup_compact.index("begin_transaction(context)") < startup_compact.index(
+    'rc_wan_nvram_copy_value(get_value,context,"wan_route_x",wan_route_mode,sizeof(wan_route_mode))')
+assert startup_compact.index(
+    'rc_wan_nvram_copy_value(get_value,context,"wan_route_x",wan_route_mode,sizeof(wan_route_mode))'
+) < startup_compact.index("rc_ap_mode_read_status(") < startup_compact.index(
+    "rc_ap_mode_snapshot_matches(") < startup_compact.index(
+    "dnsmasq_dhcp_config_nvram_snapshot_read(")
+assert "test_dnsmasq_startup_snapshot_rejects_stale_ap_router_mode" in TEST
+assert "test_dnsmasq_startup_snapshot_rejects_stale_ap_router_mode();" in TEST
+assert "test_dnsmasq_startup_snapshot_accepts_matching_ap_mode_and_missing_router_default" in TEST
+assert "test_dnsmasq_startup_snapshot_mode_read_failure_closes_and_clears();" in TEST
+
 snapshot = function_body(POLICY, "dnsmasq_dhcp_config_nvram_snapshot_read(")
 for token in (
     'fields[count].param_name = "lan_ipaddr"',

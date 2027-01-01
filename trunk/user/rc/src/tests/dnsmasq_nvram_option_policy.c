@@ -765,21 +765,33 @@ fake_dhcp6_startup_snapshot(
 
 
 static int
+fake_dnsmasq_startup_snapshot_mode(
+	struct dnsmasq_dhcp_config_nvram_snapshot *dhcp_snapshot,
+	struct dnsmasq_dhcp6_nvram_snapshot *dhcp6_snapshot,
+	struct dnsmasq_static_host_nvram_snapshot *static_host_snapshot,
+	int read_ipv6, int is_ap_mode, struct fake_dhcp_nvram *fake)
+{
+	static const char *const service_names[5] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
+	};
+	return dnsmasq_startup_nvram_snapshot_read(
+		dhcp_snapshot, dhcp6_snapshot, static_host_snapshot, read_ipv6, is_ap_mode,
+		1, fake_dhcp_wins_ipv4_valid, 1,
+		service_names, 5, 0, 1, 1, 3, 4, 5,
+		fake_dhcp_nvram_begin, fake_dhcp_nvram_get,
+		fake_dhcp_nvram_end, fake);
+}
+
+static int
 fake_dnsmasq_startup_snapshot(
 	struct dnsmasq_dhcp_config_nvram_snapshot *dhcp_snapshot,
 	struct dnsmasq_dhcp6_nvram_snapshot *dhcp6_snapshot,
 	struct dnsmasq_static_host_nvram_snapshot *static_host_snapshot,
 	int read_ipv6, struct fake_dhcp_nvram *fake)
 {
-	static const char *const service_names[5] = {
-		"static", "dhcp6", "6in4", "6to4", "6rd"
-	};
-	return dnsmasq_startup_nvram_snapshot_read(
-		dhcp_snapshot, dhcp6_snapshot, static_host_snapshot, read_ipv6, 0,
-		1, fake_dhcp_wins_ipv4_valid, 1,
-		service_names, 5, 0, 1, 1, 3, 4, 5,
-		fake_dhcp_nvram_begin, fake_dhcp_nvram_get,
-		fake_dhcp_nvram_end, fake);
+	return fake_dnsmasq_startup_snapshot_mode(
+		dhcp_snapshot, dhcp6_snapshot, static_host_snapshot,
+		read_ipv6, 0, fake);
 }
 
 static void
@@ -829,6 +841,95 @@ test_dnsmasq_startup_snapshot_uses_one_transaction_for_v4_v6_and_static_hosts(vo
 	assert(dhcp6_snapshot.valid_lifetime == 3600);
 	assert(dhcp6_snapshot.start_port == 4000 && dhcp6_snapshot.end_port == 4500);
 	assert(dhcp6_snapshot.irt > 0);
+}
+
+static void
+test_dnsmasq_startup_snapshot_rejects_stale_ap_router_mode(void)
+{
+	struct fake_dhcp_nvram fake;
+	struct dnsmasq_dhcp_config_nvram_snapshot dhcp_snapshot, dhcp_zero;
+	struct dnsmasq_dhcp6_nvram_snapshot dhcp6_snapshot, dhcp6_zero;
+	struct dnsmasq_static_host_nvram_snapshot static_snapshot, static_zero;
+
+	memset(&dhcp_zero, 0, sizeof(dhcp_zero));
+	memset(&dhcp6_zero, 0, sizeof(dhcp6_zero));
+	memset(&static_zero, 0, sizeof(static_zero));
+
+	/* The caller selected router mode, but NVRAM is now AP mode. */
+	fake_dhcp_nvram_init(&fake);
+	fake_dhcp_nvram_add(&fake, "wan_route_x", "IP_Bridged");
+	memset(&dhcp_snapshot, 0xa5, sizeof(dhcp_snapshot));
+	memset(&dhcp6_snapshot, 0xa5, sizeof(dhcp6_snapshot));
+	memset(&static_snapshot, 0xa5, sizeof(static_snapshot));
+	assert(fake_dnsmasq_startup_snapshot_mode(
+		&dhcp_snapshot, &dhcp6_snapshot, &static_snapshot,
+		0, 0, &fake) == EAGAIN);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(memcmp(&dhcp_snapshot, &dhcp_zero, sizeof(dhcp_zero)) == 0);
+	assert(memcmp(&dhcp6_snapshot, &dhcp6_zero, sizeof(dhcp6_zero)) == 0);
+	assert(memcmp(&static_snapshot, &static_zero, sizeof(static_zero)) == 0);
+
+	/* The reverse transition is equally stale and must not start AP DNSMasq. */
+	fake_dhcp_nvram_init(&fake);
+	fake_dhcp_nvram_add(&fake, "wan_route_x", "IP_Routed");
+	assert(fake_dnsmasq_startup_snapshot_mode(
+		&dhcp_snapshot, &dhcp6_snapshot, &static_snapshot,
+		0, 1, &fake) == EAGAIN);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(memcmp(&dhcp_snapshot, &dhcp_zero, sizeof(dhcp_zero)) == 0);
+	assert(memcmp(&dhcp6_snapshot, &dhcp6_zero, sizeof(dhcp6_zero)) == 0);
+	assert(memcmp(&static_snapshot, &static_zero, sizeof(static_zero)) == 0);
+}
+
+static void
+test_dnsmasq_startup_snapshot_accepts_matching_ap_mode_and_missing_router_default(void)
+{
+	struct fake_dhcp_nvram fake;
+	struct dnsmasq_dhcp_config_nvram_snapshot dhcp_snapshot;
+	struct dnsmasq_dhcp6_nvram_snapshot dhcp6_snapshot;
+	struct dnsmasq_static_host_nvram_snapshot static_snapshot;
+
+	fake_dhcp_nvram_init(&fake);
+	fake_dhcp_nvram_add(&fake, "wan_route_x", "IP_Bridged");
+	fake_dhcp_nvram_add(&fake, "lan_dhcpd_x", "0");
+	assert(fake_dnsmasq_startup_snapshot_mode(
+		&dhcp_snapshot, &dhcp6_snapshot, &static_snapshot,
+		0, 1, &fake) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+
+	/* An absent legacy selector is still the router-mode default. */
+	fake_dhcp_nvram_init(&fake);
+	assert(fake_dnsmasq_startup_snapshot_mode(
+		&dhcp_snapshot, &dhcp6_snapshot, &static_snapshot,
+		0, 0, &fake) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+}
+
+static void
+test_dnsmasq_startup_snapshot_mode_read_failure_closes_and_clears(void)
+{
+	struct fake_dhcp_nvram fake;
+	struct dnsmasq_dhcp_config_nvram_snapshot dhcp_snapshot, dhcp_zero;
+	struct dnsmasq_dhcp6_nvram_snapshot dhcp6_snapshot, dhcp6_zero;
+	struct dnsmasq_static_host_nvram_snapshot static_snapshot, static_zero;
+
+	memset(&dhcp_zero, 0, sizeof(dhcp_zero));
+	memset(&dhcp6_zero, 0, sizeof(dhcp6_zero));
+	memset(&static_zero, 0, sizeof(static_zero));
+	fake_dhcp_nvram_init(&fake);
+	fake.fail_read_name = "wan_route_x";
+	fake.read_error = EACCES;
+	memset(&dhcp_snapshot, 0xa5, sizeof(dhcp_snapshot));
+	memset(&dhcp6_snapshot, 0xa5, sizeof(dhcp6_snapshot));
+	memset(&static_snapshot, 0xa5, sizeof(static_snapshot));
+
+	assert(fake_dnsmasq_startup_snapshot_mode(
+		&dhcp_snapshot, &dhcp6_snapshot, &static_snapshot,
+		0, 0, &fake) == EACCES);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(memcmp(&dhcp_snapshot, &dhcp_zero, sizeof(dhcp_zero)) == 0);
+	assert(memcmp(&dhcp6_snapshot, &dhcp6_zero, sizeof(dhcp6_zero)) == 0);
+	assert(memcmp(&static_snapshot, &static_zero, sizeof(static_zero)) == 0);
 }
 
 static void
@@ -1355,6 +1456,9 @@ main(void)
 	test_wins_option_requires_live_nmbd();
 	test_dhcp_snapshot_feature_selector_errors_close_and_clear();
 	test_dnsmasq_startup_snapshot_uses_one_transaction_for_v4_v6_and_static_hosts();
+	test_dnsmasq_startup_snapshot_rejects_stale_ap_router_mode();
+	test_dnsmasq_startup_snapshot_accepts_matching_ap_mode_and_missing_router_default();
+	test_dnsmasq_startup_snapshot_mode_read_failure_closes_and_clears();
 	test_dnsmasq_startup_snapshot_invalid_v6_clears_all_and_closes();
 	test_dnsmasq_startup_static_host_failure_clears_all_snapshots();
 	test_dhcp6_snapshot_copies_stateful_values_and_parses_bounds();

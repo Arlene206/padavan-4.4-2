@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "wan_nvram_status_policy.h"
+#include "ap_mode_read_policy.h"
 #include "samba_config_mode_policy.h"
 #include "ipv6_service_type_policy.h"
 #include "lan_addr6_reload_policy.h"
@@ -710,6 +711,8 @@ dnsmasq_startup_nvram_snapshot_read(
 	rc_wan_nvram_get_fn get_value,
 	rc_wan_nvram_transaction_fn end_transaction, void *context)
 {
+	char wan_route_mode[32] = {0};
+	int snapshot_ap_mode = 0;
 	int api_result, saved_errno, status, end_status;
 
 	if (!dhcp_snapshot || !dhcp6_snapshot || !static_host_snapshot)
@@ -740,10 +743,22 @@ dnsmasq_startup_nvram_snapshot_read(
 		return status;
 	}
 
-	status = dnsmasq_dhcp_config_nvram_snapshot_read(
-		dhcp_snapshot, is_ap_mode, begin_transaction, get_value,
-		end_transaction, context, read_wins_enable,
-		wins_ipv4_validator, read_vlmcsd_mode, 1);
+	/* The caller's AP/router mode may have been selected before a
+	 * concurrent config commit. Revalidate it from this transaction so
+	 * DNSMasq cannot combine stale service mode with newer LAN options. */
+	status = rc_wan_nvram_copy_value(
+		get_value, context, "wan_route_x",
+		wan_route_mode, sizeof(wan_route_mode));
+	if (status == 0)
+		status = rc_ap_mode_read_status(
+			1, 0, wan_route_mode, &snapshot_ap_mode);
+	if (status == 0)
+		status = rc_ap_mode_snapshot_matches(is_ap_mode, snapshot_ap_mode);
+	if (status == 0)
+		status = dnsmasq_dhcp_config_nvram_snapshot_read(
+			dhcp_snapshot, is_ap_mode, begin_transaction, get_value,
+			end_transaction, context, read_wins_enable,
+			wins_ipv4_validator, read_vlmcsd_mode, 1);
 	if (status == 0 && read_ipv6 && !is_ap_mode)
 		status = dnsmasq_dhcp6_startup_nvram_snapshot_read(
 			dhcp6_snapshot, service_names, service_count,

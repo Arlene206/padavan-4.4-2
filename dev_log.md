@@ -1,3 +1,9 @@
+## 2026-12-31 — Fence DNSMasq startup against stale AP/router mode
+
+- LAN startup now verifies its caller-selected mode against wan_route_x in the LAN identity transaction, but DNSMasq can be started later from the same cached caller Boolean. Its own DHCPv4/DHCPv6/static-host startup transaction previously omitted wan_route_x, leaving a gap where a concurrent mode change after bridge setup could publish dnsmasq configuration using the old mode.
+- dnsmasq_startup_nvram_snapshot_read() now captures wan_route_x and compares it with is_ap_mode inside the same transaction that captures DHCP, IPv6 and static-host settings. A mode drift returns EAGAIN and clears all output snapshots; a backend read failure is propagated and the transaction is still closed. Missing wan_route_x retains the legacy router-mode default.
+- Added GNU89 policy regressions for both mismatch directions, matching AP mode, missing router default and mode-read failure/transaction cleanup; expanded the DNSMasq source checker to enforce transaction and call ordering. Local compilation is unavailable; dnsmasq-lifecycle Actions on the exact commit are the test gate.
+
 ## 2026-12-31 — Finish aligning the LAN DHCP snapshot checker index
 
 - Exact-head aa6f504 AP/router mode regression #53063928804 passed both its GNU89 policy binary and AP/router source-contract checker.

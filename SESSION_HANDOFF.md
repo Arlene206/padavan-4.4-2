@@ -8,32 +8,31 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 ## Current repository state
 
-- Main parent for this checker-only correction: aa6f504526811fd8647a8454ad4adf6f5e3c985c. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
-- The P1 LAN startup mode-generation fence is in production: start_lan() snapshots wan_route_x together with LAN addressing and AP resolver settings, then rejects stale caller-selected AP/router mode with EAGAIN before configuring br0 or starting dependent LAN services.
-- Exact-head aa6f504 AP/router mode workflow #53063928804 passed its GNU89 policy test and source-contract checker.
-- Exact-head WAN DHCP callback #53063928730 passed its LAN DHCP runtime/deconfig policy binary, then failed on one redundant checker assertion that still expected AP DNS2 at snapshot index 6. Production source correctly shifted it to index 7 because wan_route_x now occupies index 2; the present correction updates the last assertion/order check.
-- Exact-head AI handoff docs #53063928824 PASS; 802.1x #53063928815 PASS; MiniUPnP option parser #53063928777 PASS; UDP datagram framing #53063928771 PASS; SSDP M-SEARCH #53063928737 PASS.
-- Exact-head XY-C1 #53063928762 was still in progress at last poll; Build XY-C1/TRX/artifact pending. No local checkout/compiler execution. No L3 or hardware L4 claim.
+- Main parent for the DNSMasq mode-generation fence: e005fcdecbf048a142ace9d347e0f9a0b6dc6283. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
+- LAN startup now captures wan_route_x with LAN identity and rejects a stale caller-selected AP/router mode before bridge configuration.
+- New P1 gap found downstream: DNSMasq receives the same cached AP/router Boolean later, but its combined DHCPv4/DHCPv6/static-host NVRAM transaction did not verify wan_route_x. A mode change after LAN setup could therefore make DNSMasq prepare directives for an obsolete AP/router mode while the bridge remained ready.
+- The current commit adds wan_route_x revalidation to dnsmasq_startup_nvram_snapshot_read() within that same transaction. Mode mismatch returns EAGAIN; backend read errors propagate; outer snapshot outputs are cleared and transaction closure remains mandatory. Missing selector preserves router default.
+- Added regression cases for router→AP drift, AP→router drift, matching AP mode, missing router default and selector read failure. Added source-contract order assertions. Exact-head dnsmasq-lifecycle Actions are required; no local test or target compile is claimed.
+- On exact e005fcde, WAN DHCP callback #53064089104, XY-C1 #53064089127, AI handoff #53064089081, HTTPD #53064089093 and 802.1x #53064089130 were still running/queued at last poll. The current DNSMasq source change should trigger the DNSMasq lifecycle workflow.
 
 ## Active task
 
-1. Verify new-SHA WAN DHCP callback and AP/router mode runs after the corrected final LAN snapshot assertion.
-2. Inspect XY-C1 Build, TRX and artifact result on the production SHA containing the LAN generation fence. Claim L3 only if all stages PASS on one exact SHA.
-3. Continue review of LAN restart/boot readiness gates to ensure DNSMasq and bridge-bound services cannot start after start_lan() rejects a mode-generation mismatch.
+1. Verify exact-head dnsmasq-lifecycle regressions for the new mode fence; fix any compile, regression or source-contract failure without relaxing the guard.
+2. Verify exact-head XY-C1 Build/TRX/artifact because DNSMasq production code changed. L3 requires all firmware gates PASS on one SHA.
+3. Continue the remaining startup generation-consistency review after this DNSMasq guard closes.
 
 ## Verification boundary
 
-- Exact aa6f504 AP/router mode workflow #53063928804: both compiled GNU89 policy test and source checker PASS.
-- Exact aa6f504 WAN DHCP callback #53063928730: LAN DHCP runtime/deconfig regression PASS; source checker failed at one stale DNS2 index-6 assertion. Exact new-SHA Actions not yet run for the correction.
-- Exact aa6f504 AI handoff docs #53063928824 PASS, 802.1x #53063928815 PASS, MiniUPnP option parser #53063928777 PASS, UDP framing #53063928771 PASS, SSDP header bound #53063928737 PASS.
-- Exact aa6f504 XY-C1 #53063928762 was still in progress with Build/TRX/artifact pending. No target build or hardware validation claimed.
+- Prior LAN selector fence on 7086 passed the GNU89 AP-mode policy binary; 7086 AP/DHCP source checks had stale contracts, corrected in aa6f and e005.
+- Exact e005 AP-mode workflow #53063928804 PASS. Exact e005 WAN DHCP callback #53063928730 reached runtime/deconfig regression PASS, then failed one remaining stale lan_dns2 index-6 assertion; commit e005 moves that final assertion to index 7.
+- Exact e005 XY-C1, WAN DHCP, HTTPD, AI handoff and 802.1x pushes were still active/queued as of last poll. No target Build/TRX/artifact or hardware L4 result is claimed.
+- Current DNSMasq mode-generation fix has not yet run on Actions. No local compile or test is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head WAN DHCP callback and AP/router mode runs for the correction to the last lan_dns2 assertion.
-2. Inspect XY-C1 Build/TRX/artifact on the exact production SHA that contains the LAN generation fence.
-3. Trace the DNSMasq and bridge-bound service gates after LAN start failure; implement a fail-closed fix with regression coverage if any start path bypasses lan_interface_readiness_status().
-
+1. Fetch live main and inspect exact-head dnsmasq-lifecycle run for the newly added WAN mode read and tests. Check compile/test and source-contract steps.
+2. Inspect exact-head XY-C1 Build/TRX/artifact on the DNSMasq production-code SHA.
+3. Continue an independent service startup/config-generation consistency review after validating these gates.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
