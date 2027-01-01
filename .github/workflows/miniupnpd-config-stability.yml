@@ -995,7 +995,7 @@ jobs:
           restart_start = service.index("miniupnpd_restart_preflight_locked(void)")
           restart_end = service.index("\n}\n", restart_start)
           restart_compact = "".join(service[restart_start:restart_end].split())
-          assert 'return miniupnpd_lan_live_identity_status("restart");' in restart_compact
+          assert 'returnminiupnpd_lan_live_identity_status("restart");' in restart_compact
           live_identity = function_body(
               service, "miniupnpd_lan_live_identity_status(const char *operation)"
           )
