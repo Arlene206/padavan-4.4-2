@@ -301,6 +301,8 @@ required_dir 700 /var/lock/ralinkiappd || exit 1
 # FRP's flock inode uses a private child so sticky /var/lock cannot be
 # pre-squatted before the first daemon start.
 required_dir 700 /var/lock/frp || exit 1
+# WireGuard mutating actions share a pre-coldplug private lock namespace.
+required_dir 700 /var/lock/wireguard || exit 1
 
 required_dir 755 /dev/pts || exit 1
 required_mount -t devpts devpts /dev/pts || exit 1

@@ -53,6 +53,9 @@ def main() -> None:
     )
     launcher = (ROOT / "trunk/user/wireguard/wireguard.sh").read_text()
     wireguard_test = (ROOT / "trunk/user/wireguard/tests/wireguard_lifecycle.sh").read_text()
+    dev_init = (ROOT / "trunk/user/scripts/files/sbin/dev_init.sh").read_text()
+    dev_init_test = (ROOT / "trunk/user/scripts/tests/dev_init_boot_policy.sh").read_text()
+    workflow = (ROOT / ".github/workflows/wireguard-lifecycle.yml").read_text()
 
     wireguard_boot = region(
         boot,
@@ -128,12 +131,22 @@ def main() -> None:
             "return stop_wireguard();" in restart_wrapper and
             'return wireguard_run_action("restart");' in restart_wrapper,
             "WireGuard restart must validate enable state before teardown and use one locked launcher action")
-    require("WG_LIFECYCLE_LOCK_FILE=/tmp/.wireguard.lifecycle.lock" in launcher and
+    lock_run = region(
+        launcher,
+        "wg_lifecycle_lock_run()",
+        "\nrequired_setting()",
+    )
+    require("WG_LIFECYCLE_LOCK_FILE=/var/lock/wireguard/lifecycle.lock" in launcher and
             "WG_LIFECYCLE_LOCK_WAIT_SECONDS=10" in launcher and
-            "flock -n 9" in launcher and
+            "wg_lock_parent_dir" in lock_run and
+            'stat -c \'%u %a\' "$wg_lock_parent_dir"' in lock_run and
+            '[ "$2" != 1777 ]' in lock_run and
+            'stat -c \'%u %a\' "$wg_lock_dir"' in lock_run and
+            '[ "$2" != 700 ]' in lock_run and
+            "flock -n 9" in lock_run and
             "wg_lifecycle_locked_action" in launcher and
             "wg_lifecycle_lock_run \"$1\"" in launcher,
-            "WireGuard mutating actions must share the lifecycle lock")
+            "WireGuard mutating actions must use a PID1-provisioned private lifecycle lock")
     prepare_settings = region(
         launcher,
         "wg_prepare_start_settings()",
@@ -245,6 +258,27 @@ def main() -> None:
         restart_locked_action.index("wg_start_prepared"),
         "WireGuard restart must authorize and validate replacement config before teardown, then reuse the captured settings",
     )
+    lock_parent_line = 'required_dir 1777 /var/lock || exit 1'
+    lock_dir_line = 'required_dir 700 /var/lock/wireguard || exit 1'
+    mdev_line = 'mdev -s || exit 1'
+    require(lock_parent_line in dev_init and lock_dir_line in dev_init and mdev_line in dev_init and
+            dev_init.index(lock_parent_line) < dev_init.index(lock_dir_line) < dev_init.index(mdev_line),
+            "PID1 must reserve WireGuard's private lock namespace below sticky /var/lock before mdev")
+    require("wireguard_lock_dir_line" in dev_init_test and
+            '"$wireguard_lock_dir_line" -lt "$mdev_scan_line"' in dev_init_test and
+            '"-p /var/lock/wireguard"' in dev_init_test and
+            '"700 /var/lock/wireguard"' in dev_init_test and
+            '"$mkdir_calls" -eq 8' in dev_init_test and
+            '"$chmod_calls" -eq 6' in dev_init_test,
+            "dev_init regression must verify WireGuard lock directory creation and pre-coldplug ordering")
+    require('name: Check and run PID1 pre-coldplug WireGuard lock namespace regression' in workflow and
+            'sh trunk/user/scripts/tests/dev_init_boot_policy.sh' in workflow,
+            "WireGuard workflow must execute PID1 lock namespace regression")
+    require("shared-dir squatting and unsafe parents" in wireguard_test and
+            "pre-created lock directory file" in wireguard_test and
+            "symlinked private lock directory" in wireguard_test,
+            "WireGuard lifecycle regression must cover lock-directory squatting and unsafe parents")
+
     require(
         "WG_TEST_RUNTIME_AUTH_FILE" in wireguard_test and
         "assert_status 77 \"$status\"" in wireguard_test and

@@ -9,7 +9,7 @@ WG_FIREWALL_RULE="-t nat -A POSTROUTING -o wg0 -j MASQUERADE"
 WG_FIREWALL_CHECK="-t nat -C POSTROUTING -o wg0 -j MASQUERADE"
 WG_FIREWALL_DELETE="-t nat -D POSTROUTING -o wg0 -j MASQUERADE"
 WG_LIFECYCLE_LOCK_WAIT_SECONDS=10
-WG_LIFECYCLE_LOCK_FILE=/tmp/.wireguard.lifecycle.lock
+WG_LIFECYCLE_LOCK_FILE=/var/lock/wireguard/lifecycle.lock
 WG_RUNTIME_AUTH_FILE=/tmp/.wireguard.runtime-authorized
 WG_RUNTIME_AUTH_UID=0
 WG_ROUTE_MARK_START=51820
@@ -139,7 +139,7 @@ wg_lifecycle_locked_action()
 }
 
 # RC boot and delayed autostart can both request WireGuard transitions.
-# Keep every mutating action under one stable lock inode in sticky /tmp.
+# Keep every mutation under the PID1-provisioned private lock directory.
 wg_lifecycle_lock_run()
 {
 	wg_action=$1
@@ -151,22 +151,34 @@ wg_lifecycle_lock_run()
 		*) return 1 ;;
 	esac
 	[ -n "$wg_lock_dir" ] || wg_lock_dir=/
-	if [ -L "$wg_lock_dir" ] || [ ! -d "$wg_lock_dir" ]; then
-		log "unsafe lifecycle lock directory"
-		return 1
-	fi
+	case "$wg_lock_dir" in
+		*/*) wg_lock_parent_dir=${wg_lock_dir%/*} ;;
+		*) return 1 ;;
+	esac
+	[ -n "$wg_lock_parent_dir" ] || wg_lock_parent_dir=/
 	wg_lock_uid=$(id -u 2>/dev/null) || return 1
 	case "$wg_lock_uid" in ''|*[!0-9]*) return 1 ;; esac
-	wg_lock_dir_info=$(stat -c '%u %a' "$wg_lock_dir" 2>/dev/null) || return 1
-	set -- $wg_lock_dir_info
-	if [ "$#" -ne 2 ] || [ "$1" != "$wg_lock_uid" ]; then
-		log "lifecycle lock directory owner is unsafe"
+
+	# /var/lock is shared and sticky; PID1 reserves the private child before
+	# mdev coldplug so an unprivileged user cannot squat on its name.
+	if [ -L "$wg_lock_parent_dir" ] || [ ! -d "$wg_lock_parent_dir" ]; then
+		log "unsafe lifecycle lock parent directory"
 		return 1
 	fi
-	case "$2" in ''|*[!01234567]*) return 1 ;; esac
-	wg_lock_dir_mode=$((0$2))
-	if [ $((wg_lock_dir_mode & 0022)) -ne 0 ] && [ $((wg_lock_dir_mode & 01000)) -eq 0 ]; then
-		log "lifecycle lock directory lacks sticky protection"
+	wg_lock_parent_info=$(stat -c '%u %a' "$wg_lock_parent_dir" 2>/dev/null) || return 1
+	set -- $wg_lock_parent_info
+	if [ "$#" -ne 2 ] || [ "$1" != "$wg_lock_uid" ] || [ "$2" != 1777 ]; then
+		log "lifecycle lock parent must be owned and sticky mode 1777"
+		return 1
+	fi
+	if [ -L "$wg_lock_dir" ] || [ ! -d "$wg_lock_dir" ]; then
+		log "unsafe private lifecycle lock directory"
+		return 1
+	fi
+	wg_lock_dir_info=$(stat -c '%u %a' "$wg_lock_dir" 2>/dev/null) || return 1
+	set -- $wg_lock_dir_info
+	if [ "$#" -ne 2 ] || [ "$1" != "$wg_lock_uid" ] || [ "$2" != 700 ]; then
+		log "private lifecycle lock directory owner or mode is unsafe"
 		return 1
 	fi
 	if [ -L "$wg_lock_file" ]; then

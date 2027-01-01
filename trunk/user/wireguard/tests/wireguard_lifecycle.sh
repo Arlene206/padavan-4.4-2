@@ -16,13 +16,19 @@ tested_script="$tmp/wireguard.no-command-builtin.sh"
 	printf '%s\n' "$wireguard_shebang" 'command() { return 127; }'
 	sed '1d' "$script"
 } < "$script" > "$tested_script"
-# Isolate the absolute firmware lock path in this host fixture; use zero wait
-# so lock-contention assertions complete deterministically.
-WG_TEST_LOCK_FILE="$tmp/wireguard.lifecycle.lock"
+# Model PID1's sticky shared lock parent and root-private WireGuard child.
+# Use zero wait so lock-contention assertions complete deterministically.
+WG_TEST_LOCK_PARENT="$tmp/shared-lock-parent"
+WG_TEST_LOCK_DIR="$WG_TEST_LOCK_PARENT/wireguard"
+mkdir "$WG_TEST_LOCK_PARENT"
+chmod 1777 "$WG_TEST_LOCK_PARENT"
+mkdir "$WG_TEST_LOCK_DIR"
+chmod 700 "$WG_TEST_LOCK_DIR"
+WG_TEST_LOCK_FILE="$WG_TEST_LOCK_DIR/lifecycle.lock"
 WG_TEST_RUNTIME_AUTH_FILE="$tmp/wireguard.runtime-authorized"
 WG_TEST_RUNTIME_AUTH_UID=$(id -u)
 WG_TEST_SRC_VALID_MARK_FILE="$tmp/src-valid-mark"
-sed -i "s|/tmp/.wireguard.lifecycle.lock|$WG_TEST_LOCK_FILE|; s|^WG_RUNTIME_AUTH_FILE=.*$|WG_RUNTIME_AUTH_FILE=$WG_TEST_RUNTIME_AUTH_FILE|; s|^WG_RUNTIME_AUTH_UID=0$|WG_RUNTIME_AUTH_UID=$WG_TEST_RUNTIME_AUTH_UID|; s|WG_LIFECYCLE_LOCK_WAIT_SECONDS=10|WG_LIFECYCLE_LOCK_WAIT_SECONDS=0|; s|^WG_SRC_VALID_MARK_PATH=.*$|WG_SRC_VALID_MARK_PATH=$WG_TEST_SRC_VALID_MARK_FILE|" "$tested_script"
+sed -i "s|/var/lock/wireguard/lifecycle.lock|$WG_TEST_LOCK_FILE|; s|^WG_RUNTIME_AUTH_FILE=.*$|WG_RUNTIME_AUTH_FILE=$WG_TEST_RUNTIME_AUTH_FILE|; s|^WG_RUNTIME_AUTH_UID=0$|WG_RUNTIME_AUTH_UID=$WG_TEST_RUNTIME_AUTH_UID|; s|WG_LIFECYCLE_LOCK_WAIT_SECONDS=10|WG_LIFECYCLE_LOCK_WAIT_SECONDS=0|; s|^WG_SRC_VALID_MARK_PATH=.*$|WG_SRC_VALID_MARK_PATH=$WG_TEST_SRC_VALID_MARK_FILE|" "$tested_script"
 printf '1\n' > "$WG_TEST_RUNTIME_AUTH_FILE"
 chmod 600 "$WG_TEST_RUNTIME_AUTH_FILE"
 grep -Fqx "WG_SRC_VALID_MARK_PATH=$WG_TEST_SRC_VALID_MARK_FILE" "$tested_script" || fail "test fixture did not redirect src_valid_mark to its temporary file"
@@ -477,6 +483,38 @@ rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
 # Remove it here so the next action specifically exercises symlink rejection.
 rm -f "$WG_TEST_LOCK_FILE"
 
+# A non-sticky shared parent must not be accepted.
+chmod 755 "$WG_TEST_LOCK_PARENT"
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "non-sticky lock parent allowed interface creation"
+chmod 1777 "$WG_TEST_LOCK_PARENT"
+
+# The private child must be exactly 0700.
+chmod 755 "$WG_TEST_LOCK_DIR"
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "permissive private lock directory allowed interface creation"
+chmod 700 "$WG_TEST_LOCK_DIR"
+
+# A pre-created file squatting on the private child name must fail closed.
+mv "$WG_TEST_LOCK_DIR" "$tmp/wireguard-lock-dir-real"
+printf 'squat\n' > "$WG_TEST_LOCK_DIR"
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "pre-created lock directory file allowed interface creation"
+rm -f "$WG_TEST_LOCK_DIR"
+mv "$tmp/wireguard-lock-dir-real" "$WG_TEST_LOCK_DIR"
+
+# A symlinked private child must fail closed.
+mv "$WG_TEST_LOCK_DIR" "$tmp/wireguard-lock-dir-real"
+ln -s "$tmp/wireguard-lock-dir-real" "$WG_TEST_LOCK_DIR"
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "symlinked private lock directory allowed interface creation"
+rm -f "$WG_TEST_LOCK_DIR"
+mv "$tmp/wireguard-lock-dir-real" "$WG_TEST_LOCK_DIR"
+
 # A symlink lock must be rejected without touching its target or the tunnel.
 WG_TEST_LOCK_VICTIM="$tmp/lock-victim"
 echo sentinel > "$WG_TEST_LOCK_VICTIM"
@@ -486,6 +524,7 @@ assert_status 1 "$status"
 [ "$(cat "$WG_TEST_LOCK_VICTIM")" = "sentinel" ] || fail "symlinked lock target was modified"
 [ ! -e "$WG_TEST_INTERFACE" ] || fail "unsafe lock path allowed interface creation"
 rm -f "$WG_TEST_LOCK_FILE" "$WG_TEST_LOCK_VICTIM"
+echo "WireGuard lifecycle lock rejects shared-dir squatting and unsafe parents: PASS"
 
 # A generic UDP connmark-restore rule may belong to another routing consumer.
 # Keep it present while WireGuard installs and removes its mark-scoped rule.
