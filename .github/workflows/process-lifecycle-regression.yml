@@ -3864,11 +3864,19 @@ jobs:
           assert wireless_state_read.index('"rt_radio_x"') < wireless_state_read.index('"rt_mode_x"')
           assert wireless_state_read.index('"rt_mode_x"') < wireless_state_read.index('"wl_radio_x"')
           assert wireless_state_read.index('"wl_radio_x"') < wireless_state_read.index('"wl_mode_x"')
-          assert "goto fail;" in wireless_state_read
+          assert "ops->begin(context)" in wireless_state_read
+          assert "ops->read_int(context," in wireless_state_read
+          assert "ops->end(context)" in wireless_state_read
+          assert "if (status == 0)" in wireless_state_read and "status = end_status;" in wireless_state_read
+          assert "if (status != 0)" in wireless_state_read and "goto fail;" in wireless_state_read
           for field in ("rt_radio_on", "rt_mode_x", "wl_radio_on", "wl_mode_x"):
               assert wireless_state_read.count("state->" + field + " = 0;") == 2
+          assert "rc_bridge_wireless_state_snapshot_ops_t" in bridge_init_policy
           assert "test_bridge_wireless_selectors_are_snapshotted_before_startup" in bridge_init_regression
           assert "test_bridge_wireless_selector_failure_aborts_and_clears_snapshot" in bridge_init_regression
+          assert "test_bridge_wireless_snapshot_begin_failure_discards_state" in bridge_init_regression
+          assert "test_bridge_wireless_snapshot_close_failure_discards_state" in bridge_init_regression
+          assert "test_bridge_wireless_snapshot_read_failure_preserves_error_over_close" in bridge_init_regression
           wireless_preflight_at = bridge_compact.index("rc_bridge_wireless_state_read(")
           wireless_preflight_error_at = bridge_compact.index("if (operation_status != 0)", wireless_preflight_at)
           wireless_preflight_return_at = bridge_compact.index("return operation_status;", wireless_preflight_error_at)
@@ -3878,8 +3886,18 @@ jobs:
           for legacy_getter in ("get_enabled_radio_rt()", "get_mode_radio_rt()",
                                 "get_enabled_radio_wl()", "get_mode_radio_wl()"):
               assert legacy_getter not in init_bridge
-          assert "bridge_wireless_nvram_read_int" in init_bridge
-          assert "return wireless_nvram_get_int_status(name, value);" in lan
+          assert "bridge_wireless_nvram_snapshot_ops" in init_bridge
+          assert "&wireless_transaction" in init_bridge
+          wireless_begin = body(lan, "bridge_wireless_nvram_snapshot_begin(void *context)")
+          wireless_read = body(lan, "bridge_wireless_nvram_read_int(void *context, const char *name, int *value)")
+          wireless_end = body(lan, "bridge_wireless_nvram_snapshot_end(void *context)")
+          assert "nvram_transaction_begin(transaction)" in wireless_begin
+          assert "errno > 0 ? errno : EIO" in wireless_begin
+          assert "nvram_transaction_get(transaction, name, &stored_value)" in wireless_read
+          assert "wireless_radio_nvram_int_status(" in wireless_read
+          assert "wireless_nvram_get_int_status(" not in wireless_read
+          assert "nvram_transaction_end(transaction)" in wireless_end
+          assert "errno > 0 ? errno : EIO" in wireless_end
           checked_wireless_reader = body(wifi, "int\nwireless_nvram_get_int_status(")
           assert "nvram_get_checked(name, &stored_value)" in checked_wireless_reader
           assert "wireless_radio_nvram_int_status(" in checked_wireless_reader

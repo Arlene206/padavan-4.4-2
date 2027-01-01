@@ -735,11 +735,56 @@ init_bridge_load_module_verified(const char *module_name, const char *module_par
 }
 
 static int
+bridge_wireless_nvram_snapshot_begin(void *context)
+{
+	struct nvram_transaction *transaction =
+		(struct nvram_transaction *)context;
+
+	if (!transaction)
+		return EINVAL;
+	errno = 0;
+	if (nvram_transaction_begin(transaction) != 0)
+		return errno > 0 ? errno : EIO;
+	return 0;
+}
+
+static int
 bridge_wireless_nvram_read_int(void *context, const char *name, int *value)
 {
-	(void)context;
-	return wireless_nvram_get_int_status(name, value);
+	struct nvram_transaction *transaction =
+		(struct nvram_transaction *)context;
+	char *stored_value = NULL;
+	int api_result, saved_errno;
+
+	if (!transaction || !name || !name[0] || !value)
+		return EINVAL;
+	errno = 0;
+	api_result = nvram_transaction_get(transaction, name, &stored_value);
+	saved_errno = errno;
+	return wireless_radio_nvram_int_status(
+		api_result, saved_errno, stored_value, 0, value);
 }
+
+static int
+bridge_wireless_nvram_snapshot_end(void *context)
+{
+	struct nvram_transaction *transaction =
+		(struct nvram_transaction *)context;
+
+	if (!transaction)
+		return EINVAL;
+	errno = 0;
+	if (nvram_transaction_end(transaction) != 0)
+		return errno > 0 ? errno : EIO;
+	return 0;
+}
+
+static const rc_bridge_wireless_state_snapshot_ops_t
+bridge_wireless_nvram_snapshot_ops = {
+	bridge_wireless_nvram_snapshot_begin,
+	bridge_wireless_nvram_read_int,
+	bridge_wireless_nvram_snapshot_end
+};
 
 #define RC_BRIDGE_CAPTURE_STATUS(status_lvalue, operation) do { \
 	int rc_bridge_operation_errno; \
@@ -756,6 +801,7 @@ int
 init_bridge(int is_ap_mode, int *switch_wan_status)
 {
 	rc_bridge_init_status_t bridge_status;
+	struct nvram_transaction wireless_transaction;
 	int operation_status;
 	int radio_settle_status;
 	int radio_down_errno;
@@ -846,7 +892,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 
 	/* Checked selector snapshot precedes all switch and interface side effects. */
 	operation_status = rc_bridge_wireless_state_read(
-		bridge_wireless_nvram_read_int, NULL,
+		&bridge_wireless_nvram_snapshot_ops, &wireless_transaction,
 #if !defined(USE_RT3352_MII)
 		1,
 #else

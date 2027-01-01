@@ -104,10 +104,30 @@ test_stop_lan_router_address_read_failure_is_preserved(void)
 struct bridge_wireless_reader_fixture {
 	const char *fail_key;
 	int failure_status;
+	int begin_status;
+	int end_status;
 	int calls;
 	int values[4];
 	const char *seen_keys[4];
+	unsigned int begin_calls;
+	unsigned int end_calls;
+	int active;
 };
+
+static int
+fake_bridge_wireless_snapshot_begin(void *opaque)
+{
+	struct bridge_wireless_reader_fixture *fixture =
+		(struct bridge_wireless_reader_fixture *)opaque;
+
+	if (!fixture)
+		return EINVAL;
+	fixture->begin_calls++;
+	if (fixture->begin_status != 0)
+		return fixture->begin_status;
+	fixture->active = 1;
+	return 0;
+}
 
 static int
 fake_bridge_wireless_reader(void *opaque, const char *name, int *value)
@@ -119,7 +139,7 @@ fake_bridge_wireless_reader(void *opaque, const char *name, int *value)
 		(struct bridge_wireless_reader_fixture *)opaque;
 	int call_index, index;
 
-	if (!fixture || !name || !value)
+	if (!fixture || !fixture->active || !name || !value)
 		return EINVAL;
 	call_index = fixture->calls++;
 	if (call_index >= 4)
@@ -135,6 +155,26 @@ fake_bridge_wireless_reader(void *opaque, const char *name, int *value)
 	}
 	return EINVAL;
 }
+
+static int
+fake_bridge_wireless_snapshot_end(void *opaque)
+{
+	struct bridge_wireless_reader_fixture *fixture =
+		(struct bridge_wireless_reader_fixture *)opaque;
+
+	if (!fixture || !fixture->active)
+		return EINVAL;
+	fixture->active = 0;
+	fixture->end_calls++;
+	return fixture->end_status;
+}
+
+static const rc_bridge_wireless_state_snapshot_ops_t
+fake_bridge_wireless_snapshot_ops = {
+	fake_bridge_wireless_snapshot_begin,
+	fake_bridge_wireless_reader,
+	fake_bridge_wireless_snapshot_end
+};
 
 static void
 test_vlan_priority_snapshot_rejects_truncating_values(void)
@@ -204,8 +244,9 @@ test_bridge_wireless_selectors_are_snapshotted_before_startup(void)
 	fixture.values[2] = 1;
 	fixture.values[3] = 0;
 	assert(rc_bridge_wireless_state_read(
-		       fake_bridge_wireless_reader, &fixture, 1, 1, &state) == 0);
-	assert(fixture.calls == 4);
+		       &fake_bridge_wireless_snapshot_ops, &fixture, 1, 1, &state) == 0);
+	assert(fixture.begin_calls == 1 && fixture.end_calls == 1);
+	assert(!fixture.active && fixture.calls == 4);
 	for (index = 0; index < 4; ++index)
 		assert(strcmp(fixture.seen_keys[index], expected_keys[index]) == 0);
 	assert(state.rt_radio_on == 1 && state.rt_mode_x == 3);
@@ -228,8 +269,9 @@ test_bridge_wireless_mode_selectors_reject_unknown_values(void)
 		fixture.values[3] = 3;
 		memset(&state, 0x7f, sizeof(state));
 		assert(rc_bridge_wireless_state_read(
-			       fake_bridge_wireless_reader, &fixture, 1, 1, &state) == EINVAL);
-		assert(fixture.calls == 2);
+			       &fake_bridge_wireless_snapshot_ops, &fixture, 1, 1, &state) == EINVAL);
+		assert(fixture.calls == 2 && fixture.begin_calls == 1 &&
+		       fixture.end_calls == 1 && !fixture.active);
 		assert(state.rt_radio_on == 0 && state.rt_mode_x == 0);
 		assert(state.wl_radio_on == 0 && state.wl_mode_x == 0);
 
@@ -240,8 +282,9 @@ test_bridge_wireless_mode_selectors_reject_unknown_values(void)
 		fixture.values[3] = invalid_modes[i];
 		memset(&state, 0x7f, sizeof(state));
 		assert(rc_bridge_wireless_state_read(
-			       fake_bridge_wireless_reader, &fixture, 1, 1, &state) == EINVAL);
-		assert(fixture.calls == 4);
+			       &fake_bridge_wireless_snapshot_ops, &fixture, 1, 1, &state) == EINVAL);
+		assert(fixture.calls == 4 && fixture.begin_calls == 1 &&
+		       fixture.end_calls == 1 && !fixture.active);
 		assert(state.rt_radio_on == 0 && state.rt_mode_x == 0);
 		assert(state.wl_radio_on == 0 && state.wl_mode_x == 0);
 	}
@@ -268,9 +311,11 @@ test_bridge_wireless_selector_failure_aborts_and_clears_snapshot(void)
 		fixture.failure_status = failures[index];
 		memset(&state, 0x7f, sizeof(state));
 		status = rc_bridge_wireless_state_read(
-			fake_bridge_wireless_reader, &fixture, 1, 1, &state);
+			&fake_bridge_wireless_snapshot_ops, &fixture, 1, 1, &state);
 		assert(status == failures[index]);
 		assert(fixture.calls == index + 1);
+		assert(fixture.begin_calls == 1 && fixture.end_calls == 1);
+		assert(!fixture.active);
 		assert(state.rt_radio_on == 0 && state.rt_mode_x == 0);
 		assert(state.wl_radio_on == 0 && state.wl_mode_x == 0);
 	}
@@ -278,22 +323,80 @@ test_bridge_wireless_selector_failure_aborts_and_clears_snapshot(void)
 	/* Missing/empty values map to zero through the checked reader. */
 	memset(&fixture, 0, sizeof(fixture));
 	assert(rc_bridge_wireless_state_read(
-		       fake_bridge_wireless_reader, &fixture, 1, 1, &state) == 0);
-	assert(fixture.calls == 4);
+		       &fake_bridge_wireless_snapshot_ops, &fixture, 1, 1, &state) == 0);
+	assert(fixture.calls == 4 && fixture.begin_calls == 1 &&
+	       fixture.end_calls == 1 && !fixture.active);
 	assert(state.rt_radio_on == 0 && state.rt_mode_x == 0);
 	assert(state.wl_radio_on == 0 && state.wl_mode_x == 0);
 
-	/* MII-only/single-band builds must not read unused selectors. */
+	/* MII-only/single-band builds keep unused selectors out of the snapshot. */
 	memset(&fixture, 0, sizeof(fixture));
 	fixture.values[0] = 1;
 	assert(rc_bridge_wireless_state_read(
-		       fake_bridge_wireless_reader, &fixture, 0, 0, &state) == 0);
-	assert(fixture.calls == 1);
+		       &fake_bridge_wireless_snapshot_ops, &fixture, 0, 0, &state) == 0);
+	assert(fixture.calls == 1 && fixture.begin_calls == 1 &&
+	       fixture.end_calls == 1 && !fixture.active);
 	assert(strcmp(fixture.seen_keys[0], "rt_radio_x") == 0);
 	assert(state.rt_radio_on == 1 && state.rt_mode_x == 0);
 	assert(state.wl_radio_on == 0 && state.wl_mode_x == 0);
 	assert(rc_bridge_wireless_state_read(
-		       fake_bridge_wireless_reader, &fixture, 2, 0, &state) == EINVAL);
+		       &fake_bridge_wireless_snapshot_ops, &fixture, 2, 0, &state) == EINVAL);
+}
+
+static void
+test_bridge_wireless_snapshot_begin_failure_discards_state(void)
+{
+	struct bridge_wireless_reader_fixture fixture;
+	rc_bridge_wireless_state_t state;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.begin_status = EACCES;
+	memset(&state, 0x7f, sizeof(state));
+	assert(rc_bridge_wireless_state_read(
+		       &fake_bridge_wireless_snapshot_ops, &fixture, 1, 1, &state) == EACCES);
+	assert(fixture.begin_calls == 1 && fixture.calls == 0);
+	assert(fixture.end_calls == 0 && !fixture.active);
+	assert(state.rt_radio_on == 0 && state.rt_mode_x == 0);
+	assert(state.wl_radio_on == 0 && state.wl_mode_x == 0);
+}
+
+static void
+test_bridge_wireless_snapshot_close_failure_discards_state(void)
+{
+	struct bridge_wireless_reader_fixture fixture;
+	rc_bridge_wireless_state_t state;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.values[0] = 1;
+	fixture.values[1] = 2;
+	fixture.values[2] = 1;
+	fixture.values[3] = 4;
+	fixture.end_status = EIO;
+	memset(&state, 0x7f, sizeof(state));
+	assert(rc_bridge_wireless_state_read(
+		       &fake_bridge_wireless_snapshot_ops, &fixture, 1, 1, &state) == EIO);
+	assert(fixture.begin_calls == 1 && fixture.calls == 4);
+	assert(fixture.end_calls == 1 && !fixture.active);
+	assert(state.rt_radio_on == 0 && state.rt_mode_x == 0);
+	assert(state.wl_radio_on == 0 && state.wl_mode_x == 0);
+}
+
+static void
+test_bridge_wireless_snapshot_read_failure_preserves_error_over_close(void)
+{
+	struct bridge_wireless_reader_fixture fixture;
+	rc_bridge_wireless_state_t state;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.fail_key = "rt_mode_x";
+	fixture.failure_status = EACCES;
+	fixture.end_status = EIO;
+	assert(rc_bridge_wireless_state_read(
+		       &fake_bridge_wireless_snapshot_ops, &fixture, 1, 1, &state) == EACCES);
+	assert(fixture.begin_calls == 1 && fixture.calls == 2);
+	assert(fixture.end_calls == 1 && !fixture.active);
+	assert(state.rt_radio_on == 0 && state.rt_mode_x == 0);
+	assert(state.wl_radio_on == 0 && state.wl_mode_x == 0);
 }
 
 static void
@@ -1338,6 +1441,9 @@ main(void)
 	test_bridge_wireless_selectors_are_snapshotted_before_startup();
 	test_bridge_wireless_mode_selectors_reject_unknown_values();
 	test_bridge_wireless_selector_failure_aborts_and_clears_snapshot();
+	test_bridge_wireless_snapshot_begin_failure_discards_state();
+	test_bridge_wireless_snapshot_close_failure_discards_state();
+	test_bridge_wireless_snapshot_read_failure_preserves_error_over_close();
 	test_manual_lan_gateway_snapshot_survives_dns_reads();
 	test_router_hostname_domain_snapshot_survives_ipv6_reads();
 	test_udpxy_launch_options_are_owned_across_reads();
