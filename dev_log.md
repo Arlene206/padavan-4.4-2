@@ -1,3 +1,9 @@
+## 2026-12-31 — Align DHCPv6 source checker with per-IA timer discard
+
+- Exact source commit b4a48dfd77a013311a36006051d84e17fbce6465 triggered DHCPv6 IA publication run #53090035746. The GNU89/ASan/UBSan DHCPv6 rate-limit policy binary passed; source integration checker then failed at line 274 because it still expected the removed local `timer_status`. No IA test failure occurred; subsequent test steps were skipped.
+- Updated the stale source declaration contract to `int ia_error = 0, update_status;` and asserted the new boolean timer-validity policy is wired into production. The RFC 8415 per-IA discard logic and C unit test are unchanged in this checker-only follow-up.
+- Exact XY-C1 run #53090035735 was still in progress at last observation. New DHCPv6/XY-C1 Actions are required on the resulting commit; no local tests or firmware L3 are claimed.
+
 ## 2026-12-31 — Discard malformed DHCPv6 IA timer tuples without stalling Reply processing
 
 - Parent main: f790147a9a5dab76a12ed44c31e70cd5270c7890. Corrected a DHCPv6 protocol handling defect in dhcp6c_ia.c: when both T1/T2 were nonzero and T1 > T2, the client discarded the IA but also added EINVAL to update_ia()'s aggregate error. client6_recvreply() then retried the whole Reply and skipped configuration-script processing, contrary to RFC 8415 Sections 21.4 and 21.22, which require discarding only the invalid IA_NA/IA_PD option and processing the rest of the message.

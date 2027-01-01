@@ -4,28 +4,27 @@ Continue repository work as one persistent developer. Each logical slice uses on
 
 ## Current repository state
 
-- Parent main before the current atomic DHCPv6 fix: f790147a9a5dab76a12ed44c31e70cd5270c7890. Frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
-- Corrected a DHCPv6 Reply contract: RFC 8415 Sections 21.4/21.22 require discarding only an IA_NA/IA_PD option whose nonzero T1 exceeds T2, then processing the remainder of the Reply. The prior code incorrectly folded this malformed server IA into update_ia()'s first_error, causing client6_recvreply() to retain/retry the whole Reply and skip the configuration callback. This atomic source/test/checker change makes invalid timer tuples a per-IA discard, not a global retry error.
-- The GNU89/ASan/UBSan IA publication regression and source integration checker were updated to prove the per-IA discard contract. Exact-head DHCPv6 Actions and the production firmware build must validate this commit before claiming L3.
-- Wireless restart selector snapshot validation remains on exact production SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8: XY-C1 Build/TRX/artifact #53086714796 PASS (artifact #18381026693, 13,092,316 bytes) and DBDC both-board Build/RC/TRX/artifact #53086715121 PASS. No physical-router L4 test is claimed.
-- Previous documentation/checker-only main head f790147a9a5dab76a12ed44c31e70cd5270c7890 had 8/8 push Actions PASS, including AI handoff #53088625377. The current source commit's exact-head Actions are pending at commit creation.
-- Local checkout/host test execution is unavailable in this session; do not claim local GNU89/ASan/UBSan execution. Physical-router L4 remains NOT VERIFIED.
+- Main is b4a48dfd77a013311a36006051d84e17fbce6465; frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- The DHCPv6 IA timer behavior fix is committed: RFC 8415 Sections 21.4/21.22 require discarding only an IA_NA/IA_PD option with nonzero T1 > T2, then processing the remaining Reply. The production branch now skips only the malformed IA without adding a global update_ia() first_error. The unit test and source checker were updated.
+- Exact DHCPv6 IA publication run #53090035746 failed at scripts/check_dhcp6c_ia_publication.py:274 because an earlier stale checker assertion still expected the removed `timer_status` local. The preceding DHCPv6 rate-limit GNU89/ASan/UBSan regression passed. The IA test binary and remaining checks were skipped because the checker stopped first. This atomic follow-up updates the declaration assertion to the new valid-helper contract.
+- Exact XY-C1 firmware run #53090035735 was in progress at last observation; the DHCPv6 and XY-C1 Actions for the checker-correction commit must be checked by exact SHA. Earlier wireless product validation remains limited to source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8 (XY-C1 #53086714796 and DBDC #53086715121 PASS); it does not validate this DHCPv6 source change.
+- Local host execution was not available. No DHCPv6 L3 firmware or router L4 claim is made until the new source SHA passes XY-C1 Build/TRX/artifact; physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Inspect the exact-head DHCPv6 IA publication regression and XY-C1 workflow triggered by this source commit. Investigate any failing assertion or build error rather than weakening the RFC contract.
-2. Once exact-SHA Actions pass, continue a distinct P1 runtime/network/service startup path and implement the next caller-backed defect only when its failure mode is reproducible.
-3. If the DHCPv6 production source or build inputs change again, require fresh exact-SHA XY-C1 Build/TRX/artifact validation; do not transfer the older wireless L3 result to this new source SHA.
+1. Inspect exact-head DHCPv6 IA publication and XY-C1 Actions for the checker correction. If the source checker passes, verify the GNU89/ASan/UBSan IA regression and subsequent test steps.
+2. Investigate any next exact-head failure at its first failing assertion/step; do not weaken the RFC-compliant IA discard contract.
+3. After the source validation is green, continue a distinct P1 startup/service path with a new caller-backed reproducible defect.
 
 ## Verification boundary
 
-- The DHCPv6 source commit in this handoff contains the IA_NA/IA_PD invalid-T1/T2 discard correction plus GNU89 policy-test and source-checker changes. Exact result SHA and Actions must be recorded after the commit is created and the workflows complete.
-- Wireless firmware L3 is verified only for exact production source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8; later DHCPv6 changes are a separate source slice and need their own Build/TRX verification. No L4 hardware validation is claimed.
-- Local host/GNU89/ASan/UBSan execution was NOT RUN in this session because no local checkout is available.
+- Commit b4a48dfd77a013311a36006051d84e17fbce6465 changed DHCPv6 IA timer processing, its policy and regression, the checker and handoff/log. Its DHCPv6 publication Action #53090035746 failed only at the stale checker declaration assertion before executing the IA policy test; rate-limit test PASS. Exact XY-C1 result was pending when recorded.
+- The checker correction is documentation/test-contract only; production DHCPv6 source SHA remains b4a48dfd77a013311a36006051d84e17fbce6465 and still requires exact XY-C1 firmware Build/TRX/artifact validation. Older wireless L3 evidence is unrelated.
+- Local GNU89/ASan/UBSan execution was NOT RUN in this session; physical-router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and the immutable backup, then inspect the DHCPv6 IA publication and XY-C1 Actions for the current source commit. Resolve the first exact-head failure or record PASS, then move to a distinct P1 source-backed defect; do not re-audit the already-verified wireless snapshot slice.
+Fetch live main, frozen backup, and exact-head push Actions. Inspect the DHCPv6 IA publication run first, then the XY-C1 firmware run; fix the first remaining failure without weakening the RFC 8415 behavior.
 
 ## Mandatory handoff checkpoint
 

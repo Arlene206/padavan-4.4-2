@@ -271,7 +271,8 @@ assert "dhcp6c_ia_t2_minimum_if_local(" in update_ia
 assert "dhcp6c_ia_reply_mark_applied(&ia->reply, ia->t1, ia->t2," in update_ia
 assert "ia->reply.t1_relative" in update_ia
 assert "dhcp6c_ia_lifetime_remaining(ia->t1, elapsed_ms" in update_ia
-assert "int ia_error = 0, update_status, timer_status;" in update_ia
+assert "int ia_error = 0, update_status;" in update_ia
+assert "dhcp6c_ia_timer_values_valid" in policy
 assert "dhcp6c_ia_status_allows_lease_update" in policy
 assert "dhcp6c_ia_resource_status_allows_lease_update" in policy
 assert "test_nested_resource_status_requires_success_before_lease_update" in test
