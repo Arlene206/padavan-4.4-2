@@ -649,6 +649,9 @@ bridge_config_normalizer = function_body(
 )
 bridge_config_normalizer_compact = "".join(bridge_config_normalizer.split())
 assert "if(operation_status>=0)returnoperation_status;" in bridge_config_normalizer_compact
+assert "if(operation_status==INT_MIN)returnEIO;" in bridge_config_normalizer_compact
+assert bridge_config_normalizer_compact.index("if(operation_status==INT_MIN)returnEIO;") < bridge_config_normalizer_compact.index("if(operation_status<-1)return-operation_status;")
+assert "#include <limits.h>" in bridge_config_policy
 assert "if(operation_status<-1)return-operation_status;" in bridge_config_normalizer_compact
 assert "returnoperation_errno>0?operation_errno:EIO;" in bridge_config_normalizer_compact
 assert bridge_config_apply_compact.count("errno=0;") == 7
@@ -673,6 +676,8 @@ for callback in (
 bridge_config_tests_compact = "".join(bridge_config_test.split())
 for marker in (
     "test_callback_status_normalization",
+    "test_int_min_callback_status_fails_closed_and_attempts_all_operations",
+    "results[0]=INT_MIN;",
     "test_first_callback_errno_survives_later_operations",
     "results[0]=-1;",
     "errors[0]=EACCES;",

@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include "bridge_config_policy.h"
@@ -111,9 +112,27 @@ static void test_callback_status_normalization(void)
 {
     assert(rc_bridge_config_operation_status(0, EIO) == 0);
     assert(rc_bridge_config_operation_status(EACCES, EBUSY) == EACCES);
+    assert(rc_bridge_config_operation_status(INT_MIN, 0) == EIO);
+    assert(rc_bridge_config_operation_status(INT_MIN, EACCES) == EIO);
     assert(rc_bridge_config_operation_status(-EINVAL, EACCES) == EINVAL);
     assert(rc_bridge_config_operation_status(-1, EACCES) == EACCES);
     assert(rc_bridge_config_operation_status(-1, 0) == EIO);
+}
+static void test_int_min_callback_status_fails_closed_and_attempts_all_operations(void)
+{
+    const char *first_failure = NULL;
+    int failures = 0;
+    int status;
+
+    reset_mocks();
+    results[0] = INT_MIN;
+    errno = 0;
+    status = rc_bridge_config_apply(&mock_ops, "br0", "eth0", 2, 0, 1, 1, 1, 3, 1,
+                                    &failures, &first_failure);
+    assert(status == EIO);
+    assert(errno == EIO);
+    assert(call_count == 7 && failures == 1);
+    assert(first_failure != NULL && strcmp(first_failure, "multicast_router") == 0);
 }
 static void test_first_callback_errno_survives_later_operations(void)
 {
@@ -176,6 +195,7 @@ int main(void)
     test_multicast_selector_values();
     test_all_bridge_operations_succeed();
     test_callback_status_normalization();
+    test_int_min_callback_status_fails_closed_and_attempts_all_operations();
     test_first_callback_errno_survives_later_operations();
     test_first_failure_is_returned_after_all_operations();
     test_configuration_rejects_incomplete_operations_before_side_effects();

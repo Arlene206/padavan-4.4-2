@@ -1,6 +1,7 @@
 #ifndef RC_BRIDGE_CONFIG_POLICY_H
 #define RC_BRIDGE_CONFIG_POLICY_H
 #include <errno.h>
+#include <limits.h>
 
 typedef struct {
     int (*set_bridge_param)(const char *, const char *, int);
@@ -19,6 +20,9 @@ rc_bridge_config_operation_status(int operation_status, int operation_errno)
 {
     if (operation_status >= 0)
         return operation_status;
+    /* INT_MIN has no representable positive magnitude to normalize. */
+    if (operation_status == INT_MIN)
+        return EIO;
     if (operation_status < -1)
         return -operation_status;
     return operation_errno > 0 ? operation_errno : EIO;
