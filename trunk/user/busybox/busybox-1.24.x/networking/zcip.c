@@ -41,6 +41,11 @@
 //usage:     "\nexits only on I/O errors (link down etc)"
 
 #include "libbb.h"
+#include "zcip_shutdown_policy.h"
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <unistd.h>
 #include <netinet/ether.h>
 #include <net/if.h>
 #include <net/if_arp.h>
@@ -94,6 +99,61 @@ struct globals {
 } FIX_ALIASING;
 #define G (*(struct globals*)&bb_common_bufsiz1)
 #define INIT_G() do { } while (0)
+
+static volatile sig_atomic_t zcip_stop_requested;
+static volatile sig_atomic_t zcip_stop_pipe_write_fd = -1;
+static int zcip_stop_pipe_read_fd = -1;
+
+static void zcip_shutdown_signal_handler(int signal_number)
+{
+	int saved_errno = errno;
+	int wakeup_fd = (int)zcip_stop_pipe_write_fd;
+	char wakeup = 1;
+
+	zcip_shutdown_record_signal(&zcip_stop_requested, signal_number);
+	if (zcip_shutdown_is_requested(zcip_stop_requested) && wakeup_fd >= 0)
+		(void)write(wakeup_fd, &wakeup, 1);
+	errno = saved_errno;
+}
+
+static int zcip_shutdown_pipe_init(void)
+{
+	int pipe_fds[2], flags, saved_errno;
+	char wakeup = 1;
+
+	if (pipe(pipe_fds) != 0)
+		return -1;
+	if (fcntl(pipe_fds[0], F_SETFD, FD_CLOEXEC) < 0 ||
+	    fcntl(pipe_fds[1], F_SETFD, FD_CLOEXEC) < 0)
+		goto failed;
+	flags = fcntl(pipe_fds[1], F_GETFL);
+	if (flags < 0 ||
+	    fcntl(pipe_fds[1], F_SETFL, flags | O_NONBLOCK) < 0)
+		goto failed;
+
+	zcip_stop_pipe_read_fd = pipe_fds[0];
+	zcip_stop_pipe_write_fd = pipe_fds[1];
+	if (zcip_shutdown_is_requested(zcip_stop_requested)) {
+		ssize_t written;
+
+		do {
+			written = write(pipe_fds[1], &wakeup, 1);
+		} while (written < 0 && errno == EINTR);
+		if (written < 0 && errno != EAGAIN && errno != EWOULDBLOCK)
+			goto failed_published;
+	}
+	return 0;
+
+failed_published:
+	zcip_stop_pipe_write_fd = -1;
+	zcip_stop_pipe_read_fd = -1;
+failed:
+	saved_errno = errno;
+	close(pipe_fds[0]);
+	close(pipe_fds[1]);
+	errno = saved_errno;
+	return -1;
+}
 
 
 /**
@@ -206,11 +266,15 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 {
 	char *r_opt;
 	char **original_argv = argv;
+	zcip_stop_requested = 0;
+	zcip_stop_pipe_write_fd = -1;
+	zcip_stop_pipe_read_fd = -1;
 	char *script_argv[3];
 	const char *l_opt = "169.254.0.0";
 	int state;
 	int nsent;
 	int config_status, cleanup_status;
+	struct sigaction shutdown_action;
 	unsigned opts;
 
 	// Ugly trick, but I want these zeroed in one go
@@ -301,8 +365,24 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 
 	xsetenv("interface", argv_intf);
 
+	/*
+	 * SIGTERM is a graceful stop request: spawn_and_wait() must reap any
+	 * in-flight script callback before this monitor exits. Install the
+	 * handler before the initial "init" callback for the same guarantee.
+	 */
+	memset(&shutdown_action, 0, sizeof(shutdown_action));
+	shutdown_action.sa_handler = zcip_shutdown_signal_handler;
+	if (sigemptyset(&shutdown_action.sa_mask) != 0 ||
+	    sigaction(SIGTERM, &shutdown_action, NULL) != 0) {
+		bb_perror_msg("cannot install ZeroConf shutdown handler");
+		return EXIT_FAILURE;
+	}
+
 	// Initialize the interface (modprobe, ifup, etc)
-	if (run(script_argv, "init", 0))
+	config_status = run(script_argv, "init", 0);
+	if (zcip_shutdown_is_requested(zcip_stop_requested))
+		return EXIT_SUCCESS;
+	if (config_status)
 		return EXIT_FAILURE;
 
 	// Initialize G.iface_sockaddr
@@ -344,6 +424,19 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 		bb_info_msg("start, interface %s", argv_intf);
 	}
 
+	/*
+	 * The self-pipe makes a stop request observable even if SIGTERM arrives
+	 * just before poll(). CLOEXEC keeps callback scripts from inheriting it.
+	 */
+	if (zcip_shutdown_is_requested(zcip_stop_requested))
+		return EXIT_SUCCESS;
+	if (zcip_shutdown_pipe_init() != 0) {
+		bb_perror_msg("cannot create ZeroConf shutdown pipe");
+		return EXIT_FAILURE;
+	}
+	if (zcip_shutdown_is_requested(zcip_stop_requested))
+		return EXIT_SUCCESS;
+
 	// Run the dynamic address negotiation protocol,
 	// restarting after address conflicts:
 	//  - start with some address we want to try
@@ -368,7 +461,7 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 	nsent = 0;
 	state = PROBE;
 	while (1) {
-		struct pollfd fds[1];
+		struct pollfd fds[2];
 		unsigned deadline_us;
 		struct arp_packet p;
 		int ip_conflict;
@@ -377,6 +470,9 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 		fds[0].fd = sock_fd;
 		fds[0].events = POLLIN;
 		fds[0].revents = 0;
+		fds[1].fd = zcip_stop_pipe_read_fd;
+		fds[1].events = POLLIN;
+		fds[1].revents = 0;
 
 		// Poll, being ready to adjust current timeout
 		if (!timeout_ms) {
@@ -391,11 +487,21 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 		VDBG("...wait %d %s nsent=%u\n",
 				timeout_ms, argv_intf, nsent);
 
-		n = safe_poll(fds, 1, timeout_ms);
+		n = poll(fds, 2, timeout_ms);
 		if (n < 0) {
-			//bb_perror_msg("poll"); - done in safe_poll
+			if (errno == EINTR) {
+				if (zcip_shutdown_is_requested(zcip_stop_requested))
+					return EXIT_SUCCESS;
+				continue;
+			}
+			if (errno == ENOMEM)
+				continue;
+			bb_perror_msg("poll");
 			return EXIT_FAILURE;
 		}
+		if (zcip_shutdown_is_requested(zcip_stop_requested) ||
+		    fds[1].revents)
+			return EXIT_SUCCESS;
 		if (n == 0) { // timed out?
 			VDBG("state:%d\n", state);
 			switch (state) {
@@ -430,6 +536,8 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 				// Switch to monitor state
 				// FIXME update filters
 				config_status = run(script_argv, "config", chosen_nip);
+				if (zcip_shutdown_is_requested(zcip_stop_requested))
+					return EXIT_SUCCESS;
 				if (config_status != 0) {
 					/*
 					 * The config callback owns rollback of its attempted changes.
@@ -476,6 +584,8 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 				if (state >= MONITOR) {
 					// Only if we are in MONITOR or DEFEND
 					run(script_argv, "deconfig", chosen_nip);
+					if (zcip_shutdown_is_requested(zcip_stop_requested))
+						return EXIT_SUCCESS;
 				}
 				return EXIT_FAILURE;
 			}
@@ -546,6 +656,8 @@ int zcip_main(int argc UNUSED_PARAM, char **argv)
 			// Another src IP conflict, start over
 			VDBG("defend conflict - starting over\n");
 			cleanup_status = run(script_argv, "deconfig", chosen_nip);
+			if (zcip_shutdown_is_requested(zcip_stop_requested))
+				return EXIT_SUCCESS;
 			if (cleanup_status != 0) {
 				bb_error_msg("failed to remove conflicted address on %s (status=%d); refusing another claim",
 					     argv_intf, cleanup_status);

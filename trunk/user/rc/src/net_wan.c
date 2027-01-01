@@ -3793,7 +3793,8 @@ wan_viptv_dynamic_stop_callback(void *opaque)
 		return EINVAL;
 	if (context->zeroconf) {
 		char *services[] = { "zcip-viptv", NULL };
-		return kill_services(services, 3, 1);
+		/* Let the monitor drain its in-flight callback; never force-kill it. */
+		return kill_services(services, 30, 0);
 	}
 	return stop_udhcpc_viptv_on_interface(context->ifname);
 }
@@ -5769,9 +5770,9 @@ stop_wan_locked(void)
 		"l2tpd", "xl2tpd", "pppd", NULL
 	};
 	char* svcs_wan[] = {
-		"ntpd", "inadyn", "zcip-viptv", "zcip", "pppoe-relay",
-		"detect_wan", NULL
+		"ntpd", "inadyn", "pppoe-relay", "detect_wan", NULL
 	};
+	char* svcs_zcip[] = { "zcip-viptv", "zcip", NULL };
 	const char *wan_udhcpc_pidfiles[] = {
 		"/var/run/udhcpc0.pid", NULL
 	};
@@ -6055,12 +6056,28 @@ stop_wan_locked(void)
 		}
 	}
 	/*
-	 * All WAN/VIPTV udhcpc callbacks have exited before this point. Their
-	 * deconfig handlers synchronously acquire the same IPTV lifecycle lock
-	 * to stop multicast proxies, so acquiring it before the DHCP release/wait
-	 * above would deadlock teardown against the callback it is waiting for.
-	 * Hold the lock from here through confirmed interface shutdown so no
-	 * competing proxy start can race the identity-checked stop or ifdown.
+	 * Stop both ZeroConf monitors before taking the IPTV lifecycle lock.
+	 * Their SIGTERM handler waits for any in-flight rc script callback to
+	 * finish, so no orphan callback can mutate an interface after teardown.
+	 * These callbacks may themselves need the IPTV lock; waiting after the
+	 * lock is held would deadlock. Never force-kill a monitor whose callback
+	 * has not drained.
+	 */
+	errno = 0;
+	operation_status = kill_services(svcs_zcip, 30, 0);
+	if (operation_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, operation_status, errno);
+		logmessage(LOGNAME,
+			   "refusing WAN interface teardown while ZeroConf callbacks remain active or unknown");
+		stop_status = -1;
+		goto abort_resume_detect;
+	}
+	/*
+	 * All WAN/VIPTV udhcpc and ZeroConf callbacks have exited before this
+	 * point. Their deconfig handlers can acquire the IPTV lifecycle lock to
+	 * stop multicast proxies. Hold the lock through confirmed interface
+	 * shutdown so no competing proxy start can race the stop or ifdown.
 	 */
 	iptv_lock_fd = iptv_proxy_lifecycle_lock_acquire();
 	if (iptv_lock_fd < 0) {
