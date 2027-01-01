@@ -1,3 +1,12 @@
+## 2027-01-01 — Align wireless iNIC and USB modem MAN source contracts with snapshot code
+
+- Base SHA: `a3a642f2f960251a7534aff3143c3dfe121cd9d7`; resulting commit: THIS COMMIT.
+- Wireless radio state #53178833254 failed at embedded Python assertion 1673. The workflow already had a new iNIC snapshot contract earlier in the script, but a duplicated later block still expected `nvram_get_checked("inic_disable")`, `rc_wan_nvram_read_int_status()` and `wireless_inic_start_enabled()` inside `start_wifi_ap_rt_internal()`. Updated it to require `wireless_inic_start_config_snapshot_read(&inic_snapshot)`, both candidate field assignments, error-return ordering before iNIC startup, and absence of the obsolete independent readers.
+- USB modem identity #53178833235 passed compiled policy regressions 3–18 and failed at its stale MAN teardown contract (embedded Python line 827), which required a direct `get_usb_modem_wan_status()` read and explicit zero assignment. Current `man_down_internal()` consumes protocol/modem/DNS fields from `wan_man_gateway_route_snapshot_read()` after monitor-pause status accumulation and resolves the coherent tuple with `wan_teardown_man_dns_route_remove_options_resolve()`. Updated the source contract to verify this route-snapshot ordering and selector-field consumption, while rejecting the old independent getter.
+- This is a workflow-contract repair; no production C source changed. New exact-head Actions are required to run the iNIC ASan/UBSan snapshot policy test and complete the USB modem checker.
+- Local host tests NOT RUN (no checkout). Firmware target build and L4 physical-router validation NOT VERIFIED.
+- Next: verify Wireless, USB modem, AI handoff and workflow-size Actions on THIS COMMIT, then recheck process lifecycle/XY-C1/DBDC runs and proceed to the next P1 lifecycle/network-state task.
+
 ## 2027-01-01 — Snapshot iNIC enable and 802.1X selectors atomically
 
 - Base SHA: `34478229aa3de49de3256d36a249bb770f5a8364`; resulting commit: THIS COMMIT.

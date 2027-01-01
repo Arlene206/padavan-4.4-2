@@ -2339,16 +2339,20 @@ jobs:
           assert "int operation_status;" in ap_rt
           assert "if (operation_status < 0)" in ap_rt
           assert "return operation_status;" in ap_rt
-          assert 'nvram_api_result = nvram_get_checked("inic_disable", &inic_disable_value);' in ap_rt
-          assert "rc_wan_nvram_read_int_status(" in ap_rt
-          assert "wireless_inic_start_enabled(" in ap_rt
-          assert "if (policy_status != 0)" in ap_rt
+          inic_snapshot_read = "operation_status = wireless_inic_start_config_snapshot_read(&inic_snapshot);"
+          inic_snapshot_read_pos = ap_rt.index(inic_snapshot_read)
+          inic_snapshot_error_pos = ap_rt.index("if (operation_status != 0)", inic_snapshot_read_pos)
+          inic_snapshot_return_pos = ap_rt.index("return -operation_status;", inic_snapshot_error_pos)
           inic_start_call = ap_rt.index("operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x, cleanup_failure_status_out);")
           inic_start_failure = ap_rt.index("if (operation_status < 0)", inic_start_call)
           mlme_publish = ap_rt.index("operation_status = mlme_state_rt(radio_on);", inic_start_call)
           mlme_publish_failure = ap_rt.index("if (operation_status != 0)", mlme_publish)
           disabled_gate = ap_rt.index("if (!inic_enabled)", inic_start_call)
-          assert ap_rt.index('nvram_get_checked("inic_disable"') < ap_rt.index("if (policy_status != 0)") < inic_start_call
+          assert inic_snapshot_read_pos < inic_snapshot_error_pos < inic_snapshot_return_pos < inic_start_call
+          assert "inic_enabled = inic_snapshot.inic_enabled;" in ap_rt
+          assert "requires_8021x = inic_snapshot.requires_8021x;" in ap_rt
+          assert 'nvram_get_checked("inic_disable"' not in ap_rt
+          assert 'wireless_nvram_get_text_status("rt_auth_mode"' not in ap_rt
           assert inic_start_call < inic_start_failure < disabled_gate < mlme_publish < mlme_publish_failure
           non_inic_mlme_start = ap_rt.index("#if !defined(USE_RT3352_MII)")
           non_inic_mlme_state = ap_rt.index("\tmlme_status = mlme_state_rt(radio_on);", non_inic_mlme_start)
