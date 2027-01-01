@@ -2,46 +2,47 @@
 
 ## Current repository state
 
-- Live development branch: `main` = `74f0c7b785416cc0cb4f43777c423435b895d144`.
+- Live development branch: `main` = `8f192f7385f20d01d16d50ddddd471fb3cbd91c0`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Latest production change: `74f0c7b7` — `fix(rc): protect singleton monitor locks from shared-dir replacement`. The complete commit moves detect_link and detect_internet singleton lock files out of non-sticky, world-writable `/var/run` and provisions all three WAN/link/Internet monitor lock inodes in sticky `/tmp` during PID 1 setup, before `mdev -s`.
+- Latest production-source fix: `96a94d0daaa49b73c9a97dad193703c0ed49fdba` — `fix(rc): bind EAPOL modem gate to credential snapshot`. The current head `8f192f7385f20d01d16d50ddddd471fb3cbd91c0` is a workflow/checker-only follow-up; it does not change firmware product inputs.
 - `trunk/user/scripts/files/sbin/dev_init.sh` remains tracked executable mode `100755`.
-- The last production-source SHA with completed XY-C1 firmware build/TRX/artifact evidence is `f5d4351592a0fb8903cb7bb8fe49bac893a9bb36`. Later source changes are not covered by that L3 result. No physical-router L4 test has been performed.
-- No local checkout, cross-toolchain or router was available; validation claims below are only exact-head GitHub Actions results.
+- The roadmap's active P1 queue remains the source of truth; do not edit the oversized root roadmap in routine handoffs.
+- No local checkout, target cross-toolchain, or physical router was available. Do not claim local compilation, hardware verification, or firmware L3 unless the same production SHA has Build, TRX verification and artifact upload all PASS.
 
 ## Active task
 
-- Completed this session: detect_wan's `/tmp/detect_wan.lock` was not PID1-provisioned, allowing pre-squatting before its first acquisition; detect_link and detect_internet used replaceable `/var/run/*.lock` files inside a world-writable non-sticky directory. Moved the latter two lock paths to `/tmp`, and provisioned all three root-owned 0600 lock files before coldplug. Their existing flock inode validation/concurrency semantics remain unchanged.
-- The PID1 shell regression, static boot checker, and each detector's workflow now verify the root lock is provisioned before the first mdev scan. The exact-head host Actions for all three detector regressions and PID1 boot policy passed on `74f0c7b785416cc0cb4f43777c423435b895d144`.
-- Completed review slices in earlier work included PID1 init/shutdown/notification status aggregation, service start/stop rollback, WAN/LAN/IPv6/PPP transitions, wireless 802.1X rollback, firmware-update background-service snapshot/restore, WireGuard/ZeroTier/FRP lifecycle locking, storage hotplug and Aria2. Do not repeat these audits without new evidence.
-- Next independent investigation: inspect firmware-update abort restoration through `firmware_update_restore_eapol_service()`, `start_auth_eapol_if_configured()`, and `start_auth_kabinet_if_configured()`. Determine from the real caller/callee path whether protocol, interface and auth-mode NVRAM keys can be observed across different generations. Reproduce a torn-read scenario before changing C; do not invent a race from multi-key reads alone.
+- Fixed a real firmware-update abort rollback race. `start_auth_eapol_if_configured()` previously sampled `wan0_modem_dev` separately, then `start_auth_eapol_restore()` took a later EAPOL credential/config snapshot. A modem/interface transition between those transactions could combine the old “wired” identity with the new USB-modem interface and credentials, incorrectly launching EAPOL on the modem.
+- The EAPOL snapshot now captures `wan%d_modem_dev` in the same NVRAM transaction as route mode, protocol, interface, auth mode and credentials (six fields without USB support; seven with USB support). It parses the modem device number using the shared legacy-compatible parser and rejects nonzero modem ownership before any launch. The rollback callback no longer performs a separate modem read.
+- Added regression coverage for the interleaving (old standalone sample says 0; coherent later snapshot says modem device 17 and interface `wwan0`) and integer overflow. The EAPOL workflow compiles/runs the policy test both with and without `USE_USB_SUPPORT` under GNU89, `-Werror`, ASan and UBSan.
+- Source/test/checker/workflow change is commit `96a94d0daaa49b73c9a97dad193703c0ed49fdba`. A follow-up corrected the LAN-auth workflow's stale static assertion: commit `8f192f7385f20d01d16d50ddddd471fb3cbd91c0`.
+- A separate review of Samba selective stop confirmed `stop_samba_locked()` checks `wins_enable` before selective stop and deliberately leaves `nmbd` running when WINS is enabled; no additional defect was confirmed in that slice. Do not repeat it without new evidence.
 
 ## Verification boundary
 
-Exact production-source SHA `74f0c7b785416cc0cb4f43777c423435b895d144`:
-- PASS: detect_link singleton launch race #53141591014, including PID1 lock provisioning, GNU C security/concurrency regression and daemon/PID publication order.
-- PASS: detect_internet singleton launch race #53141591039, including PID1 lock provisioning, GNU C security/concurrency regression and production ordering.
-- PASS: WAN gateway ARP/socket stability #53141591047, including PID1 WAN lock provisioning and all detector lock, socket, NVRAM and DHCP regressions.
-- PASS: PID 1 mdev hotplug configuration security #53141590907, including `dev_init_boot_policy.sh` and static publication checks.
-- PASS: GitHub Actions Workflow File Size Guard #53141590891; AI handoff documentation contract #53141590975; WAN IPv4 connectivity status #53141590922; AP/router mode checked-consumer #53141590965; Ralink IAPP lifecycle #53141590913; detect_internet signal lifecycle #53141590904; FRP asynchronous startup #53141590894; USB modem identity #53141590898; ZeroTier lifecycle #53141590925; Process lifecycle inventory #53141590881. Every listed run reports exact `head_sha=74f0c7b785416cc0cb4f43777c423435b895d144` and `success`.
-- PENDING at last inspection: Wireless DBDC production cross-build #53141590976; AliyunDrive WebDAV lifecycle #53141590879; XY-C1 Firmware Validation #53141591140. XY-C1 had only begun dependency installation; Build XY-C1, TRX verification and artifact upload had not run. Do not claim L3 for `74f0c7b785416cc0cb4f43777c423435b895d144` unless all three pass on this exact SHA.
-- No local compilation/test, standalone firmware build, artifact checksum, or physical-router L4 result is claimed.
+Exact production-source SHA `96a94d0daaa49b73c9a97dad193703c0ed49fdba`:
+- PASS: EAPoL configuration confidentiality and credential escaping #53148332075. The job compiled and ran the EAPOL snapshot regression in both default and `USE_USB_SUPPORT` configurations with ASan/UBSan; source-contract output included “EAPoL coherent WAN identity/credential snapshot contract: PASS”.
+- PASS: WAN interface teardown #53148331896.
+- PASS: Process lifecycle inventory #53148331999.
+- FAIL (checker-only, repaired on a later SHA): LAN authentication NVRAM credential snapshot #53148331992 expected the old hard-coded six-field snapshot call. The new conditional six/seven-field code is correct; checker updated in `8f192f7`.
+- PENDING at last poll: XY-C1 Firmware Validation #53148331993 and Wireless DBDC production cross-build #53148332083. Both are attached to exact production SHA `96a94d0...`; do not transfer their state to another SHA. No L3 claim until XY-C1 Build, TRX verification and artifact upload all PASS on that exact SHA.
+- Exact current HEAD `8f192f7385f20d01d16d50ddddd471fb3cbd91c0`: PASS — LAN authentication NVRAM credential snapshot #53148743351; AI handoff documentation contract #53148743472; Workflow File Size Guard #53148743474; HTTPD Authentication/Security #53148743500. These runs have exact `head_sha=8f192f7...`.
+- No local compile/test, target build, artifact checksum or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and frozen backup. Poll exact-source pending runs #53141590976, #53141590879 and #53141591140; inspect logs only for failures. Do not wait on pending checks before independent work.
-2. Continue the EAPOL firmware-update rollback/NVRAM consistency investigation described in Active task. Fetch the current exact-source callers and their NVRAM transaction APIs; build a deterministic interleaving reproduction if a torn-generation read is plausible.
-3. For a confirmed defect, change production source, add a focused regression and source/build contract, test it, then publish one complete Git tree and one atomic main commit with non-forced expected-SHA update. Check Actions attached to that exact new commit.
-
+1. Refresh live `main` and the frozen backup. Poll XY-C1 #53148331993 and Wireless DBDC #53148332083, both for production SHA `96a94d0...`. If either fails, inspect its full failed-job log; if pending, continue independent work.
+2. Continue a distinct P1 slice from `REFACTOR_ROADMAP.md`: trace a concrete remaining RC/PID1 startup-result or network-state caller path and reproduce a specific status/rollback defect before changing source. Do not repeat the completed init/signal/monitor-lock/EAPOL or Samba WINS audits without new evidence.
+3. For a confirmed issue, change production code, add focused regression coverage and source/build contract, run the available host tests in Actions, then publish one complete Git tree and one atomic main commit. Check Actions attached to that exact SHA.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST compare live `main`, frozen backup, the source baseline, exact-head Actions, validation boundary and the exact next action before ending. If all facts remain accurate, leave the handoff untouched.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, frozen backup, exact-head Actions, source baseline, verification boundary and precise next task before ending.
 
 ## Continuous execution rules
 
-- Develop only on `main`. Each logical slice uses one atomic main commit: create all blobs, one complete tree, one commit, then update main with the expected parent SHA and a non-forced compare-and-swap. No per-file intermediate commits, force-pushes, branches or PRs.
+- Develop only on `main`. Each logical slice uses one atomic main commit: create all blobs, create one complete tree, create one commit, then update main with the expected parent SHA and a non-forced compare-and-swap. No per-file intermediate commits, force-pushes, feature branches or PRs.
+- For Git Data API tree writes, explicitly include every unchanged sibling entry in each changed directory. Do not rely on `base_tree_sha` to merge omitted entries. Rebuild nested trees bottom-up where necessary and compare the resulting commit's changed-file list before accepting it.
 - PENDING is not a blocker for independent work. On FAIL, inspect the complete job log before changing code or a checker. Never transfer a result between different SHAs.
 - Before context exhaustion, finish a safe source/test slice, publish it atomically, inspect exact-SHA Actions and leave an accurate handoff. Do not start work that cannot be safely completed with the remaining context.
-- Do not ask the user what to do next or request repeated authorization. Do not claim tests, commits, builds, firmware artifacts or hardware checks that were not actually performed.
+- Do not ask the user what to do next or request repeated authorization. Do not create a no-op commit. Do not claim tests, commits, builds, firmware artifacts or hardware checks that were not actually performed.
 - Recover old handoff history from Git history; preserve existing archives/indexes byte-for-byte and do not create routine snapshots.
