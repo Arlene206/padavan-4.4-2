@@ -4,28 +4,31 @@ Continue repository work as one persistent developer. Each logical slice uses on
 
 ## Current repository state
 
-- Parent main for the LAN bridge source slice: d315c3ad0a6b4815119c22800b180ab49c596856. Frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
-- LAN bridge stale-mode guard commit d315c3ad0a6b4815119c22800b180ab49c596856 added same-transaction wan_route_x verification in lan_bridge_multicast_nvram_snapshot() before mode-specific selectors, plus GNU89 policy tests.
-- Exact LAN bridge workflow #53091050005 on d315c3 failed only in check_bridge_init_waits.py at line 752: the new test-name assertion referenced `bridge_config_test`, but this script loads `bridge_init_policy.c` into variable `test`. The GNU89/ASan/UBSan bridge policy binary and all earlier wait/rollback steps passed. The checker-only correction now references `test`; no production code or test logic changes in this follow-up.
-- Exact-head XY-C1 firmware #53091050181, DBDC cross-build #53091050069, and the rest of d315c3 Actions were queued/pending at last check. The earlier XY-C1 #53090035735 on the DHCPv6 source and previous wireless L3 result do not validate the LAN change.
-- DHCPv6 IA publication #53090141615 passed on checker child a8592cd95f38eb905891ab8a2e46ca5662cc0206; production DHCPv6 behavior is from b4a48dfd77a013311a36006051d84e17fbce6465. Firmware-update DNS/KMS rollback work was added in ff9aa2055773178f00c3d6d48f55bfa3807902e8 and must retain its exact-head Process/XY-C1 checks.
-- Local checkout/host execution is unavailable; do not claim local GNU89/ASan/UBSan tests. No physical-router L4 result is claimed.
+- Parent main before this checker correction: 6ded678c6029eb507562c2c48ae3e8a55550fd2c. Frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- LAN bridge mode-snapshot source fix d315c3ad0a6b4815119c22800b180ab49c596856 has passed the exact bridge policy workflow after checker correction: LAN bridge run #53091213749 SUCCESS; GNU89/ASan/UBSan bridge initialization policy, EINTR wait, stop-stage, error provenance, rollback-wait and source-check steps all passed. The checker-variable correction is in 8c1c82de4241f4cb449b62d960501bc41bd8e48b.
+- Exact current head 6ded678c6029eb507562c2c48ae3e8a55550fd2c contains the firmware stop-gate checker correction: `check_storage_safe_remove.py` now asserts that both printer/IPTV stop failure and optional VLMCSD DNS refresh failure block firmware flash. The first storage-hotplug run #53090951936 failed at that now-corrected stale assertion; its source/storage regression steps had passed. Exact-head storage rerun #53091376902 is IN_PROGRESS.
+- A separate exact run #53090952028 (from ff9aa2055773178f00c3d6d48f55bfa3807902e8) failed only in the detect-internet workflow's embedded firmware-stop-order checker: `flash.index()` matched the preflight-failure VPN-lock-release occurrence, not the success-path release; the success-path `release_status` errno capture is after the VPN stop calls. The checker also omitted the conditional `vlmcsd_dns_stop_refresh_status = restart_dhcpd()` error-capture operation from its stop-call list. This commit fixes the source-order walk by advancing a cursor after each capture and adds the DNS refresh call to the list; production C is unchanged.
+- Exact LAN source validation still needs firmware L3: XY-C1 #53091050181 and both DBDC board jobs #53091050069 were IN_PROGRESS at the last check. Current XY-C1 run #53091376877 is also IN_PROGRESS. Older wireless product verification remains only for exact source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8 and cannot be transferred to newer DHCPv6/LAN source changes.
+- DHCPv6 IA publication #53090141615 passed on checker child a8592cd95f38eb905891ab8a2e46ca5662cc0206; the production per-IA invalid T1>T2 discard fix is in b4a48dfd77a013311a36006051d84e17fbce6465. XY-C1 on that earlier source #53090035735 was still in progress when last checked.
+- Local checkout/host execution is unavailable in this session; do not claim local GNU89/ASan/UBSan execution. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Check exact-head LAN bridge regression after this checker-variable correction. If it passes, record that the bridge policy binary passed and proceed to XY-C1 Build/TRX/artifact and both DBDC board builds.
-2. If any exact-head check fails, inspect its first failing step/log and fix only the stale contract or real source defect.
-3. Check the firmware-update rollback source contract introduced in ff9aa2055773178f00c3d6d48f55bfa3807902e8 on the latest exact head.
+1. Check the exact-head detect-internet signal workflow rerun after the embedded checker correction. Confirm VPN-lock-release occurrence pairing and DNS-refresh error capture are both validated.
+2. Check storage-hotplug #53091376902 and exact-head XY-C1 Build/TRX/artifact. Also inspect earlier DBDC board runs; do not claim firmware L3 until the exact production-source SHA is covered.
+3. If a workflow fails, inspect the first failing assertion/step and fix only the real stale contract or a reproduced source defect. Continue to a separate P1 source-backed bug after these validations.
 
 ## Verification boundary
 
-- On d315c3ad0a6b4815119c22800b180ab49c596856, LAN bridge GNU89/ASan/UBSan policy binary PASS; checker failed due a local test-variable naming typo at line 752. The checker correction is the sole code change in this child.
-- LAN firmware L3 remains pending; XY-C1 #53091050181 and DBDC #53091050069 were queued. No new production firmware L3 or L4 claim.
-- DHCPv6 exact-head regression #53090141615 passed on a8592cd95f38eb905891ab8a2e46ca5662cc0206; earlier wireless L3 is only for source 11891a9598396e496bd30b7ade246ca0a44e0ea8.
+- LAN bridge regression #53091213749 PASS on source commit d315c3ad0a6b4815119c22800b180ab49c596856; checker-only follow-up 8c1c82de4241f4cb449b62d960501bc41bd8e48b does not change LAN production source.
+- Storage-hotplug #53090951936 failed only on the stale firmware stop-gate assertion, corrected at 6ded678c6029eb507562c2c48ae3e8a55550fd2c; exact-head rerun #53091376902 is pending.
+- Detect-internet run #53090952028 failed on the embedded source-order checker for duplicate VPN-lock-release call site and missing conditional KMS DNS refresh entry. The current commit corrects that checker only; exact-head rerun is pending.
+- The LAN source still requires a fresh XY-C1 Build/TRX/artifact and applicable DBDC builds. Previous wireless L3 is only for exact SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8. No physical-router L4 result.
+- Local GNU89/ASan/UBSan execution was NOT RUN in this session.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen backup, then inspect the corrected LAN bridge Actions on their exact SHA. If PASS, check XY-C1 and both DBDC board builds; otherwise fix the first failing assertion without weakening the stale-mode invariant.
+Fetch live main, immutable backup and exact-head Actions for the checker-correction commit. Inspect detect-internet, storage-hotplug and XY-C1 first; fix the first failure or record PASS, then continue with a new source-backed P1 task.
 
 ## Mandatory handoff checkpoint
 

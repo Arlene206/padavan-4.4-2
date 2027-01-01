@@ -617,18 +617,24 @@ jobs:
               "upnp_stop_status = stop_upnp();",
               "usb_stop_status = stop_usb_printer_spoolers_with_rollback();",
               "service_stop_status = stop_services_without_usb_printer(0);",
+              "vlmcsd_dns_stop_refresh_status = restart_dhcpd();",
               "pppoe_stop_status = set_passthrough_pppoe(0);",
           )
-          for index, call in enumerate(stop_calls):
-              call_pos = flash.index(call)
+          # Some operations (notably VPN-lock release) also occur in a
+          # preflight-failure branch. Walk source occurrences in execution
+          # order so each success-path operation is paired with its own
+          # errno capture rather than an earlier rollback-only occurrence.
+          search_from = 0
+          for call in stop_calls:
+              call_pos = flash.index(call, search_from)
               reset_pos = flash.rfind("errno = 0;", 0, call_pos)
               capture_pos = flash.index(
                   "saved_errno = firmware_update_stop_first_errno(", call_pos
               )
               assert reset_pos >= 0 and reset_pos < call_pos < capture_pos
-              if index + 1 < len(stop_calls):
-                  next_pos = flash.index(stop_calls[index + 1], call_pos + len(call))
-                  assert capture_pos < next_pos
+              search_from = capture_pos + len(
+                  "saved_errno = firmware_update_stop_first_errno("
+              )
           assert flash.count("saved_errno = firmware_update_stop_first_errno(") == len(stop_calls)
           assert "stop_auth_eapol();" not in flash
           assert "stop_auth_kabinet();" not in flash

@@ -1,3 +1,9 @@
+## 2027-01-01 — Fix detect-internet firmware stop-order source checker
+
+- Parent main: 6ded678c6029eb507562c2c48ae3e8a55550fd2c. Exact detect-internet workflow run #53090952028 failed only in its embedded checker at line 535. The loop used `flash.index(call)`; the VPN lock-release operation occurs first in the snapshot-failure cleanup path and again in the success stop path, so the checker paired the later release with the earlier occurrence and then searched forward for the wrong errno capture.
+- Corrected the checker to walk call sites monotonically from the previous capture, ensuring duplicate operations are matched in source execution order. Added the optional `vlmcsd_dns_stop_refresh_status = restart_dhcpd()` to the stop-call list so its errno capture is included in the existing cardinality/order contract. Production `rc.c` is unchanged.
+- LAN bridge policy workflow #53091213749 passed after its checker correction. Storage-hotplug checker correction #6ded678 is running in #53091376902; exact XY-C1 firmware #53091376877 is in progress. No new firmware L3 or hardware L4 claim.
+
 ## 2027-01-01 — Keep storage safety checker aligned with firmware stop gate
 
 - Parent main: 8c1c82de4241f4cb449b62d960501bc41bd8e48b. Exact-SHA storage-hotplug run `53090951936` failed only because `check_storage_safe_remove.py` still matched the previous two-term firmware stop condition after KMS DNS refresh was added to the fail-closed gate.
