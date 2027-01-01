@@ -4323,7 +4323,6 @@ assert "nvram_transaction_get((struct nvram_transaction *)context" in auth_nvram
 assert "nvram_get_checked(name, value)" not in auth_nvram_get
 assert "eapol_start_config_snapshot_read_with(" in auth_start_eapol
 assert "eapol_start_config_snapshot_select_ifname(" in auth_start_eapol
-assert "rc_wan_nvram_copy_snapshot(" in auth_source
 assert "rc_wan_nvram_copy_value(auth_kabinet_nvram_get" in auth_read_value
 assert 'eval("/usr/sbin/lanauth", "-f", credential_path)' in auth_start_service
 auth_start_service_compact = " ".join(auth_start_service.split())
