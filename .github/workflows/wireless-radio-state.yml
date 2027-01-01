@@ -4897,6 +4897,7 @@ jobs:
 
           source = Path("trunk/user/rc/src/net_wifi.c").read_text()
           policy = Path("trunk/user/rc/src/bridge_init_policy.h").read_text()
+          auth_snapshot_policy = Path("trunk/user/rc/src/wireless_auth_start_snapshot_policy.h").read_text()
 
           def body(signature):
               start = source.rindex(signature)
@@ -4917,7 +4918,11 @@ jobs:
               ("start_8021x_rt(void)", 'eval("rtinicapd", "-i", IFNAME_2G_MAIN)', "2.4GHz"),
           ):
               function = "".join(body(signature).split())
-              auth_branch = function.index("if(requires_8021x){")
+              auth_branch = function.index("if(main_ap_ready&&auth_config.requires_8021x){")
+              snapshot_call = "wireless_auth_start_config_snapshot_read("
+              snapshot_at = function.index(snapshot_call)
+              assert snapshot_at < auth_branch
+              assert "wireless_auth_mode_resolve_status(" in auth_snapshot_policy
               readiness = function.index(
                   "intbridge_readiness_status=lan_interface_readiness_status();",
                   auth_branch,
@@ -4935,7 +4940,6 @@ jobs:
               refused_return = function.index("returnbridge_start_error;", refused_log)
               launch = function.index("".join(daemon.split()), refused_return)
               assert auth_branch < readiness < error < reject < errno_set < refused_log < refused_return < launch, band
-              assert function.index("wireless_auth_mode_resolve_status(") < auth_branch, band
           print("802.1X br0 readiness launch gate/source contract: PASS")
           PY
 
