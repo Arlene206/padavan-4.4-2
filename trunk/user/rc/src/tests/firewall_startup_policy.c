@@ -139,6 +139,16 @@ test_upnp_boot_requires_verified_wan_and_firewall_prerequisites(void)
 }
 
 static void
+test_boot_setters_reject_noncanonical_grants(void)
+{
+	assert(firewall_startup_policy_boolean_grant_is_allowed(1));
+	assert(!firewall_startup_policy_boolean_grant_is_allowed(0));
+	assert(!firewall_startup_policy_boolean_grant_is_allowed(2));
+	assert(!firewall_startup_policy_boolean_grant_is_allowed(-1));
+	assert(!firewall_startup_policy_boolean_grant_is_allowed(INT_MIN));
+}
+
+static void
 test_ap_mode_selector_rejects_noncanonical_values(void)
 {
 	assert(firewall_startup_policy_ap_mode_selector_status(0, 0) == 0);
@@ -1050,6 +1060,7 @@ main(void)
 	assert(!firewall_startup_policy_allows_wan(1, -1, 1, 0, 0, 0, 0, 0, 0));
 
 	test_upnp_boot_requires_verified_wan_and_firewall_prerequisites();
+	test_boot_setters_reject_noncanonical_grants();
 	test_ap_mode_selector_rejects_noncanonical_values();
 	test_protected_listeners_require_verified_router_firewall();
 	test_runtime_protected_listener_start_requires_verified_firewall();

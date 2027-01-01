@@ -282,7 +282,12 @@ for token in (
 ):
     assert token in boot_preflight
 
+upnp_boot_setter = body(SERVICES, "services_set_upnp_boot_start_allowed(")
+assert "firewall_startup_policy_boolean_grant_is_allowed(allow_upnp_start)" in upnp_boot_setter
+assert "allow_upnp_start != 0" not in upnp_boot_setter
 boot_setter = body(SERVICES, "services_set_vpn_server_boot_start_allowed(")
+assert "firewall_startup_policy_boolean_grant_is_allowed(allow_vpn_server_start)" in boot_setter
+assert "allow_vpn_server_start != 0" not in boot_setter
 assert "return services_set_vpn_server_runtime_start_allowed(" in boot_setter
 assert "void services_set_vpn_server_boot_start_allowed" not in HEADER
 assert "int services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start);" in HEADER

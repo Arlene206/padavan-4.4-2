@@ -90,6 +90,16 @@ firewall_startup_policy_allows_wan_checked(int firewall_enable_read_status,
  * Remote-facing daemons must not start until the router's firewall and WAN
  * prerequisites have been verified. AP mode has no router-side WAN service.
  */
+/*
+ * Authorization grants are boolean capabilities, not arbitrary nonzero
+ * statuses. Malformed integer inputs must never become boot-time grants.
+ */
+static inline int
+firewall_startup_policy_boolean_grant_is_allowed(int grant)
+{
+	return grant == 1;
+}
+
 static int
 firewall_startup_policy_remote_service_boot_allowed(int is_ap_mode,
                                                      int firewall_startup_status,

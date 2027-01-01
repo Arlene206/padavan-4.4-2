@@ -550,7 +550,8 @@ services_remote_listener_start_status(const char *service_name)
 void
 services_set_upnp_boot_start_allowed(int allow_upnp_start)
 {
-	upnp_boot_start_allowed = allow_upnp_start != 0;
+	upnp_boot_start_allowed =
+		firewall_startup_policy_boolean_grant_is_allowed(allow_upnp_start);
 	upnp_runtime_start_allowed = upnp_boot_start_allowed;
 }
 
@@ -589,7 +590,8 @@ services_upnp_start_authorization_status(void)
 int
 services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start)
 {
-	vpn_server_boot_start_allowed = allow_vpn_server_start != 0;
+	vpn_server_boot_start_allowed =
+		firewall_startup_policy_boolean_grant_is_allowed(allow_vpn_server_start);
 	return services_set_vpn_server_runtime_start_allowed(
 		vpn_server_boot_start_allowed);
 }
