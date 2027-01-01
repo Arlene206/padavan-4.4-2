@@ -27,17 +27,17 @@
 #include "gpio_led_write_policy.h"
 #include <gpioutils.h>
 
-void gpio_led_trig_set(int led, const char* trig_name)
+static int
+gpio_led_write_string(void *context, const char *path, const char *value)
 {
-	char led_path[128];
-	const char *led_name = led_to_name(led);
+	(void)context;
+	return fput_string(path, value);
+}
 
-	if (led_name && trig_name) {
-		int path_len = snprintf(led_path, sizeof(led_path),
-					"/sys/class/leds/%s/trigger", led_name);
-		if (path_len >= 0 && path_len < (int)sizeof(led_path))
-			fput_string(led_path, trig_name);
-	}
+int gpio_led_trig_set(int led, const char *trig_name)
+{
+	return gpio_led_trigger_write_status(
+		led_to_name(led), trig_name, gpio_led_write_string, NULL);
 }
 
 static int

@@ -647,6 +647,17 @@ dl_on_timer(void)
 }
 
 static void
+dl_set_usb_led_trigger(const char *trigger_name)
+{
+	int status = gpio_led_trig_set(LED_USB, trigger_name);
+
+	if (status != 0)
+		logmessage("detect_link",
+			   "USB LED trigger update failed (%s, status=%d)",
+			   trigger_name, status);
+}
+
+static void
 dl_update_leds(void)
 {
 	int front_led_x, dl_state = 0, wan_led_known = 1;
@@ -738,9 +749,9 @@ dl_update_leds(void)
 			     &dl_led_nvram_usb_error) == 0) {
 		if (front_led_x == 3 && !(search_gpio_led() & LED_USB2)) {
 			LED_CONTROL(LED_USB, LED_OFF);
-			gpio_led_trig_set(LED_USB, "usb-host");
+			dl_set_usb_led_trigger("usb-host");
 		} else {
-			gpio_led_trig_set(LED_USB, "none");
+			dl_set_usb_led_trigger("none");
 			dl_handle_link_usb(1);
 		}
 	}

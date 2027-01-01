@@ -18,7 +18,7 @@
 #ifndef _GPIO_PINS_H_
 #define _GPIO_PINS_H_
 
-void gpio_led_trig_set(int led, const char* trig_name);
+int gpio_led_trig_set(int led, const char *trig_name);
 int gpio_led_set(int led, int value);
 
 #endif
