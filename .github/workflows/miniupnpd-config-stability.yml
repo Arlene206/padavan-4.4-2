@@ -1214,8 +1214,10 @@ jobs:
           assert "if (should_stop)" in preflight and "return 0;" in preflight
           assert "PROCESS_PRESENCE_ABSENT" in firewall_policy and "PROCESS_PRESENCE_RUNNING" in firewall_policy
           assert "test_firewall_restart_preflight_rejects_unknown_inventory" in restart_test
-          assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in preflight
-          assert "miniupnpd_lan_interface_status_error(lan_status)" in preflight
+          lan_identity = function_body(service, "miniupnpd_lan_live_identity_status(const char *operation)")
+          assert 'return miniupnpd_lan_live_identity_status("restart");' in preflight
+          assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in lan_identity
+          assert "miniupnpd_lan_interface_status_error(lan_status)" in lan_identity
           assert "test_preflight_failure_preserves_running_daemon" in restart_test
           assert "test_preflight_success_precedes_stop_and_firewall_restart" in restart_test
           assert "MiniUPnP restart sequence did not complete (status=%d)" in restart
