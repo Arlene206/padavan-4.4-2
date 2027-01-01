@@ -18,7 +18,7 @@ def function_body(signature):
             depth -= 1
             if depth == 0:
                 return SOURCE[opening : index + 1]
-    raise AssertionError(f"unterminated {name}()")
+    raise AssertionError(f"unterminated {signature}")
 
 
 for name, cache, directory, mask in (
