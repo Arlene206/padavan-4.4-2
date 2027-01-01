@@ -10028,80 +10028,135 @@ get_wan_wisp_active(int *p_has_link)
 int
 get_wan_ifname(char wan_ifname[16])
 {
-	int unit = 0;
-	int status, is_usb_modem, is_ndis_modem = 0, wan_proto;
-	char man_ifname[16], man_ifname_nvram[16], ifname_temp[16];
-	const char *ifname = man_ifname;
+	struct nvram_transaction transaction;
+	char modem_key[32], ifname_temp[16], modem_dev_text[32];
+	char modem_type_text[32], proto_text[32], manual_ifname[16];
+	const char *selected_ifname = NULL;
+	int status, api_result, saved_errno, end_status;
+	int transaction_started = 0, modem_devnum = 0, modem_type = 0;
+	int is_usb_modem, is_ndis_modem = 0, is_usbnet;
+	int configured_ppp_index, wan_proto = 0, source;
 
-	status = get_wan_unit_value_copy_status(unit, "ifname_t",
-					       ifname_temp, sizeof(ifname_temp));
-	if (status != 0) {
-		errno = status;
-		return status;
+	if (!wan_ifname) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	wan_ifname[0] = '\0';
+	ifname_temp[0] = '\0';
+	modem_dev_text[0] = '\0';
+	modem_type_text[0] = '\0';
+	proto_text[0] = '\0';
+	manual_ifname[0] = '\0';
+
+	status = usb_modem_wan_format_nvram_key(0, modem_key, sizeof(modem_key));
+	if (status != 0)
+		goto failed;
+
+	errno = 0;
+	api_result = wan_nvram_transaction_begin_callback(&transaction);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0)
+		goto failed;
+	transaction_started = 1;
+
+	/* Keep modem assignment, transport, PPP interface and protocol coherent. */
+	status = rc_wan_nvram_copy_value(
+		wan_nvram_transaction_get_callback, &transaction,
+		"wan0_ifname_t", ifname_temp, sizeof(ifname_temp));
+	if (status == 0)
+		status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			modem_key, modem_dev_text, sizeof(modem_dev_text));
+	if (status == 0)
+		status = usb_modem_wan_parse_devnum_status(
+			1, 0, modem_dev_text, &modem_devnum);
+
+	is_usb_modem = modem_devnum != 0;
+	is_usbnet = is_usbnet_interface(ifname_temp);
+	configured_ppp_index = ppp_ifindex(ifname_temp);
+	if (status == 0 && is_usb_modem) {
+		status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			"modem_type", modem_type_text, sizeof(modem_type_text));
+		if (status == 0)
+			status = rc_wan_nvram_legacy_int_range_status(
+				1, 0, modem_type_text, 0, INT_MAX, 0, &modem_type);
+		if (status == 0)
+			status = rc_wan_nvram_modem_is_ndis_status(
+				0, modem_type, &is_ndis_modem);
+	} else if (status == 0) {
+		status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			"wan0_proto", proto_text, sizeof(proto_text));
+		if (status == 0)
+			status = wan_ipv4_startup_protocol_parse(
+				proto_text, IPV4_WAN_PROTO_PPPOE, IPV4_WAN_PROTO_PPTP,
+				IPV4_WAN_PROTO_L2TP, IPV4_WAN_PROTO_IPOE_DHCP,
+				IPV4_WAN_PROTO_IPOE_STATIC, &wan_proto);
 	}
 
-	status = get_usb_modem_wan_status(unit, &is_usb_modem);
-	if (status != 0) {
-		errno = status;
-		return status;
-	}
-	if (is_usb_modem) {
-		status = get_wan_modem_is_ndis_status(&is_ndis_modem);
-		if (status != 0) {
-			errno = status;
-			return status;
-		}
-		if (is_ndis_modem) {
-			if (is_usbnet_interface(ifname_temp))
-				ifname = ifname_temp;
-		} else {
-			if (ppp_ifindex(ifname_temp) >= RAS_PPP_UNIT)
-				ifname = ifname_temp;
-			else
-				ifname = IFNAME_RAS;
-		}
-	} else {
-		status = get_wan_unit_proto_checked_status(unit, &wan_proto);
-		if (status != 0) {
-			errno = status;
-			return status;
-		}
-		if (wan_proto == IPV4_WAN_PROTO_PPPOE ||
-		    wan_proto == IPV4_WAN_PROTO_PPTP ||
-		    wan_proto == IPV4_WAN_PROTO_L2TP) {
-			if (ppp_ifindex(ifname_temp) >= WAN_PPP_UNIT)
-				ifname = ifname_temp;
-			else
-				ifname = IFNAME_PPP;
+	if (status == 0)
+		status = wan_ifname_source_resolve(
+			is_usb_modem, 0, is_ndis_modem, is_usbnet,
+			configured_ppp_index, RAS_PPP_UNIT, WAN_PPP_UNIT,
+			0, wan_proto, IPV4_WAN_PROTO_PPPOE,
+			IPV4_WAN_PROTO_PPTP, IPV4_WAN_PROTO_L2TP, &source);
+
+	if (status == 0) {
+		switch (source) {
+		case WAN_IFNAME_SOURCE_CONFIGURED:
+			selected_ifname = ifname_temp;
+			break;
+		case WAN_IFNAME_SOURCE_RAS:
+			selected_ifname = IFNAME_RAS;
+			break;
+		case WAN_IFNAME_SOURCE_PPP:
+			selected_ifname = IFNAME_PPP;
+			break;
+		case WAN_IFNAME_SOURCE_MANUAL:
+			status = rc_wan_nvram_copy_value(
+				wan_nvram_transaction_get_callback, &transaction,
+				"wan0_ifname", manual_ifname, sizeof(manual_ifname));
+			if (status == 0)
+				selected_ifname = manual_ifname;
+			break;
+		default:
+			status = EINVAL;
+			break;
 		}
 	}
 
-	/*
-	 * Only the manual interface is needed when no PPP/modem interface
-	 * overrides it. Read it through the checked API so transient NVRAM
-	 * errors cannot be converted into a misleading empty/invalid name.
-	 */
-	if (ifname == man_ifname) {
-		status = get_wan_unit_value_copy_status(
-			unit, "ifname", man_ifname_nvram, sizeof(man_ifname_nvram));
-		if (status != 0) {
-			errno = status;
-			return status;
-		}
-		status = wan_ifname_copy(
-			man_ifname, sizeof(man_ifname), man_ifname_nvram);
-		if (status != 0) {
-			errno = status;
-			return status;
-		}
-	}
+	errno = 0;
+	api_result = wan_nvram_transaction_end_callback(&transaction);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	transaction_started = 0;
+	if (status == 0)
+		status = end_status;
+	if (status != 0)
+		goto failed;
 
-	status = wan_ifname_copy(wan_ifname, 16, ifname);
-	if (status != 0) {
-		errno = status;
-		return status;
-	}
+	status = wan_ifname_copy(wan_ifname, 16, selected_ifname);
+	if (status != 0)
+		goto failed;
+	errno = 0;
 	return 0;
+
+failed:
+	if (transaction_started) {
+		errno = 0;
+		api_result = wan_nvram_transaction_end_callback(&transaction);
+		saved_errno = errno;
+		end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+		if (status == 0)
+			status = end_status;
+	}
+	if (status <= 0)
+		status = EIO;
+	wan_ifname[0] = '\0';
+	errno = status;
+	return status;
 }
 
 in_addr_t

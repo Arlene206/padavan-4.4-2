@@ -94,6 +94,69 @@ test_invalid_destination_is_rejected(void)
         assert(strcmp(name, "old") == 0);
 }
 
+
+static void
+test_ndis_modem_uses_configured_usbnet_interface(void)
+{
+        int source = -1;
+        assert(wan_ifname_source_resolve(1,0,1,1,-1,10,5,EIO,0,1,2,3,&source)==0);
+        assert(source == WAN_IFNAME_SOURCE_CONFIGURED);
+}
+
+static void
+test_ndis_modem_falls_back_to_manual_interface_for_non_usbnet_name(void)
+{
+        int source = -1;
+        assert(wan_ifname_source_resolve(1,0,1,0,-1,10,5,EIO,0,1,2,3,&source)==0);
+        assert(source == WAN_IFNAME_SOURCE_MANUAL);
+}
+
+static void
+test_ras_modem_uses_configured_ppp_only_for_ras_unit(void)
+{
+        int source = -1;
+        assert(wan_ifname_source_resolve(1,0,0,0,9,10,5,EIO,0,1,2,3,&source)==0);
+        assert(source == WAN_IFNAME_SOURCE_RAS);
+        assert(wan_ifname_source_resolve(1,0,0,0,10,10,5,EIO,0,1,2,3,&source)==0);
+        assert(source == WAN_IFNAME_SOURCE_CONFIGURED);
+}
+
+static void
+test_manual_ppp_uses_configured_interface_only_for_wan_unit(void)
+{
+        int source = -1;
+        assert(wan_ifname_source_resolve(0,EIO,0,0,4,10,5,0,1,1,2,3,&source)==0);
+        assert(source == WAN_IFNAME_SOURCE_PPP);
+        assert(wan_ifname_source_resolve(0,EIO,0,0,5,10,5,0,1,1,2,3,&source)==0);
+        assert(source == WAN_IFNAME_SOURCE_CONFIGURED);
+}
+
+static void
+test_non_ppp_manual_protocol_uses_manual_interface(void)
+{
+        int source = -1;
+        assert(wan_ifname_source_resolve(0,EIO,0,0,-1,10,5,0,4,1,2,3,&source)==0);
+        assert(source == WAN_IFNAME_SOURCE_MANUAL);
+}
+
+static void
+test_ifname_selector_propagates_only_relevant_snapshot_errors(void)
+{
+        int source = -1;
+        assert(wan_ifname_source_resolve(1,EACCES,0,0,-1,10,5,EIO,0,1,2,3,&source)==EACCES);
+        assert(wan_ifname_source_resolve(0,EACCES,0,0,-1,10,5,ENOENT,0,1,2,3,&source)==ENOENT);
+        assert(wan_ifname_source_resolve(1,0,0,0,-1,10,5,EIO,0,1,2,3,&source)==0);
+}
+
+static void
+test_ifname_selector_rejects_invalid_flags_and_thresholds(void)
+{
+        int source = -1;
+        assert(wan_ifname_source_resolve(2,0,0,0,-1,10,5,0,4,1,2,3,&source)==EINVAL);
+        assert(wan_ifname_source_resolve(0,0,0,2,-1,10,5,0,4,1,2,3,&source)==EINVAL);
+        assert(wan_ifname_source_resolve(0,0,0,0,-1,0,5,0,4,1,2,3,&source)==EINVAL);
+}
+
 int
 main(void)
 {
@@ -102,6 +165,13 @@ main(void)
         test_empty_and_invalid_tokens_are_rejected();
         test_checked_snapshot_preserves_read_failures();
         test_invalid_destination_is_rejected();
+        test_ndis_modem_uses_configured_usbnet_interface();
+        test_ndis_modem_falls_back_to_manual_interface_for_non_usbnet_name();
+        test_ras_modem_uses_configured_ppp_only_for_ras_unit();
+        test_manual_ppp_uses_configured_interface_only_for_wan_unit();
+        test_non_ppp_manual_protocol_uses_manual_interface();
+        test_ifname_selector_propagates_only_relevant_snapshot_errors();
+        test_ifname_selector_rejects_invalid_flags_and_thresholds();
         puts("WAN interface-name bounds regression: PASS");
         return 0;
 }

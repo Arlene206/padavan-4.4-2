@@ -51,6 +51,54 @@ wan_ifname_copy(char *destination, size_t destination_size,
         return 0;
 }
 
+
+enum wan_ifname_source {
+        WAN_IFNAME_SOURCE_MANUAL = 0,
+        WAN_IFNAME_SOURCE_CONFIGURED = 1,
+        WAN_IFNAME_SOURCE_RAS = 2,
+        WAN_IFNAME_SOURCE_PPP = 3
+};
+
+/* Resolve a WAN interface source from one coherent configuration generation. */
+static inline int
+wan_ifname_source_resolve(int is_usb_modem, int modem_type_status,
+                          int is_ndis_modem, int is_usbnet,
+                          int configured_ppp_index, int ras_ppp_unit,
+                          int wan_ppp_unit, int protocol_status, int wan_proto,
+                          int pppoe_proto, int pptp_proto, int l2tp_proto,
+                          int *source)
+{
+        if (!source || (is_usb_modem != 0 && is_usb_modem != 1) ||
+            (is_ndis_modem != 0 && is_ndis_modem != 1) ||
+            (is_usbnet != 0 && is_usbnet != 1) ||
+            ras_ppp_unit <= 0 || wan_ppp_unit <= 0)
+                return EINVAL;
+
+        *source = WAN_IFNAME_SOURCE_MANUAL;
+        if (is_usb_modem) {
+                if (modem_type_status != 0)
+                        return modem_type_status > 0 ? modem_type_status : EIO;
+                if (is_ndis_modem) {
+                        if (is_usbnet)
+                                *source = WAN_IFNAME_SOURCE_CONFIGURED;
+                } else if (configured_ppp_index >= ras_ppp_unit) {
+                        *source = WAN_IFNAME_SOURCE_CONFIGURED;
+                } else {
+                        *source = WAN_IFNAME_SOURCE_RAS;
+                }
+                return 0;
+        }
+
+        if (protocol_status != 0)
+                return protocol_status > 0 ? protocol_status : EIO;
+        if (wan_proto == pppoe_proto || wan_proto == pptp_proto ||
+            wan_proto == l2tp_proto) {
+                *source = configured_ppp_index >= wan_ppp_unit ?
+                        WAN_IFNAME_SOURCE_CONFIGURED : WAN_IFNAME_SOURCE_PPP;
+        }
+        return 0;
+}
+
 /* Preserve read/close errors before validating a copied interface token. */
 static inline int
 wan_ifname_snapshot_status(int read_status, const char *value,

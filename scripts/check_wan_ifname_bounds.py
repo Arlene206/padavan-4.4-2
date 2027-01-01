@@ -50,20 +50,27 @@ wan_get = net_wan[wan_start:wan_end]
 assert "wan_ifname_copy(wan_ifname, 16, ifname)" in wan_get
 assert "strcpy(wan_ifname" not in wan_get
 wan_get_compact = " ".join(wan_get.split())
-assert "if (ifname == man_ifname)" in wan_get
-assert "get_wan_unit_value_copy_status( unit, \"ifname\", man_ifname_nvram, sizeof(man_ifname_nvram))" in wan_get_compact
-assert "wan_ifname_copy( man_ifname, sizeof(man_ifname), man_ifname_nvram)" in wan_get_compact
-assert "get_man_ifname(unit)" not in wan_get
-assert "man_ifname_value" not in wan_get
-manual_ifname_gate_at = wan_get_compact.index("if (ifname == man_ifname)")
-manual_ifname_read_at = wan_get_compact.index("get_wan_unit_value_copy_status( unit, \"ifname\", man_ifname_nvram, sizeof(man_ifname_nvram))")
-manual_ifname_read_error_at = wan_get_compact.index("if (status != 0)", manual_ifname_read_at)
-manual_ifname_copy_at = wan_get_compact.index("wan_ifname_copy( man_ifname, sizeof(man_ifname), man_ifname_nvram)")
-manual_ifname_copy_error_at = wan_get_compact.index("if (status != 0)", manual_ifname_copy_at)
-final_ifname_copy_at = wan_get_compact.index("wan_ifname_copy(wan_ifname, 16, ifname)")
-assert wan_get_compact.index("if (is_usb_modem)") < manual_ifname_gate_at
-assert wan_get_compact.index("get_wan_unit_proto_checked_status(") < manual_ifname_gate_at
-assert manual_ifname_gate_at < manual_ifname_read_at < manual_ifname_read_error_at < manual_ifname_copy_at < manual_ifname_copy_error_at < final_ifname_copy_at
+assert "wan_ifname_source_resolve(" in wan_get
+assert "wan_nvram_transaction_begin_callback(&transaction)" in wan_get
+assert "wan_nvram_transaction_end_callback(&transaction)" in wan_get
+assert "get_wan_unit_value_copy_status(" not in wan_get
+assert "get_usb_modem_wan_status(" not in wan_get
+assert "get_wan_modem_is_ndis_status(" not in wan_get
+assert "get_wan_unit_proto_checked_status(" not in wan_get
+assert "strcpy(wan_ifname" not in wan_get
+identity_begin = wan_get_compact.index("wan_nvram_transaction_begin_callback(&transaction)")
+ifname_t_read = wan_get_compact.index('"wan0_ifname_t"')
+modem_read = wan_get_compact.index("modem_key, modem_dev_text")
+modem_type_read = wan_get_compact.index('"modem_type"')
+proto_read = wan_get_compact.index('"wan0_proto"')
+transaction_end = wan_get_compact.index("wan_nvram_transaction_end_callback(&transaction)")
+assert identity_begin < ifname_t_read < modem_read < modem_type_read < transaction_end
+assert identity_begin < ifname_t_read < modem_read < proto_read < transaction_end
+assert "if (status == 0 && is_usb_modem)" in wan_get
+assert "else if (status == 0)" in wan_get
+assert 'rc_wan_nvram_copy_value( wan_nvram_transaction_get_callback, &transaction, "wan0_ifname"' in wan_get_compact
+assert "wan_ifname_copy(wan_ifname, 16, selected_ifname)" in wan_get_compact
+assert "wan_ifname[0] = '\\0';" in wan_get
 assert "errno = status;" in wan_get
 assert "int get_wan_ifname(char wan_ifname[16]);" in rc_header
 
