@@ -1,3 +1,14 @@
+## 2027-01-01 — Fix DDNSTO lifecycle fixture sed continuation
+
+- Parent main: `be976ce7b83bb29be90ae83e198b6f1ae9ca6498`. Exact DDNSTO lifecycle workflow #53113853565 passed both `sh -n` steps, then failed before executing assertions: `sed: can't read \\\\: No such file or directory`.
+- The three newly inserted helper-extraction options had two trailing backslashes before the newline rather than one shell continuation character. Corrected the two added entries to use the same single-backslash continuation as the surrounding `sed -n` arguments.
+- No production source change. The DDNSTO restart preflight implementation in `be976ce...` remains unverified until a fresh exact-SHA workflow passes.
+- WireGuard lifecycle #53113624556 and AI handoff #53113624506 on parent `2b49aa6...` both PASS. XY-C1 #53113624567 was host-only: firmware Build, TRX verification and artifact upload skipped. Process inventory fail-closed #53113624731 was still in progress at last poll.
+- Static correction review only; no local shell/Python runner is available.
+- Result: THIS COMMIT.
+
+---
+
 ## 2027-01-01 — Preserve a running DDNSTO daemon on restart preflight failure
 
 - Parent main: `2b49aa6df1b1bd9fc0adf72cd7bb2f8475c5b0fa`. The locked `restart` dispatch read `ddnsto_enable`, stopped the daemon, then called `start_zero()`; only after teardown did `start_zero()` check the installed executable and fetch `ddnsto_id`. An unavailable binary, failed checked NVRAM read, or empty replacement identity therefore left a healthy existing daemon stopped.

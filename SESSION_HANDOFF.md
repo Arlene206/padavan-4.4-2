@@ -2,34 +2,30 @@
 
 ## Current Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for this DDNSTO source/test slice: `2b49aa6df1b1bd9fc0adf72cd7bb2f8475c5b0fa`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- Parent for this test-fixture correction: `be976ce7b83bb29be90ae83e198b6f1ae9ca6498`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - Startup protocol and branch inventory were recovered once; do not repeat without new evidence.
-- No local checkout/test runner is available. Do not claim local shell/Python/compiler/firmware results; use exact-SHA Actions.
+- No local checkout/test runner is available. Exact-SHA Actions remain the execution source.
 
-## WireGuard preflight follow-up
-- Commit `787599137ad6eb71a0a21972486cec217ddf1ce8` moves required checked-NVRAM reads and runtime authorization before a WireGuard restart tears down the existing tunnel.
-- Its first lifecycle test failed because the injected NVRAM mock returned success with empty output (`WG_TEST_NVRAM_FAIL_STATUS=0` was inherited); follow-up commit `2b49aa6df1b1bd9fc0adf72cd7bb2f8475c5b0fa` explicitly sets failure status 1 and strengthens the checker.
-- On `2b49aa6...`, WireGuard lifecycle #53113624556 and AI handoff #53113624506 were in progress; process inventory fail-closed #53113624731 was queued; XY-C1 #53113624567 was in progress. Recheck exact run statuses after this DDNSTO commit. Earlier source SHA `787599...` run failure is superseded by the corrected follow-up, not by assumption: only the new exact-head job can close it.
+## WireGuard restart preflight
+- Source commit `787599137ad6eb71a0a21972486cec217ddf1ce8` changes the locked start/restart path to validate authorization, required tools and four checked NVRAM values before restart teardown.
+- Its initial lifecycle run #53113375320 failed because the fixture inherited a zero failure exit status; follow-up `2b49aa6df1b1bd9fc0adf72cd7bb2f8475c5b0fa` explicitly injects status 1.
+- On `2b49aa6...`, WireGuard lifecycle #53113624556 PASS and AI handoff #53113624506 PASS. Process inventory fail-closed #53113624731 remained in progress at last check. XY-C1 #53113624567 completed successfully as host-only validation, but Build XY-C1, TRX verification and artifact upload were all SKIPPED; no firmware L3 claim for that SHA.
 
-## DDNSTO restart correction in this slice
-- Confirmed behavior defect in `trunk/user/ddnsto/ddnsto.sh`: the locked `restart` path read the enable selector, called `stop_zero`, then called `start_zero`. The latter checked `/usr/bin/ddnsto` and read `ddnsto_id` only after the old daemon had been stopped. If the executable was unavailable, or checked NVRAM returned an error/empty identity, restart left a previously healthy daemon down.
-- Refactored launch setup into `ddnsto_prepare_start_config()`, which captures and validates the executable and identity before teardown, and `ddnsto_launch_prepared()`, which consumes the same cached identity without a second read. Direct start still preflights before any existing-process stop. Restart preflights only when enabled, stops under the same lifecycle lock, clears the cached identity if stop fails, and then launches the prepared replacement. Disabled restart remains stop-only.
-- Added restart regressions for missing executable and checked identity-read failure, both asserting that the healthy daemon receives no signal and no replacement is launched. Successful restart asserts exactly one checked identity read, proving the snapshot is reused. Updated the DDNSTO source-contract checker accordingly.
-- DDNSTO workflow #531136245?? will be triggered on this source SHA; inspect exact runs before claiming tests. No local shell syntax/test or Python checker execution is available.
+## DDNSTO restart preflight and current fixture failure
+- Commit `be976ce7b83bb29be90ae83e198b6f1ae9ca6498` splits DDNSTO launch into `ddnsto_prepare_start_config()` and `ddnsto_launch_prepared()`. Enabled restart now validates the installed executable and captures checked `ddnsto_id` before stopping the current daemon, then reuses the identity; disabled restart remains stop-only.
+- Regression cases cover a missing executable and identity-read failure while a daemon is active, and successful restart checks that identity is read only once.
+- Exact workflow #53113853565 on `be976ce...` passed both POSIX syntax checks, then failed in shell fixture setup with `sed: can't read \\: No such file or directory`. The new sed extraction entries contain two trailing backslashes, so sed receives an extra literal `\` argument. This is a test-harness continuation typo; no production DDNSTO behavior has yet been exercised by that run.
+- This correction changes only the two malformed sed continuation lines plus this handoff and the dev log. Re-run exact DDNSTO workflow before claiming the source fix tested.
 
 ## First task next
-1. Fetch live `main` and inspect exact-SHA `ddnsto-lifecycle`, AI handoff, process inventory and XY-C1 Actions for this commit. Diagnose the first failing step and preserve exact workflow/job IDs.
-2. Recheck the still-active WireGuard follow-up run #53113624556 and AI docs #53113624506 from parent `2b49aa6...`; later commit workflows may overlap but do not transfer results across SHAs.
-3. Continue one distinct source-backed P1 service-lifecycle/rollback defect after DDNSTO is closed. Do not redo reviewed PID1 wait/recovery, LAN identity, MiniUPnP, WAN snapshot, BusyBox procps or WireGuard preflight work without new evidence.
-4. XY-C1 Build + TRX verification + artifact upload are required for each new source SHA before claiming firmware L3. Physical-router L4 has not been performed.
-
-## Firmware evidence boundary
-- Exact-source XY-C1 Build/TRX/artifact L3 is verified only for `cd71a7c5106acbd397b2eeac8cd042b703566d8a`, artifact #18390307464, 13,093,641 bytes, SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`.
-- Do not transfer L3 evidence to later source commits; no physical-router L4 claim.
+1. Inspect exact-SHA DDNSTO lifecycle run triggered by this correction. Fix the first actual failing test/assertion, if any.
+2. Poll process inventory fail-closed #53113624731 (on parent `2b49aa6...`) and the remaining exact run statuses for `be976ce...`. Do not transfer results across SHAs.
+3. Continue a distinct source-backed service lifecycle/rollback defect after DDNSTO is closed. Avoid redoing PID1, LAN identity, MiniUPnP, WAN snapshot, procps, or WireGuard preflight work without new evidence.
+4. XY-C1 Build/TRX/artifact L3 is verified only for source SHA `cd71a7c5106acbd397b2eeac8cd042b703566d8a`, artifact #18390307464 (13,093,641 bytes, SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`). On `2b49aa6...`, Build/TRX/artifact were skipped. Physical-router L4 remains unverified.
 
 ## Commit discipline
-One complete Git tree and one parent per logical task. Advance `main` only with `force=false` and `expected_sha` equal to the fetched parent. Never modify the frozen backup. Pending Actions do not block independent work.
+One complete Git tree and one parent per logical task. Advance `main` only with `force=false` and `expected_sha` equal to the fetched parent. Do not modify the frozen backup. Pending Actions do not block independent work. Preserve accurate handoff details at every checkpoint.
 
 ---
 
