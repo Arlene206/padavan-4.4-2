@@ -1075,21 +1075,27 @@ assert lan_release_stop in lan_pidfile_stop
 assert "process_pidfile_signal(" not in lan_pidfile_stop
 assert "signal_services_with_pidfiles(" not in lan_pidfile_stop
 assert "kill_services_with_pidfiles(" not in lan_pidfile_stop
-assert "signal_errno != ENOENT && signal_errno != ESRCH" not in lan_pidfile_stop
-assert "interface-scoped PID identity is unknown" in lan_pidfile_stop
 assert '#include "service_wait_policy.h"' in lan
+assert '#include "udhcpc_stop_policy.h"' in lan
 assert "IFNAME_BR" in lan_pidfile_stop
-assert "service_wait_microseconds(300000U)" in lan_pidfile_stop
-assert "if (wait_status != 0)" in lan_pidfile_stop
-assert "wait_status = errno > 0 ? errno : EIO;" in lan_pidfile_stop
+assert "udhcpc_stop_release_wait_required(signal_status)" in lan_pidfile_stop
+assert "udhcpc_stop_release_status( signal_status, signal_errno, 0)" in lan_pidfile_stop
+assert "service_wait_microseconds(UDHCPC_STOP_DECONFIG_GRACE_US)" in lan_pidfile_stop
+assert "udhcpc_stop_release_status( signal_status, signal_errno, wait_status)" in lan_pidfile_stop
+assert "if (release_status != 0)" in lan_pidfile_stop
+assert "rc_service_lifecycle_restore_errno(signal_errno);" in lan_pidfile_stop
+assert "errno = release_status;" in lan_pidfile_stop
+assert "return release_status;" in lan_pidfile_stop
+assert "refusing LAN DHCP stop: interface-scoped PID identity is unknown" in lan_pidfile_stop
 assert "refusing LAN DHCP stop: deconfig grace wait failed" in lan_pidfile_stop
-assert "errno = wait_status;" in lan_pidfile_stop
-assert "return wait_status;" in lan_pidfile_stop
+assert "service_wait_microseconds(300000U)" not in lan_pidfile_stop
 assert "usleep(300000)" not in lan_pidfile_stop
 assert (
     lan_pidfile_stop.index("signal_services_with_pidfiles_argv2(")
-    < lan_pidfile_stop.index("service_wait_microseconds(300000U)")
-    < lan_pidfile_stop.index("if (wait_status != 0)")
+    < lan_pidfile_stop.index("udhcpc_stop_release_wait_required(signal_status)")
+    < lan_pidfile_stop.index("udhcpc_stop_release_status( signal_status, signal_errno, 0)")
+    < lan_pidfile_stop.index("service_wait_microseconds(UDHCPC_STOP_DECONFIG_GRACE_US)")
+    < lan_pidfile_stop.index("udhcpc_stop_release_status( signal_status, signal_errno, wait_status)")
     < lan_pidfile_stop.index("refusing LAN DHCP stop: deconfig grace wait failed")
     < lan_pidfile_stop.index("kill_services_with_pidfiles_argv2(")
 )

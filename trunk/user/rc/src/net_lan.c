@@ -45,6 +45,7 @@
 #include "route_status_policy.h"
 #include "manual_lan_resolver_policy.h"
 #include "service_wait_policy.h"
+#include "udhcpc_stop_policy.h"
 #include "service_start_status.h"
 #include <process_pidfile.h>
 #include <rc_notify_queue.h>
@@ -6017,6 +6018,7 @@ stop_udhcpc_lan(void)
 	int signal_status;
 	int signal_errno;
 	int wait_status;
+	int release_status;
 
 	/*
 	 * The LAN client is not started with -R. SIGTERM alone exits a BOUND
@@ -6025,8 +6027,12 @@ stop_udhcpc_lan(void)
 	 */
 	signal_status = signal_services_with_pidfiles_argv2(
 		pidfiles, "udhcpc", IFNAME_BR, SIGUSR2);
-	if (signal_status != 0) {
-		signal_errno = errno > 0 ? errno : EIO;
+	signal_errno = signal_status == 0 ? 0 : (errno > 0 ? errno : EIO);
+	if (!udhcpc_stop_release_wait_required(signal_status)) {
+		release_status = udhcpc_stop_release_status(
+			signal_status, signal_errno, 0);
+		if (release_status == 0)
+			return 0; /* The interface-scoped client already exited. */
 		logmessage(LOGNAME,
 			   "refusing LAN DHCP stop: interface-scoped PID identity is unknown (errno=%d)",
 			   signal_errno);
@@ -6034,14 +6040,16 @@ stop_udhcpc_lan(void)
 		return -1;
 	}
 
-	/* A successful notification is also returned when no br0 client exists. */
-	wait_status = service_wait_microseconds(300000U);
-	if (wait_status != 0) {
+	wait_status = service_wait_microseconds(UDHCPC_STOP_DECONFIG_GRACE_US);
+	if (wait_status != 0)
 		wait_status = errno > 0 ? errno : EIO;
+	release_status = udhcpc_stop_release_status(
+		signal_status, signal_errno, wait_status);
+	if (release_status != 0) {
 		logmessage(LOGNAME, "refusing LAN DHCP stop: deconfig grace wait failed (status=%d)",
-			   wait_status);
-		errno = wait_status;
-		return wait_status;
+			   release_status);
+		errno = release_status;
+		return release_status;
 	}
 
 	/* Never SIGKILL udhcpc while its lease cleanup may be retrying. */
