@@ -1,3 +1,13 @@
+## 2027-01-01 — Align wireless radio errno checker with coherent iNIC selector snapshot
+
+- Base SHA: `e3627d64c492b7cfbe497e2ad2c507dd0c81cc77`; resulting commit: THIS COMMIT.
+- Exact Wireless radio run #53179570416 passed source/policy steps 3–25, then failed in step 26, `Verify wireless radio-control errors retain their backend cause`. The complete job log shows `scripts/check_wireless_radio_control_error.py:785` raised `ValueError: substring not found`.
+- Root cause: this source contract still expected removed `policy_status / cannot read inic_disable` and `auth_mode_status / cannot read authentication mode` failures directly inside `start_wifi_ap_rt_internal()`. Current implementation uses one checked `wireless_inic_start_config_snapshot_read(&inic_snapshot)` for both selectors and returns through `operation_status` with diagnostic `iNIC startup aborted: cannot read coherent startup configuration`. Updated the checker to validate that single operation-status/errno-restore path, while preserving guest schedule and non-iNIC error checks.
+- No production C changed. Snapshot policy GNU89/Werror/ASan/UBSan regression PASS in Wireless 802.1X boot rollback #53178833192 on product SHA `a3a642f...`; USB modem checker #53179398628 PASS on `1d596203...`.
+- On `e3627d64c492b7cfbe497e2ad2c507dd0c81cc77`: AI docs #53179570468, workflow size #53179570456, 802.1x event-loop #53179570407, HTTPD #53179570431 and the listed MiniUPnP regression runs PASS. XY-C1 #53179570414 concluded success but Build/TRX/artifact were SKIPPED because this descendant had no additional firmware-input change; no new L3 claim.
+- Local host tests NOT RUN (no checkout); L4 hardware NOT VERIFIED.
+- Next: verify exact-head Wireless checker and docs/size/source workflows, then resume a distinct P1 service lifecycle/network consistency defect.
+
 ## 2027-01-01 — Align iNIC 802.1X auth-mode contract with the shared snapshot
 
 - Base SHA: `1d596203a9e0d5ad883d1f838d66201de9255c3f`; resulting commit: THIS COMMIT.

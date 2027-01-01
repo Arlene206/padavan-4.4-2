@@ -762,7 +762,8 @@ def main() -> None:
     )
 
     # The AP mode selectors are checked before entering the internal startup
-    # helpers. Internal AP paths only validate remaining preflight inputs.
+    # helpers. The RT3352 iNIC-enable and auth-mode selectors now share one
+    # transaction and one operation_status failure boundary.
     for signature, failures in (
         (
             "start_wifi_ap_wl_internal(int radio_on, int mode_x,",
@@ -773,9 +774,8 @@ def main() -> None:
         (
             "start_wifi_ap_rt_internal(int radio_on, int mode_x,",
             (
-                ("policy_status", "iNIC startup aborted: cannot read inic_disable"),
+                ("operation_status", "iNIC startup aborted: cannot read coherent startup configuration"),
                 ("operation_status", "iNIC startup aborted: cannot verify guest AP schedule"),
-                ("auth_mode_status", "iNIC startup aborted: cannot read authentication mode"),
                 ("guest_status", "2.4GHz AP startup aborted: cannot verify guest schedule"),
             ),
         ),
