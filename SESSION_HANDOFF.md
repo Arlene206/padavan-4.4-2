@@ -8,30 +8,33 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 ## Current repository state
 
-- Live main parent for this regression adjustment: `2f6b6208a6840f3db0cadae48ef1e30ee7927187`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- PPP generation-consistency guard in `791bd2788ef655aae96954ab39bff3972019c6ea` compares `wanN_proto` and `wanN_ifname` in the later PPP option transaction before option reads/session side effects. Follow-ups `f0a5e883a593087bc4d3f2c8703a03e66e3dfb85` and `83a74a2571b873271d81f7f8880e9aea858e95d5` fixed the invalid-mode API call and the missing PPTP argument to the option text reader.
-- Exact 83a WAN route run #53061150319 compiled and reached the new identity regression, then failed because the protocol-mismatch assertion expected one text read. The implementation intentionally reads both `proto` and `ifname` before comparing the complete pair; this commit updates the first mismatch case to expect two reads and zero integer option reads, with the source checker requiring both mismatch cases to have that behavior.
-- Exact 83a AI docs #53061150336 PASS. XY-C1 #53061150604 was IN_PROGRESS at last poll. Main advanced concurrently to `2f6b` with an independent WAN DHCP startup snapshot change (one transaction for hostname, VCI and dynamic-route intent; tests/checker included). Exact 2f6 Actions were queued or in progress at last poll.
-- No local checkout/compiler execution. Firmware L3 requires Build+TRX+artifact PASS on one SHA; physical-router L4 remains NOT VERIFIED.
+- Main parent for the current checker repair: `0d4bf34821dbec485efe0b4393d4318f10ce03e9`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- PPP startup generation guard is committed: it compares `wanN_proto` and `wanN_ifname` inside the later PPP option transaction before option reads/session side effects. The corrected regression now expects both identity fields to be read and zero integer option reads on either mismatch.
+- WAN DHCP startup captures hostname, vendor class and `dr_enable_x` from one NVRAM transaction using `rc_wan_udhcpc_option_snapshot_read_with()`. The helper preserves legacy empty defaults, clears the full tuple on read/close failure, and the test covers success, each missing key, each read failure and transaction-close failure.
+- Exact-head Actions on `0d4bf`: WAN DHCP callback #53061882117 FAILED in the embedded source checker because its expected order placed the vendor-class check before hostname sanitization; the actual launch path sanitizes hostname before testing vendor class. HTTPD Authentication #53061882261 also FAILED and still requires first-cause triage. AI handoff docs #53061882099 PASS; MiniUPnP and 802.1x suites in this push were PASS.
+- The previous exact-head WAN route run #53061365481 (commit `65949769c235500ae856fd226d06d4716d616c82`) FAILED in `check_wan_vlan_setup.py` because it still expected the former direct `dr_enable_x` getter in `start_udhcpc_wan()`. Its checker will be updated to assert the current transactional option snapshot while retaining direct error checks for route-add and IPTV paths.
+- Earlier exact `659497` XY-C1 Firmware Validation #53061365504 FAILED in a host regression/source-check step; inspect its first cause before any target-build claim. No local checkout/compiler execution. No L3 claim; physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Inspect exact-head WAN route operation status Actions for the corrected two-field identity read assertion.
-2. Inspect exact-head XY-C1 Build, TRX and artifact. No L3 claim until all three pass on the same SHA.
-3. Continue P1 review for cross-generation WAN/service startup decisions and rollback.
+1. Verify the exact-head WAN DHCP callback source-contract repair and the WAN route transactional-snapshot checker repair on their new `main` push SHA.
+2. Triage HTTPD Authentication #53061882261 at exact `0d4bf` and the earlier XY-C1 host regression #53061365504 at `659497`; fix only demonstrated stale contracts or genuine defects.
+3. Inspect any XY-C1 Build/TRX/artifact results on one exact SHA. L3 requires all relevant build, TRX and artifact stages PASS on that same SHA.
+4. Resume a distinct P1 WAN/service startup or rollback cross-generation consistency defect after the failed exact-head checks are closed.
 
 ## Verification boundary
 
-- 83a WAN route #53061150319: compile passed; test failed at `fake.text_calls == 1` in protocol mismatch case. Source code reads both identity fields before comparison.
-- 83a AI handoff docs #53061150336 PASS; XY-C1 #53061150604 was still running.
-- 2f6 independent WAN-DHCP snapshot commit is present on main; its exact-head Actions were queued/in progress.
-- This regression adjustment awaits exact-SHA validation. No local test or physical-router L4 claim.
+- PPP WAN route regression #53061350319 on 83a compiled, then failed only because its protocol-mismatch test expected one text read. Commit `65949769c235500ae856fd226d06d4716d616c82` corrected it to two reads/zero integer reads and tightened the checker.
+- WAN DHCP option snapshot policy test exists and covers coherent reads, missing values, all three read-failure positions and transaction-close failure. Those are repository test cases; no local execution is claimed.
+- Exact `0d4bf` WAN DHCP callback #53061882117 FAILED at a stale source-order assertion; exact `659497` WAN route #53061365481 FAILED at a stale direct-getter assertion. The present commit updates those contracts only; exact new-SHA Actions are the validation gate.
+- Exact `0d4bf` AI handoff docs #53061882099 PASS; HTTPD Authentication #53061882261 FAILED and needs triage. Exact `659497` XY-C1 Firmware Validation #53061365504 FAILED in an RC LAN restart regression step; target build/TRX/artifact not demonstrated on that SHA.
+- No local test/compiler execution. Firmware L3 and hardware L4 are NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect its exact-head WAN route regression; confirm both mismatch cases read protocol+interface and no integer options.
-2. Inspect exact-head XY-C1 Build/TRX/artifact.
-3. Resume another distinct P1 startup/rollback consistency defect.
+1. Fetch live `main` and inspect the exact-head push runs for the current DHCP snapshot checker repair; require WAN DHCP callback and WAN route checks to PASS on that same SHA.
+2. Inspect the first causal failures in HTTPD Authentication #53061882261 and XY-C1 host regression #53061365504, then repair any still-relevant contracts/defects on the latest `main`.
+3. Do not claim L3 until Build, TRX verification and artifact validation all PASS on one exact SHA.
 
 ## Mandatory handoff checkpoint
 

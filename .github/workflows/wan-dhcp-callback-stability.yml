@@ -2472,7 +2472,7 @@ jobs:
           assert wan_dhcp_start_compact.count("if(option_status!=0)") == 1
           assert wan_dhcp_start_compact.count("returnoption_status;") == 3
           assert wan_dhcp_start_compact.index(option_snapshot_call) < wan_dhcp_start_compact.index("option_snapshot.hostname[0]") < wan_dhcp_start_compact.index("option_snapshot.vendor_class[0]")
-          assert wan_dhcp_start_compact.index("option_snapshot.vendor_class[0]") < wan_dhcp_start_compact.index("sanity_hostname(option_snapshot.hostname)")
+          assert wan_dhcp_start_compact.index("option_snapshot.hostname[0]") < wan_dhcp_start_compact.index("sanity_hostname(option_snapshot.hostname)") < wan_dhcp_start_compact.index("option_snapshot.vendor_class[0]")
           assert wan_dhcp_start_compact.index("sanity_hostname(option_snapshot.hostname)") < wan_dhcp_start_compact.index("udhcpc_start_and_verify(")
           option_policy = (rc / "wan_nvram_status_policy.h").read_text()
           option_test = (rc / "tests/wan_nvram_status_policy.c").read_text()

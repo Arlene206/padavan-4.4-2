@@ -1,3 +1,9 @@
+## 2026-12-31 — Align DHCP snapshot source contracts with coherent startup generation
+
+- Exact-head WAN DHCP callback #53061882117 reached its embedded source checker and failed because the checker expected the vendor-class selector to be tested before hostname sanitization; production code correctly builds the hostname argument before checking the vendor-class argument. Corrected the ordering contract to match actual execution.
+- Exact ancestor WAN route #53061365481 failed only in `check_wan_vlan_setup.py`: it still required the old independent checked `dr_enable_x` read in `start_udhcpc_wan()`. The production path now includes dynamic-route intent in the same three-key transaction as hostname and vendor class. Updated the contract while retaining direct checked-read requirements for route-add and IPTV DHCP, plus the transaction missing/read/close-failure regression matrix.
+- No product C source changed. Local checkout/compiler is unavailable; exact-head push Actions are required to validate both checker corrections.
+
 ## 2026-12-31 — Correct WAN DHCP source contract return-count expectation
 
 - The first rerun after aligning the embedded WAN DHCP source contract passed the earlier checks but failed at the next source assertion: it expected one `return option_status`, while the safe key-format validation adds one early return for each generated NVRAM key plus the snapshot failure return (three total).

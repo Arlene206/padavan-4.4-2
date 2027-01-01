@@ -1525,7 +1525,8 @@ for path in ("trunk/user/rc/src/wan_viptv_static_policy.h",
 print("WAN VLAN/bridge and IGMP proxy result-propagation contracts: PASS")
 
 
-# DHCP dynamic-route selector reads must preserve backend errors in both producers and route consumer.
+# DHCP route addition and IPTV startup preserve checked selector failures. Main WAN
+# startup consumes the same selector as hostname/VCI from one NVRAM generation.
 route_add = body(wan, "control_dhcp_routes(char *owner,")
 wan_dhcp = body(wan, "start_udhcpc_wan(char *wan_ifname, int unit, int wait_lease)")
 iptv_dhcp = body(wan, "start_udhcpc_viptv(char *man_ifname)")
@@ -1534,7 +1535,6 @@ wan_dhcp_code = " ".join(wan_dhcp.split())
 iptv_dhcp_code = " ".join(iptv_dhcp.split())
 checked_dr_read = 'get_nvram_match_checked_status( "dr_enable_x", "1", &dr_enable_value)'
 for name, code in (("route-add", route_add_code),
-                   ("WAN DHCP", wan_dhcp_code),
                    ("IPTV DHCP", iptv_dhcp_code)):
     require(checked_dr_read in code and
             "if (dr_enable_status != 0)" in code and
@@ -1548,9 +1548,46 @@ checked_dr_read_at = route_add_code.index(checked_dr_read)
 require(cleanup_dispatch < cleanup_call < add_dispatch < checked_dr_read_at <
         route_add_code.index("if (!dr_enable_value)"),
         "DHCP route teardown must use the owner manifest before reading add-only options")
-for code in (wan_dhcp_code, iptv_dhcp_code):
-    require(code.index(checked_dr_read) < code.index("if (dr_enable_value)"),
-            "DHCP clients must check the dynamic-route selector before adding option requests")
+require(iptv_dhcp_code.index(checked_dr_read) <
+        iptv_dhcp_code.index("if (dr_enable_value)"),
+        "IPTV DHCP must check the dynamic-route selector before adding option requests")
+
+option_snapshot_call = (
+    "rc_wan_udhcpc_option_snapshot_read_with("
+    "hostname_key,vendor_class_key,\"dr_enable_x\",&option_snapshot,"
+    "wan_nvram_transaction_begin_callback,wan_nvram_transaction_get_callback,"
+    "wan_nvram_transaction_end_callback,&option_transaction)"
+)
+require(
+    "char hostname_key[32], vendor_class_key[32];" in wan_dhcp_code and
+    'snprintf(hostname_key, sizeof(hostname_key), "wan%d_hostname", unit)' in wan_dhcp and
+    'snprintf(vendor_class_key, sizeof(vendor_class_key), "wan%d_vci", unit)' in wan_dhcp and
+    option_snapshot_call in wan_dhcp_code and
+    "if (option_status != 0)" in wan_dhcp and
+    "return option_status;" in wan_dhcp and
+    "if (option_snapshot.request_dynamic_routes)" in wan_dhcp and
+    'get_nvram_match_checked_status(' not in wan_dhcp and
+    'nvram_match("dr_enable_x", "1")' not in wan_dhcp,
+    "WAN DHCP must read dynamic-route intent in the transactional hostname/VCI option snapshot")
+require(
+    wan_dhcp_code.index(option_snapshot_call) <
+    wan_dhcp_code.index("if (option_snapshot.request_dynamic_routes)") <
+    wan_dhcp_code.index('" -O33"') if '" -O33"' in wan_dhcp_code else
+    wan_dhcp_code.index(option_snapshot_call) <
+    wan_dhcp_code.index("if (option_snapshot.request_dynamic_routes)") <
+    wan_dhcp_code.index('"') ,
+    "WAN DHCP must consume dynamic-route intent only after the complete option snapshot"
+)
+option_policy = (rc / "wan_nvram_status_policy.h").read_text()
+option_test = (rc / "tests/wan_nvram_status_policy.c").read_text()
+require(
+    "rc_wan_udhcpc_option_snapshot_read_with(" in option_policy and
+    "test_transactional_udhcpc_start_options_snapshot" in option_test and
+    "for (missing_at = 0; missing_at < 3; ++missing_at)" in option_test and
+    "for (fail_at = 0; fail_at < 3; ++fail_at)" in option_test and
+    "fake.end_error = EIO;" in option_test,
+    "WAN DHCP option snapshot preserves missing defaults and rejects read/close failures"
+)
 
 # Protocol identity is a required reset input, not a lossy legacy nvram_safe_get().
 wan_proto_reader = body(
