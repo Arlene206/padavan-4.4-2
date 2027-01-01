@@ -1,3 +1,12 @@
+## 2027-01-01 — Restore required handoff section heading
+
+- Base SHA: `f8a9d2fd08ef059bb7e995d97972b421a7c764f8`; resulting commit: THIS COMMIT.
+- Samba share configuration stability #53181656332 PASS on `f8a9d2fd08ef059bb7e995d97972b421a7c764f8`; all 22 job steps passed, including config publication/rollback regressions, inline WINS generation-order contract and the new standalone `check_samba_wins_restart_refresh.py`.
+- Workflow-size guard #53181656429 PASS on `f8a9d2fd08ef059bb7e995d97972b421a7c764f8`.
+- AI handoff docs #53181656375 failed only because the handoff used `## Active source task` instead of the checker's required exact heading `## Active task`. Restored the canonical heading; atomic commit wording and the `Before context exhaustion` rule are already present.
+- Other exact-head workflows on `f8a9d2fd08ef059bb7e995d97972b421a7c764f8` were still running at last check; this doc-only commit should re-run handoff validation.
+- Next: verify AI docs on the new SHA and reconcile remaining CI tied to the WINS source change. No local tests, target firmware/TRX or L4 hardware checks claimed.
+
 ## 2027-01-01 — Fix WINS post-state checker token and handoff checkpoint wording
 
 - Base SHA: `0d3e7012248c809f777e222cb33bd12be80ba43f`; resulting commit: THIS COMMIT.

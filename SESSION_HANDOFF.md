@@ -8,7 +8,7 @@
 - Exact push Actions on `d6033b463d50db2818c6c04e4e0698633cd84ce9`: Wireless radio #53179907087 PASS, 802.1X event-loop #53179907109 PASS, AI handoff docs #53179907042 PASS, HTTPD #53179907064 PASS, six MiniUPnP regressions #53179907080/#53179907067/#53179907068/#53179907020/#53179907070/#53179907130 PASS. No exact-head XY-C1 Build/TRX/artifact is claimed for this checker-only tree.
 - No local checkout, target cross-toolchain or physical router is available.
 
-## Active source task
+## Active task
 
 ### Complete validation of the WINS selector-generation race fix
 
