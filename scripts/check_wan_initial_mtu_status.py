@@ -379,9 +379,15 @@ require("int static_man_mtu_status = 0;" in launch_wanx,
         "MAN MTU outcome must remain available to the later native IPv6 setup")
 man_snapshot_helper = body(WAN, "wan_static_ipv4_snapshot(int unit,")
 require(
-    "fields[4].param_name = man_mtu_key;" in man_snapshot_helper
-    and "rc_wan_nvram_parse_snapshot_int_field(" in man_snapshot_helper,
-    "MAN MTU must be captured and parsed as a member of the MAN/LAN IPv4 snapshot",
+    "struct rc_wan_nvram_snapshot_field fields[8];" in man_snapshot_helper
+    and "unsigned int field_count = 7, i;" in man_snapshot_helper
+    and "fields[7].param_name = man_mtu_key;" in man_snapshot_helper
+    and "fields[7].destination = man_mtu_text;" in man_snapshot_helper
+    and "field_count = 8;" in man_snapshot_helper
+    and "if (man_mtu)" in man_snapshot_helper
+    and "rc_wan_nvram_parse_snapshot_int_field(\n\t\t\tfields, field_count, 7, man_mtu)" in man_snapshot_helper
+    and "for (i = 0; i < field_count; ++i)" in man_snapshot_helper,
+    "MAN MTU must extend the seven-field interface snapshot as optional field 7 and be cleared on any read/parse failure",
 )
 man_static = launch_wanx.index("if (man_mtu >= 1300 && man_mtu < 1500)")
 man_set = launch_wanx.index("mtu_status = set_interface_mtu(man_ifname, man_mtu);", man_static)

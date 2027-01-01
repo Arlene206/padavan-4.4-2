@@ -1,3 +1,10 @@
+## 2027-01-01 — Align WAN initial-MTU checker with eight-slot startup snapshot
+
+- Parent main: c19b3f749109a69f8b43641d77a378373e237899. WAN route #53097910847 failed at scripts/check_wan_initial_mtu_status.py's MAN MTU source contract, which still required `fields[4].param_name = man_mtu_key;`. The current implementation inserted route/protocol/interface identity into slots 4–6 and correctly appends optional MAN MTU at slot 7 after seven base fields.
+- Updated the contract to require `fields[8]`, seven default entries, optional `fields[7]` name/destination, `field_count = 8`, strict parser index 7 and cleanup of every copied destination when the snapshot or parse fails. Existing launch-side MTU failure/route gating remains unchanged.
+- Live source in-memory preflight PASS for all these invariants. Local Python / GNU89/-Werror/ASan/UBSan execution not available; exact-head Actions pending.
+- Exact c19 AI docs, 802.1x and six listed MiniUPnP checks passed; HTTPD was in progress. WAN route reached this last stale checker contract after AP-client source checks passed. Product source unchanged. DBDC L3 for 4c51 PASS; XY-C1 L3 remains NOT VERIFIED because the later 6fba workflow skipped firmware build/TRX/artifact. Result: THIS COMMIT; exact-head Action pending.
+
 ## 2027-01-01 — Fix second stale AP-client launch signature locator
 
 - Parent main: 8665769f940de479a71a04c07a38977e20eb9191. Exact WAN route #53097764083 advanced past the corrected first AP-client helper lookup but failed at check_apcli_wait_status.py line 185 because the DHCP settle-interval assertion still used the old one-line `launch_wanx(..., use_zcip)` signature.
