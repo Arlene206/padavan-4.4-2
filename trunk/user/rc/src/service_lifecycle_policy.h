@@ -373,6 +373,57 @@ service_lifecycle_confirm_esrch_absence(
 		SERVICE_LIFECYCLE_STOPPED;
 }
 
+
+/*
+ * Identity validation may report a captured generation absent after the
+ * preflight scan. Before skipping its signal, rescan the selector: a new
+ * same-name process may have appeared in the gap and must not be mistaken
+ * for a successfully notified/stopped service.
+ */
+static inline enum service_lifecycle_result
+service_lifecycle_confirm_validated_absence(
+	const struct service_lifecycle_target *target,
+	const struct service_lifecycle_ops *ops, void *context,
+	const struct process_identity *identity)
+{
+	struct process_snapshot current;
+	enum process_presence state;
+	size_t i;
+	int saved_errno;
+
+	memset(&current, 0, sizeof(current));
+	state = service_lifecycle_scan_target(target, ops, context, &current);
+	if (state == PROCESS_PRESENCE_UNKNOWN) {
+		saved_errno = current.error > 0 ? current.error :
+			(errno > 0 ? errno : EIO);
+		process_snapshot_release(&current);
+		errno = saved_errno;
+		return SERVICE_LIFECYCLE_UNKNOWN;
+	}
+	if (!service_lifecycle_snapshot_matches_presence(state, &current)) {
+		process_snapshot_release(&current);
+		errno = EIO;
+		return SERVICE_LIFECYCLE_UNKNOWN;
+	}
+
+	for (i = 0; i < current.count; i++) {
+		if (!service_lifecycle_target_contains(target, &current.items[i])) {
+			process_snapshot_release(&current);
+			errno = EAGAIN;
+			return SERVICE_LIFECYCLE_CHANGED;
+		}
+		if (service_lifecycle_identity_equal(&current.items[i], identity)) {
+			process_snapshot_release(&current);
+			errno = EAGAIN;
+			return SERVICE_LIFECYCLE_UNKNOWN;
+		}
+	}
+
+	process_snapshot_release(&current);
+	errno = 0;
+	return SERVICE_LIFECYCLE_STOPPED;
+}
+
 static inline void
 service_lifecycle_release_targets(struct service_lifecycle_target *targets,
 				  size_t count)
@@ -523,8 +574,16 @@ service_lifecycle_signal_targets(struct service_lifecycle_target *targets,
 				result = SERVICE_LIFECYCLE_UNKNOWN;
 				goto done;
 			}
-			if (state == PROCESS_PRESENCE_ABSENT)
-				continue;
+			if (state == PROCESS_PRESENCE_ABSENT) {
+				result = service_lifecycle_confirm_validated_absence(
+					&targets[i], ops, context,
+					&targets[i].initial.items[j]);
+				if (result == SERVICE_LIFECYCLE_STOPPED) {
+					errno = 0;
+					continue;
+				}
+				goto done;
+			}
 			if (state != PROCESS_PRESENCE_RUNNING) {
 				errno = EIO;
 				result = SERVICE_LIFECYCLE_UNKNOWN;

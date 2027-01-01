@@ -56,6 +56,7 @@ struct fake_context {
 	unsigned int total_sleeps;
 	unsigned int scans;
 	unsigned int validations;
+	unsigned int publish_unexpected_after_validations;
 	unsigned int scans_before_first_signal;
 	int sleep_status;
 	int sleep_error;
@@ -178,6 +179,12 @@ fake_validate(void *opaque, const char *name,
 	    context->validations >= service->pidfile_replace_after_validations) {
 		service->pidfile_replacement_published = 1;
 		service->identity = service->pidfile_replacement_identity;
+	}
+	if (service && service->publish_unexpected_after_validations > 0 &&
+	    context->validations >= service->publish_unexpected_after_validations) {
+		service->present = 0;
+		service->add_unexpected_after_first_scan = 1;
+		service->publish_unexpected_after_validations = 0;
 	}
 	if (!service)
 		return PROCESS_PRESENCE_UNKNOWN;
@@ -1132,6 +1139,39 @@ test_identity_bound_notification_preflights_all_targets(void)
 	assert(context.term_signals == 0 && context.kill_signals == 0);
 }
 
+
+static void
+test_process_replacement_after_preflight_validation_blocks_notification(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	char *names[] = { "ntpd", NULL };
+
+	memset(&service, 0, sizeof(service));
+	service.name = "ntpd";
+	service.present = 1;
+	fake_setup(&context, &service, 1);
+	service.publish_unexpected_after_validations = 2;
+	service.unexpected_identity = service.identity;
+	service.unexpected_identity.pid += 1000;
+	service.unexpected_identity.start_time += 10000;
+
+	/*
+	 * Preflight's second inventory sees the original process. The second
+	 * identity validation then observes its exit while a new same-name PID
+	 * appears, before signal_targets would otherwise skip the stale PID.
+	 */
+	errno = 0;
+	assert(service_lifecycle_notify(names, SIGHUP, &fake_ops, &context) ==
+	       SERVICE_LIFECYCLE_CHANGED);
+	assert(errno == EAGAIN);
+	assert(context.validations == 2);
+	assert(context.notification_signals == 0);
+	assert(context.term_signals == 0 && context.kill_signals == 0);
+	assert(service.present == 0);
+	assert(service.add_unexpected_after_first_scan == 1);
+}
+
 static void
 test_pidfile_notification_preflights_all_targets(void)
 {
@@ -1669,6 +1709,7 @@ main(void)
 	test_pid_start_time_change_blocks_escalation();
 	test_new_pid_during_preflight_is_eagain();
 	test_disappearance_before_signal_is_not_signalled();
+	test_process_replacement_after_preflight_validation_blocks_notification();
 	test_esrch_after_signal_race_is_confirmed_absent();
 	test_esrch_without_confirmed_exit_remains_failure();
 	test_esrch_after_signal_race_accepts_replacement_generation();

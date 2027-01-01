@@ -1,3 +1,11 @@
+## 2027-01-02 — Reject service notification when a same-name generation replaces a vanished PID
+
+- Base SHA: `27c1208e1a38164961415e0c8a16889acee1c1d9`; resulting commit: THIS COMMIT (service lifecycle policy, GNU89 fake-ops regression, and exact test workflow assertion).
+- Found a service-name target TOCTOU in `service_lifecycle_signal_targets()`: the initial and preflight inventory could contain PID A; a later exact-PID validation could report A absent after A exited, while PID B with the same service name appeared after the preflight rescan. The old `PROCESS_PRESENCE_ABSENT` branch silently skipped A and returned `STOPPED`, so reload/notification callers saw success although no signal reached B.
+- Added a generation-aware selector rescan before accepting an absent identity and skipping its signal. A new same-name identity outside the captured set returns `SERVICE_LIFECYCLE_CHANGED/EAGAIN`; unreadable/inconsistent state remains fail-closed. Existing behavior for an ordinary exit with no replacement remains STOPPED.
+- Added a deterministic injected interleaving: preflight sees A, the second validation drops A and publishes B, and notification must return CHANGED with zero signals. The ESRCH race workflow now requires this test to be registered and runs it under GNU89, ASan and UBSan.
+- Local compile/test not run (no local checkout/toolchain); exact push Actions are pending. This is source-level host-test coverage, not a physical-router L4 result.
+
 ## 2027-01-02 — Fix embedded WAN DHCP workflow contract for graceful ZeroConf stop
 
 - Base SHA: `23c04bbba41a010ff6fa2554bc1e33be3fa5d612`; resulting commit: THIS COMMIT (one duplicated inline workflow assertion plus handoff/log update; no production C changes).

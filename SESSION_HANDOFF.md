@@ -2,35 +2,32 @@
 
 ## Current repository state
 
-- Live `main` before this inline-workflow correction: `23c04bbba41a010ff6fa2554bc1e33be3fa5d612`; this contract-only correction is committed as THIS COMMIT. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Production `net_wan.c` drains the IPTV dynamic `zcip-viptv` callback monitor non-forcibly via `kill_services(services,30,0)`. Full WAN teardown drains both `zcip-viptv` and `zcip` through `svcs_zcip[]` before the IPTV lifecycle lock; later `svcs_wan[]` excludes them.
-- Exact `23c04bb` WAN DHCP callback #53191146860 failed only at the duplicated embedded workflow assertion expecting the obsolete forced-stop arguments. Its preceding 36 regression/source checks passed, including the ZCIP host test and the separate retry-intent checker. This workflow assertion is corrected in THIS COMMIT.
-- Exact `23c04bb` WAN route #53191146878 PASS; AI handoff docs #53191146908 PASS; MiniUPnP input safety #53191146800, UDP framing #53191146821, select FD bounds #53191146836, parser whitespace/pointer #53191146895, SSDP M-SEARCH bounds #53191146944, NFQUEUE SSDP framing #53191146953 PASS; 802.1x event-loop #53191146849 PASS; HTTPD Authentication #53191146885 PASS.
-- The earlier parent `a4a4d25` Process lifecycle inventory #53190844186 still needs a final exact-head status check; it is not triggered by the checker/docs-only commits in this slice. No local checkout/toolchain is available.
-- The most recent full XY-C1 Build/TRX/artifact evidence remains tied to production source SHA `2f1e7eecdf46186d52ec8be9311c4bd42f919b64`, artifact #18419853368. It does not validate later ZCIP production source. No new firmware artifact or physical-router L4 result is claimed.
+- Live `main` before this service lifecycle change: `27c1208e1a38164961415e0c8a16889acee1c1d9`; the policy/regression/workflow change is committed as THIS COMMIT. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- Previous correction `27c1208` passed its exact push batch: WAN DHCP callback #53191446110 PASS; AI handoff docs #53191446011 PASS; MiniUPnP network/text #53191446109, UDP framing #53191446135, M-SEARCH bounds #53191446064, select FD bounds #53191446035, parser whitespace/pointer #53191446014 and NFQUEUE SSDP framing #53191446087 PASS; 802.1x #53191446342 PASS; HTTPD Authentication #53191446034 PASS. The earlier Process lifecycle inventory run #53190844186 completed SUCCESS on its own exact `a4a4d25` SHA.
+- The service lifecycle ESRCH-race finding and new regression are introduced in THIS COMMIT. No result from the new exact SHA is available yet; the dedicated `service-lifecycle-esrch-race` and process inventory workflow should be queried by the new SHA.
+- Frozen backup remains unchanged. Local checkout/toolchain and physical router are unavailable. The latest XY-C1 Build/TRX/artifact evidence is still for production source SHA `2f1e7eecdf46186d52ec8be9311c4bd42f919b64`, artifact #18419853368; it is not current-source evidence. No physical L4 result is claimed.
 
 ## Active task
 
-### Align the duplicated WAN DHCP workflow source contract
+### Fence notification/stop signals after a captured PID disappears
 
-- Exact `23c04bb` callback job #164716569399 reached and passed 36 preceding regression/source checks, then failed at embedded Python assertion line 1858: the workflow's inline `wan_viptv_dynamic_stop_callback()` contract still required `kill_services(services, 3, 1)`.
-- The source and standalone retry-intent checker correctly require bounded, non-forced `kill_services(services, 30, 0)`. The workflow had a second, duplicated assertion not covered by the standalone checker. THIS COMMIT updates that inline assertion; production source is unchanged.
-- WAN route #53191146878 passed with the prior checkers. The exact remaining callback workflow should now be green unless a later independent failure emerges.
-- Continue into a caller-backed service lifecycle or network-state defect outside the completed ZeroConf stop path; inspect the `service-lifecycle-esrch-race` implementation/tests for a deterministic, actionable gap before changing C.
+- The service-name lifecycle engine captured process generation A and completed its preflight inventory. If A exited and same-name generation B appeared just after preflight, the second exact-PID validation returned ABSENT and `service_lifecycle_signal_targets()` silently skipped A. It did not rescan the selector, so a notification API could return STOPPED although no signal reached B.
+- THIS COMMIT rescans the target after an exact identity validation reports ABSENT. Any new identity outside the original snapshot returns CHANGED/EAGAIN; unreadable or inconsistent inventory remains UNKNOWN. A normal disappearance with no replacement retains the prior STOPPED behavior.
+- A GNU89 fake-ops regression injects B exactly after the preflight rescan and during the second validation, then asserts CHANGED/EAGAIN and zero signal side effects. The dedicated ASan/UBSan workflow now asserts the test is present and invoked.
+- Next: inspect exact-SHA Actions, then continue a distinct service-lifecycle or network-state issue only with a reproducible caller-backed defect.
 
 ## Verification boundary
 
-- Exact SHA `23c04bbba41a010ff6fa2554bc1e33be3fa5d612`: WAN DHCP callback #53191146860 FAILED at the stale embedded workflow assertion only. Job #164716569399 had 36 successful preceding checks; the failing embedded assertion is now corrected in THIS COMMIT.
-- On the same SHA, WAN route #53191146878, AI handoff docs #53191146908, all six listed MiniUPnP suites (#53191146800, #46821, #46836, #46895, #46944, #46953), 802.1x #53191146849, and HTTPD #53191146885 PASS.
-- The older `a4a4d25` Process lifecycle inventory #53190844186 should be checked only against its own `head_sha`; it is not evidence for `23c04bb` or THIS COMMIT.
-- No local compilation or test execution; no new XY-C1 build/TRX/artifact; router L4 remains NOT VERIFIED. Do not promote the older `2f1e7e` artifact to current-source evidence.
+- Parent `27c1208e1a38164961415e0c8a16889acee1c1d9`: WAN DHCP callback #53191446110 PASS, AI docs #53191446011 PASS, MiniUPnP test runs #53191446014/#46035/#46064/#46087/#46109/#46135 PASS, 802.1x #53191446342 PASS, HTTPD #53191446034 PASS. Process lifecycle inventory #53190844186 was completed SUCCESS only for its exact `a4a4d25` head SHA.
+- This commit's `service-lifecycle-esrch-race` and process-inventory CI results are PENDING until runs arrive for THIS COMMIT's exact push SHA. Local GNU89/ASan/UBSan execution has not been possible in this environment.
+- No current-source XY-C1 Build/TRX/artifact or physical-router L4 proof exists. Older `2f1e7e` artifact evidence is historical and not applicable to later changes.
 
 ## Exact first action for the next GPT
 
-1. Fetch push Actions for THIS COMMIT and confirm the WAN DHCP callback workflow passes the corrected embedded source contract; inspect any new failed job rather than assuming the previous assertion was the only possible issue.
-2. If time permits, record final status of Process lifecycle #53190844186 only after confirming its `head_sha` is the original `a4a4d25`.
-3. Inspect the service lifecycle ESRCH implementation and its production callbacks for one deterministic remaining stop/notification gap. Add a focused GNU89/ASan/UBSan regression before any production change.
-4. Keep the firmware evidence boundary: no current-source XY-C1 artifact or physical-router L4 result exists for later ZCIP changes.
+1. Fetch push Actions for THIS COMMIT. The dedicated `service-lifecycle-esrch-race` must compile and pass the new same-name replacement interleaving under GNU89/ASan/UBSan; the process inventory workflow should also complete because the production policy/test files changed.
+2. Diagnose any exact-head failure from its own job logs; do not infer a test result from the parent commit.
+3. Continue with a separate caller-backed daemon/network defect only after the new race is closed and the current CI results are recorded.
+4. Keep firmware and router evidence bounded: no current-source XY-C1 artifact or hardware L4 result is available.
 
 ## Mandatory handoff checkpoint
 
