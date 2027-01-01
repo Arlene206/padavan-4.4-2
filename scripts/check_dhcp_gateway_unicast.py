@@ -103,7 +103,7 @@ def main() -> None:
     assert "dhcp_lease_ipv4_host_is_valid(address,netmask)" in man_tuple
     assert "dhcp_wan_manual_endpoint_tuple_is_valid" in WAN
     man_launch = compact(body(
-        WAN, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"
+        WAN, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,"
     ))
     assert (
         man_launch.index("if(!dhcp_wan_manual_endpoint_tuple_is_valid(man_addr,man_mask))")

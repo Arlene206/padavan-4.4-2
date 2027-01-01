@@ -4,30 +4,30 @@ Continue repository work as one persistent developer. Each logical task uses one
 
 ## Current repository state — 2027-01-01
 
-- Main was c19b3f749109a69f8b43641d77a378373e237899 immediately before this correction. Frozen archive backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
-- Exact WAN route #53097910847 on c19b3f749109a69f8b43641d77a378373e237899 advanced through AP-client startup/settle tests, then failed at scripts/check_wan_initial_mtu_status.py because it still required `fields[4].param_name = man_mtu_key;`. The production transaction now reserves fields 4–6 for route mode, protocol and interface identity and appends optional MAN MTU at index 7, with seven base fields and eight only when MTU is requested. All other source checks before it passed.
-- Exact c19 Actions: AI handoff docs #53097910830 PASS; 802.1x #53097910887 PASS; HTTPD #53097910842 was in progress when last checked; MiniUPnP select #53097910843 PASS, UDP framing #53097910845 PASS, options #53097910840 PASS, NFQUEUE #53097910848 PASS, M-SEARCH #53097910900 PASS, text input #53097910892 PASS. WAN route #53097910847 FAIL only at stale MAN MTU field index described above.
-- This update moves the MTU contract to slot 7 and strengthens it to require the eight-slot array, seven-field default, optional count extension, strict parser index and snapshot clearing on failure.
-- Product source baseline remains 4c51c6ac750b4f7335a1bf43005d61e3f728e44b. DBDC #53095400263 passed both JCG boards. XY-C1 #53097380623 was host-only PASS for the later checker SHA; target Build/TRX/artifact were skipped, so product-source L3 for 4c51 remains NOT VERIFIED. Older 72803 firmware PASS is not equivalent.
-- Legacy PR #1 remains closed/unmerged; OpenSSL 3 EVP_MAC/OSSL_PARAM HMAC work needs target toolchain/security review before port.
+- Main was 41c7db1ce22a8f7d212ffc1ce4789d5b52dd14e4 immediately before this follow-up. Frozen archive backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
+- Exact WAN route #53098061675 on main 41c7db1 passed 73 of 75 steps before failing at `scripts/check_dhcp_gateway_unicast.py:105`: the DHCP gateway checker still searched for the old one-line `launch_wanx(..., int use_zcip)` signature. Production uses a multiline signature whose first line ends with `use_zcip,`; the earlier WAN initial-MTU checks in the same job were passed. This follow-up changes only that stale body locator; the manual endpoint host-tuple ordering and route safety assertions remain.
+- On exact SHA 41c7db1, AI handoff docs #53098061687, HTTPD #53098061656, 802.1x #53098061690, MiniUPnP select #53098061670, NFQUEUE #53098061653, M-SEARCH #53098061745, options #53098061703, text input #53098061719, and UDP framing #53098061713 completed PASS. WAN route is the only identified failure.
+- Production C baseline remains 4c51c6ac750b4f7335a1bf43005d61e3f728e44b. DBDC #53095400263 passed both JCG boards; XY-C1 Build/TRX/artifact has not passed for this source tree. Host-only XY-C1 on checker descendant 6fba3b skipped Build/TRX/artifact. Older product SHA 72803 had Build/TRX/artifact PASS but does not validate later C changes. Physical router L4 is NOT VERIFIED.
+- Current work to date since initial startup has been checker-contract alignment only; no new product C fix has been made. The next source-level target after WAN gate reconciliation is P1 boot/service startup result propagation / lifecycle review, avoiding already completed WINS/VLMCSD and wireless rollback slices.
+- Legacy PR #1 remains closed/unmerged; OpenSSL 3 EVP_MAC/OSSL_PARAM HMAC change needs target toolchain/security review before any port.
 
 ## Active task
 
-1. Verify exact WAN route run for this checker correction and fix any next causal source-contract failure without relaxing validation.
-2. Once WAN route gate passes, continue REFACTOR_ROADMAP P1 PID1/service lifecycle review and make a real source fix with focused regression if a defect is reproducible.
-3. Obtain exact-source XY-C1 Build → TRX verification → artifact result for 4c51 or a later production C change before marking L3.
-4. Review PR #1 CA/HMAC work only for independently verified, target-compatible improvements.
+1. Verify exact Actions for this DHCP gateway checker correction, especially WAN route. Fix any next real checker/source-contract mismatch using its exact job log.
+2. Once WAN route passes, resume REFACTOR_ROADMAP P1 service lifecycle/startup-result work and implement a reproducible product-source defect with focused regression.
+3. Obtain same-source XY-C1 Build → TRX → artifact success for 4c51c6a or a later production C SHA; DBDC for 4c51 is already PASS on both supported JCG boards.
+4. Review PR #1 CA/HMAC only for individually validated changes compatible with target OpenSSL/uClibc.
 
 ## Verification boundary
 
-- This commit changes scripts/check_wan_initial_mtu_status.py plus SESSION_HANDOFF.md and dev_log.md; no product C, compiled test, or workflow trigger changes.
-- In-memory source preflight PASS: eight-slot snapshot, seven default fields, optional MAN MTU field at index 7, count extends to 8, parser uses slot 7 and clears destinations on errors. Full Python checkers and GNU89/-Werror/ASan/UBSan tests were NOT RUN locally because no checkout/test runner is available.
-- Exact c19 WAN route failed at stale field index 4; all earlier checks in the job had passed. The new exact-head Action is pending.
-- DBDC L3 for 4c51 is PASS on both boards; XY-C1 L3 remains NOT VERIFIED (the 6fba host-only run skipped target build/TRX/artifact); physical L4 NOT VERIFIED.
+- This commit changes `scripts/check_dhcp_gateway_unicast.py`, `SESSION_HANDOFF.md` and `dev_log.md` only. Production C and compiled regression code are unchanged.
+- Preflight confirms the revised locator matches the live `net_wan.c` multiline declaration and removes the old exact signature. The full Python checker and local GNU89/-Werror/ASan/UBSan suite were NOT run locally because no checkout/test runner is available.
+- Exact 41c7 WAN route reached the final section and failed only at the stale body locator in check_dhcp_gateway_unicast.py; 73/75 steps completed. Other nine exact-head module/workflow runs listed above passed.
+- DBDC L3 for source 4c51 PASS both boards; XY-C1 L3 for 4c51 NOT VERIFIED; physical hardware L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and backup. Inspect exact-head WAN route Action for this slot-7 MTU checker correction; resolve any remaining failure. Then move on from checker alignment to P1 source-level service lifecycle work. Do not mark firmware L3 without exact-SHA Build, TRX and artifact success.
+Fetch live main and frozen backup. Inspect exact-head WAN route run for this checker correction. If it passes, stop checker whack-a-mole and resume a distinct P1 source-code lifecycle issue with a focused GNU89/Werror/ASan/UBSan regression and corresponding exact-SHA CI.
 
 ## Mandatory handoff checkpoint
 

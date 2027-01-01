@@ -1,3 +1,10 @@
+## 2027-01-01 — Fix stale DHCP gateway launch_wanx body locator
+
+- Parent main: 41c7db1ce22a8f7d212ffc1ce4789d5b52dd14e4. Exact WAN route #53098061675 ran 73 of 75 steps and failed at scripts/check_dhcp_gateway_unicast.py line 105 because its manual WAN launch body extraction still searched for the obsolete one-line four-argument launch_wanx definition. Production now has a fifth startup_snapshot argument on the continuation line.
+- Updated the remaining checker lookup to the stable first-line prefix ending `use_zcip,`; retained the MAN endpoint host-tuple preflight, ifconfig-before/after ordering and static route unicast assertions.
+- In-memory preflight confirms the new marker exists in live net_wan.c and the old marker is absent. Full Python and local GNU89/-Werror/ASan/UBSan tests were NOT RUN (no local checkout/test runner). Exact-head Actions pending.
+- Exact 41c7 actions: AI docs, HTTPD, 802.1x and seven MiniUPnP regressions PASS; WAN route is the identified checker failure. This checker-only change does not repair product code. Product source 4c51 DBDC PASS; XY-C1 L3 and hardware L4 remain NOT VERIFIED. Result: THIS COMMIT; exact-head Actions pending.
+
 ## 2027-01-01 — Align WAN initial-MTU checker with eight-slot startup snapshot
 
 - Parent main: c19b3f749109a69f8b43641d77a378373e237899. WAN route #53097910847 failed at scripts/check_wan_initial_mtu_status.py's MAN MTU source contract, which still required `fields[4].param_name = man_mtu_key;`. The current implementation inserted route/protocol/interface identity into slots 4–6 and correctly appends optional MAN MTU at slot 7 after seven base fields.
