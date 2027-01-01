@@ -1,3 +1,34 @@
+# Session Handoff — 2026-12-31
+
+## Current state
+- Repository: `Arlene206/padavan-4.4-2`
+- `main` at handoff: `e6735eb43880cc5da43c5b1a62d628d89397d38e`
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen; this session did not write to it.
+- Actions for this exact SHA: XY-C1 Firmware Validation: in_progress/pending (53077258985); HTTPD Authentication and Security Regression: completed/success (53077259025); GitHub Actions Workflow File Size Guard: completed/success (53077259047); AI handoff documentation contract: completed/success (53077259006); Wireless radio state regression: completed/failure (53077259021)
+- No local firmware build or router hardware test was run in this session. Do not report either as passed.
+
+## Completed in this session
+- Added transactional bridge wireless selector capture (radio enable + RT/WL modes from one NVRAM transaction), checked begin/read/end handling, and regression coverage: `7440723`, `bcbfe70`, `35136da`.
+- Passed the captured mode into AP startup, preserving checked legacy wrappers and no-5GHz no-op behavior: `4d8fc03`, `a670b9b`, `b24d975`, `392fafc`, `fea00ba`.
+- Passed the same captured mode into WDS startup while retaining transactional WDS apply/count reads: `6a15a89`.
+- Passed the bridge mode snapshot into AP-client startup and retained its same-transaction SSID/WISP/AP-mode reads: `eceec4d`.
+- Updated source-contract checks for changed internal signatures and snapshot wrappers: `5f1370e`, `a152e03`, `a8e11b9`, `9e96165`, `cc9a3d3`, `e6735eb`.
+
+## CI/debug notes
+- Earlier `wireless-radio-state` runs exposed stale source-contract assertions for APCLI and WDS snapshot wrappers. Those were corrected in `cc9a3d3` and `e6735eb` respectively.
+- Do not infer CI success from those fixes. Recheck the exact current SHA and follow any remaining failing job to its first failing assertion/compile step.
+- A prior CI failure from `check_modem_wan_start_status.py` was seen in an earlier run. Confirm whether this check still fails on the current head before changing unrelated code.
+
+## First task for the next session
+1. Check the Actions runs for `e6735eb43880cc5da43c5b1a62d628d89397d38e`; diagnose and fix any remaining failure in a small atomic code/test/checker commit.
+2. In particular verify the wireless source-contract suite no longer expects legacy APCLI/WDS wrapper arguments for snapshot-aware wrappers.
+3. Then inspect whether the APCLI snapshot helper has direct unit coverage for supplied-mode validation, transaction close failure, and read-error precedence; add focused regression tests if missing.
+
+## Recent implementation commit chain
+`7440723` → `bcbfe70` → `35136da` → `4d8fc03` → `a670b9b` → `b24d975` → `392fafc` → `fea00ba` → `6a15a89` → `f3516ad` → `7489fee` → `eceec4d` → `5f1370e` → `a152e03` → `a8e11b9` → `9e96165` → `cc9a3d3` → `e6735eb`
+
+---
+
 # Cross-session developer handoff
 
 # Cross-session execution mandate

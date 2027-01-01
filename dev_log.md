@@ -1,3 +1,14 @@
+## 2026-12-31 — bridge wireless selector snapshot propagation
+
+- Captured RT/WL radio enable and mode selectors inside one checked NVRAM transaction before bridge startup mutates radio/bridge state.
+- Forwarded the captured mode into AP, WDS, and AP-client startup internals; compatibility entry points retain independent checked preflight reads. WDS apply/count and APCLI SSID/WISP/AP-mode continue to use their own transaction boundaries.
+- Added bridge transaction lifecycle regression tests for begin/read/end failure and snapshot clearing.
+- Updated CI source contracts as internal signatures and bridge wrappers changed.
+- Implementation: `7440723`, `bcbfe70`, `35136da`, `4d8fc03`, `a670b9b`, `b24d975`, `392fafc`, `fea00ba`, `6a15a89`, `eceec4d`.
+- CI checker maintenance: `5f1370e`, `a152e03`, `a8e11b9`, `9e96165`, `cc9a3d3`, `e6735eb`.
+- Exact head at log creation: `e6735eb43880cc5da43c5b1a62d628d89397d38e`; Actions: XY-C1 Firmware Validation: in_progress/pending (53077258985); HTTPD Authentication and Security Regression: completed/success (53077259025); GitHub Actions Workflow File Size Guard: completed/success (53077259047); AI handoff documentation contract: completed/success (53077259006); Wireless radio state regression: completed/failure (53077259021)
+- No local firmware compile or router hardware test was executed; validate using Actions and target hardware as appropriate.
+
 ## 2026-12-31 — Preserve AP/router mode snapshot through RT3352 iNIC startup
 
 - In `init_bridge()`, AP/router mode had been selected before bridge setup, but the RT3352 iNIC internal startup queried `wan_route_x` again. That second read could observe a different configuration generation from the topology/guest-bridge decision.
