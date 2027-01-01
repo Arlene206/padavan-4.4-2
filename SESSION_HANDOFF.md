@@ -4,25 +4,26 @@ Continue repository work as one persistent developer. Each logical slice uses on
 
 ## Current repository state
 
-- Parent `main`: `f92f61b1f7586f005e90a71efb0d1fd711054488`; this commit corrects the snapshot-test mock to record a read attempt before returning an injected read error. The previous duplicate-typedef compile failure is fixed, but exact Actions then exposed a test-harness accounting bug: failed `rt_mode_x` reads were not added to the event list, while the regression expected the failed attempt followed by transaction close.
+- Parent `main`: `2cd80cc148f9298266e7819e3264b7b23e18496c`; the snapshot policy binary now passes its GNU89 and sanitizer run. The exact Actions then exposed stale source-checker assertions which still searched for the old no-snapshot AP startup wrappers after production restart paths were migrated to `*_with_mode_snapshot_and_cleanup_status()`.
+- The production restart sequence itself is validated by the new static selector-generation check: one `wl_mode_x`/`rt_mode_x`/`wan_route_x` transaction occurs before stop; the primary and DBDC peer AP/WDS/AP-client sequence uses that snapshot; rollback restore uses another complete snapshot. This commit updates the three dependent checker contracts without changing production C or the regression binary.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged. Main-only development; PR #1 closed/unmerged.
-- Production `net_wifi.c` snapshot implementation remains unchanged. It captures `wl_mode_x`, `rt_mode_x`, and `wan_route_x` together before restarting radios, then reuses the same selectors for AP/WDS/AP-client startup and stop-failure restoration.
 
 ## Active task
 
-Validate this test-harness correction on its exact SHA. Inspect Wireless radio state, HTTPD Authentication, and restart-marker regression to ensure the C policy binary passes and subsequent steps run. Then reconcile the two DBDC production cross-builds and XY-C1 Build/TRX/artifact. Keep the exact production SHA as the firmware validation boundary.
+Validate this source-checker alignment on its exact SHA. Inspect Wireless radio state, HTTPD Authentication and restart-marker/802.1X startup-failure regression first. Then inspect DBDC JCG-836PRO/JCG-Q10Pro cross-build and XY-C1 Build/TRX/artifact for the production `net_wifi.c` change. Continue independent work while workflows remain queued or in progress.
 
 ## Verification boundary
 
-- Parent `f92f61b1f7586f005e90a71efb0d1fd711054488`: duplicate typedef has been removed. Wireless radio state #53082181741 passed the new static source-ordering check and GNU89 compilation, then failed when the policy binary printed `Wireless restart preflight regression: FAIL`; the read-error mock failed to record attempted `rt_mode_x` before its injected error. HTTPD Authentication #53082181847 and wireless restart marker #53082181662 hit the same policy binary failure.
-- Parent exact source-order static check passed: restart primary/peer plus rollback selector generation. The regression compile step also advanced, so the duplicate typedef is resolved.
-- Parent XY-C1 Firmware Validation #53082181897 and DBDC cross-build #53082181746 remained IN_PROGRESS at last check; must inspect Build/TRX/artifact and both board jobs on current SHA.
-- Parent successful exact checks include AP/router mode checked-consumer #53082181891? status still IN_PROGRESS at last read; don't claim PASS yet. MiniUPnP NFQUEUE #53082181734, network/lease #53082181925, UDP framing #53082181716 and SSDP M-SEARCH #53082181677 completed SUCCESS.
-- Local C/Python tests NOT RUN (no local checkout/network). Exact-head Actions are the executable validation. Physical-router L4 remains NOT VERIFIED.
+- Parent `2cd80cc148f9298266e7819e3264b7b23e18496c`: duplicate test typedef fixed, mock now records read attempts before injected errors, and snapshot policy binary passes. Wireless radio state #53082299165 failed later in its broad inline source checker at `<stdin>:1694` because it searched for the removed old peer AP wrapper; it also had further stale DBDC AP/WDS/AP-client sequence assertions. This commit updates the peer marker and both primary/peer sequence checks.
+- Parent HTTPD Authentication #53082299236 failed in `Verify wireless restart configuration preflight` at `<stdin>:84` because it still required `start_wifi_ap_{wl|rt}(radio_on)`; now checks the snapshot-aware wrapper call.
+- Parent restart-marker #53082299205 failed in `scripts/check_wireless_auth_start_failure_cleanup.py:129` because it still searched for old DBDC peer AP wrappers. Updated to exact snapshot-aware calls. Other steps in the workflow, including preflight binary, progressed successfully.
+- Parent exact AP/router mode checked-consumer #53082299193, 802.1x safety #53082299225, MiniUPnP network/lease #53082299197, UDP framing #53082299209, NFQUEUE #53082299307, SSDP #53082299131 and select bounds #53082299173 PASS.
+- Parent DBDC cross-build #53082299119 and XY-C1 Firmware Validation #53082299179 were IN_PROGRESS. Exact production SHA includes `net_wifi.c` changes; Build, TRX verification and artifact upload must all pass on a single SHA. Process lifecycle inventory #53082299128 and Process inventory/fail-closed #53082299213 and NVRAM transaction audit #53082299124 were pending.
+- Local GNU89/ASan/Python tests NOT RUN (no local checkout/network). Exact-head Actions are the executable validation. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and exact push Actions for THIS COMMIT. Inspect Wireless radio state, HTTPD Authentication and restart-marker jobs first; confirm the injected mode-read failure is now logged as an attempted read, transaction close is still logged, first read error is retained, and all GNU89/ASan/UBSan binary tests pass. Then reconcile DBDC JCG-836PRO/JCG-Q10Pro and XY-C1 Build, TRX verify, artifact upload. Fix any new causal failure without weakening checks.
+Fetch live `main` and exact push Actions for THIS COMMIT. Inspect Wireless radio state, HTTPD Authentication and restart-marker/802.1X first; confirm the source checkers match the new snapshot-aware restart call graph and the full policy binary passes. Then inspect both DBDC board cross-builds and XY-C1 Build, TRX verify, artifact upload; reconcile process and NVRAM Actions. Fix the first remaining causal failure without weakening the snapshot or rollback guarantees.
 
 ## Mandatory handoff checkpoint
 

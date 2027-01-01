@@ -1,3 +1,10 @@
+## 2027-01-01 11:28:00 UTC+8 — Align dependent wireless restart checkers with snapshot-aware calls
+
+- Parent `2cd80cc148f9298266e7819e3264b7b23e18496c`: duplicate typedef and read-error mock accounting fixes allowed the wireless restart policy binary to compile/run; the exact policy binary passed. New static selector-generation check also printed PASS.
+- Wireless radio state #53082299165 then failed in its large inline checker at `<stdin>:1694`: primary peer startup locator still searched for `start_wifi_ap_{rt|wl}(`, removed from restart sequence. The same block further down still expected the old AP/WDS/AP-client wrappers for both primary and DBDC peer. Updated it to assert all six snapshot-aware calls and preserve start/error/rollback ordering in compacted bodies.
+- HTTPD Authentication #53082299236 failed at `<stdin>:84` for the same old primary AP wrapper assumption; updated to require the snapshot-aware AP wrapper with captured mode arguments. Restart-marker #53082299205 failed in `check_wireless_auth_start_failure_cleanup.py:129` on old peer AP tokens; updated to the exact snapshot-aware peer call.
+- Production C and unit tests unchanged in this checker-only commit. Exact-head Actions must now prove the updated contracts; DBDC and XY-C1 production builds remain required.
+
 ## 2027-01-01 11:26:00 UTC+8 — Record failed snapshot read attempts in wireless test mock
 
 - Parent `f92f61b1f7586f005e90a71efb0d1fd711054488`: duplicate fixture typedef fix compiled successfully and the new source-order checker passed. The policy binary still failed in Wireless radio state #53082181741, HTTPD Authentication #53082181847 and restart-marker #53082181662.

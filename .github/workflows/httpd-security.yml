@@ -166,7 +166,7 @@ jobs:
                   "restart_status=wireless_restart_failure_status(marker_status,restart_errno);",
                   errno_position,
               )
-              first_start = compact.index("start_status=start_wifi_ap_" + own + "(radio_on);")
+              first_start = compact.index("start_status=start_wifi_ap_" + own + "_with_mode_snapshot_and_cleanup_status(radio_on,")
               assert prepare < preflight_failure < preflight_return < first_stop
               assert (
                   last_stop < marker_position < error_position < errno_position
