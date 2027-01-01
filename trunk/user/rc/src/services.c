@@ -1289,13 +1289,13 @@ start_infosvr_enabled_unlocked(void)
 	enum process_presence process_state;
 	enum infosvr_start_probe_decision probe_decision;
 
+	start_status = services_lan_bound_service_start_status("infosvr");
+	if (start_status != 0)
+		return start_status;
 	start_status = optional_daemon_start_status("infosvr", "infosvr");
 	if (start_status > 0)
 		return 0;
 	if (start_status < 0)
-		return start_status;
-	start_status = services_lan_bound_service_start_status("infosvr");
-	if (start_status != 0)
 		return start_status;
 
 	/*
@@ -1831,6 +1831,10 @@ start_networkmap_unlocked(int first_call)
 	enum networkmap_start_probe_decision probe_decision;
 	int scan_error, launch_status, attempt, launch_errno;
 
+	launch_status = services_lan_bound_service_start_status("networkmap");
+	if (launch_status != 0)
+		return launch_status;
+
 	state = process_inventory_scan("networkmap", &snapshot);
 	if (state == PROCESS_PRESENCE_RUNNING) {
 		process_snapshot_release(&snapshot);
@@ -1845,10 +1849,6 @@ start_networkmap_unlocked(int first_call)
 		return -1;
 	}
 	process_snapshot_release(&snapshot);
-
-	launch_status = services_lan_bound_service_start_status("networkmap");
-	if (launch_status != 0)
-		return launch_status;
 
 	/*
 	 * networkmap calls daemon(0, 0) before opening its pidfile and entering
@@ -4970,6 +4970,10 @@ start_lltd_enabled_unlocked(void)
 	struct process_identity identity;
 	char pidfile_path[80];
 
+	start_status = services_lan_bound_service_start_status("LLTD");
+	if (start_status != 0)
+		return start_status;
+
 	/* Keep this path identical to lldt_pidfile_format_path("lld2d", IFNAME_BR). */
 	pidfile_status = snprintf(pidfile_path, sizeof(pidfile_path),
 				  "/var/run/lld2d-%s.pid", IFNAME_BR);
@@ -4995,9 +4999,6 @@ start_lltd_enabled_unlocked(void)
 	 * or roll back the other caller's daemon.
 	 */
 	if (!already_running) {
-		start_status = services_lan_bound_service_start_status("LLTD");
-		if (start_status != 0)
-			return start_status;
 		errno = 0;
 		start_status = eval("/bin/lld2d", IFNAME_BR);
 		if (start_status != 0) {

@@ -4889,6 +4889,13 @@ assert "optional_daemon_start_status(" not in lltd_start
 
 lltd_start_impl = c_function_body(services_source, "start_lltd_enabled_unlocked(void)")
 compact_lltd_start_impl = "".join(lltd_start_impl.split())
+lltd_start_readiness = lltd_start_impl.index(
+    'services_lan_bound_service_start_status("LLTD")'
+)
+lltd_start_presence = lltd_start_impl.index(
+    'optional_daemon_start_status("lld2d", "lld2d")'
+)
+assert lltd_start_readiness < lltd_start_presence
 lltd_launcher = 'start_status = eval("/bin/lld2d", IFNAME_BR);'
 assert lltd_launcher in lltd_start_impl
 lltd_launch_call = 'start_status = eval("/bin/lld2d", IFNAME_BR);'
@@ -5959,6 +5966,13 @@ assert "optional_daemon_start_status(" not in infosvr_start_wrapper
 
 infosvr_start = c_function_body(services_source, "start_infosvr_enabled_unlocked(void)")
 infosvr_start_compact = "".join(infosvr_start.split())
+infosvr_readiness = infosvr_start.index(
+    'services_lan_bound_service_start_status("infosvr")'
+)
+infosvr_presence = infosvr_start.index(
+    'optional_daemon_start_status("infosvr", "infosvr")'
+)
+assert infosvr_readiness < infosvr_presence
 assert 'optional_daemon_start_status("infosvr","infosvr")' in infosvr_start_compact
 assert '"adsc_enable"' not in infosvr_start
 infosvr_launch = infosvr_start.index('start_status = eval("/usr/sbin/infosvr", IFNAME_BR);')
@@ -5990,6 +6004,13 @@ assert crond_errno_capture < crond_failure_log < crond_failure_rollback
 assert "launch_status, launch_errno);" in crond_failure_branch[crond_failure_log:]
 
 networkmap_start = c_function_body(services_source, "start_networkmap_unlocked(int first_call)")
+networkmap_readiness = networkmap_start.index(
+    'services_lan_bound_service_start_status("networkmap")'
+)
+networkmap_inventory = networkmap_start.index(
+    'process_inventory_scan("networkmap", &snapshot)'
+)
+assert networkmap_readiness < networkmap_inventory
 networkmap_launch_call = 'launch_status = eval("/usr/sbin/networkmap", (first_call) ? "-w" : "");'
 networkmap_launch_at = networkmap_start.index(networkmap_launch_call)
 networkmap_errno_at = networkmap_start.index("launch_errno = rc_service_eval_failure_errno(launch_status, errno);", networkmap_launch_at)
