@@ -1224,32 +1224,26 @@ jobs:
           assert "wireless_radio_status_success(ret)" in control
           assert control.index("wireless_radio_status_success(ret)") < control.index("return 0;") < control.index("return 1;")
 
-          for signature, radio_key, key, band in (
-              ("control_guest_wl(int guest_on, int manual)", "wl_radio_x", "wl_mode_x", "5GHz"),
-              ("control_guest_rt(int guest_on, int manual)", "rt_radio_x", "rt_mode_x", "2.4GHz"),
+          guest_policy = (rc / "wireless_guest_isolation_policy.h").read_text()
+          guest_tests = (rc / "tests/wireless_guest_isolation_policy.c").read_text()
+          for signature, band_index, band in (
+              ("control_guest_wl(int guest_on, int manual)", 1, "5GHz"),
+              ("control_guest_rt(int guest_on, int manual)", 0, "2.4GHz"),
           ):
               body = function_body(source, signature)
               compact = "".join(body.split())
-              checked_radio = f'wireless_nvram_get_int_status("{radio_key}",&radio_on)'
-              checked_mode = f'wireless_nvram_get_int_status("{key}",&i_mode_x)'
-              assert checked_radio in compact, f"{signature}: guest activation must verify radio enable state"
-              assert "if(radio_status!=0)" in compact
-              assert checked_mode in compact, f"{signature}: guest activation must verify radio mode"
-              assert "if (mode_status != 0)" in body
-              assert "activation_policy_status = radio_status;" in body
-              assert "activation_policy_status = mode_status;" in body
+              snapshot_call = f"wireless_guest_activation_snapshot_status({band_index},&radio_on,&i_mode_x)"
+              assert snapshot_call in compact, f"{signature}: guest activation requires coherent radio/mode snapshot"
+              assert "wireless_nvram_get_int_status(" not in body
+              assert "if (activation_policy_status != 0)" in body
               assert "wireless_guest_activation_policy_rollback_required(" in body
-              assert "read " + band + " radio mode before guest activation" in body
-              body_compact = "".join(body.split())
-              reset_pos = body_compact.index("wireless_guest_isolation_status_reset(&control_status)")
-              guest_gate_pos = body_compact.index("if(guest_on)")
-              radio_read_pos = compact.index(checked_radio)
-              radio_error_pos = compact.index("if(radio_status!=0)", radio_read_pos)
-              read_pos = compact.index(checked_mode, radio_error_pos)
-              error_pos = compact.index("if(mode_status!=0)", read_pos)
+              assert "read coherent " + band + " radio and mode before guest activation" in body
+              reset_pos = compact.index("wireless_guest_isolation_status_reset(&control_status)")
+              guest_gate_pos = compact.index("if(guest_on)")
+              snapshot_pos = compact.index(snapshot_call)
               policy_error_pos = compact.index(
                   "if(wireless_guest_activation_policy_rollback_required(activation_policy_status,radio_on,i_mode_x,0,0))",
-                  error_pos
+                  snapshot_pos
               )
               blocked_mode_pos = compact.index(
                   "if(!radio_on||i_mode_x==1||i_mode_x==3)", policy_error_pos
@@ -1262,12 +1256,13 @@ jobs:
                   "if(wireless_guest_activation_policy_rollback_required(0,radio_on,i_mode_x,state_status,guest_is_up))",
                   interface_pos
               )
-              assert reset_pos < guest_gate_pos
-              assert guest_gate_pos < radio_read_pos < radio_error_pos < read_pos < error_pos
-              assert error_pos < policy_error_pos < blocked_mode_pos < interface_pos < blocked_state_pos
-              assert "read " + band + " radio state before guest activation" in body
+              assert reset_pos < guest_gate_pos < snapshot_pos
+              assert snapshot_pos < policy_error_pos < blocked_mode_pos < interface_pos < blocked_state_pos
               legacy = "get_mode_radio_wl()" if band == "5GHz" else "get_mode_radio_rt()"
               assert legacy not in body
+          assert "wireless_guest_activation_snapshot_read_with(" in guest_policy
+          assert "test_guest_activation_radio_and_mode_share_one_snapshot" in guest_tests
+          assert "test_guest_activation_snapshot_failures_discard_partial_state" in guest_tests
           rt_guest = function_body(source, "control_guest_rt(int guest_on, int manual)")
           assert "ap_mode_status = get_ap_mode_status(&is_ap_mode);" in rt_guest
           assert "ap_mode_known = 1;" in rt_guest

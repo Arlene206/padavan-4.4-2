@@ -8,34 +8,33 @@ This repository is maintained continuously across ChatGPT conversations. Recover
 
 ## Current repository state
 
-- Pre-indentation-fix main `fc56ffb9b5bbe46264476b7df2a1969812f8718f`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- PID 1 delayed protected-listener dispatch, SmartDNS and Shadowsocks checker migrations are aligned; optional-listener regression step 87 passed in prior Process runs.
-- WAN AP-mode staged header include fix `7d0a143c` and guest AP radio/mode transactional snapshot fix `be34b165` are in main.
-- LAN identity source-checker correction was committed in `d02976cf453d0e4c401a118d33ac3a8823b1e3a9`: field indices are 2 `wan_route_x`, 3 `lan_domain`, 4 `lan_proto_x`; exact Process run must pass step 134.
-- Wireless mode checker correction `fc56ffb9b5bbe46264476b7df2a1969812f8718f` distinguished scalar AP mode reads from transactional guest AP selectors. Exact Wireless radio state #53071168731 then passed step 4 but failed step 7 due an indentation error introduced in `scripts/check_guest_lan_isolation_status.py`. This commit corrects that syntax.
-- FC56 XY-C1 `#53071168773` was IN_PROGRESS at last poll, before Build/TRX/artifact steps. Parent Process run `#53071071086` remained IN_PROGRESS before step 134. The indentation-fix commit's Actions are pending.
-- Legacy PR #1 remains closed/unmerged; do not transplant older patches over current main.
+- Pre-duplicate-check-fix main `aecb019831df6c2dcf3277e84d9826ead1cebb74`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- PID 1 delayed protected-listener dispatch and SmartDNS/Shadowsocks tests/checkers are aligned.
+- WAN AP-mode staged-header include fix `7d0a143c` and guest AP radio/mode transactional snapshot fix `be34b165` are present on main.
+- Process LAN identity checker was corrected in d029; its exact-head run must still be confirmed at step 134.
+- Wireless radio workflow's first guest scalar checker was changed in fc56 and its checker indentation corrected in aecb. A second duplicate checker later in the same workflow still expected separate radio/mode reads; this commit now requires the band-specific transactional snapshot and failure regressions there too.
+- Exact-head aecb checks are pending/need polling. FC56 radio run failed at checker indentation; FC56 XY-C1 was pending at last poll.
+- Legacy PR #1 is closed/unmerged; do not transplant old patches.
 
 ## Active tasks
 
-1. Verify this checker syntax fix's exact-head Wireless radio state and Process lifecycle runs; ensure guest transactional source checks pass.
-2. Confirm d029 Process workflow step 134 passes the updated LAN field order check.
-3. Follow exact-head XY-C1 through Build, TRX and artifact upload; only claim L3 after all succeed on one SHA.
-4. Continue distinct P1 service-lifecycle/wireless consistency work.
+1. Verify this duplicate checker update's exact-head Wireless radio workflow; both guest-control source-contract checks must pass.
+2. Verify the exact-head Process workflow reaches/passes the corrected LAN identity field-order check (step 134).
+3. Follow exact-head XY-C1 through Build, TRX and artifact upload; do not claim L3 unless all succeed on one SHA.
+4. Continue P1 service-lifecycle / wireless consistency work with distinct source-backed issues.
 
 ## Verification boundary
 
-- Parent `fc56ffb9b5bbe46264476b7df2a1969812f8718f` Wireless radio state #53071168731 failed at step 7 only due Python indentation in guest-isolation checker; step 4 passed.
-- FC56 XY-C1 #53071168773 IN_PROGRESS before Build; no TRX/artifact yet.
-- d029 Process #53071071086 IN_PROGRESS before step 134.
-- Local tests/compilation not run. No firmware/TRX/artifact L3 or physical-router L4 success claimed.
+- FC56 Wireless radio run #53071168731 failed at the guest checker indentation; fixed in aecb.
+- FC56 XY-C1 #53071168773 and d029 Process #53071071086 need reconciliation for Build/TRX/artifact and step 134.
+- This commit's exact-head Actions are PENDING. No local compile/test, firmware/TRX/artifact or physical-router L4 success claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch this commit's exact-head Wireless radio state and Process checks; inspect first failure if any.
-2. Confirm d029's LAN checker step 134 passes.
-3. Check exact-descendant XY-C1 Build/TRX/artifact.
-4. Continue next P1 issue with an atomic code/test commit.
+1. Fetch this commit's exact-head Wireless radio and Process runs; inspect first failure if any.
+2. Confirm d029 Process passed step 134.
+3. Check exact-head XY-C1 Build/TRX/artifact stages.
+4. Continue the next distinct P1 source defect.
 
 ## Mandatory handoff checkpoint
 

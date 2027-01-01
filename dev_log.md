@@ -1,3 +1,10 @@
+## 2027-01-01 11:24 UTC+8 — Update duplicate guest activation source contract
+
+- Reviewed the full `.github/workflows/wireless-radio-state.yml` after fixing its first guest-mode checker. A second, later source-contract block still expected independent `wl_radio_x/wl_mode_x` and `rt_radio_x/rt_mode_x` scalar reads. It would fail after the earlier step, even with the Python indentation fix.
+- Replaced the duplicate check with band-specific `wireless_guest_activation_snapshot_status(1/0,...)` assertions, explicit rejection of scalar checked reads, snapshot-before-policy-before-interface ordering, and required transactional helper/failure regression tokens. Existing legacy mode helper rejection is retained.
+- Parent `aecb019831df6c2dcf3277e84d9826ead1cebb74` has the corrected guest-isolation Python indentation. The new commit re-runs the wireless state workflow with both stale guest scalar checkers corrected. Exact-head Actions are pending.
+- No local tests or firmware builds are claimed; no L3/L4 validation claimed.
+
 ## 2027-01-01 11:08 UTC+8 — Fix guest-isolation checker indentation
 
 - Exact FC56 Wireless radio state regression `#53071168731` passed the updated mode-selector checker (step 4), then failed step 7 while running `scripts/check_guest_lan_isolation_status.py`: Python raised `IndentationError: unexpected indent` at line 509. The previous checker edit had inserted the mode-range assertion at column zero immediately before an indented statement inside the guest-control loop. This was a checker syntax defect, not a C regression failure.
