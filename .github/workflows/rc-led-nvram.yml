@@ -161,7 +161,7 @@ jobs:
               "boot_services_status = nvram_restore_optional_status;"
           )
           led_merge = router_init.index(
-              "gpio_led_init_status, gpio_led_init_errno"
+              "boot_services_status, gpio_led_init_status, gpio_led_init_errno"
           )
           rwfs_merge = router_init.index(
               "boot_services_status, rwfs_mount_status"
