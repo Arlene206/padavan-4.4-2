@@ -1,3 +1,11 @@
+## 2027-01-01 — Update WAN route status workflow for coherent MAN teardown
+
+- Base SHA: 861ecf56a06f15ddeb46dd2082aa93e135b70b35.
+- WAN route status run #53173248847 on 5168a6dedb345b76df9a664215c360409df78ae8 first failed at `scripts/check_wan_dns_read_status.py:778`; its obsolete standalone-selector assertions were replaced in 861ecf56a06f15ddeb46dd2082aa93e135b70b35.
+- The exact-head rerun #53173611051 passed that updated Python checker but failed at the workflow's own later source contract, which still extracted the deleted `wan_man_gateway_snapshot()` helper (Python ValueError from `body()`). Route cleanup policy tests and other earlier checks passed.
+- Updated `.github/workflows/wan-route-status.yml` to validate `wan_man_gateway_route_snapshot_read()`: clear-before-unit-validation, one seven-read transaction, ordered required MAN keys and selectors, close/invalidation behavior, and the new call site. The remaining transactional text-copy checks are preserved.
+- WAN teardown stability #531736110? previous exact 861 run and AI docs #53173611036 passed; this workflow contract change requires fresh exact-head Actions.
+
 ## 2027-01-01 — Align WAN DNS-read checker with coherent MAN teardown
 
 - Base SHA: 5168a6dedb345b76df9a664215c360409df78ae8.

@@ -1544,15 +1544,37 @@ jobs:
           man_pause = man_down.index("route_status = notify_pause_detect_internet();")
           man_pause_accumulate = man_down.index("status = route_status_accumulate(status, route_status);", man_pause)
           man_pause_log = man_down.index("Internet monitor pause incomplete during MAN teardown", man_pause_accumulate)
-          snapshot_helper = body(wan, "wan_man_gateway_snapshot(")
-          assert "rc_wan_nvram_copy_snapshot(" in snapshot_helper
-          assert "wan_nvram_transaction_begin_callback" in snapshot_helper
-          assert "wan_nvram_transaction_get_callback" in snapshot_helper
-          assert "wan_nvram_transaction_end_callback" in snapshot_helper
-          snapshot_keys = ("wanx_gateway", "wanx_ipaddr", "wanx_netmask", "wanx_dns")
-          snapshot_positions = [snapshot_helper.index('"' + key + '"') for key in snapshot_keys]
-          assert snapshot_positions == sorted(snapshot_positions)
-          assert "fields, 4," in snapshot_helper
+          route_snapshot_helper = body(
+              wan,
+              "wan_man_gateway_route_snapshot_read(int unit, struct wan_man_gateway_route_snapshot *snapshot)",
+          )
+          route_snapshot_compact = "".join(route_snapshot_helper.split())
+          clear_snapshot = route_snapshot_compact.index("memset(snapshot,0,sizeof(*snapshot));")
+          reject_bad_unit = route_snapshot_compact.index("if(unit<0)", clear_snapshot)
+          transaction_begin = route_snapshot_compact.index(
+              "wan_nvram_transaction_begin_callback(&transaction)"
+          )
+          required_route_keys = ("wanx_gateway", "wanx_ipaddr", "wanx_netmask", "wanx_dns")
+          required_key_positions = [
+              route_snapshot_compact.index('"' + key + '"') for key in required_route_keys
+          ]
+          protocol_selector = route_snapshot_compact.index("proto_name,snapshot.proto_text")
+          modem_selector = route_snapshot_compact.index("modem_name,snapshot.modem_dev_text")
+          dns_mode_selector = route_snapshot_compact.index("dns_mode_name,snapshot.dns_mode_text")
+          transaction_end = route_snapshot_compact.index(
+              "wan_nvram_transaction_end_callback(&transaction)"
+          )
+          assert clear_snapshot < reject_bad_unit < transaction_begin
+          assert required_key_positions == sorted(required_key_positions)
+          assert transaction_begin < min(required_key_positions)
+          assert required_key_positions[-1] < protocol_selector < modem_selector < dns_mode_selector < transaction_end
+          assert route_snapshot_compact.count("wan_nvram_transaction_get_callback") == 7
+          assert "if(status!=0)" in route_snapshot_compact
+          invalidate_tuple = route_snapshot_compact.index(
+              "wan_teardown_invalidate_man_gateway_snapshot(", transaction_end
+          )
+          assert transaction_end < invalidate_tuple < route_snapshot_compact.index("returnstatus;", invalidate_tuple)
+          assert "wan_teardown_man_dns_route_options_resolve(" in route_snapshot_helper
           assert "rc_wan_nvram_copy_text(" in nvram_snapshot_policy
           assert "memmove(destination, source, length + 1)" in nvram_snapshot_policy
           assert "test_bounded_text_copy_survives_source_invalidation_and_rejects_truncation" in nvram_snapshot_test
@@ -1564,7 +1586,8 @@ jobs:
           assert "test_transactional_snapshot_releases_lock_and_discards_partial_tuple" in nvram_snapshot_test
           assert "test_transactional_snapshot_end_failure_invalidates_values" in nvram_snapshot_test
           assert 'nvram_safe_get("wanx_gateway")' not in man_down
-          snapshot_call = man_down.index("snapshot_status = wan_man_gateway_snapshot(")
+          assert "wan_man_gateway_snapshot(" not in wan
+          snapshot_call = man_down.index("snapshot_status = wan_man_gateway_route_snapshot_read(unit, &snapshot);")
           snapshot_gate = man_down.index("if (snapshot_status != 0)", snapshot_call)
           assert man_pause < man_pause_accumulate < man_pause_log < snapshot_call < snapshot_gate
           assert man_down.index('route_status = del_dhcp_routes_by_prefix("wanx_"') > snapshot_gate
