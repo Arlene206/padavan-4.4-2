@@ -1,3 +1,13 @@
+## 2027-01-02 00:31 UTC+8 — Update firewall IP snapshot and HTTPD security contracts
+
+- Base SHA: 62a2db97f861f0567bb7b17877b1c2d6f5e2cda0; resulting commit SHA: THIS COMMIT (resolve from live main during next recovery).
+- Exact-head Firewall Startup Stability Regression #53165808096 on 62a2db97f861f0567bb7b17877b1c2d6f5e2cda0 failed before the C regressions: scripts/check_firewall_ip_nvram_status.py still required independent lan_ipaddr and lan_netmask string reads in start_firewall_ex_locked(). The caller correctly reads both through firewall_lan_ipv4_snapshot_read(); updated the checker to verify the transactional helper fields, status gate, host regression cases and pre-side-effect ordering.
+- The LAN snapshot commit also exposed a stale HTTPD workflow source assertion on exact SHA 31ae1f2c5a943157b1c3a0b2d1f46bb064ecb5a0: line 982 counted nine direct firewall_ipv4_address_is_safe() calls and line 983 required firewall_ipv4_address_is_safe(lan_ip_setting) inside ipt_nat_default_with_snapshot(). The loopback validator now intentionally runs as a callback inside firewall_nat_loopback_snapshot_policy.h. Updated the contract to verify callback wiring and policy invocation instead of the removed inline getter/check; lowered only the direct-call floor by one.
+- Exact checker-repair commit 31ae1f2c5a943157b1c3a0b2d1f46bb064ecb5a0 had Firewall Startup Stability Regression #53165632629 PASS, but HTTPD Auth/Security #53165632591 failed at that stale address-call-count assertion. Other observed HTTPD security test steps before the assertion passed.
+- Earlier NAT loopback test and callback integration passed on exact SHA 1841415d1e73e031276c742fd4291a57ce21f492. Its workflow was initially blocked only by a separate obsolete static NAT-read assertion; commit 31ae1f2c5a943157b1c3a0b2d1f46bb064ecb5a0 repaired that contract.
+- This commit updates checker scripts/workflow only; it does not change production source. Exact-head Actions must verify the source checkers, both C snapshot regressions, ASan/UBSan steps, workflow path contracts, and HTTPD authentication/security check.
+- L3 target build for NAT/LAN snapshot changes: NOT VERIFIED. L4 hardware validation: NOT RUN.
+
 ## 2027-01-02 00:25 UTC+8 — Keep firewall LAN address and netmask in one NVRAM generation
 
 - Base SHA: 31ae1f2c5a943157b1c3a0b2d1f46bb064ecb5a0; resulting commit SHA: THIS COMMIT (resolve from live main during the next recovery).

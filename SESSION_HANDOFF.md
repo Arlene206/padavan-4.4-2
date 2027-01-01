@@ -2,37 +2,35 @@
 
 ## Current repository state
 
-- LAN-subnet snapshot base SHA: 31ae1f2c5a943157b1c3a0b2d1f46bb064ecb5a0; the successor commit containing this checkpoint is THIS COMMIT. Resolve the exact SHA from live main during next recovery.
+- Checker-fix base SHA: 62a2db97f861f0567bb7b17877b1c2d6f5e2cda0; the successor commit is THIS COMMIT. Resolve the exact SHA from live main during next recovery.
 - Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807; preserve it byte-for-byte and read-only.
-- Continue only on main; never create a feature branch, PR, or force-push.
-- No local target cross-toolchain or physical router is available. Host Actions are not target firmware or hardware validation.
+- Continue only on main; no feature branch, PR, or force-push.
+- No local target cross-toolchain or physical router is available. Host CI is not target firmware or hardware validation.
 
-## Active task
+## Active tasks
 
-### Capture the firewall LAN IPv4 address and netmask transactionally
+### Align LAN and NAT snapshot checkers with their transactional implementations
 
-- start_firewall_ex_locked() used independent checked reads for lan_ipaddr and lan_netmask, then passed the combined pair to ip2class(). A concurrent LAN reconfiguration could mix different generations.
-- This commit adds firewall_lan_ipv4_snapshot_policy.h using the existing rc_wan_nvram_copy_snapshot() transaction helper and reuses the firewall NVRAM transaction adapters. Both values now publish only after one complete transaction; the address fallback and contiguous-mask rejection remain in the caller.
-- Added a dedicated C regression for generation changes during the read, missing fields, each field read error, begin/end failures and oversize/truncation failure. The firewall workflow also checks the real caller and both push/PR path filters.
-
-### Earlier transactional NAT loopback fix
-
-- Commit 1841415d1e73e031276c742fd4291a57ce21f492 changed ipt_nat_default_with_snapshot() to read lan_ipaddr, lan_netmask and nf_nat_loop in one transaction.
-- Firewall Startup Stability Regression #53165310320 on that exact commit passed the new C regression and new call-site contract, then failed on an obsolete later assertion expecting the removed individual lan_ipaddr/lan_netmask/nf_nat_loop reads.
-- Commit 31ae1f2c5a943157b1c3a0b2d1f46bb064ecb5a0 updates that old checker and its source-path inventory. Its exact-head Actions must still be checked; the new LAN snapshot commit also retriggers the workflow.
+- Production commit 1841415d1e73e031276c742fd4291a57ce21f492 reads lan_ipaddr, lan_netmask and nf_nat_loop in one NVRAM transaction inside ipt_nat_default_with_snapshot().
+- Checker repair 31ae1f2c5a943157b1c3a0b2d1f46bb064ecb5a0 updated the firewall startup workflow's stale split-read assertions. Its Firewall Startup Stability Regression #53165632629 completed PASS exact-head.
+- Production commit 62a2db97f861f0567bb7b17877b1c2d6f5e2cda0 reads lan_ipaddr and lan_netmask in one transaction before deriving the LAN subnet in start_firewall_ex_locked().
+- Exact Firewall Startup Stability run #53165808096 on 62a2db97f861f0567bb7b17877b1c2d6f5e2cda0 failed at step 6 before tests: scripts/check_firewall_ip_nvram_status.py line 81 still expected independent lan_ipaddr/lan_netmask checked string-copy calls. This commit updates the checker to require the transactional policy call, status gate, transaction fields, regression tests and pre-side-effect ordering.
+- Exact HTTPD run #53165632591 on checker base 31ae1f2c5a943157b1c3a0b2d1f46bb064ecb5a0 failed at stale NAT helper call-count / inline-validation assertions. The validation moved into firewall_nat_loopback_snapshot_policy.h as a callback. This commit updates that contract.
+- No production source changes are part of this checker commit.
 
 ## Verification boundary
 
-- Current LAN snapshot host test: GCC -std=gnu89 -Wall -Wextra -Werror compile and execution PASS with a local stub for the NVRAM helper interface. Exact repository-header integration and ASan/UBSan run are pending on Actions.
-- NAT loopback exact SHA 1841415d1e73e031276c742fd4291a57ce21f492: new C regression and static call-site contract PASS; workflow overall FAIL only at the stale nat_ip_read contract. Checker correction is in 31ae1f2c5a943157b1c3a0b2d1f46bb064ecb5a0.
-- Exact-head workflow state for 31ae1f2c5a943157b1c3a0b2d1f46bb064ecb5a0: not yet observed at last poll. Inspect it and the current commit's firewall-startup-stability run.
-- XY-C1 run #53165310394 was still in progress on ancestor source SHA 1841415d1e73e031276c742fd4291a57ce21f492 at last poll. That run cannot validate this later LAN snapshot commit. No L4 hardware result is available.
+- NAT loopback host regression: local GCC gnu89/Wall/Wextra/Werror compile and run PASS using a local generic NVRAM helper shim; actual repository-header + ASan/UBSan passed on exact SHA 1841415d1e73e031276c742fd4291a57ce21f492 before later checker-only failure.
+- LAN IPv4 snapshot host regression: local GCC gnu89/Wall/Wextra/Werror compile and run PASS using a local generic helper shim. Exact-head CI on SHA 62a2db97f861f0567bb7b17877b1c2d6f5e2cda0 failed before this C step due stale checker; it must run on the next commit.
+- Checker repair 31ae1f2c5a943157b1c3a0b2d1f46bb064ecb5a0: firewall startup workflow PASS. HTTPD auth/security job failed on stale NAT helper assumptions, diagnosed at Python line 982 (direct address-call count >= 9); line 983 also expected an obsolete inline validation call.
+- Current checker update has not yet been run by Actions. Exact-head status pending.
+- XY-C1 #53165310394 remained in progress on ancestor SHA 1841415d1e73e031276c742fd4291a57ce21f492 at last check; it does not validate the LAN snapshot commit. No L3/L4 result for 62a2db9.
 
-## Exact first action for the next GPT
+## Exact first action for next GPT
 
-1. Fetch live main and inspect Firewall Startup Stability Regression runs for both checker SHA 31ae1f2c5a943157b1c3a0b2d1f46bb064ecb5a0 and this LAN snapshot commit. Match each run's head_sha exactly; the corrected NAT contract, LAN IPv4 C regression, call-site assertions, and path inventory must all pass.
-2. Continue P1 firewall/NAT tuple audit in start_firewall_ex_locked(): inspect WAN interface, MAN interface, WAN IP/protocol, NAT/DMZ and optional selector values for remaining cross-generation dependencies. Convert only confirmed tuples used together into transactional snapshots and add focused tests.
-3. Preserve the frozen backup and the completed WAN/USB startup snapshot work. No feature branch, PR, or force push.
+1. Check live main and inspect Firewall Startup Stability Regression plus HTTPD Authentication and Security for this checker-fix commit. Firewall workflow must pass check_firewall_ip_nvram_status.py, run NAT and LAN IPv4 snapshot ASan/UBSan tests, and pass updated Python contracts. HTTPD must pass the transactional NAT callback contract.
+2. After the checkers are green, continue P1 input-consistency review within start_firewall_ex_locked(): assess WAN/MAN interface names, WAN IP/protocol, NAT/DMZ and dependent selectors for tuples consumed together. Avoid revisiting completed boot-policy and LAN/NAT snapshot work without new evidence.
+3. Preserve frozen backup and verified WAN/USB work. No feature branch, PR, force push, or hardware claims.
 
 ## Mandatory handoff checkpoint
 

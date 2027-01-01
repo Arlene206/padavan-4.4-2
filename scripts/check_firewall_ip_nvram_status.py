@@ -11,6 +11,8 @@ TEST = (ROOT / "trunk/user/rc/src/tests/firewall_nvram_match_policy.c").read_tex
 MANGLE_POLICY = (ROOT / "trunk/user/rc/src/firewall_mangle_ttl_policy.h").read_text()
 MANGLE_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_mangle_ttl_policy.c").read_text()
 RP_FILTER_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_rp_filter_policy.c").read_text()
+LAN_IPV4_POLICY = (ROOT / "trunk/user/rc/src/firewall_lan_ipv4_snapshot_policy.h").read_text()
+LAN_IPV4_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_lan_ipv4_snapshot_policy.c").read_text()
 VTS_LPORT_POLICY = (ROOT / "trunk/user/rc/src/firewall_vts_lport_policy.h").read_text()
 VTS_LPORT_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_vts_lport_policy.c").read_text()
 SCHEDULE_POLICY = (ROOT / "trunk/user/rc/src/firewall_filter_policy.h").read_text()
@@ -72,11 +74,24 @@ for signature in ("include_vts_filter(FILE *fp", "include_vts_nat(FILE *fp"):
     assert vts.index("protono = portrange_conv(") < vts.index("firewall_ip_protocol_number_is_safe(protono)")
 
 startup = body(SOURCE, "start_firewall_ex_locked(void)")
-for key, destination in (
-    ("lan_ipaddr", "lan_ip"),
-    ("wanx_ipaddr", "man_ip"),
-    ("lan_netmask", "lan_netmask"),
+# LAN address and netmask must be copied as one NVRAM generation.
+lan_snapshot_call = "firewall_lan_ipv4_snapshot_read("
+lan_snapshot_position = startup.index(lan_snapshot_call)
+lan_snapshot_gate = startup.index("if (status != 0)", lan_snapshot_position)
+assert lan_snapshot_position < lan_snapshot_gate < startup.index("ipt_raw_rules();")
+assert 'firewall_read_string_setting_copy_status(\n\t\t"lan_ipaddr"' not in startup
+assert 'firewall_read_string_setting_copy_status(\n\t\t"lan_netmask"' not in startup
+assert 'fields[0].param_name = "lan_ipaddr";' in LAN_IPV4_POLICY
+assert 'fields[1].param_name = "lan_netmask";' in LAN_IPV4_POLICY
+for marker in (
+    "test_lan_address_and_netmask_share_one_generation",
+    "test_each_read_failure_closes_and_discards_pair",
+    "test_begin_end_and_truncation_failures_do_not_publish",
 ):
+    assert marker in LAN_IPV4_TEST and marker + "();" in LAN_IPV4_TEST
+
+# Other IPv4 address settings retain their independent checked-copy boundary.
+for key, destination in (("wanx_ipaddr", "man_ip"),):
     call = f'firewall_read_string_setting_copy_status(\n\t\t"{key}", {destination}, sizeof({destination}))'
     position = startup.index(call)
     status_gate = startup.index("if (status != 0)", position)
@@ -104,12 +119,14 @@ for marker in ("test_log_mode_snapshot_uses_one_value_for_all_flags",
                "test_log_mode_snapshot_errors_preserve_all_outputs"):
     assert marker in TEST and marker + "();" in TEST
 
-# All four values are copied before the first firewall/rp_filter side effect.
+# The transactional LAN pair and remaining WAN/MAN addresses are copied
+# before the first firewall/rp_filter side effect.
 first_network_write = startup.index("set_interface_conf_int(")
-assert startup.index('"lan_ipaddr"') < first_network_write
+assert lan_snapshot_position < first_network_write
 assert startup.index('"wanx_ipaddr"') < first_network_write
-assert startup.index('"lan_netmask"') < first_network_write
 assert wan_position < first_network_write
+assert 'fields[0].param_name = "lan_ipaddr";' in LAN_IPV4_POLICY
+assert 'fields[1].param_name = "lan_netmask";' in LAN_IPV4_POLICY
 
 assert "firewall_nvram_copy_string_status" in POLICY
 for marker in (
