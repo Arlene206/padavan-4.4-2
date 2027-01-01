@@ -1,3 +1,11 @@
+## 2027-01-02 00:46 UTC+8 — Restore YAML indentation in NAT/DMZ firewall source checker
+
+- Base SHA: f5cacbb906a49e6eb5969ff74efbf09aaf64b207; resulting commit SHA: THIS COMMIT.
+- Firewall Startup run #53167201415 on exact SHA f5cacbb906a49e6eb5969ff74efbf09aaf64b207 was rejected before creating any job (Actions returned total_count=0). Inspection showed the previous checker-only edit had inserted the Python contract block without the YAML run-block indentation; GitHub therefore could not load the workflow.
+- Re-indented the entire embedded Python contract, including its nat_builder continuation line. No production source or test code changed.
+- The preceding source SHA 973d64f0a9d7044a39ae84ecf6af84c85bc1a825 passed the NAT/DMZ regression and caller integration steps; the failure there was the obsolete split-read contract. Exact SHA f5cacbb906a49e6eb5969ff74efbf09aaf64b207 had no jobs due malformed YAML, not a code/test failure.
+- Actions must validate this corrected workflow on the successor SHA. Target firmware L3 and hardware L4 remain NOT RUN.
+
 ## 2027-01-02 00:43 UTC+8 — Align firewall NAT/DMZ source checker with transactional caller
 
 - Base SHA: 973d64f0a9d7044a39ae84ecf6af84c85bc1a825; resulting commit SHA: THIS COMMIT (resolve exact SHA from live main after atomic push).

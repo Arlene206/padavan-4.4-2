@@ -1958,31 +1958,32 @@ jobs:
           assert "test_pppoe_man_status_preserves_backend_failures" in firewall_nvram_test
 
           # NAT/DMZ policy must be one checked snapshot before host network
-# changes; neither ruleset builder may silently reread a disabled value.
-firewall_source_compact = " ".join(firewall_source.split())
-nat_snapshot_preflight = "status = firewall_nat_dmz_snapshot_read("
-nat_snapshot_preflight_pos = startup_source.find(nat_snapshot_preflight)
-nat_snapshot_error_pos = startup_source.find("if (status != 0)", nat_snapshot_preflight_pos)
-rp_filter_pos = startup_source.find(
-    'set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)'
-)
-assert nat_snapshot_preflight_pos >= 0
-assert nat_snapshot_error_pos > nat_snapshot_preflight_pos
-assert rp_filter_pos > nat_snapshot_error_pos
-assert 'firewall_read_enabled_setting("wan_nat_x"' not in startup_source
-assert 'firewall_read_optional_ipv4_setting("dmz_ip"' not in startup_source
-assert 'nvram_safe_get("dmz_ip")' not in firewall_source
-nat_dmz_policy = (root / "trunk/user/rc/src/firewall_nat_dmz_snapshot_policy.h").read_text()
-nat_dmz_test = (root / "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c").read_text()
-assert 'get_value(context, "wan_nat_x", &nat_value)' in nat_dmz_policy
-assert 'get_value(context, "dmz_ip", &dmz_value)' in nat_dmz_policy
-assert "if (status == 0 && candidate.nat_enabled)" in nat_dmz_policy
-assert "firewall_nvram_match_status(" in nat_dmz_policy
-assert "firewall_nvram_optional_ipv4_copy_status(" in nat_dmz_policy
-assert "test_same_generation();" in nat_dmz_test
-assert "test_disabled_or_missing_nat_skips_dmz();" in nat_dmz_test
-assert "test_read_failures_close_and_discard();" in nat_dmz_test
-nat_builder = body(firewall_source, "ipt_nat_rules(")
+          # changes; neither ruleset builder may silently reread a disabled value.
+          firewall_source_compact = " ".join(firewall_source.split())
+          nat_snapshot_preflight = "status = firewall_nat_dmz_snapshot_read("
+          nat_snapshot_preflight_pos = startup_source.find(nat_snapshot_preflight)
+          nat_snapshot_error_pos = startup_source.find("if (status != 0)", nat_snapshot_preflight_pos)
+          rp_filter_pos = startup_source.find(
+              'set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)'
+          )
+          assert nat_snapshot_preflight_pos >= 0
+          assert nat_snapshot_error_pos > nat_snapshot_preflight_pos
+          assert rp_filter_pos > nat_snapshot_error_pos
+          assert 'firewall_read_enabled_setting("wan_nat_x"' not in startup_source
+          assert 'firewall_read_optional_ipv4_setting("dmz_ip"' not in startup_source
+          assert 'nvram_safe_get("dmz_ip")' not in firewall_source
+          nat_dmz_policy = (root / "trunk/user/rc/src/firewall_nat_dmz_snapshot_policy.h").read_text()
+          nat_dmz_test = (root / "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c").read_text()
+          assert 'get_value(context, "wan_nat_x", &nat_value)' in nat_dmz_policy
+          assert 'get_value(context, "dmz_ip", &dmz_value)' in nat_dmz_policy
+          assert "if (status == 0 && candidate.nat_enabled)" in nat_dmz_policy
+          assert "firewall_nvram_match_status(" in nat_dmz_policy
+          assert "firewall_nvram_optional_ipv4_copy_status(" in nat_dmz_policy
+          assert "test_same_generation();" in nat_dmz_test
+          assert "test_disabled_or_missing_nat_skips_dmz();" in nat_dmz_test
+          assert "test_read_failures_close_and_discard();" in nat_dmz_test
+          nat_builder = body(firewall_source, "ipt_nat_rules(")
+          
           ipv4_filter_builder = body(firewall_source, "ipt_filter_rules(char *man_if")
           assert 'firewall_read_enabled_setting("wan_nat_x"' not in nat_builder
           assert 'firewall_read_enabled_setting("wan_nat_x"' not in ipv4_filter_builder
