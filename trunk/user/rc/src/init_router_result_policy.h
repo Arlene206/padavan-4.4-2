@@ -41,7 +41,7 @@ init_router_result_from_setsid(int call_status, int saved_errno,
 {
 	if (call_status >= 0)
 		return 0;
-	if (saved_errno == EPERM && already_session_leader)
+	if (saved_errno == EPERM && already_session_leader == 1)
 		return 0;
 	return saved_errno > 0 ? saved_errno : EIO;
 }

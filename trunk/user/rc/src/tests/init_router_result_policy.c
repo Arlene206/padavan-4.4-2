@@ -114,6 +114,10 @@ test_setsid_failure_requires_verified_session_state(void)
 		       -1, EPERM,
 		       init_router_session_identity_matches(1, 2, 1)) == EPERM);
 
+	/* Noncanonical truthy values are not proof of PID 1 session identity. */
+	assert(init_router_result_from_setsid(-1, EPERM, 2) == EPERM);
+	assert(init_router_result_from_setsid(-1, EPERM, -1) == EPERM);
+
 	/* A verified session must not hide unrelated failures or missing errno. */
 	assert(init_router_result_from_setsid(-1, EIO, 1) == EIO);
 	assert(init_router_result_from_setsid(-1, 0, 0) == EIO);

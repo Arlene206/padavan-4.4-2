@@ -2981,6 +2981,12 @@ assert "setsid_errno=errno;" in loop_compact
 assert "pid1_session=getsid(0);" in loop_compact
 assert "init_router_session_identity_matches(pid1_id,getpgrp(),pid1_session)" in loop_compact
 assert "init_router_result_from_setsid(" in loop_compact
+setsid_result_policy = result_policy.split(
+    "init_router_result_from_setsid(", 1
+)[1].split("\n}", 1)[0]
+assert "saved_errno == EPERM && already_session_leader == 1" in setsid_result_policy
+assert "init_router_result_from_setsid(-1, EPERM, 2) == EPERM" in result_test
+assert "init_router_result_from_setsid(-1, EPERM, -1) == EPERM" in result_test
 assert loop_compact.count("session_status==0") == 2
 assert "PID 1 session setup failed (status=%d); router startup disabled" in loop
 assert "setsid();" not in loop.replace("setsid_result = setsid();", "")
