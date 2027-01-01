@@ -10,6 +10,9 @@ trap 'rm -rf "$TMP_DIR"' 0
 trap 'exit 1' HUP INT TERM
 fail() { echo "Aria2 checked-NVRAM regression: FAIL: $*" >&2; exit 1; }
 mkdir -p "$BIN"
+SVC_PATH="$TMP_DIR/aria2c"
+: > "$SVC_PATH"
+chmod 755 "$SVC_PATH"
 sed '/^case "${1:-}" in/,$d' "$ROOT/trunk/user/aria2/aria.sh" > "$FUNC_FILE"
 [ -s "$FUNC_FILE" ] || fail "could not extract Aria2 functions"
 if grep -F 'case "${1:-}" in' "$FUNC_FILE" >/dev/null; then
@@ -49,7 +52,25 @@ check_failure aria_pport 41 "aria_pport"
 check_failure aria_rport 42 "$(printf 'aria_pport\naria_rport')"
 check_failure http_proto 43 "$(printf 'aria_pport\naria_rport\nhttp_proto')"
 
-# Restart preflights every setting while the existing daemon is still running.
+# Direct start rejects an unusable executable before NVRAM reads or storage
+# mutation, even when procfs has authoritatively reported ABSENT.
+SVC_PATH="$TMP_DIR/missing/aria2c"
+: > "$NVRAM_LOG"
+if func_start > "$TMP_DIR/missing-start.out" 2>&1; then status=0; else status=$?; fi
+assert_status 127 "$status"
+[ ! -s "$NVRAM_LOG" ] || fail "missing executable reached NVRAM reads"
+[ ! -e "$DIR_LINK" ] || fail "missing executable reached storage mutation"
+: > "$TMP_DIR/non-executable-aria2c"
+chmod 644 "$TMP_DIR/non-executable-aria2c"
+SVC_PATH="$TMP_DIR/non-executable-aria2c"
+: > "$NVRAM_LOG"
+if func_start > "$TMP_DIR/non-executable-start.out" 2>&1; then status=0; else status=$?; fi
+assert_status 127 "$status"
+[ ! -s "$NVRAM_LOG" ] || fail "non-executable image reached NVRAM reads"
+[ ! -e "$DIR_LINK" ] || fail "non-executable image reached storage mutation"
+SVC_PATH="$TMP_DIR/aria2c"
+
+# Restart preflights executable and settings while the current daemon is still running.
 aria_process_state() { return 0; }
 RESTART_LOG="$TMP_DIR/restart.log"
 : > "$RESTART_LOG"
@@ -62,6 +83,20 @@ func_start() {
   [ "$aria_http_proto" = 1 ] || fail "restart lost the snapshotted HTTP protocol"
   return 0
 }
+check_restart_executable_failure() {
+  SVC_PATH=$1
+  : > "$NVRAM_LOG"
+  : > "$RESTART_LOG"
+  if func_restart; then status=0; else status=$?; fi
+  assert_status 127 "$status"
+  [ ! -s "$NVRAM_LOG" ] || fail "restart read settings after executable preflight failed"
+  [ ! -s "$RESTART_LOG" ] || fail "restart stopped or launched daemon after executable preflight failed"
+  [ "$aria_start_settings_ready" = 0 ] || fail "failed executable preflight retained prepared settings"
+  [ -z "$aria_pport$aria_rport$aria_http_proto" ] || fail "failed executable preflight retained settings snapshot"
+}
+check_restart_executable_failure "$TMP_DIR/missing/aria2c"
+check_restart_executable_failure "$TMP_DIR/non-executable-aria2c"
+SVC_PATH="$TMP_DIR/aria2c"
 check_restart_failure() {
   failed_key=$1; expected_status=$2; expected_reads=$3
   : > "$NVRAM_LOG"

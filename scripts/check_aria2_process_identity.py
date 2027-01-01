@@ -213,7 +213,13 @@ assert start_body.index(start_guard) < start_body.index("if aria_read_start_sett
 restart_pos = source.index("func_restart()")
 restart_end = source.index("\n}\n", restart_pos)
 restart_body = source[restart_pos:restart_end]
-assert restart_body.index("aria_prepare_start_settings") < restart_body.index("if func_stop; then") < restart_body.index("if func_start; then")
+executable_start = source.index("aria_require_executable()")
+executable_end = source.index("\n}\n", executable_start)
+executable_body = source[executable_start:executable_end]
+assert '[ -f "$SVC_PATH" ] && [ -x "$SVC_PATH" ]' in executable_body
+assert "return 127" in executable_body
+assert restart_body.index("aria_require_executable") < restart_body.index("aria_prepare_start_settings") < restart_body.index("if func_stop; then") < restart_body.index("if func_start; then")
+assert start_body.index("aria_require_executable") < start_body.index('if [ "${aria_start_settings_ready:-0}" != 1 ]; then')
 assert "aria_clear_start_settings" in restart_body
 assert 'return "$aria_restart_prepare_status"' in restart_body
 assert 'return "$aria_restart_stop_status"' in restart_body
@@ -223,6 +229,10 @@ assert "Aria2 restart preflights checked NVRAM before stopping and reuses one sn
 assert "check_restart_failure aria_pport 51" in nvram_test
 assert "check_restart_failure aria_rport 52" in nvram_test
 assert "check_restart_failure http_proto 53" in nvram_test
+assert 'check_restart_executable_failure "$TMP_DIR/missing/aria2c"' in nvram_test
+assert 'check_restart_executable_failure "$TMP_DIR/non-executable-aria2c"' in nvram_test
+assert "missing executable reached storage mutation" in nvram_test
+assert "restart stopped or launched daemon after executable preflight failed" in nvram_test
 assert "restart called stop/start after" in nvram_test
 assert workflow.count('"trunk/user/aria2/tests/aria2_nvram_read_fail_closed.sh"') == 2
 assert "sh -n trunk/user/aria2/tests/aria2_nvram_read_fail_closed.sh" in workflow

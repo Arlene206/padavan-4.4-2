@@ -1156,6 +1156,17 @@ aria_prepare_start_settings()
 	fi
 }
 
+# Do not take a verified running daemon offline unless its replacement image
+# is still a regular executable at the configured launch path.
+aria_require_executable()
+{
+	if [ -n "$SVC_PATH" ] && [ -f "$SVC_PATH" ] && [ -x "$SVC_PATH" ]; then
+		return 0
+	fi
+	logger -t "$SVC_NAME" "Cannot start or restart: Aria2 executable is missing or not executable ($SVC_PATH)" >/dev/null 2>&1 || true
+	return 127
+}
+
 # A detached launcher can succeed before its child becomes visible in procfs.
 # Roll back any late child without replacing the original readiness failure.
 aria_start_rollback()
@@ -1258,6 +1269,14 @@ func_start()
 		1) ;;
 		*) echo "[FAILED]"; logger -t "$SVC_NAME" "Cannot start: daemon identity is unknown" >/dev/null 2>&1 || true; return 2 ;;
 	esac
+
+	if aria_require_executable; then
+		:
+	else
+		aria_start_executable_status=$?
+		echo "[FAILED]"
+		return "$aria_start_executable_status"
+	fi
 
 	if [ "${aria_start_settings_ready:-0}" != 1 ]; then
 		if aria_read_start_settings; then
@@ -1615,6 +1634,16 @@ func_reload()
 
 func_restart()
 {
+	# Preflight the replacement image before teardown; a non-executable file
+	# can still match a running daemon's inode after an in-place chmod.
+	if aria_require_executable; then
+		:
+	else
+		aria_restart_executable_status=$?
+		aria_clear_start_settings
+		return "$aria_restart_executable_status"
+	fi
+
 	# Validate replacement settings while the current daemon is still running.
 	if aria_prepare_start_settings; then
 		:
