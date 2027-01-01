@@ -1,3 +1,10 @@
+## 2026-12-31 — Align WAN and VPN source checkers with refactored startup APIs
+
+- The WAN startup implementation now reuses one function-scope configuration snapshot read before side effects, but the interface-name and modem status checkers still looked for the removed per-unit read. Updated those assertions to require `wan_ipv4_startup_snapshot_read(0, &startup_snapshot)`.
+- The WAN PPP launch wrapper now requires `expected_ifname` and forwards it through the lifecycle-locked helper. Updated the VPN lifecycle source contract to verify that argument and the early null/empty-interface rejection before unit validation and lock acquisition.
+- These were checker-only causes observed on exact d237e8c: WAN DHCP callback #53065319711; WAN route #53065319712; VPN lifecycle #53065319463; USB modem #53065319728; Firewall Startup #53065319697; Process lifecycle #53065319645; XY-C1 #53065319630. Relevant preceding C/policy regressions passed; XY-C1 stopped before the firmware build step. No production C changed in this milestone.
+- No local checkout/compiler was available. Exact successor-SHA push Actions are required; no L3 firmware or hardware L4 result is claimed.
+
 ## 2026-12-31 — Fix WAN startup snapshot ownership and test literals
 
 - Re-inspection of exact d237e8c source found a serious shadowing bug: start_wan_internal() had the correctly initialized function-scope startup_snapshot, but the existing WAN loop still declared a second block-local snapshot with the same name. The loop therefore parsed an uninitialized tuple instead of the mode/config snapshot acquired before WAN side effects. Removed the inner declaration; the one function-scope object now serves both the early AP-mode gate and subsequent protocol parsing.

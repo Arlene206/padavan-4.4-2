@@ -29,7 +29,7 @@ wan_start = net_wan[wan_start_at:wan_start_end]
 wan_start_compact = " ".join(wan_start.split())
 assert "char wan_ifname[16], wan_ifname_nvram[16];" in wan_start
 assert "struct wan_ipv4_startup_snapshot startup_snapshot;" in wan_start
-snapshot_read = wan_start_compact.index("wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)")
+snapshot_read = wan_start_compact.index("wan_ipv4_startup_snapshot_read(0, &startup_snapshot)")
 snapshot_copy = wan_start_compact.index("rc_wan_nvram_copy_text( startup_snapshot.ifname, wan_ifname_nvram, sizeof(wan_ifname_nvram))")
 empty_interface = wan_start_compact.index("if (!wan_ifname_nvram[0])")
 validated_ifname = wan_start_compact.index("wan_ifname_copy( wan_ifname, sizeof(wan_ifname), wan_ifname_nvram)")

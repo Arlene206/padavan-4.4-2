@@ -1801,17 +1801,19 @@ ordered(client_restart,[
 require("restore_status < 0" in client_restart and "start_status = -1" in client_restart,
         "VPNC restart must propagate failed shared daemon restoration")
 
-wan_launch=body(net_ppp,"launch_wan_pppd(int unit, int wan_proto)")
+wan_launch=body(net_ppp,"launch_wan_pppd(int unit, int wan_proto, const char *expected_ifname)")
 wan_launch_locked=body(net_ppp,"launch_wan_pppd_locked(int unit, int wan_proto,")
+expected_ifname_check=wan_launch.index("if (!expected_ifname || !expected_ifname[0])")
+expected_ifname_error=wan_launch.index("errno = EINVAL;", expected_ifname_check)
 unit_check=wan_launch.index("ppp_wan_launch_unit_status(unit)")
 unit_error=wan_launch.index("if (mode_status != 0)", unit_check)
 lifecycle_lock=wan_launch.index("vpn_server_lifecycle_lock_acquire()")
 lock_error=wan_launch.index("if (lock_fd < 0)", lifecycle_lock)
 snapshot_read=wan_launch.index("ppp_wan_launch_mode_snapshot_read(wan_proto, &launch_mode)")
 snapshot_error=wan_launch.index("if (mode_status != 0)", snapshot_read)
-locked_launch=wan_launch.index("result = launch_wan_pppd_locked(unit, wan_proto, &launch_mode)")
+locked_launch=wan_launch.index("result = launch_wan_pppd_locked(unit, wan_proto, expected_ifname, &launch_mode)")
 lifecycle_release=wan_launch.index("vpn_server_lifecycle_lock_release(lock_fd)")
-require(unit_check < unit_error < lifecycle_lock < lock_error < snapshot_read < snapshot_error < locked_launch < lifecycle_release,
+require(expected_ifname_check < expected_ifname_error < unit_check < unit_error < lifecycle_lock < lock_error < snapshot_read < snapshot_error < locked_launch < lifecycle_release,
         "every WAN PPP mode must hold the lifecycle lock across selector snapshot and launch")
 require("wan_proto != IPV4_WAN_PROTO_L2TP && !launch_mode.multiwan_enabled" not in wan_launch,
         "single-WAN PPPoE/PPTP must not bypass the teardown/callback-generation barrier")

@@ -585,8 +585,8 @@ assert "test_wan_auth_mode_accepts_all_ui_values" in WAN_NVRAM_POLICY_TEST
 assert "test_wan_auth_mode_rejects_invalid_and_unreadable_values" in WAN_NVRAM_POLICY_TEST
 
 wan_start = compact(body(WAN_SOURCE, "start_wan_internal(int *remote_service_status_out)"))
-assert wan_start.count("wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)") == 1
-assert wan_start.index("wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)") < wan_start.index(
+assert wan_start.count("wan_ipv4_startup_snapshot_read(0, &startup_snapshot)") == 1
+assert wan_start.index("wan_ipv4_startup_snapshot_read(0, &startup_snapshot)") < wan_start.index(
     "i_pppoe_man = startup_snapshot.pppoe_manual_mode;"
 )
 assert "modem_start_status" not in wan_start
@@ -1390,7 +1390,7 @@ aggregate_matches = list(re.finditer(aggregate_pattern, wan_start))
 # before the existing set_wan_unit_error_status() aggregation. All remaining
 # WISP, PPP rollback, interface and route publication failures still aggregate
 # their vlan_result independently.
-snapshot_read_at = wan_start.index("wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)")
+snapshot_read_at = wan_start.index("wan_ipv4_startup_snapshot_read(0, &startup_snapshot)")
 snapshot_error_at = wan_start.index("if (nvram_status != 0)", snapshot_read_at)
 snapshot_continue_at = wan_start.index("continue;", snapshot_error_at)
 snapshot_error_block = wan_start[snapshot_error_at:snapshot_continue_at]
