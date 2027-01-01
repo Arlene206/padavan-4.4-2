@@ -19,6 +19,25 @@ struct eapol_start_config_snapshot {
  int is_ap_mode;
  int auth_mode;
 };
+
+/*
+ * Credential strings are copied into a temporary stack snapshot while the
+ * NVRAM transaction is open. Use volatile stores so the compiler cannot
+ * elide the wipe when this temporary is dead at function return.
+ */
+static inline void
+eapol_start_config_snapshot_clear(struct eapol_start_config_snapshot *snapshot)
+{
+ volatile unsigned char *bytes;
+ size_t i;
+
+ if (!snapshot)
+  return;
+ bytes = (volatile unsigned char *)snapshot;
+ for (i = 0; i < sizeof(*snapshot); ++i)
+  bytes[i] = 0;
+}
+
 /* Router/AP, WAN protocol, interface, EAP mode and credentials are one decision. */
 static inline int
 eapol_start_config_snapshot_read_with(
@@ -71,13 +90,17 @@ eapol_start_config_snapshot_read_with(
  fields[5].destination=candidate.auth_pass;
  fields[5].destination_size=sizeof(candidate.auth_pass);
  status=rc_wan_nvram_copy_snapshot(fields,6,begin_transaction,get_value,end_transaction,context);
- if(status!=0)return status;
+ if(status!=0){
+  eapol_start_config_snapshot_clear(&candidate);
+  return status;
+ }
  status=rc_ap_mode_read_status(candidate.route_mode[0]?1:0,0,
       candidate.route_mode[0]?candidate.route_mode:NULL,&candidate.is_ap_mode);
  if(status==0)status=rc_wan_nvram_parse_int_value(candidate.auth_mode_text,&configured_mode);
  if(status==0)status=rc_wan_nvram_auth_mode_status(0,configured_mode,&candidate.auth_mode);
  if(status==0)*snapshot=candidate;
- else memset(snapshot,0,sizeof(*snapshot));
+ else eapol_start_config_snapshot_clear(snapshot);
+ eapol_start_config_snapshot_clear(&candidate);
  return status;
 }
 /* EAGAIN means the caller-selected WAN identity changed before EAP launch. */

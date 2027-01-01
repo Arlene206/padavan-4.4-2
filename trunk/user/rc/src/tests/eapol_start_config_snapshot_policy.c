@@ -107,6 +107,18 @@ static void test_begin_failure_does_not_read(void)
  struct fake_nvram f;struct eapol_start_config_snapshot s;init_fake(&f);f.begin_errno=EBUSY;
  assert(read_snapshot(&f,&s)==EBUSY);assert(f.read_calls==0&&f.end_calls==0&&!s.proto[0]);
 }
+static void test_snapshot_clear_wipes_full_buffer(void)
+{
+ struct eapol_start_config_snapshot snapshot;
+ const unsigned char *bytes=(const unsigned char *)&snapshot;
+ size_t i;
+
+ memset(&snapshot,0x5a,sizeof(snapshot));
+ eapol_start_config_snapshot_clear(&snapshot);
+ for(i=0;i<sizeof(snapshot);++i)
+  assert(bytes[i]==0);
+}
+
 static void test_bad_arguments_are_rejected(void)
 {
  struct fake_nvram f;struct eapol_start_config_snapshot s;init_fake(&f);
@@ -121,6 +133,6 @@ int main(void)
  test_ap_mode_is_rejected();test_invalid_protocol_or_mode_fails_closed();
  test_invalid_interface_fails_closed();test_read_failure_closes_and_clears();
  test_close_failure_clears_snapshot();test_begin_failure_does_not_read();
- test_bad_arguments_are_rejected();
+ test_snapshot_clear_wipes_full_buffer();test_bad_arguments_are_rejected();
  puts("EAPOL start config generation snapshot regression: PASS");return 0;
 }

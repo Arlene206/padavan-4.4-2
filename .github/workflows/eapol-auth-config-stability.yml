@@ -175,6 +175,10 @@ jobs:
           launch = start.index("wpa_eapol_start_with_rollback(", publish_failure)
           assert snapshot < snapshot_validate < temp_write < backup < stop < publish
           compact_config_snapshot_policy = "".join(config_snapshot_policy.split())
+          assert "volatileunsignedchar*bytes" in compact_config_snapshot_policy
+          assert "for(i=0;i<sizeof(*snapshot);++i)bytes[i]=0;" in compact_config_snapshot_policy
+          assert compact_config_snapshot_policy.count("eapol_start_config_snapshot_clear(&candidate)") == 2
+          assert "eapol_start_config_snapshot_clear(snapshot)" in compact_config_snapshot_policy
           assert "snapshot->auth_mode<=1" in compact_config_snapshot_policy
           assert "snapshot->auth_mode>7" in compact_config_snapshot_policy
           assert "eap_algo = configured_eap_algo" in start
@@ -244,7 +248,8 @@ jobs:
                          "test_invalid_interface_fails_closed",
                          "test_read_failure_closes_and_clears",
                          "test_close_failure_clears_snapshot",
-                         "test_begin_failure_does_not_read"):
+                         "test_begin_failure_does_not_read",
+                         "test_snapshot_clear_wipes_full_buffer"):
               assert marker in config_snapshot_test and marker + "()" in config_snapshot_test
           print("EAPoL coherent WAN identity/credential snapshot contract: PASS")
           print("EAPoL credential snapshot/config confidentiality contract: PASS")
