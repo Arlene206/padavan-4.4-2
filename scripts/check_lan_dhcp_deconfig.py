@@ -399,30 +399,18 @@ assert (
 )
 renew = c_function_body(wan, "udhcpc_renew(char *wan_ifname)")
 renew_compact = "".join(renew.split())
-renew_modem_probe = renew_compact.index(
-    "modem_status=is_ifunit_modem_status(wan_ifname,unit,&modem_unit_id);"
+renew_identity = renew_compact.index(
+    "identity_status=wan_modem_identity_snapshot_status("
+    "wan_ifname,unit,1,&modem_unit_id,&wan_proto,&is_man);"
 )
-renew_proto_guard = renew_compact.index(
-    "if(modem_status==0&&!modem_unit_id)", renew_modem_probe
-)
-renew_proto_probe = renew_compact.index(
-    "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto);",
-    renew_proto_guard,
-)
-renew_classify = renew_compact.index(
-    "nvram_status=rc_wan_nvram_dhcp_manual_status("
-    "modem_status,modem_unit_id,proto_status,manual_protocol,&is_man);",
-    renew_proto_probe,
-)
-renew_failure = renew_compact.index("if(nvram_status!=0)", renew_classify)
+renew_failure = renew_compact.index("if(identity_status!=0)", renew_identity)
 renew_prefix = renew_compact.index('if(is_man){strcpy(prefix,"wanx_");', renew_failure)
 renew_snapshot = renew_compact.index(
     "lease_snapshot_status=wan_dhcp_renew_state_snapshot(", renew_prefix
 )
-assert (
-    renew_modem_probe < renew_proto_guard < renew_proto_probe
-    < renew_classify < renew_failure < renew_prefix < renew_snapshot
-)
+assert renew_identity < renew_failure < renew_prefix < renew_snapshot
+assert "is_ifunit_modem_status(" not in renew_compact
+assert "get_wan_unit_proto_checked_status(" not in renew_compact
 assert "is_ifunit_man(wan_ifname,unit)" not in renew_compact
 
 # WAN deconfig must derive its MAN/underlay decision and PPTP/L2TP

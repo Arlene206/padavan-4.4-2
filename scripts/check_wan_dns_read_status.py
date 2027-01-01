@@ -659,15 +659,23 @@ require("if(wan_teardown_route_authenticator_stop_allowed(defer_authenticator_st
 assert 'get_wan_unit_value_int(unit, "auth_mode")' not in source
 wan_up_protocol = "".join(body(source, "wan_up_internal_with_route_status(char *wan_ifname, int unit,").split())
 modem_helper = "".join(body(source, "is_ifunit_modem_status(char *wan_ifname, int unit, int *modem_unit_id)").split())
+identity_snapshot = "".join(body(source, "wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,").split())
 identity_read = re.search(r"([A-Za-z_]\w*)=is_ifunit_modem_status\(wan_ifname,unit,&modem_unit_id\)", wan_up_protocol)
 require(identity_read is not None, "WAN-up must use status-returning modem identity")
 identity_status = identity_read.group(1)
 identity_error = "if(" + identity_status + "!=0)"
 identity_return = "errno=" + identity_status + ";return" + identity_status + ";"
 wan_up_proto_read = "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto)"
-require("get_usb_modem_wan_status(unit,&is_modem)" in modem_helper and
-        "get_wan_unit_value_copy_status(unit,\"ifname_t\"" in modem_helper,
-        "modem identity helper must use checked modem_dev and ifname_t reads")
+require("wan_modem_identity_snapshot_status(wan_ifname,unit,0,modem_unit_id,&wan_proto,&is_manual)" in modem_helper and
+        "get_usb_modem_wan_status(" not in modem_helper and
+        "get_wan_unit_value_copy_status(" not in modem_helper,
+        "legacy modem identity entry point must use the atomic transaction helper")
+require("wan_nvram_transaction_begin_callback(&transaction)" in identity_snapshot and
+        "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,modem_key," in identity_snapshot and
+        "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,ifname_key," in identity_snapshot and
+        "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,proto_key," in identity_snapshot and
+        "wan_nvram_transaction_end_callback(&transaction)" in identity_snapshot,
+        "modem_dev, ifname_t, and proto must be sampled under one NVRAM transaction")
 require(identity_error in wan_up_protocol and identity_return in wan_up_protocol and
         wan_up_protocol.index(identity_read.group(0)) < wan_up_protocol.index(identity_error) <
         wan_up_protocol.index(identity_return) <
