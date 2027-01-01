@@ -128,4 +128,32 @@ eapol_start_config_snapshot_validate(
  if(snapshot->auth_mode>7)return EINVAL;
  return 0;
 }
+
+/*
+ * Normal startup must match its caller-pinned interface. Firmware rollback
+ * has no trustworthy prior interface sample, so use the interface captured
+ * in the same NVRAM transaction as its protocol and credentials.
+ */
+static inline int
+eapol_start_config_snapshot_select_ifname(
+ struct eapol_start_config_snapshot *snapshot,
+ char *requested_ifname, int use_snapshot_ifname, char **selected_ifname)
+{
+ char *candidate;
+ int status;
+
+ if (!selected_ifname)
+  return EINVAL;
+ *selected_ifname = NULL;
+ if (!snapshot)
+  return EINVAL;
+ candidate = use_snapshot_ifname ? snapshot->ifname : requested_ifname;
+ if (!candidate)
+  return EINVAL;
+ status = eapol_start_config_snapshot_validate(snapshot, candidate);
+ if (status != 0)
+  return status;
+ *selected_ifname = candidate;
+ return 0;
+}
 #endif

@@ -651,17 +651,19 @@ kabinet_rollback = compact_tokens(
     body(WAN_SOURCE, "start_auth_kabinet_if_configured(void)")
 )
 assert "get_wan_unit_proto_checked_status(" not in eapol_rollback
-assert 'get_wan_unit_value_int_status(0,"auth_mode"' not in eapol_rollback
-assert "returnstart_auth_eapol_restore(wan_ifname,0);" in eapol_rollback
+assert "get_wan_unit_value_int_status(" not in eapol_rollback
+assert "get_wan_unit_value_copy_status(" not in eapol_rollback
+assert "returnstart_auth_eapol_restore(0);" in eapol_rollback
 eapol_restore_entry = compact_tokens(
-    body(AUTH_SOURCE, "start_auth_eapol_restore(char *ifname, int unit)")
+    body(AUTH_SOURCE, "start_auth_eapol_restore(int unit)")
 )
 eapol_start_internal = compact_tokens(
     body(AUTH_SOURCE,
          "start_auth_eapol_internal(char *ifname, int unit, int eap_algo, int skip_if_unconfigured)")
 )
-assert "start_auth_eapol_internal(ifname,unit,0,1)" in eapol_restore_entry
-assert "if(skip_if_unconfigured&&status==EAGAIN)" in eapol_start_internal
+assert "start_auth_eapol_internal(NULL,unit,0,1)" in eapol_restore_entry
+assert "eapol_start_config_snapshot_select_ifname(" in eapol_start_internal
+assert "if(usesnapshot_ifname)" in eapol_start_internal
 kabinet_auth_validation = compact_tokens(
     body(AUTH_SOURCE, "auth_kabinet_validate_gateway(void *context, const char *gateway)")
 )

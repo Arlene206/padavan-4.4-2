@@ -475,6 +475,8 @@ static int start_auth_eapol_internal(char *ifname, int unit, int eap_algo, int s
     struct nvram_transaction transaction;
     struct eapol_start_config_snapshot config_snapshot;
     int configured_eap_algo;
+    int use_snapshot_ifname = (!ifname && skip_if_unconfigured);
+    char *selected_ifname = NULL;
     char wpa_conf_temp[128], wpa_conf_backup[160];
     const char *wpa_conf = "/etc/wpa_supplicant.conf";
     char *eap_type = "MD5";
@@ -494,7 +496,8 @@ static int start_auth_eapol_internal(char *ifname, int unit, int eap_algo, int s
         NULL
     };
 
-    if (!ifname || !*ifname || unit < 0)
+    if ((!ifname && !skip_if_unconfigured) ||
+        (ifname && !*ifname) || unit < 0)
         return EINVAL;
 
     /*
@@ -511,7 +514,8 @@ static int start_auth_eapol_internal(char *ifname, int unit, int eap_algo, int s
                    status);
         return status;
     }
-    status = eapol_start_config_snapshot_validate(&config_snapshot, ifname);
+    status = eapol_start_config_snapshot_select_ifname(
+        &config_snapshot, ifname, use_snapshot_ifname, &selected_ifname);
     if (status != 0) {
         eapol_start_config_snapshot_clear(&config_snapshot);
         if (skip_if_unconfigured && status == EAGAIN) {
@@ -523,6 +527,11 @@ static int start_auth_eapol_internal(char *ifname, int unit, int eap_algo, int s
                    "cannot verify one consistent wired-IPoE identity and credential snapshot; preserving current authentication (status=%d)",
                    status);
         return status;
+    }
+    if (use_snapshot_ifname) {
+        ifname = selected_ifname;
+        wpa_argv[6] = ifname;
+        cli_argv[3] = ifname;
     }
     configured_eap_algo = config_snapshot.auth_mode - 2;
     if (configured_eap_algo != eap_algo)
@@ -738,9 +747,9 @@ start_auth_eapol(char *ifname, int unit, int eap_algo)
 }
 
 int
-start_auth_eapol_restore(char *ifname, int unit)
+start_auth_eapol_restore(int unit)
 {
-    return start_auth_eapol_internal(ifname, unit, 0, 1);
+    return start_auth_eapol_internal(NULL, unit, 0, 1);
 }
 
 

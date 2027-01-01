@@ -6357,49 +6357,30 @@ is_ifunit_modem_status(char *wan_ifname, int unit, int *modem_unit_id)
 int
 start_auth_eapol_if_configured(void)
 {
-	char wan_ifname_nvram[16], wan_ifname[16];
-	const char *failed_read = "WAN interface identity";
-	int status;
 #if defined (USE_USB_SUPPORT)
-	int is_usb_modem = 0;
-#endif
+	const char *failed_read = "modem identity";
+	int status, is_usb_modem = 0;
 
-	status = get_wan_unit_value_copy_status(
-		0, "ifname", wan_ifname_nvram, sizeof(wan_ifname_nvram));
-	if (status != 0)
-		goto read_error;
-	if (wan_ifname_nvram[0] == '\0')
-		return 0;
-
-	status = wan_ifname_copy(
-		wan_ifname, sizeof(wan_ifname), wan_ifname_nvram);
-	if (status != 0)
-		goto read_error;
-
-#if defined (USE_USB_SUPPORT)
-	failed_read = "modem identity";
 	status = get_usb_modem_wan_status(0, &is_usb_modem);
-	if (status != 0)
-		goto read_error;
+	if (status != 0) {
+		if (status <= 0)
+			status = errno > 0 ? errno : EIO;
+		errno = status;
+		logmessage(LOGNAME,
+			   "EAPOL rollback skipped: cannot verify %s (status=%d)",
+			   failed_read, status);
+		return status;
+	}
 	if (is_usb_modem)
 		return 0;
 #endif
 
 	/*
-	 * Protocol, interface, mode and credentials are verified together by
-	 * auth.c. Separate rollback selector reads could suppress a newly selected
-	 * EAPOL start when NVRAM transitions between read generations.
+	 * auth.c selects interface, route mode, protocol, EAP selector and
+	 * credentials from one NVRAM transaction. A preliminary interface read
+	 * could belong to another generation and suppress a valid restore.
 	 */
-	return start_auth_eapol_restore(wan_ifname, 0);
-
-read_error:
-	if (status <= 0)
-		status = errno > 0 ? errno : EIO;
-	errno = status;
-	logmessage(LOGNAME,
-		   "EAPOL rollback skipped: cannot verify %s (status=%d)",
-		   failed_read, status);
-	return status;
+	return start_auth_eapol_restore(0);
 }
 
 /*

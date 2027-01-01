@@ -48,6 +48,23 @@ static void init_fake(struct fake_nvram *f)
 }
 static int read_snapshot(struct fake_nvram *f,struct eapol_start_config_snapshot *s)
 {return eapol_start_config_snapshot_read_with(0,fake_begin,fake_get,fake_end,f,s);}
+static void test_rollback_uses_interface_from_credential_snapshot(void)
+{
+ struct fake_nvram f;struct eapol_start_config_snapshot s;char *selected=NULL;
+ init_fake(&f);f.current.ifname="eth3";
+ assert(read_snapshot(&f,&s)==0);
+ assert(eapol_start_config_snapshot_select_ifname(&s,NULL,1,&selected)==0);
+ assert(selected==s.ifname&&!strcmp(selected,"eth3"));
+ eapol_start_config_snapshot_clear(&s);
+}
+static void test_normal_start_rejects_stale_caller_interface(void)
+{
+ struct fake_nvram f;struct eapol_start_config_snapshot s;
+ char stale_ifname[]="eth3";char *selected=NULL;
+ init_fake(&f);assert(read_snapshot(&f,&s)==0);
+ assert(eapol_start_config_snapshot_select_ifname(&s,stale_ifname,0,&selected)==EAGAIN);
+ assert(selected==NULL);eapol_start_config_snapshot_clear(&s);
+}
 static void test_all_inputs_are_one_generation(void)
 {
  struct fake_nvram f;struct eapol_start_config_snapshot s;init_fake(&f);f.replace_after_end=1;
@@ -129,6 +146,8 @@ static void test_bad_arguments_are_rejected(void)
 }
 int main(void)
 {
+ test_rollback_uses_interface_from_credential_snapshot();
+ test_normal_start_rejects_stale_caller_interface();
  test_all_inputs_are_one_generation();test_stale_protocol_interface_and_disabled_mode();
  test_ap_mode_is_rejected();test_invalid_protocol_or_mode_fails_closed();
  test_invalid_interface_fails_closed();test_read_failure_closes_and_clears();
