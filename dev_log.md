@@ -1,3 +1,10 @@
+## 2027-01-01 — Preflight ttyd port before restarting the listener
+
+- Found that `trunk/user/ttyd/ttyd.sh` stopped the live listener before reading and validating checked NVRAM `ttyd_port`. A transient read error or invalid replacement port could leave a healthy browser terminal offline.
+- Extracted one startup-settings loader and added restart preflight that rejects UNKNOWN process inventory, reads/defaults/validates the port before stop, then passes the exact normalized port to replacement startup without a second NVRAM read. Standalone start retains its existing behavior; stop/start and lifecycle-lock error propagation remain unchanged.
+- Extended `ttyd_lifecycle.sh` with live-daemon checked-read failure, UNKNOWN inventory, and post-stop read-failure snapshot-reuse regressions. The existing Process lifecycle workflow already watches both ttyd files and the integration checker; strengthened that checker to enforce preflight-before-stop and snapshot reuse.
+- No local shell/Python execution is available. Exact-head Process inventory Actions are the verification gate; firmware and physical-device validation are not claimed.
+
 ## 2027-01-01 — Preflight SCUTClient restart config and credentials before logout
 
 - Found a service-availability flaw in `trunk/user/scutclient/scripts/scutclient.sh`: `restart` performed logout/stop before `func_start()` loaded its full checked NVRAM configuration and created the private credentials file. A transient read or credential-staging error after teardown could leave the authentication client offline.

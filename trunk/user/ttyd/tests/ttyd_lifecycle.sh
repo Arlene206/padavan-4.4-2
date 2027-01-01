@@ -44,6 +44,10 @@ printf '%s\n' "$*" >> "$MOCK_NVRAM_LOG"
 case "$1" in
  get_checked)
   [ "$2" = ttyd_port ] || exit 9
+  if [ "$MOCK_NVRAM_FAIL_AFTER_STOP" -eq 1 ] &&
+     [ "$(cat "$MOCK_STATE")" = absent ]; then
+   exit 43
+  fi
   [ "$MOCK_NVRAM_GET_STATUS" -eq 0 ] || exit "$MOCK_NVRAM_GET_STATUS"
   printf '%s\n' "$MOCK_TTYD_PORT"
   ;;
@@ -78,6 +82,7 @@ export MOCK_TTYD_PORT="" MOCK_START_STATUS=0 MOCK_START_APPEARS=1
 export MOCK_TERM_STATE=absent MOCK_KILL_STATE=absent MOCK_TERM_STATUS=0 MOCK_KILL_STATUS=0 MOCK_SLEEP_STATUS=0
 export MOCK_SLEEP_FAIL_FIRST=0 MOCK_SLEEP_FIRST_STATUS=42
 export MOCK_NVRAM_GET_STATUS=0 MOCK_NVRAM_SET_STATUS=0 MOCK_NVRAM_COMMIT_STATUS=0
+export MOCK_NVRAM_FAIL_AFTER_STOP=0
 export MOCK_LOCK_RELEASE_STATUS=0
 REAL_PROCESS_LIFECYCLE_LIB="$LIB"
 export REAL_PROCESS_LIFECYCLE_LIB
@@ -274,6 +279,35 @@ echo running > "$STATE"; reset
 MOCK_TERM_STATE=absent; MOCK_TTYD_PORT=9443; export MOCK_TERM_STATE MOCK_TTYD_PORT
 run restart || fail "verified restart failed"
 [ "$(cat "$START_LOG")" = "-S -b -x ttyd -- -i br0 -p 9443 -W -t disableReconnect=true -t disableLeaveAlert=true login" ] || fail "restart changed configured port"
+[ "$(cat "$NVRAM_LOG")" = "get_checked ttyd_port" ] || fail "restart did not use one preflight NVRAM snapshot"
+
+# A checked port read failure while ttyd is live must not stop the old listener.
+echo running > "$STATE"; reset
+MOCK_NVRAM_GET_STATUS=43; MOCK_TERM_STATE=absent
+export MOCK_NVRAM_GET_STATUS MOCK_TERM_STATE
+if run restart; then fail "restart accepted a checked port read failure"; else rc=$?; fi
+[ "$rc" -eq 43 ] && [ "$(cat "$STATE")" = running ] &&
+ [ "$(kills)" -eq 0 ] && [ ! -s "$START_LOG" ] &&
+ [ "$(cat "$NVRAM_LOG")" = "get_checked ttyd_port" ] ||
+ fail "NVRAM read failure stopped or relaunched the running listener"
+MOCK_NVRAM_GET_STATUS=0; export MOCK_NVRAM_GET_STATUS
+
+# UNKNOWN inventory must fail before NVRAM and lifecycle side effects.
+echo unknown > "$STATE"; reset
+if run restart; then fail "restart accepted UNKNOWN daemon inventory"; else rc=$?; fi
+[ "$rc" -eq 2 ] && [ ! -s "$NVRAM_LOG" ] && [ "$(kills)" -eq 0 ] &&
+ [ ! -s "$START_LOG" ] || fail "UNKNOWN restart performed side effects"
+
+# A second NVRAM read after stop is forced to fail; the prepared port must be reused.
+echo running > "$STATE"; reset
+MOCK_TTYD_PORT=10443; MOCK_NVRAM_FAIL_AFTER_STOP=1; MOCK_TERM_STATE=absent
+export MOCK_TTYD_PORT MOCK_NVRAM_FAIL_AFTER_STOP MOCK_TERM_STATE
+run restart || fail "restart did not reuse the prepared ttyd port"
+[ "$(cat "$STATE")" = running ] &&
+[ "$(cat "$NVRAM_LOG")" = "get_checked ttyd_port" ] &&
+[ "$(cat "$START_LOG")" = "-S -b -x ttyd -- -i br0 -p 10443 -W -t disableReconnect=true -t disableLeaveAlert=true login" ] ||
+fail "restart did not use one pre-stop port snapshot"
+MOCK_NVRAM_FAIL_AFTER_STOP=0; export MOCK_NVRAM_FAIL_AFTER_STOP
 
 # A failed checked read is not an empty/default setting; do not mutate or launch.
 echo absent > "$STATE"; reset

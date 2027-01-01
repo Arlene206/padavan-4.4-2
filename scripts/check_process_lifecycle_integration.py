@@ -5805,12 +5805,36 @@ assert 'pl_stop_named "$ttyd_exec" 3 2' in ttyd_shell
 ttyd_launch_line = next(line for line in ttyd_shell.splitlines()
                         if "start-stop-daemon -S -b" in line)
 assert "8>&-" in ttyd_launch_line
+ttyd_prepare = ttyd_shell[
+    ttyd_shell.index("func_prepare_restart()"):
+    ttyd_shell.index("\nfunc_start(){")
+]
+assert ttyd_prepare.index("pl_process_state") < ttyd_prepare.index("ttyd_load_start_settings")
+assert "ttyd_restart_settings_prepared=1" in ttyd_prepare
+ttyd_load = ttyd_shell[
+    ttyd_shell.index("ttyd_load_start_settings()"):
+    ttyd_shell.index("\nfunc_prepare_restart()")
+]
+assert ttyd_load.index("nvram get_checked ttyd_port") < ttyd_load.index("ttyd_normalize_port")
+ttyd_start = ttyd_shell[
+    ttyd_shell.index("func_start(){"):
+    ttyd_shell.index("\nfunc_stop(){")
+]
+assert 'if [ "$ttyd_restart_settings_prepared" -eq 1 ]; then' in ttyd_start
+assert 'ttyd_normalize_port "$ttyd_restart_port"' in ttyd_start
+ttyd_restart_impl = ttyd_shell[
+    ttyd_shell.index("func_restart()"):
+    ttyd_shell.index("\npl_lifecycle_locked=")
+]
+assert ttyd_restart_impl.index("func_prepare_restart") < ttyd_restart_impl.index("func_stop") < ttyd_restart_impl.index("func_start")
 ttyd_dispatch = ttyd_shell[ttyd_shell.rfind('case "$1" in'):]
 assert "restart)" in ttyd_dispatch
 ttyd_restart_arm = ttyd_dispatch.split("restart)", 1)[1].split("\n\t;;", 1)[0]
-assert ttyd_restart_arm.index("func_stop") < ttyd_restart_arm.index("func_start")
-assert "if func_stop; then" in ttyd_restart_arm
+assert "func_restart" in ttyd_restart_arm
 assert ttyd_dispatch.rfind("pl_lifecycle_lock_release") > ttyd_dispatch.index("restart)")
+assert "MOCK_NVRAM_FAIL_AFTER_STOP=1" in ttyd_lifecycle_test
+assert "restart accepted a checked port read failure" in ttyd_lifecycle_test
+assert "UNKNOWN daemon inventory" in ttyd_lifecycle_test
 
 assert '#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD) || defined(APP_ZEROTIER) || defined(APP_ALDRIVER)' in services_source
 script_action = c_function_body(
