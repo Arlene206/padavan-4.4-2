@@ -1,3 +1,8 @@
+## 2027-01-01 — Correct normal-start and restart flag assertions
+
+- In `63b12b377e8435c2f9e67cfd457626dac34c1fe7`, both remaining assertions had been rewritten to expect the normal-start flag (0). Corrected the explicit restart assertion to require flag (1), and added the same restart-call contract to the PID 1 notification workflow. Production C source is unchanged.
+- Exact workflow reruns are pending; the prior SHA's failures were stale contract locators, while its C and host-key tests passed.
+
 ## 2027-01-01 — Synchronize SSH helper signature consumers
 
 - Updating `start_sshd_with_mode` to accept the selected-binary-preflight flag caused three independent source-contract consumers to keep using the former one-argument signature: Telnetd protected-listener checker, SSH firewall checker, and the PID 1 notification workflow's embedded Python contract. Their Actions failed at source lookup, not runtime test execution.

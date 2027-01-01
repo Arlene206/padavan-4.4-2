@@ -238,7 +238,7 @@ assert start_order == tuple(sorted(start_order))
 assert "sshd_enabled_mode_read(&sshd_mode)" in restart
 assert restart.index("sshd_enabled_mode_read(&sshd_mode)") < restart.index("before_state = sshd_process_presence(&scan_error);")
 assert restart.index("sshd_enabled_mode_read(&sshd_mode)") < restart.index("stop_status = stop_sshd_unlocked();")
-assert "start_sshd_with_mode(sshd_mode, 0)" in restart
+assert "start_sshd_with_mode(sshd_mode, 1)" in restart
 assert 'nvram_get_int("sshd_enable")' not in restart
 assert "before_state = sshd_process_presence(&scan_error);" in restart
 assert "if (!sshd_restart_before_state_allows_stop(before_state))" in restart

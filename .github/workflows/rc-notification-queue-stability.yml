@@ -451,6 +451,7 @@ jobs:
           assert "restart_sshd_unlocked()" in sshd_restart_wrapper
           assert "sshd_lifecycle_lock_finish(lock_fd, status, \"restart\")" in sshd_restart_wrapper
           assert "sshd_enabled_mode_read(&sshd_mode)" in sshd_restart
+          assert "start_sshd_with_mode(sshd_mode, 1)" in sshd_restart
           assert "sshd_restart_before_state_allows_stop(before_state)" in sshd_restart
           assert "sshd_start_after_stop_allowed(stop_status, stopped_state)" in sshd_restart
           assert "PROCESS_PRESENCE_UNKNOWN" in sshd_restart

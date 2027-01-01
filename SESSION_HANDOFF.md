@@ -1,10 +1,10 @@
-# 2027-01-01 接力状态（SSH binary preflight 与跨检查器同步）
+# 2027-01-01 接力状态（SSH selected-binary preflight）
 
-- main parent：`33072c0e532d8311df8cf968a875db371364e4f8`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，只读。
-- SSH #53123704967 在 `49e88d0...` 的 C policy、rollback、锁、PID identity、host-key shell 测试全 PASS；末尾 checker 因一处旧函数签名 FAIL。#33072 已更新 SSH checker，待 exact-head 验证。
-- 发现同一 C 函数签名变化还使 Telnetd #53123704630、PID1 notification #53123704747、SSH firewall checker #53123704914 的 source contract FAIL；本提交同步更新三个检查器的定义和 start/restart 调用参数。
-- AI docs #53123704980 曾因 handoff UTF-8 65,978 bytes 超限；前一提交已缩到 64,841 bytes，本次头部再压缩。FRP lifecycle #53123704948 与 process inventory #53123704968 在 SHA `49e88d0...` 均 PASS。XY-C1 #53123704961 仍待最终 Build/TRX/artifact。
-- 下一步：检查本提交 SSH、Telnetd、PID1 queue、SSH firewall、AI docs 的 exact-SHA Actions；完成后继续独立代码切片。无本地路由器 L4 结论。
+- main parent：`63b12b377e8435c2f9e67cfd457626dac34c1fe7`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，只读。
+- SSH #53123704967 在 `49e88d0...` 的 policy/rollback/lock/PID/host-key shell 测试 PASS；source checker 因旧签名 FAIL。#33072 同步修复专用 checker，#63b12 又同步修复 Telnetd、SSH firewall、PID1 queue 这三个旧签名消费者。
+- #63b12 的 post-write review 发现 SSH firewall 的 restart 调用断言曾误标 flag=0；本提交改为 flag=1，并给 PID1 queue workflow 增加 restart flag=1 检查。start wrapper 保持 flag=0。
+- predecessor `49e88d0...` 的 FRP lifecycle #53123704948 与 process inventory #53123704968 PASS；AI docs #53123704980 先前因 handoff UTF-8 超过 65,536 bytes FAIL，随后 #33072 已压到限制内。XY-C1 #53123704961 上次仍在 Build，L3 未确认。
+- 下一项：检查这些修复 SHA 的 SSH / telnetd / PID1 queue / SSH firewall / AI docs exact-head Actions，再推进新源码缺陷。无真实路由器 L4 声明。
 
 ---
 
