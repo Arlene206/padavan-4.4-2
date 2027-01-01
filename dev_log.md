@@ -1,3 +1,9 @@
+## 2026-12-31 — Update WAN firewall recovery contract to the fenced PPP launch API
+
+- Exact 47a4 XY-C1 host validation #53062652599 passed the WAN firewall UPnP refresh status checks, then failed `scripts/check_wan_firewall_status.py` because its three ordered-operation markers still expected `launch_wan_pppd(unit, wan_proto)`. The production call includes the original `wan_ifname` to enforce the PPP protocol/interface snapshot generation.
+- Updated the three call markers to the three-argument API. This checker is already included in XY-C1, WAN DHCP callback, and WAN route path filters, so the new source-check contract will rerun on the next main SHA. No production C source changed.
+- Exact 47a4 WAN DHCP callback #53062652722, HTTPD Security #53062652645, USB modem identity #53062652646, AI handoff #53062652819, Firewall Startup #53062652665 and workflow file-size guard #53062652697 PASS. XY-C1 is host-only and failed at the stale WAN firewall checker; Build/TRX/artifact were skipped. Process inventory #53062652682 remained in progress.
+
 ## 2026-12-31 — Normalize DHCP snapshot invocation tokens in the WAN route checker
 
 - Exact-head 47a4 WAN route run #53062652760 passed the GNU89/ASan/UBSan policy suite through the XUPnPD regressions, then failed the source assertion `WAN DHCP must read dynamic-route intent in the transactional hostname/VCI option snapshot`. The cause was comparing a no-whitespace expected call against the spaced-normalized source body.
