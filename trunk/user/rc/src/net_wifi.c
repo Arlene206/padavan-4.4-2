@@ -34,6 +34,7 @@
 #include "wireless_restart_policy.h"
 #include "wireless_radio_policy.h"
 #include "wireless_auth_mode_policy.h"
+#include "wireless_auth_start_snapshot_policy.h"
 #include "wan_nvram_status_policy.h"
 #include "ap_mode_read_policy.h"
 #include "wan_ifname_policy.h"
@@ -5739,6 +5740,35 @@ wireless_nvram_get_text_status(const char *name, const char **value)
 	return 0;
 }
 
+
+static int
+wireless_auth_start_snapshot_begin(void *context)
+{
+	if (!context) { errno=EINVAL; return -1; }
+	errno=0;
+	return nvram_transaction_begin((struct nvram_transaction *)context);
+}
+static int
+wireless_auth_start_snapshot_end(void *context)
+{
+	if (!context) { errno=EINVAL; return -1; }
+	errno=0;
+	return nvram_transaction_end((struct nvram_transaction *)context);
+}
+static int
+wireless_auth_start_config_snapshot_read(int is_5g,int include_auth_mode,
+	struct wireless_auth_start_config_snapshot *snapshot)
+{
+	struct nvram_transaction transaction;
+	if(is_5g!=0&&is_5g!=1)return EINVAL;
+	return wireless_auth_start_config_snapshot_read_with(
+		is_5g?"wl_KickStaRssiLow":"rt_KickStaRssiLow",
+		is_5g?"wl_AssocReqRssiThres":"rt_AssocReqRssiThres",
+		is_5g?"wl_auth_mode":"rt_auth_mode",include_auth_mode,
+		wireless_auth_start_snapshot_begin,wireless_apcli_snapshot_get,
+		wireless_auth_start_snapshot_end,&transaction,snapshot);
+}
+
 int is_need_8021x(char *auth_mode)
 {
 	if (!auth_mode)
@@ -5757,11 +5787,11 @@ start_8021x_wl(void)
 	int start_status = 0;
 	int wl_KickStaRssiLow = 0, wl_AssocReqRssiThres = 0;
 	int status, read_status = 0, operation_errno;
+	int include_auth_mode = 0, main_ap_ready = 0;
+	struct wireless_auth_start_config_snapshot auth_config;
 #if BOARD_HAS_5G_RADIO
-	int auth_mode_status, requires_8021x = 0;
-	int interface_flags, interface_error, interface_status, main_ap_ready = 0;
+	int interface_flags, interface_error, interface_status;
 	int main_ap_was_ready = 0;
-	const char *auth_mode = "";
 #endif
 	const char *wifname;
 
@@ -5816,21 +5846,7 @@ start_8021x_wl(void)
 #endif
 		return 0;
 	}
-	if (wifname) {
-		read_status = wireless_nvram_get_int_status(
-			"wl_KickStaRssiLow", &wl_KickStaRssiLow);
-		if (read_status == 0)
-			read_status = wireless_nvram_get_int_status(
-				"wl_AssocReqRssiThres", &wl_AssocReqRssiThres);
-		if (read_status != 0) {
-			errno = read_status;
-			logmessage(LOGNAME,
-				   "5GHz 802.1X startup deferred: cannot read RSSI driver settings (status=%d)",
-				   read_status);
-			errno = read_status;
-			return read_status;
-		}
-	}
+
 
 #if BOARD_HAS_5G_RADIO
 	/*
@@ -5863,40 +5879,39 @@ start_8021x_wl(void)
 		errno = -interface_status;
 		return interface_status;
 	}
-	if (main_ap_ready) {
-		/* Defer radio startup if the checked auth selector is unknown. */
-		auth_mode_status = wireless_nvram_get_text_status("wl_auth_mode", &auth_mode);
-		auth_mode_status = wireless_auth_mode_resolve_status(
-			auth_mode_status, auth_mode, &requires_8021x);
-		if (auth_mode_status != 0) {
-			errno = auth_mode_status;
-			logmessage(LOGNAME,
-				   "5GHz 802.1X startup deferred: cannot read authentication mode (status=%d)",
-				   auth_mode_status);
-			errno = auth_mode_status;
-			return auth_mode_status;
-		}
-		if (requires_8021x) {
-			int bridge_readiness_status = lan_interface_readiness_status();
-			int bridge_start_error =
-				rc_lan_interface_bound_service_start_error(
-					bridge_readiness_status);
 
-			if (bridge_start_error != 0) {
-				errno = bridge_start_error;
-				logmessage(LOGNAME,
-					   "5GHz 802.1X authenticator startup refused: br0 readiness is not confirmed (status=%d)",
-					   bridge_start_error);
-				errno = bridge_start_error;
-				return bridge_start_error;
-			}
-			errno = 0;
-			start_status = eval("rt2860apd", "-i", IFNAME_5G_MAIN);
-			operation_errno = errno;
-			start_status = rc_service_eval_failure_errno(start_status, operation_errno);
-			if (start_status != 0)
-				logmessage(LOGNAME, "802.1X 5GHz authenticator launch failed (status=%d)", start_status);
+	include_auth_mode = main_ap_ready;
+#else
+	include_auth_mode = 0;
+#endif
+	read_status = wireless_auth_start_config_snapshot_read(
+		1, include_auth_mode, &auth_config);
+	if (read_status != 0) {
+		errno = read_status;
+		logmessage(LOGNAME,
+			   "5GHz 802.1X startup deferred: cannot read coherent startup configuration (status=%d)",
+			   read_status);
+		errno = read_status;
+		return read_status;
+	}
+	wl_KickStaRssiLow = auth_config.kick_sta_rssi_low;
+	wl_AssocReqRssiThres = auth_config.assoc_req_rssi_thres;
+#if BOARD_HAS_5G_RADIO
+	if (main_ap_ready && auth_config.requires_8021x) {
+		int bridge_readiness_status = lan_interface_readiness_status();
+		int bridge_start_error = rc_lan_interface_bound_service_start_error(bridge_readiness_status);
+		if (bridge_start_error != 0) {
+			errno = bridge_start_error;
+			logmessage(LOGNAME, "5GHz 802.1X authenticator startup refused: br0 readiness is not confirmed (status=%d)", bridge_start_error);
+			errno = bridge_start_error;
+			return bridge_start_error;
 		}
+		errno = 0;
+		start_status = eval("rt2860apd", "-i", IFNAME_5G_MAIN);
+		operation_errno = errno;
+		start_status = rc_service_eval_failure_errno(start_status, operation_errno);
+		if (start_status != 0)
+			logmessage(LOGNAME, "802.1X 5GHz authenticator launch failed (status=%d)", start_status);
 	}
 #endif
 
@@ -5933,10 +5948,10 @@ start_8021x_rt(void)
 	int start_status = 0;
 	int rt_KickStaRssiLow = 0, rt_AssocReqRssiThres = 0;
 	int status, read_status = 0, operation_errno;
-	int auth_mode_status, requires_8021x = 0;
+	int include_auth_mode = 0;
 	int interface_flags, interface_error, interface_status, main_ap_ready = 0;
 	int main_ap_was_ready = 0;
-	const char *auth_mode = "";
+	struct wireless_auth_start_config_snapshot auth_config;
 	const char *wifname;
 
 #if !defined(USE_RT3352_MII)
@@ -5988,21 +6003,7 @@ start_8021x_rt(void)
 		}
 		return 0;
 	}
-	if (wifname) {
-		read_status = wireless_nvram_get_int_status(
-			"rt_KickStaRssiLow", &rt_KickStaRssiLow);
-		if (read_status == 0)
-			read_status = wireless_nvram_get_int_status(
-				"rt_AssocReqRssiThres", &rt_AssocReqRssiThres);
-		if (read_status != 0) {
-			errno = read_status;
-			logmessage(LOGNAME,
-				   "2.4GHz 802.1X startup deferred: cannot read RSSI driver settings (status=%d)",
-				   read_status);
-			errno = read_status;
-			return read_status;
-		}
-	}
+
 
 	/*
 	 * find_wlan_if_up() probes the main AP again while scanning all VIFs and
@@ -6034,41 +6035,37 @@ start_8021x_rt(void)
 		errno = -interface_status;
 		return interface_status;
 	}
-	if (main_ap_ready) {
-		/* Do not silently disable 802.1X when the authentication selector is unknown. */
-		auth_mode_status = wireless_nvram_get_text_status("rt_auth_mode", &auth_mode);
-		auth_mode_status = wireless_auth_mode_resolve_status(
-			auth_mode_status, auth_mode, &requires_8021x);
-		if (auth_mode_status != 0) {
-			errno = auth_mode_status;
-			logmessage(LOGNAME,
-				   "2.4GHz 802.1X startup deferred: cannot read authentication mode (status=%d)",
-				   auth_mode_status);
-			errno = auth_mode_status;
-			return auth_mode_status;
-		}
-		if (requires_8021x) {
-			int bridge_readiness_status = lan_interface_readiness_status();
-			int bridge_start_error =
-				rc_lan_interface_bound_service_start_error(
-					bridge_readiness_status);
 
-			if (bridge_start_error != 0) {
-				errno = bridge_start_error;
-				logmessage(LOGNAME,
-					   "2.4GHz 802.1X authenticator startup refused: br0 readiness is not confirmed (status=%d)",
-					   bridge_start_error);
-				errno = bridge_start_error;
-				return bridge_start_error;
-			}
-			errno = 0;
-			start_status = eval("rtinicapd", "-i", IFNAME_2G_MAIN);
-			operation_errno = errno;
-			start_status = rc_service_eval_failure_errno(start_status, operation_errno);
-			if (start_status != 0)
-				logmessage(LOGNAME, "802.1X 2.4GHz authenticator launch failed (status=%d)", start_status);
-		}
+	include_auth_mode = main_ap_ready;
+	read_status = wireless_auth_start_config_snapshot_read(
+		0, include_auth_mode, &auth_config);
+	if (read_status != 0) {
+		errno = read_status;
+		logmessage(LOGNAME,
+			   "2.4GHz 802.1X startup deferred: cannot read coherent startup configuration (status=%d)",
+		   read_status);
+		errno = read_status;
+		return read_status;
 	}
+	rt_KickStaRssiLow = auth_config.kick_sta_rssi_low;
+	rt_AssocReqRssiThres = auth_config.assoc_req_rssi_thres;
+	if (main_ap_ready && auth_config.requires_8021x) {
+		int bridge_readiness_status = lan_interface_readiness_status();
+		int bridge_start_error = rc_lan_interface_bound_service_start_error(bridge_readiness_status);
+		if (bridge_start_error != 0) {
+			errno = bridge_start_error;
+			logmessage(LOGNAME, "2.4GHz 802.1X authenticator startup refused: br0 readiness is not confirmed (status=%d)", bridge_start_error);
+			errno = bridge_start_error;
+			return bridge_start_error;
+		}
+		errno = 0;
+		start_status = eval("rtinicapd", "-i", IFNAME_2G_MAIN);
+		operation_errno = errno;
+		start_status = rc_service_eval_failure_errno(start_status, operation_errno);
+		if (start_status != 0)
+			logmessage(LOGNAME, "802.1X 2.4GHz authenticator launch failed (status=%d)", start_status);
+	}
+
 
 
 	errno = 0;

@@ -44,9 +44,32 @@ rollback_policy = (RC / "wireless_auth_start_rollback_policy.h").read_text()
 rc_header = (RC / "rc.h").read_text()
 restart_policy = (RC / "wireless_restart_policy.h").read_text()
 policy_tests = (RC / "tests/wireless_auth_start_rollback_policy.c").read_text()
+snapshot_policy = (RC / "wireless_auth_start_snapshot_policy.h").read_text()
+snapshot_tests = (RC / "tests/wireless_auth_start_snapshot_policy.c").read_text()
 
 require('#include "wireless_auth_start_rollback_policy.h"' in services,
         "services.c must include the tested rollback policy")
+require("wireless_auth_start_config_snapshot_read_with" in snapshot_policy and
+        "rc_wan_nvram_copy_snapshot" in snapshot_policy and
+        "WIRELESS_AUTH_START_VALUE_SIZE" in snapshot_policy and
+        "wireless_radio_nvram_int_status" in snapshot_policy and
+        "wireless_auth_mode_resolve_status" in snapshot_policy,
+        "802.1X startup snapshot policy is incomplete")
+
+snapshot_cases = (
+    "test_all_startup_values_share_one_transaction",
+    "test_guest_only_start_does_not_read_unused_auth_mode",
+    "test_missing_values_keep_legacy_zero_and_disabled_defaults",
+    "test_read_failure_closes_transaction_and_invalidates_tuple",
+    "test_transaction_close_failure_invalidates_tuple",
+    "test_begin_failure_has_no_partial_reads",
+    "test_malformed_threshold_rejects_complete_snapshot",
+    "test_invalid_auth_mode_key_is_rejected_without_opening_transaction",
+)
+for case in snapshot_cases:
+    require(f"{case}(void)" in snapshot_tests and f"{case}()" in snapshot_tests,
+            "missing or uncalled startup snapshot test: " + case)
+
 require("wireless_auth_start_rollback_status" in rollback_policy and
         "wireless_auth_start_rollback_operation_errno" in rollback_policy and
         "wireless_auth_cleanup_authenticator_allowed" in rollback_policy and
@@ -211,6 +234,32 @@ for case in cases:
     require(f"{case}()" in policy_tests, "regression case is not called by main: " + case)
 
 
+# Each band uses one coherent transaction for the applied RSSI and auth settings.
+for signature, band, is_5g in (
+    ("start_8021x_wl(void)", "wl", 1),
+    ("start_8021x_rt(void)", "rt", 0),
+):
+    startup = function_body(wireless, signature)
+    compact_startup = "".join(startup.split())
+    snapshot_call = f"read_status=wireless_auth_start_config_snapshot_read({is_5g},include_auth_mode,&auth_config);"
+    require(snapshot_call in compact_startup,
+            f"{band} startup must use a coherent configuration snapshot")
+    require("include_auth_mode=main_ap_ready;" in compact_startup,
+            f"{band} auth selector must be included only for an active main AP")
+    require("wireless_nvram_get_int_status(" not in compact_startup and
+            "wireless_nvram_get_text_status(" not in compact_startup,
+            f"{band} startup must not perform independent NVRAM reads")
+    require(f"{band}_KickStaRssiLow=auth_config.kick_sta_rssi_low;" in compact_startup and
+            f"{band}_AssocReqRssiThres=auth_config.assoc_req_rssi_thres;" in compact_startup,
+            f"{band} RSSI values must come from the coherent snapshot")
+    require("if(main_ap_ready&&auth_config.requires_8021x){" in compact_startup,
+            f"{band} authenticator must use the snapshot selector")
+    recheck_at = compact_startup.index("wireless_radio_main_ap_recheck_status(")
+    snapshot_at = compact_startup.index(snapshot_call)
+    effects = [p for p in (compact_startup.find("eval("), compact_startup.find('doSystem("iwpriv')) if p >= 0]
+    require(snapshot_at > recheck_at and (not effects or snapshot_at < min(effects)),
+            f"{band} snapshot must follow AP recheck and precede side effects")
+
 # Every fail-closed 802.1X readiness/read failure must preserve its primary
 # errno after the diagnostic, before returning the same status to PID 1.
 for signature, prefix, band in (
@@ -221,10 +270,9 @@ for signature, prefix, band in (
     for variable, diagnostic in (
         ("read_status", f"{prefix} 802.1X startup deferred: cannot resolve effective radio schedule"),
         ("interface_status", f"{prefix} 802.1X startup deferred: cannot inspect main AP interface"),
-        ("read_status", f"{prefix} 802.1X startup deferred: cannot read RSSI driver settings"),
+        ("read_status", f"{prefix} 802.1X startup deferred: cannot read coherent startup configuration"),
         ("interface_status", f"{prefix} 802.1X startup deferred: cannot confirm main AP interface"),
         ("interface_status", f"{prefix} 802.1X startup aborted: main AP went down during VIF discovery"),
-        ("auth_mode_status", f"{prefix} 802.1X startup deferred: cannot read authentication mode"),
         ("bridge_start_error", f"{prefix} 802.1X authenticator startup refused: br0 readiness is not confirmed"),
     ):
         diagnostic_at = startup.index(diagnostic)
