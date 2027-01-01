@@ -141,8 +141,8 @@ assert all("returnresult_status;" in "".join(restart.split()) for restart in (wl
 
 handler = c_function(rc, "handle_notifications(void)")
 assert "int action_result = 0;" in handler
-assert "if (restart_wifi_wl(radio_on, 1) < 0)" in handler
-assert "if (restart_wifi_rt(radio_on, 1) < 0)" in handler
+assert "if (restart_wifi_wl(0, 1) < 0)" in handler
+assert "if (restart_wifi_rt(0, 1) < 0)" in handler
 assert "if (gen_ralink_config_2g(0) < 0)" in handler
 assert "if (gen_ralink_config_5g(0) < 0)" in handler
 assert "if (action_result < 0)" in handler
