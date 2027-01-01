@@ -8,10 +8,13 @@ IPV4_POLICY = (ROOT / "trunk/user/rc/src/wan_ipv4_endpoint_policy.h").read_text(
 
 
 def function_body(text: str, signature: str) -> str:
-    # C signatures may be wrapped at arbitrary whitespace boundaries. Match
-    # the same token sequence without requiring the source's line layout.
+    # C signatures may be wrapped at arbitrary whitespace boundaries, even
+    # between a function name and its opening parenthesis.
+    signature_tokens = re.findall(
+        r"[A-Za-z_][A-Za-z0-9_]*|[0-9]+|[^\w\s]", signature
+    )
     signature_pattern = r"\s*".join(
-        re.escape(token) for token in signature.split()
+        re.escape(token) for token in signature_tokens
     )
     match = re.search(signature_pattern, text)
     if match is None:
@@ -26,7 +29,6 @@ def function_body(text: str, signature: str) -> str:
             if depth == 0:
                 return text[brace + 1:pos]
     raise AssertionError(f"unterminated function: {signature}")
-
 
 
 def require_idempotent_route_add(body: str, call: str, result: str = "route_status") -> None:
