@@ -1,3 +1,10 @@
+## 2027-01-01 — Align WAN route checker with snapshot-backed teardown identity
+
+- Parent main: 6fba3b762e265a4f6720709c6ed7e0003822a579. WAN route #53097380600 failed in check_wan_dns_read_status.py lines 779–786 and 814–829: the stop_wan_locked contract still expected get_usb_modem_wan_status/get_wan_modem_is_ndis_status and an independent get_wan_unit_value_copy_status for manual ifname, although production uses rc_wan_nvram_wan_teardown_snapshot_read_with() for all six WAN teardown identity values.
+- Replaced the stale assertions with exact checks for transactional snapshot → modem devnum parse → optional modem type range/NDIS parse → snapshot-owned manual interface validation → monitor pause. Requires transport/IPTV/protocol snapshot values, checks old independent getters are absent in stop_wan_locked, and preserves read/copy error fail-closed semantics. WISP/AP-client and full-restart checks remain unchanged.
+- In-memory source preflight PASS against live net_wan.c. Full checker/local GNU89/-Werror/ASan/UBSan not run locally (no checkout/test runner). Exact-head Actions pending.
+- The prior exact-head commit 6fba3b762e265a4f6720709c6ed7e0003822a579 had WAN DHCP PASS, AI docs/802.1x/HTTPD and MiniUPnP checks PASS; WAN route was the above contract failure; XY-C1 still IN_PROGRESS on last poll. DBDC for source 4c51c6a PASS; XY-C1 L3 still pending exact firmware Build/TRX/artifact. This commit is checker/handoff/log only; no C code changed. Result: THIS COMMIT; Actions pending.
+
 ## 2027-01-01 — Correct WAN startup snapshot checker signature and optional MTU fields
 
 - Parent main: dcac49ba6b0d5a2496d9fb538d73b7575d76c766. Exact WAN DHCP callback #53096851939 and XY-C1 #53096851947 passed the compiled WAN IPv4 startup snapshot policy regression, then failed at check_wan_ipv4_startup_snapshot.py line 134 because the checker searched for a one-line launch_wanx definition while the production signature spans lines. WAN route #53096851962 failed at check_wan_dns_read_status.py line 587 because its MAN MTU contract still expected a five-field transaction and slot 4.

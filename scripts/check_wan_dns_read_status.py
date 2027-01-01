@@ -774,18 +774,37 @@ require('get_nvram_int_checked_status("modem_type", &modem_type)' in modem_reade
 
 stop_locked = function_body_at_column_zero_terminator(source, "stop_wan_locked(void)")
 stop_locked_compact = "".join(stop_locked.split())
-identity_read = "modem_status=get_usb_modem_wan_status(unit,&is_usb_modem)"
+snapshot_read = "modem_status=rc_wan_nvram_wan_teardown_snapshot_read_with(unit,&teardown_snapshot,wan_nvram_transaction_begin_callback,wan_nvram_transaction_get_callback,wan_nvram_transaction_end_callback,&teardown_transaction)"
+identity_read = "modem_status=usb_modem_wan_parse_devnum_status(1,0,teardown_snapshot.modem_dev,&modem_devnum)"
+modem_type_read = "modem_status=rc_wan_nvram_legacy_int_range_status(1,0,teardown_snapshot.modem_type,INT_MIN,INT_MAX,0,&modem_type)"
+modem_type_parse = "modem_status=rc_wan_nvram_modem_is_ndis_status(0,modem_type,&is_ndis_modem)"
 identity_error = "if(modem_status!=0)"
-require(identity_read in stop_locked_compact and identity_error in stop_locked_compact and
-        "returnmodem_status;" in stop_locked_compact and
-        "modem_status=get_wan_modem_is_ndis_status(&is_ndis_modem)" in stop_locked_compact,
-        "full WAN teardown must distinguish unknown modem identity from non-modem state")
-require(stop_locked_compact.index(identity_read) < stop_locked_compact.index(identity_error) <
-        stop_locked_compact.index("returnmodem_status;") <
-        stop_locked_compact.index("modem_status=get_wan_modem_is_ndis_status(&is_ndis_modem)") <
+require(snapshot_read in stop_locked_compact and identity_read in stop_locked_compact and
+        modem_type_read in stop_locked_compact and modem_type_parse in stop_locked_compact and
+        "teardown_snapshot.manual_ifname" in stop_locked_compact and
+        "teardown_snapshot.transport_ifname" in stop_locked_compact and
+        "teardown_snapshot.viptv_ifname" in stop_locked_compact and
+        "teardown_snapshot.proto" in stop_locked_compact and
+        "get_usb_modem_wan_status(" not in stop_locked_compact and
+        "get_wan_modem_is_ndis_status(" not in stop_locked_compact and
+        "get_wan_unit_value_copy_status(" not in stop_locked_compact and
+        'nvram_get_int("modem_type")' not in stop_locked_compact,
+        "full WAN teardown must use one checked NVRAM snapshot for modem and interface identity")
+snapshot_error = stop_locked_compact.index(identity_error, stop_locked_compact.index(snapshot_read))
+snapshot_return = stop_locked_compact.index("returnmodem_status;", snapshot_error)
+identity_pos = stop_locked_compact.index(identity_read, snapshot_return)
+identity_error_pos = stop_locked_compact.index(identity_error, identity_pos)
+identity_return = stop_locked_compact.index("returnmodem_status;", identity_error_pos)
+modem_type_gate = stop_locked_compact.index("if(is_usb_modem)", identity_return)
+modem_type_pos = stop_locked_compact.index(modem_type_read, modem_type_gate)
+modem_type_parse_pos = stop_locked_compact.index(modem_type_parse, modem_type_pos)
+modem_type_error_pos = stop_locked_compact.index(identity_error, modem_type_parse_pos)
+modem_type_return = stop_locked_compact.index("returnmodem_status;", modem_type_error_pos)
+require(stop_locked_compact.index(snapshot_read) < snapshot_error < snapshot_return <
+        identity_pos < identity_error_pos < identity_return < modem_type_gate <
+        modem_type_pos < modem_type_parse_pos < modem_type_error_pos < modem_type_return <
         stop_locked_compact.index("notify_pause_detect_internet()"),
-        "full WAN teardown must verify identity and transport before stopping services")
-assert 'nvram_get_int("modem_type")' not in stop_locked_compact
+        "WAN teardown must validate snapshot, modem identity and optional transport before stopping services")
 
 wisp_migration = "".join(body(source, "config_apcli_wisp(void)").split())
 wisp_manual_snapshot = "ifname_status=get_apcli_wan_snapshot_status(0,man_ifname_nvram,sizeof(man_ifname_nvram),&wisp_ifname)"
@@ -809,22 +828,20 @@ require(wisp_manual_snapshot_at < wisp_manual_read_error_at < wisp_manual_nonemp
         "AP-client WISP migration must validate the previous WAN identity from the same NVRAM snapshot before cleanup and publication")
 require(wisp_ipv6_enable_at < 0 or wisp_manual_copy_error_at < wisp_ipv6_enable_at,
         "AP-client WISP migration must not change IPv6 before validating the prior WAN interface")
-manual_ifname_read = "ifname_status=get_wan_unit_value_copy_status(unit,\"ifname\",man_ifname_nvram,sizeof(man_ifname_nvram))"
-manual_ifname_validate = "ifname_status=wan_ifname_copy(man_ifname,sizeof(man_ifname),man_ifname_nvram)"
-manual_ifname_read_at = stop_locked_compact.index(manual_ifname_read)
-manual_ifname_read_error_at = stop_locked_compact.index("if(ifname_status!=0)", manual_ifname_read_at)
-manual_ifname_validate_gate_at = stop_locked_compact.index("if(man_ifname_nvram[0])", manual_ifname_read_error_at)
-manual_ifname_validate_at = stop_locked_compact.index(manual_ifname_validate, manual_ifname_validate_gate_at)
+manual_ifname_gate = "if(teardown_snapshot.manual_ifname[0])"
+manual_ifname_validate = "ifname_status=wan_ifname_copy(man_ifname,sizeof(man_ifname),teardown_snapshot.manual_ifname)"
+manual_ifname_gate_at = stop_locked_compact.index(manual_ifname_gate)
+manual_ifname_validate_at = stop_locked_compact.index(manual_ifname_validate, manual_ifname_gate_at)
 manual_ifname_validate_error_at = stop_locked_compact.index("if(ifname_status!=0)", manual_ifname_validate_at)
 manual_ifname_empty_at = stop_locked_compact.index("man_ifname[0]='\\0'", manual_ifname_validate_error_at)
 manual_ifname_pause_at = stop_locked_compact.index("notify_pause_detect_internet()", manual_ifname_validate_error_at)
-require(manual_ifname_read_at < manual_ifname_read_error_at < manual_ifname_validate_gate_at <
-        manual_ifname_validate_at < manual_ifname_validate_error_at < manual_ifname_empty_at <
-        manual_ifname_pause_at and
+require(manual_ifname_gate_at < manual_ifname_validate_at < manual_ifname_validate_error_at <
+        manual_ifname_empty_at < manual_ifname_pause_at and
         "errno=ifname_status;" in stop_locked_compact and
         "returnifname_status;" in stop_locked_compact and
-        "get_man_ifname(unit)" not in stop_locked_compact,
-        "WAN teardown must resolve manual interface before destructive side effects and preserve read errors")
+        "get_man_ifname(unit)" not in stop_locked_compact and
+        "get_wan_unit_value_copy_status(" not in stop_locked_compact,
+        "WAN teardown must validate the snapshot-owned manual interface before destructive side effects and preserve copy errors")
 
 full_restart = "".join(body(source, "full_restart_wan_with_start_status(int *remote_service_status_out)").split())
 assert "if(remote_service_status_out)*remote_service_status_out=EIO;" in full_restart
