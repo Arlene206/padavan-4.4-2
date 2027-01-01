@@ -198,6 +198,25 @@ process_pidfile_signal_missing_target_errno(enum process_presence presence,
 }
 
 /*
+ * ESRCH from kill(2)/killpg(2) is only a point-in-time result. For a
+ * path-backed target, callers must re-read the PID-file authority first:
+ * RUNNING means a replacement or still-live target (retry), UNKNOWN retains
+ * its error, and only a fully confirmed ABSENT state permits stop completion.
+ */
+static inline int
+process_pidfile_signal_dispatch_result_errno(
+	int signal_status, int signal_error,
+	enum process_presence refreshed_presence, int refreshed_error)
+{
+	if (signal_status == 0)
+		return 0;
+	if (signal_error != ESRCH)
+		return signal_error > 0 ? signal_error : EIO;
+	return process_pidfile_signal_missing_target_errno(
+		refreshed_presence, refreshed_error);
+}
+
+/*
  * A complete no-match procfs scan is only a point-in-time observation. A new
  * daemon can publish its PID file after the directory cursor passed its PID.
  * Treat the process as ABSENT only if a second PID-file read still returns

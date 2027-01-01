@@ -1284,6 +1284,23 @@ process_pidfile_signal_identity_target(pid_t pid,
 			pid, sig, process_group, process_pidfile_signal_process,
 			process_pidfile_signal_process_group, NULL);
 		saved_errno = errno;
+		if (pidfile_path && result != 0 && saved_errno == ESRCH) {
+			struct process_identity current_identity;
+
+			/*
+			 * The target may exit after final identity validation while a
+			 * replacement publishes a new PID file. ESRCH is not a stop
+			 * completion until the current authority is re-read and its
+			 * process identity is confirmed absent.
+			 */
+			state = process_pidfile_read_identity(
+				pidfile_path, process_name, &current_identity);
+			saved_errno = process_pidfile_signal_dispatch_result_errno(
+				result, ESRCH, state, errno);
+		} else {
+			saved_errno = process_pidfile_signal_dispatch_result_errno(
+				result, saved_errno, PROCESS_PRESENCE_ABSENT, 0);
+		}
 		process_snapshot_release(&snapshot);
 		errno = saved_errno;
 		return result;

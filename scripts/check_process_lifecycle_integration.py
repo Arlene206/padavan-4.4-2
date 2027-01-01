@@ -1610,6 +1610,24 @@ authority_read = pidfile_signal_body_compact.index("process_pidfile_read(pidfile
 authority_match = pidfile_signal_body_compact.index("process_pidfile_target_matches(pid,start_time,current_pid,current_start_time)")
 signal_dispatch = pidfile_signal_body_compact.index("process_pidfile_signal_dispatch")
 assert first_identity_check < authority_read < authority_match < second_identity_check < signal_dispatch
+
+dispatch_recheck = pidfile_signal_body_compact.index(
+    "if(pidfile_path&&result!=0&&saved_errno==ESRCH)"
+)
+dispatch_authority_read = pidfile_signal_body_compact.index(
+    "process_pidfile_read_identity(pidfile_path,process_name,&current_identity)",
+    dispatch_recheck,
+)
+dispatch_errno_mapping = pidfile_signal_body_compact.index(
+    "process_pidfile_signal_dispatch_result_errno(result,ESRCH,state,errno)",
+    dispatch_authority_read,
+)
+dispatch_snapshot_release = pidfile_signal_body_compact.index(
+    "process_snapshot_release(&snapshot);", dispatch_errno_mapping
+)
+assert signal_dispatch < dispatch_recheck < dispatch_authority_read < dispatch_errno_mapping < dispatch_snapshot_release
+assert "process_pidfile_signal_dispatch_result_errno" in pidfile_header
+assert "test_process_pidfile_signal_dispatch_result_errno" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "process_pidfile_signal_identity_target(pid, start_time, process_name, sig, process_group, path)" in " ".join(pidfile_source.split())
 assert "process_pidfile_signal_identity_target(pid, start_time, process_name, sig, process_group, NULL)" in " ".join(pidfile_source.split())
 assert "process_pidfile_path_revalidation" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()

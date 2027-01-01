@@ -526,6 +526,28 @@ test_process_pidfile_signal_missing_target_revalidation(void)
 }
 
 static void
+test_process_pidfile_signal_dispatch_result_errno(void)
+{
+	assert(process_pidfile_signal_dispatch_result_errno(
+		0, ESRCH, PROCESS_PRESENCE_UNKNOWN, EACCES) == 0);
+	assert(process_pidfile_signal_dispatch_result_errno(
+		-1, EACCES, PROCESS_PRESENCE_RUNNING, 0) == EACCES);
+	assert(process_pidfile_signal_dispatch_result_errno(
+		-1, ESRCH, PROCESS_PRESENCE_ABSENT, 0) == ESRCH);
+	/* A live original process or a replacement authority must remain retryable. */
+	assert(process_pidfile_signal_dispatch_result_errno(
+		-1, ESRCH, PROCESS_PRESENCE_RUNNING, 0) == EAGAIN);
+	assert(process_pidfile_signal_dispatch_result_errno(
+		-1, ESRCH, PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES);
+	assert(process_pidfile_signal_dispatch_result_errno(
+		-1, ESRCH, PROCESS_PRESENCE_UNKNOWN, 0) == EIO);
+	assert(process_pidfile_signal_dispatch_result_errno(
+		-1, ESRCH, (enum process_presence)7, 0) == EIO);
+	assert(process_pidfile_signal_dispatch_result_errno(
+		-1, 0, PROCESS_PRESENCE_ABSENT, 0) == EIO);
+}
+
+static void
 test_process_pidfile_signal_recheck_errno_policy(void)
 {
 	assert(process_pidfile_signal_recheck_errno(
@@ -1860,6 +1882,7 @@ int main(int argc, char **argv)
 		argv[0]);
 	test_process_pidfile_signal_reused_generation_returns_eagain(argv[0]);
 	test_process_pidfile_signal_missing_target_revalidation();
+	test_process_pidfile_signal_dispatch_result_errno();
 	test_process_pidfile_signal_recheck_errno_policy();
 	test_process_pidfile_identity_signal_rejects_invalid_generation();
 	test_process_pidfile_signal_dispatch_preserves_target_type();
