@@ -31,7 +31,14 @@ lock_test = read("trunk/user/rc/src/tests/sshd_lifecycle_lock.c")
 policy = read("trunk/user/rc/src/sshd_daemon_policy.h")
 sshd_script = read("trunk/user/openssh/sshd.sh")
 
-start = body(services, "start_sshd_with_mode(int sshd_mode)")
+start = body(services, "start_sshd_with_mode(int sshd_mode, int binary_preflight_done)")
+binary_preflight = body(services, "sshd_start_binary_preflight(int sshd_mode)")
+assert '"/usr/sbin/dropbear"' in binary_preflight
+assert '"/usr/sbin/sshd"' in binary_preflight
+assert "stat(binary_path, &binary_stat)" in binary_preflight
+assert "S_ISREG(binary_stat.st_mode)" in binary_preflight
+assert "access(binary_path, X_OK)" in binary_preflight
+assert "sshd_binary_preflight_status(sshd_mode, stat_error" in binary_preflight
 recover = body(services, "sshd_start_failure_recover(int failure_status, const char *phase,")
 timeout_log = start.index("SSH daemon did not remain running after launch")
 timeout_restore = start.index("rc_service_lifecycle_restore_errno(ETIMEDOUT);", timeout_log)
@@ -244,6 +251,11 @@ host_key_validation = body(sshd_script, "func_validate_host_keys()")
 host_key_start = body(sshd_script, "func_start()")
 host_key_config = body(sshd_script, "func_create_config()")
 host_key_test = read("trunk/user/scripts/tests/sshd_host_key_persistence.sh")
+assert '[ ! -f "$sshd_bin" ] || [ ! -x "$sshd_bin" ]' in host_key_start
+assert host_key_start.index('[ ! -f "$sshd_bin" ]') < host_key_start.index("func_config_path_check")
+assert host_key_start.index('[ ! -f "$sshd_bin" ]') < host_key_start.index("func_storage_dir_prepare")
+assert host_key_start.index('[ ! -f "$sshd_bin" ]') < host_key_start.index('rm -f "${old_path}/sshd_config"')
+assert "OpenSSH missing/non-executable daemon preflight preserves legacy config, keys and storage: PASS" in host_key_test
 assert 'func_validate_host_key "$rsa_key" "$key_requirement"' in host_key_validation
 assert 'func_validate_host_key "$ed25519_key" "$key_requirement"' in host_key_validation
 assert "dsa_key" not in host_key_validation
@@ -286,7 +298,7 @@ assert "python3 scripts/check_sshd_start_rollback.py" in workflow
 # Direct mode-switch starts must treat the complete post-stop inventory as
 # authoritative just like explicit restarts. A compensated stop error may
 # proceed only after both SSH backend inventories confirm ABSENT.
-mode_switch = body(services, "start_sshd_with_mode(int sshd_mode)")
+mode_switch = body(services, "start_sshd_with_mode(int sshd_mode, int binary_preflight_done)")
 mode_stop = mode_switch.index("stop_status = stop_sshd_unlocked();")
 mode_scan = mode_switch.index("state = sshd_process_presence(&scan_error);", mode_stop)
 mode_gate = mode_switch.index(
@@ -299,6 +311,20 @@ assert "return stop_status != 0 ? stop_status : -1;" in mode_switch
 assert "return stop_status;" not in mode_switch[mode_stop:mode_scan]
 assert "test_mode_switch_start_requires_confirmed_absence_after_stop" in test
 assert "test_mode_switch_start_requires_confirmed_absence_after_stop();" in test
+
+# A selected binary is checked after the idempotent case but before mode-switch
+# teardown, and restart performs the same check before any stop attempt.
+preflight_gate = start.index("sshd_start_binary_preflight(sshd_mode)")
+assert start.index("sshd_start_already_satisfied") < preflight_gate
+assert preflight_gate < start.index("stop_status = stop_sshd_unlocked()")
+restart = body(services, "restart_sshd_unlocked(void)")
+restart_preflight = restart.index("sshd_start_binary_preflight(sshd_mode)")
+restart_inventory = restart.index("before_state = sshd_process_presence(&scan_error);")
+restart_stop = restart.index("stop_status = stop_sshd_unlocked();")
+assert restart_preflight < restart_inventory < restart_stop
+assert "start_sshd_with_mode(sshd_mode, 0)" in body(services, "start_sshd_unlocked(void)")
+assert "start_sshd_with_mode(sshd_mode, 1)" in restart
+assert "test_selected_ssh_binary_preflight_is_required_before_restart" in test
 
 print("SSHD lifecycle operations are cross-process serialized: PASS")
 print("SSHD detached startup timeout performs targeted rollback and rescan: PASS")

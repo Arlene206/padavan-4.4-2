@@ -2583,7 +2583,51 @@ sshd_start_failure_recover(int failure_status, const char *phase,
 }
 
 static int
-start_sshd_with_mode(int sshd_mode)
+sshd_start_binary_preflight(int sshd_mode)
+{
+	const char *binary_path;
+	struct stat binary_stat;
+	int stat_error = 0;
+	int is_regular = 0;
+	int access_error = 0;
+	int status;
+
+	if (sshd_mode == 0)
+		return 0;
+	if (sshd_mode == 1)
+		binary_path = "/usr/sbin/dropbear";
+	else if (sshd_mode == 2)
+		binary_path = "/usr/sbin/sshd";
+	else {
+		errno = EINVAL;
+		return -1;
+	}
+
+	errno = 0;
+	if (stat(binary_path, &binary_stat) != 0)
+		stat_error = errno > 0 ? errno : EIO;
+	else
+		is_regular = S_ISREG(binary_stat.st_mode) ? 1 : 0;
+
+	if (stat_error == 0 && is_regular) {
+		errno = 0;
+		if (access(binary_path, X_OK) != 0)
+			access_error = errno > 0 ? errno : EACCES;
+	}
+	status = sshd_binary_preflight_status(sshd_mode, stat_error,
+					      is_regular, access_error);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "SSH start refused: selected daemon executable is unavailable or not executable at %s (errno=%d)",
+			   binary_path, status);
+		errno = status;
+		return -1;
+	}
+	return 0;
+}
+
+static int
+start_sshd_with_mode(int sshd_mode, int binary_preflight_done)
 {
 	enum process_presence state, dropbear_state, openssh_state;
 	enum process_presence target_state, other_state;
@@ -2618,6 +2662,12 @@ start_sshd_with_mode(int sshd_mode)
 	if (sshd_start_already_satisfied(sshd_mode, dropbear_state,
 					 openssh_state))
 		return 0;
+
+	/* A mode switch must never stop the working backend before validating
+	 * the executable for the selected replacement backend. */
+	if (!binary_preflight_done &&
+	    sshd_start_binary_preflight(sshd_mode) != 0)
+		return -1;
 
 	/*
 	 * A mode switch can leave the previous backend running. Do not report
@@ -2721,7 +2771,7 @@ start_sshd_unlocked(void)
 	config_status = sshd_enabled_mode_read(&sshd_mode);
 	if (config_status != 0)
 		return config_status;
-	return start_sshd_with_mode(sshd_mode);
+	return start_sshd_with_mode(sshd_mode, 0);
 }
 
 int
@@ -2772,6 +2822,14 @@ restart_sshd_unlocked(void)
 		return -1;
 	}
 
+	/*
+	 * Restart is destructive: validate the replacement binary before the
+	 * current backend is stopped. start_sshd_with_mode() receives this
+	 * successful preflight so it need not introduce another post-stop race.
+	 */
+	if (sshd_mode != 0 && sshd_start_binary_preflight(sshd_mode) != 0)
+		return -1;
+
 	before_state = sshd_process_presence(&scan_error);
 	if (!sshd_restart_before_state_allows_stop(before_state)) {
 		int inventory_errno = scan_error > 0 ? scan_error : EIO;
@@ -2811,7 +2869,7 @@ restart_sshd_unlocked(void)
 			   "SSH stop command reported status=%d (errno=%d), but both daemon inventories confirm absence; continuing restart",
 			   stop_status, stop_errno);
 
-	start_status = start_sshd_with_mode(sshd_mode);
+	start_status = start_sshd_with_mode(sshd_mode, 1);
 	if (start_status != 0)
 		start_errno = errno > 0 ? errno : EIO;
 	after_state = sshd_process_states_read(&scan_error, &dropbear_state,

@@ -17,6 +17,21 @@ test_public_stop_errno_is_normalized(void)
 	assert(rc_service_stop_failure_errno(256, 0) == EIO);
 }
 
+static void
+test_selected_ssh_binary_preflight_is_required_before_restart(void)
+{
+	assert(sshd_binary_preflight_status(0, ENOENT, 0, EACCES) == 0);
+	assert(sshd_binary_preflight_status(1, 0, 1, 0) == 0);
+	assert(sshd_binary_preflight_status(2, 0, 1, 0) == 0);
+	assert(sshd_binary_preflight_status(1, ENOENT, 0, 0) == ENOENT);
+	assert(sshd_binary_preflight_status(2, EACCES, 0, 0) == EACCES);
+	assert(sshd_binary_preflight_status(1, 0, 0, 0) == EACCES);
+	assert(sshd_binary_preflight_status(2, 0, 1, EACCES) == EACCES);
+	assert(sshd_binary_preflight_status(1, -1, 1, 0) == EIO);
+	assert(sshd_binary_preflight_status(2, 0, 1, -1) == EIO);
+	assert(sshd_binary_preflight_status(3, 0, 1, 0) == EINVAL);
+}
+
 static void test_process_name_selection_follows_enabled_mode(void)
 {
 	assert(strcmp(sshd_process_name_for_mode(1), "dropbear") == 0);
@@ -308,6 +323,7 @@ int main(void)
 	test_public_stop_errno_is_normalized();
 	test_checked_sshd_enable_mode_read();
 	test_sshd_enable_mode_rejects_unsupported_values();
+	test_selected_ssh_binary_preflight_is_required_before_restart();
 	test_process_name_selection_follows_enabled_mode();
 	test_process_inventory_merges_both_backends_fail_closed();
 	test_process_inventory_error_preserves_nonretryable_backend_failure();

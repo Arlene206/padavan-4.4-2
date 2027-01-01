@@ -194,6 +194,28 @@ sshd_process_inventory_error(enum process_presence dropbear_state,
 	return EIO;
 }
 
+/*
+ * Validate the selected SSH backend's installed executable before any
+ * lifecycle path stops an existing daemon. mode 0 intentionally needs no
+ * binary; modes 1/2 require a regular file with execute permission.
+ */
+static inline int
+sshd_binary_preflight_status(int sshd_mode, int stat_error,
+                             int is_regular, int access_error)
+{
+	if (sshd_mode == 0)
+		return 0;
+	if (sshd_mode != 1 && sshd_mode != 2)
+		return EINVAL;
+	if (stat_error != 0)
+		return stat_error > 0 ? stat_error : EIO;
+	if (!is_regular)
+		return EACCES;
+	if (access_error != 0)
+		return access_error > 0 ? access_error : EIO;
+	return 0;
+}
+
 /* An existing listener is idempotent only when it is the selected backend. */
 static inline int
 sshd_start_already_satisfied(int sshd_mode,

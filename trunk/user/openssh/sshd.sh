@@ -397,6 +397,11 @@ func_validate_host_keys()
 
 func_start()
 {
+	if [ ! -f "$sshd_bin" ] || [ ! -x "$sshd_bin" ]; then
+		logger -t "sshd" "sshd executable is missing or not executable; preserving existing host keys and configuration."
+		return 127
+	fi
+
 	func_config_path_check
 	config_path_status=$?
 	if [ "$config_path_status" -ne 0 ]; then

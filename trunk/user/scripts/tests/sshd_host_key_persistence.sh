@@ -103,3 +103,65 @@ fi
 }
 
 echo "OpenSSH 9.7 host-key generation without DSA requirement: PASS"
+# The daemon image must be checked before storage creation, legacy cleanup,
+# key migration/generation, config publication, or utmp creation.
+for unavailable_mode in missing nonexec; do
+	unavailable_storage="$test_root/$unavailable_mode-storage"
+	unavailable_legacy="$test_root/$unavailable_mode-legacy"
+	unavailable_utmp="$test_root/$unavailable_mode-utmp"
+	unavailable_keygen_log="$test_root/$unavailable_mode-keygen.log"
+	unavailable_sshd_log="$test_root/$unavailable_mode-sshd.log"
+	mkdir -p "$unavailable_legacy"
+	printf '%s\n' 'legacy sshd config must survive' > "$unavailable_legacy/sshd_config"
+	printf '%s\n' 'legacy private key must survive' > "$unavailable_legacy/ssh_host_rsa_key"
+	chmod 600 "$unavailable_legacy/ssh_host_rsa_key"
+	: > "$unavailable_keygen_log"
+	: > "$unavailable_sshd_log"
+	case "$unavailable_mode" in
+		missing) unavailable_bin="$bin_dir/missing-sshd" ;;
+		nonexec)
+			unavailable_bin="$bin_dir/sshd-not-executable"
+			printf '#!/bin/sh\nexit 0\n' > "$unavailable_bin"
+			chmod 644 "$unavailable_bin"
+			;;
+	esac
+	if env \
+		SSHD_STORAGE_DIR="$unavailable_storage" \
+		SSHD_CONFIG_FILE="$unavailable_storage/sshd_config" \
+		SSHD_OLD_PATH="$unavailable_legacy" \
+		SSHD_BIN="$unavailable_bin" \
+		SSHD_KEYGEN_BIN="$bin_dir/ssh-keygen" \
+		SSHD_UTMP_FILE="$unavailable_utmp" \
+		SSHD_TEST_DEFAULT_KEYGEN_PREFIX="$test_root/default/ssh_host" \
+		SSHD_TEST_KEYGEN_LOG="$unavailable_keygen_log" \
+		SSHD_TEST_SSHD_LOG="$unavailable_sshd_log" \
+		sh "$sshd_script" start; then
+		echo "OpenSSH accepted unavailable daemon executable ($unavailable_mode)" >&2
+		exit 1
+	else
+		preflight_status=$?
+	fi
+	[ "$preflight_status" -eq 127 ] || {
+		echo "OpenSSH $unavailable_mode executable preflight returned $preflight_status instead of 127" >&2
+		exit 1
+	}
+	[ ! -e "$unavailable_storage" ] || {
+		echo "OpenSSH $unavailable_mode preflight created persistent key storage" >&2
+		exit 1
+	}
+	[ "$(cat "$unavailable_legacy/sshd_config")" = "legacy sshd config must survive" ] || {
+		echo "OpenSSH $unavailable_mode preflight removed or changed the legacy config" >&2
+		exit 1
+	}
+	[ "$(cat "$unavailable_legacy/ssh_host_rsa_key")" = "legacy private key must survive" ] || {
+		echo "OpenSSH $unavailable_mode preflight migrated or changed the legacy host key" >&2
+		exit 1
+	}
+	[ ! -e "$unavailable_utmp" ] && [ ! -s "$unavailable_keygen_log" ] &&
+		[ ! -s "$unavailable_sshd_log" ] || {
+		echo "OpenSSH $unavailable_mode preflight performed keygen, launch, or utmp work" >&2
+		exit 1
+	}
+done
+echo "OpenSSH missing/non-executable daemon preflight preserves legacy config, keys and storage: PASS"
+
