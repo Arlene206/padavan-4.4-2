@@ -198,6 +198,8 @@ assert 'GPIO_BTN_READY_LOCK_FILE "/tmp/gpio_btn.ready"' in gpio
 assert main_compact.index("daemon(0,0)") < main_compact.index(
     "gpio_btn_instance_lock_acquire(GPIO_BTN_INSTANCE_LOCK_FILE,&gpio_btn_instance_lock_fd)"
 ) < main_compact.index("fd=btn_uevent_init()") < main_compact.index(
+    "memset(&btn_ev,0,sizeof(btn_ev))"
+) < main_compact.index(
     "gpio_btn_instance_lock_acquire(GPIO_BTN_READY_LOCK_FILE,&gpio_btn_ready_lock_fd)"
 ) < main_compact.index('logmessage("gpio_btn","servicestarted.")')
 assert "Cannot publish button daemon readiness" in main

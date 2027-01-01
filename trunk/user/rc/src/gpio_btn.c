@@ -599,6 +599,9 @@ int btn_main(int argc, char *argv[])
 	 * Publish readiness only after successful netlink subscriber setup.
 	 * The caller verifies lock ownership instead of inferring readiness from procfs.
 	 */
+	/* Initialize event state before publishing readiness to the caller. */
+	memset(&btn_ev, 0, sizeof(btn_ev));
+
 	instance_lock_status = gpio_btn_instance_lock_acquire(
 		GPIO_BTN_READY_LOCK_FILE, &gpio_btn_ready_lock_fd);
 	if (instance_lock_status != 0) {
@@ -609,8 +612,6 @@ int btn_main(int argc, char *argv[])
 		errno = instance_lock_status;
 		return EXIT_FAILURE;
 	}
-
-	memset(&btn_ev, 0, sizeof(btn_ev));
 
 	logmessage("gpio_btn", "service started.");
 
