@@ -1,3 +1,12 @@
+## 2027-01-01 — Repair Process lifecycle fixture ordering and assert proc-stat race regressions
+
+- Parent main: `b01b89e270b5072c582ea8088eeae3f392b53031`. Exact Process inventory/lifecycle run #53109081069 passed the scanner GNU89/`-Werror`/ASan/UBSan compile and fault-injection execution, then failed its inline Python source contract with `NameError: name 'test' is not defined`: the script referenced the regression fixture before loading it.
+- Moved the `process_inventory.c` fixture read immediately after production source loading. Added explicit checks for dead-state PID reuse, disappearance and EACCES cases, plus malformed PID/comm separator parsing; each required test function must also be called from the C test's main routine.
+- Static preflight PASS: fixture assignment precedes first use, all four cases exist in the current C test and are invoked. Product C/C tests unchanged. Local repository checkout is unavailable; no local Python/compile/test or documentation-validator run. Fresh exact-head Actions required; no firmware/TRX or hardware L4 claim.
+- Result: THIS COMMIT.
+
+---
+
 ## 2027-01-01 — Reject a malformed /proc/PID/stat PID/comm boundary
 
 - Parent main: 35b0b0fc3dd5203884b102ab054f4c668dfd77cd. A targeted review of the fail-closed stat parser found it required an unsigned decimal PID but accidentally accepted a missing delimiter before the parenthesized comm: when digits ended exactly at the opening `(`, the whitespace-skipping loop did nothing and the final cursor equality check passed.

@@ -1,4 +1,9 @@
 name: Process inventory and lifecycle fail-closed regression
+          for case in ("test_dead_state_recheck_detects_pid_reuse",
+                       "test_dead_state_recheck_disappearance_confirms_absent",
+                       "test_dead_state_recheck_failure_is_unknown",
+                       "test_proc_stat_pid_requires_separator_before_comm"):
+              assert case in test and case + "();" in test, "missing proc stat race/parser regression: " + case
 
 on:
   push:
@@ -1060,6 +1065,7 @@ jobs:
           from pathlib import Path
 
           source = Path("trunk/user/shared/src/process_inventory.c").read_text()
+          test = Path("trunk/user/shared/src/tests/process_inventory.c").read_text()
           assert "comm_length >= sizeof(identity->comm) - 1" in source
           assert "identity->comm_truncated && argv1_length > 0" in source
           assert "identity->comm_truncated && comm_matches" in source
