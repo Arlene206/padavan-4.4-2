@@ -1,3 +1,9 @@
+## 2026-12-31 — Align optional-app checker with firmware KMS DNS stop gate
+
+- Parent main: 67d27ded67657a276ce5db9c70773c792d9570c5. Exact Process Lifecycle run #53092339641 passed both bridge initialization GNU89/ASan/UBSan regressions and failed later in `check_optional_app_start_status.py`, where `check_dns_forwarder_rc_shutdown_registration()` still required the old two-term firmware stop condition and old diagnostic.
+- The firmware source now adds a third fail-closed term for KMS DNS convergence and captures its errno; this increases the expected `firmware_update_stop_first_errno()` call count from seven to eight. Updated the checker to require the DNS refresh after service stop and before the abort gate, match the new diagnostic, and account for the extra errno capture.
+- This is a regression-checker/handoff correction only. Exact-head rerun required; no local script/test execution or firmware L3/L4 claim.
+
 ## 2027-01-01 — Add shared include root to all bridge policy regression workflows
 
 - Parent main: d5c2212f1b52215de693225dfb0949821c0c52a4. Four independent Actions exposed the same harness defect after `bridge_init_policy.c` gained `#include "ap_mode_read_policy.h"`, which resides under `trunk/user/shared/src`: Process Lifecycle #53091909953, Firewall Startup #53091910094, WAN DHCP callback #53091910287 and WAN route status #53091910041 all failed at preprocessing with `ap_mode_read_policy.h: No such file or directory`. The LAN bridge workflow already supplied both include roots.

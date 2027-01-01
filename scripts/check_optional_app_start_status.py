@@ -203,19 +203,23 @@ def check_dns_forwarder_rc_shutdown_registration():
     firmware_update_body = extract_c_function_body(rc_source, "flash_firmware(void)")
     upnp_stop_call = "upnp_stop_status = stop_upnp();"
     services_stop_call = "service_stop_status = stop_services_without_usb_printer(0);"
-    stop_failure = "if (upnp_stop_status != 0 || service_stop_status != 0)"
+    stop_failure = "if (upnp_stop_status != 0 || service_stop_status != 0 ||"
     assert upnp_stop_call in firmware_update_body
     assert services_stop_call in firmware_update_body
     assert firmware_update_body.index(upnp_stop_call) < firmware_update_body.index(services_stop_call)
     assert stop_failure in firmware_update_body
     assert "MiniUPnPd did not stop" in firmware_update_body
-    assert "UPnP or checked services did not stop" in firmware_update_body
+    assert "UPnP, checked services, or KMS DNS convergence failed" in firmware_update_body
+    dns_refresh_call = "vlmcsd_dns_stop_refresh_status = restart_dhcpd();"
+    assert dns_refresh_call in firmware_update_body
+    assert "vlmcsd_dns_stop_refresh_status != 0" in firmware_update_body
+    assert firmware_update_body.index(services_stop_call) < firmware_update_body.index(dns_refresh_call) < firmware_update_body.index(stop_failure)
     stop_errno_capture = "saved_errno = firmware_update_stop_first_errno("
     assert stop_errno_capture in firmware_update_body
-    # VPN client/server, lifecycle-lock release, UPnP, the transactional USB
-    # printer stop, checked services and PPPoE relay each capture their result.
+    # VPN client/server, lifecycle-lock release, UPnP, transactional USB printer,
+    # checked services, KMS DNS convergence and PPPoE relay each capture results.
     # WAN/AP authenticators stay up.
-    assert firmware_update_body.count(stop_errno_capture) == 7
+    assert firmware_update_body.count(stop_errno_capture) == 8
     assert "stop_auth_eapol();" not in firmware_update_body
     assert "stop_auth_kabinet();" not in firmware_update_body
     assert "stop_8021x_all();" not in firmware_update_body
