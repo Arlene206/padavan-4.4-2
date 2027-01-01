@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/eapol-auth-config-stability.yml"
       - "trunk/user/rc/src/auth.c"
+      - "trunk/user/rc/src/eapol_start_config_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/eapol_start_config_snapshot_policy.c"
       - "trunk/user/rc/src/eapol_config_policy.h"
       - "trunk/user/rc/src/eapol_config_backup_policy.h"
       - "trunk/user/rc/src/rc_io_retry_policy.h"
@@ -17,6 +19,8 @@ on:
     paths:
       - ".github/workflows/eapol-auth-config-stability.yml"
       - "trunk/user/rc/src/auth.c"
+      - "trunk/user/rc/src/eapol_start_config_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/eapol_start_config_snapshot_policy.c"
       - "trunk/user/rc/src/eapol_config_policy.h"
       - "trunk/user/rc/src/eapol_config_backup_policy.h"
       - "trunk/user/rc/src/rc_io_retry_policy.h"
@@ -53,6 +57,11 @@ jobs:
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
             -I trunk/user/rc/src trunk/user/rc/src/tests/rc_io_retry_policy.c -o /tmp/rc-io-retry-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/rc-io-retry-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/eapol_start_config_snapshot_policy.c \
+            -o /tmp/eapol-start-config-snapshot
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/eapol-start-config-snapshot
       - name: Verify private atomic config and launcher result propagation
         run: |
           python3 - <<'PY'
@@ -65,6 +74,8 @@ jobs:
           retry_policy = (root / "rc_io_retry_policy.h").read_text()
           retry_test = (root / "tests/rc_io_retry_policy.c").read_text()
           start_policy = (root / "eapol_start_policy.h").read_text()
+          config_snapshot_policy = (root / "eapol_start_config_snapshot_policy.h").read_text()
+          config_snapshot_test = (root / "tests/eapol_start_config_snapshot_policy.c").read_text()
           start_test = (root / "tests/eapol_start_policy.c").read_text()
           status_policy = (root / "service_start_status.h").read_text()
           backup_policy = (root / "eapol_config_backup_policy.h").read_text()
@@ -207,5 +218,29 @@ jobs:
           assert "errno = start_errno" in start_policy
           assert "if (ret != 0)" in start
           assert "wpa_cli event handler failed to start" in start
+
+          assert '#include "eapol_start_config_snapshot_policy.h"' in auth
+          assert "eapol_start_config_snapshot_read_with(" in start
+          assert "eapol_start_config_snapshot_validate(&config_snapshot, ifname)" in start
+          snapshot_reader = body(config_snapshot_policy, "eapol_start_config_snapshot_read_with(")
+          assert 'fields[0].param_name = "wan_route_x"' in snapshot_reader
+          for key in ("wan%d_proto", "wan%d_ifname", "wan%d_auth_mode",
+                      "wan%d_auth_user", "wan%d_auth_pass"):
+              assert key in snapshot_reader
+          assert "rc_wan_nvram_copy_snapshot(fields,6" in snapshot_reader
+          snapshot_validator = body(config_snapshot_policy, "eapol_start_config_snapshot_validate(")
+          assert 'strcmp(snapshot->proto,"dhcp")' in snapshot_validator
+          assert 'strcmp(snapshot->proto,"static")' in snapshot_validator
+          assert "strcmp(configured_ifname,requested)" in snapshot_validator
+          for marker in ("test_all_inputs_are_one_generation",
+                         "test_stale_protocol_interface_and_disabled_mode",
+                         "test_ap_mode_is_rejected",
+                         "test_invalid_protocol_or_mode_fails_closed",
+                         "test_invalid_interface_fails_closed",
+                         "test_read_failure_closes_and_clears",
+                         "test_close_failure_clears_snapshot",
+                         "test_begin_failure_does_not_read"):
+              assert marker in config_snapshot_test and marker + "()" in config_snapshot_test
+          print("EAPoL coherent WAN identity/credential snapshot contract: PASS")
           print("EAPoL credential snapshot/config confidentiality contract: PASS")
           PY

@@ -32,6 +32,7 @@
 #include "eapol_start_policy.h"
 #include "auth_kabinet_restart_policy.h"
 #include "wan_nvram_status_policy.h"
+#include "eapol_start_config_snapshot_policy.h"
 
 int stop_auth_kabinet(void)
 {
@@ -443,65 +444,14 @@ failed:
 }
 
 
-static int
-auth_eapol_read_config_snapshot(int unit, char *mode, size_t mode_size,
-                                char *username, size_t username_size,
-                                char *password, size_t password_size)
-{
-	struct nvram_transaction transaction;
-	struct rc_wan_nvram_snapshot_field fields[3];
-	char mode_name[64], username_name[64], password_name[64];
-	int length;
-
-	if (unit < 0 || !mode || mode_size == 0 ||
-	    !username || username_size == 0 ||
-	    !password || password_size == 0)
-		return EINVAL;
-
-	length = snprintf(mode_name, sizeof(mode_name), "wan%d_auth_mode", unit);
-	if (length < 0)
-		return errno ? errno : EIO;
-	if ((size_t)length >= sizeof(mode_name))
-		return ENAMETOOLONG;
-	length = snprintf(username_name, sizeof(username_name),
-			  "wan%d_auth_user", unit);
-	if (length < 0)
-		return errno ? errno : EIO;
-	if ((size_t)length >= sizeof(username_name))
-		return ENAMETOOLONG;
-	length = snprintf(password_name, sizeof(password_name),
-			  "wan%d_auth_pass", unit);
-	if (length < 0)
-		return errno ? errno : EIO;
-	if ((size_t)length >= sizeof(password_name))
-		return ENAMETOOLONG;
-
-	fields[0].param_name = mode_name;
-	fields[0].destination = mode;
-	fields[0].destination_size = mode_size;
-	fields[1].param_name = username_name;
-	fields[1].destination = username;
-	fields[1].destination_size = username_size;
-	fields[2].param_name = password_name;
-	fields[2].destination = password;
-	fields[2].destination_size = password_size;
-
-	return rc_wan_nvram_copy_snapshot(
-		fields, 3, auth_eapol_nvram_transaction_begin,
-		auth_kabinet_nvram_get, auth_eapol_nvram_transaction_end,
-		&transaction);
-}
-
-
 int start_auth_eapol(char *ifname, int unit, int eap_algo)
 {
     int ret, status, cleanup_status, restore_status;
     int restore_supplicant_cleanup_status, restore_cli_cleanup_status;
     int had_previous_config = 0, backup_status, backup_cleanup_status;
     int launch_errno, restore_errno;
-    char auth_mode_text[16], auth_user[2048], auth_pass[2048];
-    char *mode_end;
-    long configured_mode;
+    struct nvram_transaction transaction;
+    struct eapol_start_config_snapshot config_snapshot;
     int configured_eap_algo;
     char wpa_conf_temp[128], wpa_conf_backup[160];
     const char *wpa_conf = "/etc/wpa_supplicant.conf";
@@ -526,33 +476,22 @@ int start_auth_eapol(char *ifname, int unit, int eap_algo)
         return EINVAL;
 
     /*
-     * Mode, identity and password must belong to one NVRAM generation. The
-     * mode argument was selected earlier in WAN-up and may already be stale.
+     * Router mode, WAN protocol, interface, EAP mode and credentials must
+     * belong to one NVRAM generation. Reject stale caller-selected interfaces.
      */
-    status = auth_eapol_read_config_snapshot(
-        unit, auth_mode_text, sizeof(auth_mode_text),
-        auth_user, sizeof(auth_user), auth_pass, sizeof(auth_pass));
+    status = eapol_start_config_snapshot_read_with(
+        unit, auth_eapol_nvram_transaction_begin, auth_kabinet_nvram_get,
+        auth_eapol_nvram_transaction_end, &transaction, &config_snapshot);
+    if (status == 0)
+        status = eapol_start_config_snapshot_validate(&config_snapshot, ifname);
     if (status != 0) {
-        memset(auth_mode_text, 0, sizeof(auth_mode_text));
-        memset(auth_user, 0, sizeof(auth_user));
-        memset(auth_pass, 0, sizeof(auth_pass));
+        memset(&config_snapshot, 0, sizeof(config_snapshot));
         logmessage("EAPoL",
-                   "cannot snapshot WAN EAP mode and credentials; preserving current authentication (status=%d)",
+                   "cannot verify one consistent wired-IPoE identity and credential snapshot; preserving current authentication (status=%d)",
                    status);
         return status;
     }
-
-    errno = 0;
-    configured_mode = strtol(auth_mode_text, &mode_end, 10);
-    if (errno != 0 || mode_end == auth_mode_text || *mode_end != '\0' ||
-        configured_mode < 2 || configured_mode > 7) {
-        memset(auth_user, 0, sizeof(auth_user));
-        memset(auth_pass, 0, sizeof(auth_pass));
-        logmessage("EAPoL",
-                   "invalid WAN EAP mode in credential snapshot; preserving current authentication");
-        return EINVAL;
-    }
-    configured_eap_algo = (int)configured_mode - 2;
+    configured_eap_algo = config_snapshot.auth_mode - 2;
     if (configured_eap_algo != eap_algo)
         logmessage("EAPoL",
                    "WAN EAP mode changed during startup selection; using the transactional snapshot");
@@ -576,11 +515,14 @@ int start_auth_eapol(char *ifname, int unit, int eap_algo)
      * daemons. Its same-directory temporary name makes the final rename
      * atomic and keeps readers from seeing a partial configuration.
      */
-    status = write_wpa_config_temp(wpa_conf, eap_type, auth_user,
-                                   auth_pass, eap_algo, wpa_conf_temp,
-                                   sizeof(wpa_conf_temp));
-    memset(auth_user, 0, sizeof(auth_user));
-    memset(auth_pass, 0, sizeof(auth_pass));
+    status = write_wpa_config_temp(
+        wpa_conf, eap_type, config_snapshot.auth_user,
+        config_snapshot.auth_pass, eap_algo, wpa_conf_temp,
+        sizeof(wpa_conf_temp));
+    memset(config_snapshot.auth_user, 0, sizeof(config_snapshot.auth_user));
+    memset(config_snapshot.auth_pass, 0, sizeof(config_snapshot.auth_pass));
+    memset(config_snapshot.auth_mode_text, 0,
+           sizeof(config_snapshot.auth_mode_text));
     if (status != 0) {
         logmessage("EAPoL",
                    "cannot generate private WPA configuration (status=%d)",
