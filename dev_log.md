@@ -1,3 +1,13 @@
+## 2027-01-01 — Correct the remaining DDNSTO helper-extraction continuation
+
+- Parent main: `2e6f09501c8dc32cc6b4535be4be9596541298c4`. The previous sed continuation fix corrected the new prepare and launch helper entries but left the clear-settings helper entry with two trailing backslashes. Sed would still receive a literal backslash argument and fail before exercising lifecycle assertions.
+- Corrected the final extraction line so all three newly added helpers use the same single-backslash newline continuation as the existing entries.
+- DDNSTO production source is unchanged. The restart preflight code from `be976ce...` remains unverified until the exact-head lifecycle run passes.
+- WireGuard lifecycle #53113624556 and AI handoff #53113624506 passed on `2b49aa6...`; XY-C1 #53113624567 was host-only with Build/TRX/artifact skipped. Process lifecycle #53113624731 was still running at last poll.
+- No local shell/Python execution is available.
+- Result: THIS COMMIT.
+
+---
 ## 2027-01-01 — Fix DDNSTO lifecycle fixture sed continuation
 
 - Parent main: `be976ce7b83bb29be90ae83e198b6f1ae9ca6498`. Exact DDNSTO lifecycle workflow #53113853565 passed both `sh -n` steps, then failed before executing assertions: `sed: can't read \\\\: No such file or directory`.

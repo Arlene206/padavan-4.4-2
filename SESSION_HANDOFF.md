@@ -2,33 +2,32 @@
 
 ## Current Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent for this test-fixture correction: `be976ce7b83bb29be90ae83e198b6f1ae9ca6498`.
+- Parent for this DDNSTO fixture correction: `2e6f09501c8dc32cc6b4535be4be9596541298c4`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Startup protocol and branch inventory were recovered once; do not repeat without new evidence.
-- No local checkout/test runner is available. Exact-SHA Actions remain the execution source.
+- Startup protocol and branch state were already recovered once. No repeated startup audit is needed.
+- No local checkout/test runner is available; rely on exact-SHA Actions and never claim local tests.
 
-## WireGuard restart preflight
-- Source commit `787599137ad6eb71a0a21972486cec217ddf1ce8` changes the locked start/restart path to validate authorization, required tools and four checked NVRAM values before restart teardown.
-- Its initial lifecycle run #53113375320 failed because the fixture inherited a zero failure exit status; follow-up `2b49aa6df1b1bd9fc0adf72cd7bb2f8475c5b0fa` explicitly injects status 1.
-- On `2b49aa6...`, WireGuard lifecycle #53113624556 PASS and AI handoff #53113624506 PASS. Process inventory fail-closed #53113624731 remained in progress at last check. XY-C1 #53113624567 completed successfully as host-only validation, but Build XY-C1, TRX verification and artifact upload were all SKIPPED; no firmware L3 claim for that SHA.
+## WireGuard exact-SHA result
+- WireGuard lifecycle #53113624556 and AI handoff #53113624506 PASS on source SHA `2b49aa6df1b1bd9fc0adf72cd7bb2f8475c5b0fa`.
+- XY-C1 run #53113624567 succeeded as host-only validation, but Build XY-C1, TRX verification and artifact upload were all SKIPPED. No firmware L3 evidence for this SHA.
+- Process inventory fail-closed #53113624731 remained in progress at last poll.
 
-## DDNSTO restart preflight and current fixture failure
-- Commit `be976ce7b83bb29be90ae83e198b6f1ae9ca6498` splits DDNSTO launch into `ddnsto_prepare_start_config()` and `ddnsto_launch_prepared()`. Enabled restart now validates the installed executable and captures checked `ddnsto_id` before stopping the current daemon, then reuses the identity; disabled restart remains stop-only.
-- Regression cases cover a missing executable and identity-read failure while a daemon is active, and successful restart checks that identity is read only once.
-- Exact workflow #53113853565 on `be976ce...` passed both POSIX syntax checks, then failed in shell fixture setup with `sed: can't read \\: No such file or directory`. The new sed extraction entries contain two trailing backslashes, so sed receives an extra literal `\` argument. This is a test-harness continuation typo; no production DDNSTO behavior has yet been exercised by that run.
-- This correction changes only the two malformed sed continuation lines plus this handoff and the dev log. Re-run exact DDNSTO workflow before claiming the source fix tested.
+## DDNSTO restart preflight
+- Source change `be976ce7b83bb29be90ae83e198b6f1ae9ca6498` moves executable/identity preflight before daemon teardown and reuses the checked identity for replacement launch. It adds missing-binary and failing-identity restart regressions.
+- Exact DDNSTO run #53113853565 on `be976ce...` passed shell syntax then failed before running lifecycle assertions: `sed: can't read \\: No such file or directory`. The three new helper extraction lines had doubled trailing backslashes.
+- Commit `2e6f09501c8dc32cc6b4535be4be9596541298c4` corrected two of the three lines; reinspection showed the new `ddnsto_clear_start_config` extraction line still had a doubled backslash. This commit fixes the final malformed continuation. All three new sed entries must each end in exactly one continuation backslash.
+- The source implementation itself has not yet been exercised by a successful DDNSTO test. Check the exact DDNSTO workflow after this correction and investigate any next failure from logs.
 
 ## First task next
-1. Inspect exact-SHA DDNSTO lifecycle run triggered by this correction. Fix the first actual failing test/assertion, if any.
-2. Poll process inventory fail-closed #53113624731 (on parent `2b49aa6...`) and the remaining exact run statuses for `be976ce...`. Do not transfer results across SHAs.
-3. Continue a distinct source-backed service lifecycle/rollback defect after DDNSTO is closed. Avoid redoing PID1, LAN identity, MiniUPnP, WAN snapshot, procps, or WireGuard preflight work without new evidence.
-4. XY-C1 Build/TRX/artifact L3 is verified only for source SHA `cd71a7c5106acbd397b2eeac8cd042b703566d8a`, artifact #18390307464 (13,093,641 bytes, SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`). On `2b49aa6...`, Build/TRX/artifact were skipped. Physical-router L4 remains unverified.
+1. Inspect the DDNSTO lifecycle run triggered by this correction SHA. If the shell test advances, fix any next test/checker failure in a separate atomic commit.
+2. Poll process inventory fail-closed #53113624731 and other relevant `2e6f...` exact-head Actions. Do not transfer results across SHAs.
+3. Continue the next distinct source-backed P1 lifecycle issue only after DDNSTO verification.
+4. XY-C1 source-build L3 remains proven only for `cd71a7c5106acbd397b2eeac8cd042b703566d8a`, artifact #18390307464 (13,093,641 bytes; SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`). No hardware L4 claim.
 
 ## Commit discipline
-One complete Git tree and one parent per logical task. Advance `main` only with `force=false` and `expected_sha` equal to the fetched parent. Do not modify the frozen backup. Pending Actions do not block independent work. Preserve accurate handoff details at every checkpoint.
+One complete Git tree and one parent per logical task. Advance `main` with `force=false` and expected SHA equal to the fetched parent. Keep the frozen backup untouched; pending Actions do not block independent work.
 
 ---
-
 # SESSION HANDOFF — continuation snapshot (2026-12-31)
 
 This note supersedes older handoff details only where the current repository state below is newer. Do not repeat the already completed startup audit.
