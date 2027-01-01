@@ -3228,24 +3228,66 @@ jobs:
           )[0]
           assert "set_passthrough_pppoe(1)" in relay_helper
           wan = Path("trunk/user/rc/src/net_wan.c").read_text()
+          auth = Path("trunk/user/rc/src/auth.c").read_text()
+          eapol_policy = Path(
+              "trunk/user/rc/src/eapol_start_config_snapshot_policy.h"
+          ).read_text()
+          eapol_test = Path(
+              "trunk/user/rc/src/tests/eapol_start_config_snapshot_policy.c"
+          ).read_text()
           eapol_helper = wan.split("start_auth_eapol_if_configured(void)", 1)[1].split(
               "int\nstart_auth_kabinet_if_configured", 1
           )[0]
-          assert '"ifname"' in eapol_helper
-          assert "wan_ifname_copy" in eapol_helper
           assert "get_usb_modem_wan_status(0, &is_usb_modem)" in eapol_helper
-          assert "get_wan_unit_proto_checked_status(0, &wan_proto)" in eapol_helper
-          assert 'get_wan_unit_value_int_status(0, "auth_mode", &auth_mode)' in eapol_helper
-          assert "auth_mode <= 1" in eapol_helper
-          assert "start_auth_eapol(wan_ifname, 0, auth_mode - 2)" in eapol_helper
+          assert "return start_auth_eapol_restore(0);" in eapol_helper
+          for stale_read in (
+              "get_wan_unit_value_copy_status(",
+              "get_wan_unit_proto_checked_status(",
+              "get_wan_unit_value_int_status(",
+              "wan_ifname_copy(",
+          ):
+              assert stale_read not in eapol_helper
+          eapol_restore = auth.split(
+              "start_auth_eapol_restore(int unit)", 1
+          )[1].split("\n}", 1)[0]
+          assert "start_auth_eapol_internal(NULL, unit, 0, 1)" in eapol_restore
+          eapol_internal = auth.split(
+              "static int start_auth_eapol_internal(", 1
+          )[1].split("\n}", 1)[0]
+          assert "eapol_start_config_snapshot_select_ifname(" in eapol_internal
+          assert "if (use_snapshot_ifname)" in eapol_internal
+          assert "wpa_argv[6] = ifname" in eapol_internal
+          assert "cli_argv[3] = ifname" in eapol_internal
+          for selector in ("wan_route_x", "wan%d_proto", "wan%d_ifname",
+                           "wan%d_auth_mode", "wan%d_auth_user", "wan%d_auth_pass"):
+              assert selector in eapol_policy
+          for marker in ("test_rollback_uses_interface_from_credential_snapshot",
+                         "test_normal_start_rejects_stale_caller_interface"):
+              assert marker in eapol_test and marker + "();" in eapol_test
           kabinet_helper = wan.split("start_auth_kabinet_if_configured(void)", 1)[1].split(
               "static int\nadd_man_gateway_routes", 1
           )[0]
           assert '"ifname_t"' in kabinet_helper
           assert "is_ifunit_modem_status" in kabinet_helper
-          assert "get_wan_unit_proto_checked_status(0, &wan_proto)" in kabinet_helper
-          assert 'get_wan_unit_value_int_status(0, "auth_mode", &auth_mode)' in kabinet_helper
-          assert "auth_mode != 1" in kabinet_helper
+          assert "return start_auth_kabinet();" in kabinet_helper
+          assert "get_wan_unit_proto_checked_status(" not in kabinet_helper
+          assert "get_wan_unit_value_int_status(" not in kabinet_helper
+          kabinet_policy = Path(
+              "trunk/user/rc/src/auth_kabinet_start_config_policy.h"
+          ).read_text()
+          kabinet_test = Path(
+              "trunk/user/rc/src/tests/auth_kabinet_start_config_policy.c"
+          ).read_text()
+          kabinet_validation = auth.split(
+              "auth_kabinet_validate_gateway(void *context, const char *gateway)", 1
+          )[1].split("\n}", 1)[0]
+          assert "auth_kabinet_start_config_read_with(" in kabinet_validation
+          for selector in ("wan_route_x", "wan0_proto", "wan0_ifname_t", "wan_auth_mode"):
+              assert '"' + selector + '"' in kabinet_policy
+          for marker in ("test_selectors_are_read_from_one_transaction_generation",
+                         "test_shared_mode_change_to_eap_skips_lanauth",
+                         "test_ap_and_non_ipoe_modes_skip_lanauth"):
+              assert marker in kabinet_test and marker + "();" in kabinet_test
           assert flash.count("firmware_update_restore_background_services(&background_services)") >= 9
           assert flash.index("firmware_update_snapshot_background_services(&background_services)") < flash.index("stop_vpn_client_under_lifecycle_lock()")
           print("Firmware-update pre-teardown snapshot and abort rollback wiring: PASS")
