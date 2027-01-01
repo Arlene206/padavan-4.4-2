@@ -1,3 +1,8 @@
+## 2027-01-01 — Align remaining Process lifecycle firmware stop gate
+
+- Parent main: 2c7bfb7652ee9e23ef1f39880f6b315dd63e4700. Exact Process Lifecycle run #53093575137 on 58282abe5d60f18490ca7f7ba88e4403dbafd697 reached step 132 and failed at `scripts/check_process_lifecycle_integration.py:2330`: a second legacy source assertion still expected `if (upnp_stop_status != 0 || service_stop_status != 0)`. Production `flash_firmware()` now adds `vlmcsd_dns_stop_refresh_status != 0` to that fail-closed abort gate.
+- Updated both the inline gate-presence assertion and the `stop_gate` source locator to include the KMS DNS refresh status. The new dedicated KMS source-order contract added earlier had already passed, as had the preceding firmware snapshot errno and IPTV proxy rollback integrations.
+- Checker/handoff/log only; no production code changed. Exact-head Process Lifecycle verification is pending. Local full script execution is unavailable.
 ## 2027-01-01 — Correct WAN inline checker indentation and handoff contract wording
 
 - Parent main: bb8fb90acf76f03a99c5698b4435899925571a82. Exact WAN DHCP callback run #53093702269 on 87a failed at step 36 with Python IndentationError: one inserted assert line had doubled indentation because the replacement preserved the old line prefix. Normalized the four new assertions to the same indentation as surrounding stop_wan contracts; no source behavior changed.

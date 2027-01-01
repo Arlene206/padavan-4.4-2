@@ -2327,12 +2327,13 @@ assert '"pppd"' not in flash
 assert "upnp_stop_status = stop_upnp();" in flash
 assert "if (upnp_stop_status != 0)" in flash
 assert "service_stop_status = stop_services_without_usb_printer(0);" in flash
-assert "if (upnp_stop_status != 0 || service_stop_status != 0)" in flash
+assert "if (upnp_stop_status != 0 || service_stop_status != 0 ||" in flash
+assert "vlmcsd_dns_stop_refresh_status != 0)" in flash
 assert "MiniUPnPd did not stop" in flash
 upnp_stop = flash.index("upnp_stop_status = stop_upnp();")
 upnp_errno = flash.index("upnp_stop_status, errno, saved_errno);", upnp_stop)
 services_stop = flash.index("service_stop_status = stop_services_without_usb_printer(0);", upnp_stop)
-stop_gate = flash.index("if (upnp_stop_status != 0 || service_stop_status != 0)", services_stop)
+stop_gate = flash.index("if (upnp_stop_status != 0 || service_stop_status != 0 ||", services_stop)
 assert upnp_stop < upnp_errno < services_stop < stop_gate
 pppoe_stop = flash.index("pppoe_stop_status = set_passthrough_pppoe(0);")
 pppoe_gate = flash.index("if (pppoe_stop_status != 0)", pppoe_stop)
