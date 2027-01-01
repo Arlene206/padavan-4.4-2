@@ -660,6 +660,21 @@ for unavailable_exe in "$TEST_TMP/missing/zerotier-one" "$TEST_ZEROTIER_NONEXEC_
 	[ ! -s "$TEST_NVRAM_SNAPSHOT_LOG" ] || fail "unavailable executable reached startup NVRAM reads"
 	[ ! -s "$TEST_KILL_LOG" ] || fail "unavailable executable signalled the live daemon"
 	[ ! -s "$TEST_ACTION_LOG" ] || fail "unavailable executable changed firewall or route state"
+
+	: > "$TEST_NVRAM_SNAPSHOT_LOG"
+	: > "$TEST_KILL_LOG"
+	: > "$TEST_ACTION_LOG"
+	test_proc_reset
+	test_proc_add 4321 "$unavailable_exe" "$unavailable_exe" "$config_path"
+	if zerotier_lifecycle_locked_action restart; then
+		fail "restart accepted unavailable replacement executable $unavailable_exe"
+	else
+		unavailable_status=$?
+	fi
+	[ "$unavailable_status" -eq 127 ] || fail "restart with unavailable executable returned $unavailable_status instead of 127"
+	[ ! -s "$TEST_NVRAM_SNAPSHOT_LOG" ] || fail "restart with unavailable executable reached startup NVRAM reads"
+	[ ! -s "$TEST_KILL_LOG" ] || fail "restart with unavailable executable signalled the live daemon"
+	[ ! -s "$TEST_ACTION_LOG" ] || fail "restart with unavailable executable changed firewall or route state"
 done
 PROG="$TEST_ZEROTIER_EXE"
 TEST_ZEROTIER_ENABLE_STATE=0

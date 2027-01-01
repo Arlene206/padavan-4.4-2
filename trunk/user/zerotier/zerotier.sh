@@ -2073,8 +2073,11 @@ zerotier_launch_prepared() {
 
 start_zero() {
 	logger -t "zerotier" "正在启动zerotier"
-	if ! zerotier_prepare_start_config; then
-		return 1
+	if zerotier_prepare_start_config; then
+		:
+	else
+		zt_start_preflight_status=$?
+		return "$zt_start_preflight_status"
 	fi
 	zerotier_launch_prepared
 }

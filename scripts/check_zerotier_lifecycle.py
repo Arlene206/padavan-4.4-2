@@ -97,6 +97,7 @@ wait_body = function_body(script, "zerotier_wait_stopped()")
 kill_body = function_body(script, "kill_z()")
 start_body = function_body(script, "start_zero()")
 prepare_start_body = function_body(script, "zerotier_prepare_start_config()")
+locked_action_body = function_body(script, "zerotier_lifecycle_locked_action()")
 executable_body = function_body(script, "zerotier_require_executable()")
 launch_prepared_body = function_body(script, "zerotier_launch_prepared()")
 stop_body = function_body(script, "stop_zero()")
@@ -536,6 +537,11 @@ require('[ -f "$PROG" ]' in executable_body and
         'if zerotier_require_executable; then' in prepare_start_body and
         prepare_start_body.index('if zerotier_require_executable; then') <
         prepare_start_body.index('if ! zerotier_load_start_settings; then') and
+        'zt_start_preflight_status=$?' in start_body and
+        'return "$zt_start_preflight_status"' in start_body and
+        'zt_restart_preflight_status=$?' in locked_action_body and
+        'return "$zt_restart_preflight_status"' in locked_action_body and
+        'restart with unavailable executable signalled the live daemon' in test and
         'unavailable executable reached startup NVRAM reads' in test and
         'unavailable executable signalled the live daemon' in test and
         'TEST_ZEROTIER_NONEXEC_EXE=' in test and
