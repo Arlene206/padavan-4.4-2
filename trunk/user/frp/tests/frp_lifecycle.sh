@@ -528,6 +528,12 @@ for enabled_role in frpc frps; do
 done
 echo "FRP enabled-role executable preflight preserves live daemons and ignores disabled peers: PASS"
 
+# Restore the full-role NVRAM fixture for the existing restart regression below.
+TEST_FRPC_ENABLE=1
+TEST_FRPS_ENABLE=1
+frpc_enable=1
+frps_enable=1
+
 # Restart must finish config/NVRAM/filesystem preflight before watchdog or daemon teardown.
 clear_processes
 add_process 301 frpc /tmp/frp/myfrpc.ini

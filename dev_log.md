@@ -1,3 +1,9 @@
+## 2027-01-01 — Restore FRP full-role fixture after executable matrix
+
+- Exact FRP lifecycle run `#53122851254` on `31e2e7acb061c67518f6d9921783064f1f7c17b2` reached the new executable-preflight matrix and printed its PASS marker for both roles, both entry points, and disabled-peer handling. The next pre-existing two-role restart then failed because the new disabled-peer loop left the mocked NVRAM selectors in server-only mode.
+- Reset both NVRAM and in-memory role switches to enabled before the existing restart regression, and strengthened the Python source checker to require this fixture restoration. The production preflight code is unchanged.
+- The follow-up exact-SHA FRP Actions are pending; no complete test-suite PASS is claimed for the prior SHA.
+
 ## 2027-01-01 — Dropbear rejects unusable daemon executable before key setup
 
 - `d56dbb3e74a1aa1e8cbfa24e4bc385bca982e7e2` adds an early `-f/-x` gate before storage-directory preparation and host-key generation; a damaged executable returns 127 without mutating persistent keys.

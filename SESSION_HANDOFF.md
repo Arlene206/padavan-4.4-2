@@ -1,3 +1,21 @@
+# 2027-01-01 接力更新（FRP 回归夹具修复）
+
+## 当前状态
+
+- 当前 parent：`31e2e7acb061c67518f6d9921783064f1f7c17b2`；FRP 生产预检源码已在其上提交，下一提交仅修复测试夹具泄漏。
+- Exact FRP workflow `#53122851254`（SHA `31e2e7acb061c67518f6d9921783064f1f7c17b2`）FAIL，失败步骤为第 10 步 `Run asynchronous startup regression`。日志显示新增加的 enabled-role executable matrix 已输出 PASS；随后既有双角色 restart 回归报 `valid restart did not relaunch FRPC`。
+- 根因不是生产源码：新测试 loop 最后留下 `TEST_FRPC_ENABLE=0`、`TEST_FRPS_ENABLE=1` 的 server-only NVRAM mock，旧回归期望双角色，fixture 状态未复原。当前修复在旧回归前恢复两个 TEST selector 和内存开关为 1，并让 source checker 强制要求恢复。
+- Exact Process inventory `#53122851285` 与 XY-C1 `#53122851291`（同 SHA `31e2e7ac...`）当时仍在运行；需继续查询，不能推断结果。旧 ZeroTier XY `#53122211635`、Dropbear process umbrella `#53122609590`、Dropbear XY `#53122609565` 也仍待最终状态。
+- 没有本地 checkout/shell/Python runner；已依赖 Actions 的 shell syntax 和实际脚本输出定位失败。没有声称整套测试通过、固件构建或硬件 L4。
+
+## 下一轮第一项
+
+1. 查询夹具修复提交的 FRP lifecycle 和 Process inventory exact-head Actions。若仍 FAIL，按第一失败日志继续修正。
+2. 查询 `#53122211635`、`#53122609590`、`#53122609565`、`#53122851291` 的最终状态；firmware L3 需同 SHA 的 Build/TRX/artifact 全部 PASS。
+3. FRP 通过后继续其他独立源码缺陷，不重复已完成任务。
+
+---
+
 # 2027-01-01 接力更新（FRP 可执行文件预检）
 
 > 本节优先于下方现有接力记录；源码基线和 CI 均按 exact SHA 记录，不将旧 SHA 结果转移到新 SHA。
