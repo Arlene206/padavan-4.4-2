@@ -960,10 +960,13 @@ require(ip4_modem_select_at < ip4_manual_gate_at < ip4_manual_read_at <
 require("test_wan_interface_names_survive_shared_cache_overwrite" in test,
         "WAN interface-name cache overwrite regression missing")
 
-dns_proto = "get_wan_unit_proto_checked_status(unit, &wan_proto)"
-require(dns_proto in dns_status and
-        "if (status != 0)" in dns_status and
-        dns_status.index(dns_proto) < dns_status.index("get_wan_unit_value_int_status(") and
+dns_proto = "wan_ipv4_startup_protocol_parse("
+dns_dns_fallback = "get_value, context, dns_enabled_name"
+require(dns_proto in dns_snapshot_policy and
+        dns_snapshot_policy.index(dns_proto) < dns_snapshot_policy.index(dns_dns_fallback) and
+        "if (status == 0 && wan_proto == static_proto)" in dns_snapshot_policy and
+        "get_wan_unit_proto_checked_status(" not in dns_status and
+        "get_wan_unit_value_int_status(" not in dns_status and
         "get_wan_proto(unit)" not in dns_status,
         "WAN DNS mode must reject unknown protocol before applying its legacy DNS fallback")
 
