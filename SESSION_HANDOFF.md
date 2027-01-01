@@ -1,15 +1,15 @@
-# 2027-01-01 接力状态（legacy wireless schedule snapshot）
+# 2027-01-01 接力状态（Samba restart 后 WINS DHCP 收敛）
 
-- main parent：`29fe8c3ce51c8eaca561cbb409997d29c20ec0e9`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
-- WAN teardown source-contract 修正链：`b0b4269`、`dd2f0d0`、`29fe8c3`；main `29fe8c3` exact SHA 的 11/11 push workflows 全部 PASS，WAN teardown #53129602985 与 AI handoff 均 PASS。
-- 生产固件 SHA `949083aa53b003f736643635e22fead08aa43722`：相关 WAN DHCP #53128619153、Process inventory #53128619214/#53128619298、IPv6 service #53128619273、WAN route #53128619208、WAN sysfs #53128619282、Wireless radio #53128619191、AI handoff #53128619184 PASS。XY-C1 #53128619047 Build/TRX/artifact PASS（artifact #18397282429，13,094,330 bytes，SHA-256 `ca4465db0a6f72e7e32c1e3f8d214e379d0d5325a897129f75686c5c4afae319`）；DBDC #53128619146 两板 Build PASS（Q10Pro artifact #18397702542，SHA-256 `c307c7fb1ef8a166ede7cdfdffdecdc2e2ee9901e8965f5512157f23fc8cf9b3`；836PRO artifact #18396983439，SHA-256 `7e7cf25e677b018c195bb869da973e1980612085117d6f821d25d2400bc89d67`）。
-- `949083...` 的 WAN teardown #53128619110 是旧 checker 断言失败，已由 checker-only 修正并在后续 `29fe8c3` exact SHA 通过；生产 C 未在 checker 修正中改变。固件 L3 仅对 `949083...` 有效，硬件 L4 未验证。
-- 本任务修复导出的 legacy `timecheck_wifi()`：原实现分别调用三次 `nvram_wlan_get()`，可能跨 generation 拼接日期/时段，并把后端读取错误降成空值；兼容 schedule policy 会将空/坏配置解释为 unrestricted。改为单次 NVRAM transaction，保留成功读取后空/坏配置及系统时钟失败的历史兼容行为，但 transaction/read/close 错误 fail-closed；增加策略回归和 workflow source contract。
-- 无本地 checkout/编译器/路由器；本提交的 C 回归需由 exact-SHA Actions 验证，不声称本地编译或设备验证。
+- main parent：`03a57e2b50a153bef53e20f679a6fbe3c40066cc`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
+- 生产基线 SHA `949083aa53b003f736643635e22fead08aa43722`：XY-C1 Build/TRX/artifact PASS（artifact #18397282429，SHA-256 `ca4465db0a6f72e7e32c1e3f8d214e379d0d5325a897129f75686c5c4afae319`）；DBDC 两板 PASS（Q10Pro #18397702542 SHA-256 `c307c7fb1ef8a166ede7cdfdffdecdc2e2ee9901e8965f5512157f23fc8cf9b3`；836PRO #18396983439 SHA-256 `7e7cf25e677b018c195bb869da973e1980612085117d6f821d25d2400bc89d67`）。这些 artifact 属于旧生产 SHA，不代表 current main。
+- `03a57e2...` exact SHA：22 个 push workflow 中 20 PASS、0 FAIL；XY-C1 #53131028171 和 DBDC #53131028104 仍 IN_PROGRESS（Q10Pro job PASS；XY-C1 Build 和 836PRO Build 进行中）。`03a57e2` 的 wireless radio state #53131028037、Process inventory #53131027939/#53131028099、NVRAM transaction boundary #53131028080、AI handoff #53131027981 均 PASS。
+- `03a57e2` 修复导出的 legacy `timecheck_wifi()`：单一 NVRAM 事务读取日期/时段，snapshot 读或 close 错误 fail-closed；成功读取后空/坏配置及 system clock 失败保持历史默认行为。
+- 本轮定位到 WINS DHCP 一致性缺口：DNSMasq 的本地 option 44 按实时 `nmbd` inventory 决定是否发布；`restart_smbd()` 会 stop 后重新启动 `nmbd`（`run_samba()` 或 `start_wins()`），但 PID1 的 `RCN_RESTART_SMBD` 原来只重启 Samba、不刷新 DNSMasq。若此前 nmbd 崩溃，restart 恢复后 option 44 仍被旧 DNSMasq 配置 omit；若 nmbd 重启失败，旧 option 也可能残留。当前修复在 WINS selector 读取为 enabled、或 selector 状态未知时，且实际 stop/restart 已尝试后，于释放 storage eject lock 后调用 `restart_dhcpd()`，无论 daemon restart 成败均按 post-restart inventory 收敛 DHCP；refresh 失败只在 restart 原本成功时覆盖最终结果，保留首错优先级。
+- 无本地 checkout/compiler/router；回归测试与 source contract 由 exact-SHA Actions 执行，不声称本地构建或硬件验证。
 
 ## 下一项
-1. 检查本 SHA 的 wireless radio state、Process inventory、AI handoff 和 XY-C1 exact-SHA Actions；若 checker 失败，按 job log 修复。
-2. 继续 P1 RC/PID 1 和 service lifecycle 审查，只处理有具体证据的新问题。
+1. 检查本提交 exact-SHA Samba share、XY-C1 和 DBDC Actions；FAIL 则按 job log 修复。
+2. 继续审查其它 service restart 对 DNSMasq live-process-dependent 记录的收敛路径，不重复已完成 PID1/WAN/wireless 基线审计。
 
 ---
 

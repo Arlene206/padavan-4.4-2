@@ -1,3 +1,9 @@
+## 2027-01-01 — Refresh WINS DHCP state after Samba restarts
+
+- DNSMasq's local WINS DHCP option is gated on live `nmbd` process inventory. `restart_smbd()` force-stops both `smbd` and `nmbd`, then relaunches `nmbd` through either `run_samba()` or `start_wins()`; the PID1 `RCN_RESTART_SMBD` handler previously refreshed Samba only. If nmbd had crashed, the restart could restore it while dnsmasq kept omitting option 44; a failed relaunch could conversely leave a stale advertisement.
+- After a real stop/restart attempt, now call `restart_dhcpd()` after releasing the storage eject lock when WINS is enabled, or when the WINS selector could not be read but Samba restart still proceeded. The DHCP publisher re-evaluates post-restart process presence. Preserve an earlier Samba failure; a refresh failure becomes the returned error only when Samba restart succeeded.
+- Added pure policy cases for the refresh gate and extended the Samba workflow source contract to enforce selector-read-before-stop, refresh-after-unlock, and first-error preservation. No local compiler/checkout/router available; exact-SHA Actions remain the execution gate.
+
 ## 2027-01-01 — Make legacy wireless schedule reads transactional
 
 - Exported `timecheck_wifi()` read the date, weekday window and weekend window through three independent `nvram_wlan_get()` calls. As the helper is exported in `rc.h`, external callers could observe a mixed NVRAM generation; backend getter failures were also collapsed to empty strings, which the compatibility policy treats as unrestricted.

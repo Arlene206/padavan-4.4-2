@@ -69,4 +69,19 @@ samba_storage_restart_action_for(int samba_enabled, int mounted_devices)
 		return SAMBA_STORAGE_RESTART_ACTION_START_WINS;
 	return SAMBA_STORAGE_RESTART_ACTION_START_SAMBA;
 }
+/*
+ * A Samba restart can create or remove nmbd, whose live presence gates the
+ * local WINS DHCP option. Refresh after an attempted restart when WINS is
+ * enabled, or conservatively when the selector could not be read.
+ */
+static int
+samba_wins_dhcp_refresh_required(int wins_enabled, int wins_state_known,
+                                 int restart_attempted)
+{
+	if (restart_attempted != 1)
+		return 0;
+	if (wins_state_known != 1)
+		return 1;
+	return wins_enabled == 1;
+}
 #endif

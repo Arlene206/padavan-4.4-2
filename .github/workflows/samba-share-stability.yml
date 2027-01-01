@@ -773,7 +773,16 @@ jobs:
           restart_smbd = function_body(stor, "int restart_smbd(void)")
           assert "samba_read_runtime_enabled_status(&samba_enabled)" in restart_smbd
           assert restart_smbd.index("samba_read_runtime_enabled_status(&samba_enabled)") < restart_smbd.index("stop_status = stop_samba_locked(1)")
-          assert 'samba_read_boolean_status("wins_enable", 1, &wins_enabled)' in restart_smbd
+          wins_read = restart_smbd.index('samba_read_boolean_status("wins_enable", 1, &wins_enabled)')
+          assert restart_smbd.index("samba_read_runtime_enabled_status(&samba_enabled)") < wins_read
+          assert wins_read < restart_smbd.index("stop_status = stop_samba_locked(1)")
+          assert "wins_state_known = 1;" in restart_smbd
+          assert "restart_attempted = 1;" in restart_smbd
+          refresh_gate = restart_smbd.index("samba_wins_dhcp_refresh_required(")
+          assert restart_smbd.index("file_unlock(storage_lock);") < refresh_gate
+          assert "refresh_status = restart_dhcpd();" in restart_smbd
+          assert refresh_gate < restart_smbd.index("refresh_status = restart_dhcpd();")
+          assert "if (restart_status == 0)" in restart_smbd
           assert "nvram_match(" not in restart_smbd
           assert "samba_status = run_samba();" in restart_smbd
           assert "if (samba_status != 0)" in restart_smbd
@@ -837,7 +846,8 @@ jobs:
                         "samba_storage_restart_action_for",
                         "SAMBA_STORAGE_RESTART_ACTION_START_SAMBA",
                         "SAMBA_STORAGE_RESTART_ACTION_START_WINS",
-                        "SAMBA_STORAGE_RESTART_ACTION_ABORT"):
+                        "SAMBA_STORAGE_RESTART_ACTION_ABORT",
+                        "samba_wins_dhcp_refresh_required"):
               assert token in process_policy
           for token in ("samba_fastpath_should_enable(1, PROCESS_PRESENCE_RUNNING)",
                         "samba_fastpath_should_enable(1, PROCESS_PRESENCE_ABSENT)",
@@ -851,7 +861,10 @@ jobs:
                         "SAMBA_STORAGE_RESTART_ACTION_START_SAMBA",
                         "SAMBA_STORAGE_RESTART_ACTION_START_WINS",
                         "SAMBA_STORAGE_RESTART_ACTION_ABORT",
-                        "Samba process action and identity-bound signal policy: PASS"):
+                        "samba_wins_dhcp_refresh_required(1, 1, 1)",
+                        "samba_wins_dhcp_refresh_required(0, 1, 1)",
+                        "samba_wins_dhcp_refresh_required(0, 0, 1)",
+                        "Samba process action, identity-bound signal and WINS DHCP refresh policy: PASS"):
               assert token in process_test
 
           ftp_stop = function_body(stor, "stop_ftp_locked(int *final_presence)")

@@ -3599,7 +3599,8 @@ int restart_smbd(void)
 	int storage_lock, samba_status = 0;
 	int stop_status, stop_errno = 0, fastpath_status;
 	int mount_status = 0, restart_status = -1, restart_errno = 0;
-	int samba_enabled, wins_enabled;
+	int samba_enabled, wins_enabled = 0, wins_state_known = 0;
+	int restart_attempted = 0, refresh_status = 0, refresh_errno = 0;
 	int mount_errno = 0, preflight_status;
 	enum samba_storage_restart_action restart_action;
 
@@ -3622,15 +3623,25 @@ int restart_smbd(void)
 			   config_error);
 		goto out;
 	}
-	if (!samba_enabled &&
-	    samba_read_boolean_status("wins_enable", 1, &wins_enabled) != 0) {
+	if (samba_read_boolean_status("wins_enable", 1, &wins_enabled) != 0) {
 		int config_error = errno ? errno : EIO;
 
-		restart_errno = config_error;
+		if (!samba_enabled) {
+			restart_errno = config_error;
+			logmessage("Samba Server",
+				   "cannot determine WINS enable state; refusing restart before daemon stop (errno %d)",
+				   config_error);
+			goto out;
+		}
+		/*
+		 * Samba itself can still be restarted. An unknown WINS selector
+		 * makes the later DHCP refresh conservative once the restart runs.
+		 */
 		logmessage("Samba Server",
-			   "cannot determine WINS enable state; refusing restart before daemon stop (errno %d)",
+			   "cannot determine WINS enable state before Samba restart; DHCP refresh will be conservative (errno %d)",
 			   config_error);
-		goto out;
+	} else {
+		wins_state_known = 1;
 	}
 
 	/*
@@ -3651,6 +3662,7 @@ int restart_smbd(void)
 		goto out;
 	}
 
+	restart_attempted = 1;
 	stop_status = stop_samba_locked(1);
 	stop_errno = errno;
 
@@ -3727,6 +3739,32 @@ out:
 	if (restart_status != 0 && restart_errno == 0)
 		restart_errno = errno > 0 ? errno : EIO;
 	file_unlock(storage_lock);
+
+	/*
+	 * DNSMasq advertises the local WINS DHCP option only while nmbd is
+	 * confirmed present. restart_smbd() can bring nmbd back after a prior
+	 * crash, or leave it absent after a failed start; refresh either way so
+	 * DHCP option 44 follows the post-restart process inventory. Do this
+	 * after releasing the storage eject barrier.
+	 */
+	if (samba_wins_dhcp_refresh_required(wins_enabled, wins_state_known,
+					     restart_attempted)) {
+		errno = 0;
+		refresh_status = restart_dhcpd();
+		refresh_errno = errno;
+		if (refresh_status != 0) {
+			int refresh_error = refresh_errno > 0 ? refresh_errno :
+				(refresh_status > 0 ? refresh_status : EIO);
+
+			logmessage("Samba Server",
+				   "WINS DHCP option refresh failed after Samba restart (status=%d, errno=%d)",
+				   refresh_status, refresh_error);
+			if (restart_status == 0) {
+				restart_status = refresh_status;
+				restart_errno = refresh_error;
+			}
+		}
+	}
 	if (restart_status != 0)
 		rc_service_lifecycle_restore_errno(restart_errno);
 	return restart_status;
