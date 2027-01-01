@@ -1,3 +1,12 @@
+## 2027-01-01 — Normalize AP selector semantics across firewall boot and reconciliation gates
+
+- Base SHA: `983bf081f095af67c493ee7d5feb1c082a0c9b8b`; resulting commit: THIS COMMIT.
+- Follow-up review found the same truthy AP selector pattern in boot authorization, generic runtime listener reconciliation and AP-boot exception reconciliation. Unlike the runtime start decision, these helpers could treat any nonzero value as an AP mode: boot might bypass firewall readiness; the pre-dispatch path might skip containment for a malformed value even while the final start gate rejects it.
+- Updated all three helpers to recognize AP only for exactly 1 and router only for exactly 0. Invalid current selectors trigger fail-closed containment; an already-revoked AP boot exception does not cause an unnecessary repeat stop.
+- Extended GNU89 regression coverage for selector values 2 and -1 in boot, generic runtime refresh and AP-boot exception scheduling.
+- Base SHA `983bf081f095af67c493ee7d5feb1c082a0c9b8b`: AI handoff #53175426346, AP/router checked-consumer #53175426362, process inventory #53175426308 and 802.1X #53175426312 had passed at last poll; Firewall Startup #53175426565, XY-C1 #53175426548 and several other checks remained in progress. Local test NOT RUN.
+- Next: exact-head Firewall Startup, XY-C1 and AI handoff validation for THIS COMMIT; L4 hardware NOT VERIFIED.
+
 ## 2027-01-01 — Reject noncanonical AP selector in protected listener runtime policy
 
 - Base SHA: `bd4697a6caee14ca2a16f044b26f12ad957eae0c`; resulting commit: THIS COMMIT.

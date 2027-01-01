@@ -148,12 +148,16 @@ test_protected_listeners_require_verified_router_firewall(void)
 	/* AP-mode management stays available without a router-side firewall. */
 	assert(firewall_startup_policy_protected_listeners_boot_allowed(1, 0));
 	assert(firewall_startup_policy_protected_listeners_boot_allowed(1, EIO));
+	/* Invalid selectors cannot borrow the AP exception, even with firewall OK. */
+	assert(!firewall_startup_policy_protected_listeners_boot_allowed(2, 0));
+	assert(!firewall_startup_policy_protected_listeners_boot_allowed(-1, 0));
 
 	/* A checked mode read preserves the router/AP distinction. */
 	assert(firewall_startup_policy_protected_listeners_boot_allowed_checked(0, 0, 0));
 	assert(!firewall_startup_policy_protected_listeners_boot_allowed_checked(0, 0, EIO));
 	assert(firewall_startup_policy_protected_listeners_boot_allowed_checked(0, 1, 0));
 	assert(firewall_startup_policy_protected_listeners_boot_allowed_checked(0, 1, EIO));
+	assert(!firewall_startup_policy_protected_listeners_boot_allowed_checked(0, 2, 0));
 
 	/*
 	 * Unknown mode may use AP-safe bridge setup, but must never inherit AP's
@@ -577,6 +581,11 @@ test_ap_boot_listener_runtime_mode_reconciliation(void)
 	/* Unreadable mode is refreshed once, then remains fail-closed. */
 	assert(firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
 		0, 1, EIO, 0, FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED));
+	/* A malformed readable selector must not preserve a live AP exception. */
+	assert(firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
+		0, 1, 0, 2, FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED));
+	assert(!firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
+		0, 1, 0, 2, FIREWALL_STARTUP_AP_BOOT_RUNTIME_EXCEPTION_REVOKED));
 	assert(!firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
 		0, 1, EIO, 0, FIREWALL_STARTUP_AP_BOOT_RUNTIME_EXCEPTION_REVOKED));
 	assert(!firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
@@ -618,6 +627,12 @@ test_runtime_listener_mode_state_matches_only_contained_mode(void)
 		FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED, 0, 0));
 	assert(!firewall_startup_policy_runtime_listener_mode_state_matches(
 		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED, 0, 2));
+	assert(!firewall_startup_policy_runtime_listener_mode_refresh_required(
+		FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED, 0, 1));
+	assert(firewall_startup_policy_runtime_listener_mode_refresh_required(
+		FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED, 0, 2));
+	assert(firewall_startup_policy_runtime_listener_mode_refresh_required(
+		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED, 0, -1));
 }
 
 static void

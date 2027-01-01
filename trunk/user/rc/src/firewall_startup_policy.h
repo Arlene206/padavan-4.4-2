@@ -108,7 +108,9 @@ static int
 firewall_startup_policy_protected_listeners_boot_allowed(
 	int is_ap_mode, int firewall_startup_status)
 {
-	return is_ap_mode || firewall_startup_status == 0;
+	if (is_ap_mode != 0 && is_ap_mode != 1)
+		return 0;
+	return is_ap_mode == 1 || firewall_startup_status == 0;
 }
 
 /*
@@ -332,8 +334,10 @@ firewall_startup_policy_runtime_listener_mode_refresh_required(
 	if (current_mode_read_status != 0)
 		return runtime_mode_state !=
 			FIREWALL_STARTUP_RUNTIME_MODE_UNKNOWN_CONTAINED;
-	if (current_is_ap_mode)
+	if (current_is_ap_mode == 1)
 		return runtime_mode_state != FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED;
+	if (current_is_ap_mode != 0)
+		return 1;
 	return runtime_mode_state != FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED &&
 	       runtime_mode_state != FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED;
 }
@@ -394,8 +398,10 @@ firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
 		return 0;
 	if (current_mode_read_status != 0)
 		return runtime_state != FIREWALL_STARTUP_AP_BOOT_RUNTIME_EXCEPTION_REVOKED;
-	if (current_is_ap_mode)
+	if (current_is_ap_mode == 1)
 		return runtime_state != FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED;
+	if (current_is_ap_mode != 0)
+		return runtime_state != FIREWALL_STARTUP_AP_BOOT_RUNTIME_EXCEPTION_REVOKED;
 	return runtime_state != FIREWALL_STARTUP_AP_BOOT_RUNTIME_EXCEPTION_REVOKED;
 }
 
