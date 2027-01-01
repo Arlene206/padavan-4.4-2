@@ -1,3 +1,10 @@
+## 2026-12-31 — Snapshot WAN teardown identity and protocol as one NVRAM generation
+
+- Parent main: ee3f23faa764286e6cc83713c48e41da7040a203. `stop_wan_locked()` previously read `wan0_modem_dev`, `modem_type`, `wan0_ifname`, `wan0_ifname_t`, `viptv_ifname` and `wan0_proto` through separate checked getter calls. Each getter releases the shared NVRAM API lock, so a concurrent UI/config update could interleave and make one teardown combine modem transport, interface and PPP protocol values from different generations.
+- Added `rc_wan_nvram_wan_teardown_snapshot_read_with()` to copy all six values under one transaction. `stop_wan_locked()` now derives modem/NDIS selection, validates interface identities and parses protocol from that stable snapshot before pausing monitoring or stopping callbacks. Read/close failures fail closed before side effects; empty modem type keeps the legacy zero/RAS default and protocol parse failures retain conservative teardown.
+- Added a GNU89 regression for one transaction, borrowed-cache copying, every field-read failure, missing modem type, and transaction-close failure. Extended the WAN DHCP workflow source checker to prohibit the old independent getters and require snapshot-before-pause ordering.
+- No local compiler/test runner was available; no local pass is claimed. Exact-SHA Actions must run the C test and static checker.
+
 ## 2026-12-31 — Align optional-app checker with firmware KMS DNS stop gate
 
 - Parent main: 67d27ded67657a276ce5db9c70773c792d9570c5. Exact Process Lifecycle run #53092339641 passed both bridge initialization GNU89/ASan/UBSan regressions and failed later in `check_optional_app_start_status.py`, where `check_dns_forwarder_rc_shutdown_registration()` still required the old two-term firmware stop condition and old diagnostic.

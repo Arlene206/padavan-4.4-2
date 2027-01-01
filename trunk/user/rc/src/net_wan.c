@@ -34,6 +34,7 @@
 
 #include "rc.h"
 #include <nvram_linux.h>
+#include <usb_modem_wan_policy.h>
 #include "network_sysctl.h"
 #include "network_sysctl_policy.h"
 #include "service_start_status.h"
@@ -5650,6 +5651,9 @@ stop_wan_locked(void)
 {
 	int unit, wan_proto = 0, proto_status, ifdown_status, stop_status = -1;
 	int callback_cleanup_status, modem_status, ifname_status;
+	int modem_devnum = 0, modem_type = 0;
+	struct nvram_transaction teardown_transaction;
+	struct rc_wan_nvram_wan_teardown_snapshot teardown_snapshot;
 	int eapol_stop_status = -1;
 	int is_usb_modem, is_ndis_modem = 0;
 	int manual_ifname_is_current_wan = 0;
@@ -5662,9 +5666,8 @@ stop_wan_locked(void)
 #if defined (USE_IPV6)
 	int ipv6_status = 0, ipv6_type_status, ipv6_is_sit;
 #endif
-	char man_ifname[16], man_ifname_nvram[16];
-	char wan_ifname_nvram[16], wan_ifname_temp[16] = "";
-	char viptv_ifname_nvram[24], viptv_ifname[24];
+	char man_ifname[16], wan_ifname_temp[16] = "";
+	char viptv_ifname[24];
 	const char *usbnet_ifname;
 	char* svcs_ppp[] = {
 		"ip-up", "ip-down",
@@ -5685,19 +5688,39 @@ stop_wan_locked(void)
 	};
 
 	unit = 0;
-	modem_status = get_usb_modem_wan_status(unit, &is_usb_modem);
+	modem_status = rc_wan_nvram_wan_teardown_snapshot_read_with(
+		unit, &teardown_snapshot,
+		wan_nvram_transaction_begin_callback,
+		wan_nvram_transaction_get_callback,
+		wan_nvram_transaction_end_callback, &teardown_transaction);
 	if (modem_status != 0) {
 		logmessage(LOGNAME,
-			   "refusing WAN teardown because USB modem identity cannot be read (status=%d)",
+			   "refusing WAN teardown because configuration snapshot cannot be read (status=%d)",
 			   modem_status);
 		errno = modem_status;
 		return modem_status;
 	}
+
+	modem_status = usb_modem_wan_parse_devnum_status(
+		1, 0, teardown_snapshot.modem_dev, &modem_devnum);
+	if (modem_status != 0) {
+		logmessage(LOGNAME,
+			   "refusing WAN teardown because USB modem identity cannot be parsed (status=%d)",
+			   modem_status);
+		errno = modem_status;
+		return modem_status;
+	}
+	is_usb_modem = (modem_devnum != 0);
 	if (is_usb_modem) {
-		modem_status = get_wan_modem_is_ndis_status(&is_ndis_modem);
+		modem_status = rc_wan_nvram_legacy_int_range_status(
+			1, 0, teardown_snapshot.modem_type, INT_MIN, INT_MAX,
+			0, &modem_type);
+		if (modem_status == 0)
+			modem_status = rc_wan_nvram_modem_is_ndis_status(
+				0, modem_type, &is_ndis_modem);
 		if (modem_status != 0) {
 			logmessage(LOGNAME,
-				   "refusing WAN teardown because USB modem transport type cannot be read (status=%d)",
+				   "refusing WAN teardown because USB modem transport type cannot be parsed (status=%d)",
 				   modem_status);
 			errno = modem_status;
 			return modem_status;
@@ -5705,23 +5728,13 @@ stop_wan_locked(void)
 	}
 
 	/*
-	 * Resolve and validate the manual interface before pausing monitors or
-	 * cancelling callbacks. A lossy nvram_safe_get() here could turn an I/O
-	 * failure into an empty name and let a partial teardown proceed.
-	 * Preserve the legacy empty/unconfigured interface as an empty string.
+	 * Resolve and validate all interface identities from the same NVRAM
+	 * generation before pausing monitors or cancelling callbacks.
 	 */
-	ifname_status = get_wan_unit_value_copy_status(
-		unit, "ifname", man_ifname_nvram, sizeof(man_ifname_nvram));
-	if (ifname_status != 0) {
-		logmessage(LOGNAME,
-			   "refusing WAN teardown because manual interface name cannot be read (status=%d)",
-			   ifname_status);
-		errno = ifname_status;
-		return ifname_status;
-	}
-	if (man_ifname_nvram[0]) {
+	if (teardown_snapshot.manual_ifname[0]) {
 		ifname_status = wan_ifname_copy(
-			man_ifname, sizeof(man_ifname), man_ifname_nvram);
+			man_ifname, sizeof(man_ifname),
+			teardown_snapshot.manual_ifname);
 		if (ifname_status != 0) {
 			logmessage(LOGNAME,
 				   "refusing WAN teardown because manual interface name is invalid (status=%d)",
@@ -5732,16 +5745,13 @@ stop_wan_locked(void)
 	} else {
 		man_ifname[0] = '\0';
 	}
-	/*
-	 * Snapshot the effective transport interface before pausing monitors or
-	 * cancelling callbacks. A lossy NVRAM read here can skip static-route
-	 * teardown or leave an NDIS interface outside the ifdown inventory.
-	 */
-	ifname_status = get_wan_unit_value_copy_status(
-		unit, "ifname_t", wan_ifname_nvram, sizeof(wan_ifname_nvram));
-	if (ifname_status == 0 && wan_ifname_nvram[0])
+	wan_ifname_temp[0] = '\0';
+	if (teardown_snapshot.transport_ifname[0])
 		ifname_status = wan_ifname_copy(
-			wan_ifname_temp, sizeof(wan_ifname_temp), wan_ifname_nvram);
+			wan_ifname_temp, sizeof(wan_ifname_temp),
+			teardown_snapshot.transport_ifname);
+	else
+		ifname_status = 0;
 	ifname_status = wan_teardown_select_interfaces(
 		ifname_status, man_ifname, wan_ifname_temp, is_usb_modem,
 		is_ndis_modem, &manual_ifname_is_current_wan, &usbnet_ifname);
@@ -5752,25 +5762,12 @@ stop_wan_locked(void)
 		errno = ifname_status;
 		return ifname_status;
 	}
-	/*
-	 * The IPTV DHCP client is launched on the separately published VLAN or
-	 * bridge identity. Resolve it before any teardown side effect so its
-	 * PID-file authority can be checked against the same argv[2].
-	 */
-	ifname_status = rc_wan_nvram_copy_value(
-		wan_nvram_checked_get_callback, NULL, "viptv_ifname",
-		viptv_ifname_nvram, sizeof(viptv_ifname_nvram));
-	if (ifname_status != 0) {
-		logmessage(LOGNAME,
-			   "refusing WAN teardown because IPTV interface identity cannot be read (status=%d)",
-			   ifname_status);
-		errno = ifname_status;
-		return ifname_status;
-	}
+
 	viptv_ifname[0] = '\0';
-	if (viptv_ifname_nvram[0]) {
+	if (teardown_snapshot.viptv_ifname[0]) {
 		ifname_status = wan_ifname_copy(
-			viptv_ifname, sizeof(viptv_ifname), viptv_ifname_nvram);
+			viptv_ifname, sizeof(viptv_ifname),
+			teardown_snapshot.viptv_ifname);
 		if (ifname_status != 0) {
 			logmessage(LOGNAME,
 				   "refusing WAN teardown because IPTV interface identity is invalid (status=%d)",
@@ -5779,6 +5776,15 @@ stop_wan_locked(void)
 			return ifname_status;
 		}
 	}
+
+	errno = 0;
+	proto_status = wan_ipv4_startup_protocol_parse(
+		teardown_snapshot.proto, IPV4_WAN_PROTO_PPPOE,
+		IPV4_WAN_PROTO_PPTP, IPV4_WAN_PROTO_L2TP,
+		IPV4_WAN_PROTO_IPOE_DHCP, IPV4_WAN_PROTO_IPOE_STATIC,
+		&wan_proto);
+	proto_errno = wan_teardown_first_error_errno(
+		0, proto_status, errno);
 	errno = 0;
 	pause_status = notify_pause_detect_internet();
 	if (pause_status != 0) {
@@ -5799,11 +5805,7 @@ stop_wan_locked(void)
 			   stop_status);
 		goto abort_resume_detect;
 	}
-	errno = 0;
-	proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);
 	if (proto_status != 0) {
-		proto_errno = wan_teardown_first_error_errno(
-			proto_errno, proto_status, errno);
 		logmessage(LOGNAME,
 			   "cannot determine WAN protocol during stop; continuing conservative teardown (status=%d)",
 			   proto_status);

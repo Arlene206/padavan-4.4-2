@@ -1779,6 +1779,101 @@ test_transactional_iptv_overlap_lan_subnet_snapshot(void)
 
 
 static void
+test_wan_teardown_snapshot_reads_one_nvram_generation(void)
+{
+	static const char *const names[6] = {
+		"wan0_modem_dev", "modem_type", "wan0_ifname",
+		"wan0_ifname_t", "viptv_ifname", "wan0_proto"
+	};
+	static const char *const values[6] = {
+		"1", "3", "eth0", "wwan0", "vlan2", "dhcp"
+	};
+	struct fake_nvram_transaction fake;
+	struct rc_wan_nvram_wan_teardown_snapshot snapshot;
+	unsigned int i, fail_at;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.read_fail_at = -1;
+	fake.missing_at = -1;
+	for (i = 0; i < 6; ++i) {
+		fake.names[i] = names[i];
+		fake.values[i] = values[i];
+	}
+	assert(rc_wan_nvram_wan_teardown_snapshot_read_with(
+		0, &snapshot, fake_snapshot_begin, fake_snapshot_get,
+		fake_snapshot_end, &fake) == 0);
+	assert(fake.begin_calls == 1 && fake.read_calls == 6 &&
+	       fake.end_calls == 1);
+	assert(strcmp(snapshot.modem_dev, "1") == 0);
+	assert(strcmp(snapshot.modem_type, "3") == 0);
+	assert(strcmp(snapshot.manual_ifname, "eth0") == 0);
+	assert(strcmp(snapshot.transport_ifname, "wwan0") == 0);
+	assert(strcmp(snapshot.viptv_ifname, "vlan2") == 0);
+	assert(strcmp(snapshot.proto, "dhcp") == 0);
+	assert(strcmp(fake.cache_slot, "dhcp") == 0);
+
+	for (fail_at = 0; fail_at < 6; ++fail_at) {
+		memset(&fake, 0, sizeof(fake));
+		fake.read_fail_at = (int)fail_at;
+		fake.read_error = EACCES;
+		fake.missing_at = -1;
+		for (i = 0; i < 6; ++i) {
+			fake.names[i] = names[i];
+			fake.values[i] = values[i];
+		}
+		memset(&snapshot, 0x5a, sizeof(snapshot));
+		assert(rc_wan_nvram_wan_teardown_snapshot_read_with(
+			0, &snapshot, fake_snapshot_begin, fake_snapshot_get,
+			fake_snapshot_end, &fake) == EACCES);
+		assert(fake.begin_calls == 1);
+		assert(fake.read_calls == fail_at + 1);
+		assert(fake.end_calls == 1);
+		assert(snapshot.modem_dev[0] == '\0');
+		assert(snapshot.modem_type[0] == '\0');
+		assert(snapshot.manual_ifname[0] == '\0');
+		assert(snapshot.transport_ifname[0] == '\0');
+		assert(snapshot.viptv_ifname[0] == '\0');
+		assert(snapshot.proto[0] == '\0');
+	}
+
+	memset(&fake, 0, sizeof(fake));
+	fake.read_fail_at = -1;
+	fake.missing_at = 1;
+	for (i = 0; i < 6; ++i) {
+		fake.names[i] = names[i];
+		fake.values[i] = values[i];
+	}
+	assert(rc_wan_nvram_wan_teardown_snapshot_read_with(
+		0, &snapshot, fake_snapshot_begin, fake_snapshot_get,
+		fake_snapshot_end, &fake) == 0);
+	assert(fake.begin_calls == 1 && fake.read_calls == 6 &&
+	       fake.end_calls == 1);
+	assert(snapshot.modem_type[0] == '\0');
+	assert(strcmp(snapshot.proto, "dhcp") == 0);
+
+	memset(&fake, 0, sizeof(fake));
+	fake.read_fail_at = -1;
+	fake.missing_at = -1;
+	fake.end_error = EIO;
+	for (i = 0; i < 6; ++i) {
+		fake.names[i] = names[i];
+		fake.values[i] = values[i];
+	}
+	assert(rc_wan_nvram_wan_teardown_snapshot_read_with(
+		0, &snapshot, fake_snapshot_begin, fake_snapshot_get,
+		fake_snapshot_end, &fake) == EIO);
+	assert(fake.begin_calls == 1 && fake.read_calls == 6 &&
+	       fake.end_calls == 1);
+	assert(snapshot.modem_dev[0] == '\0');
+	assert(snapshot.modem_type[0] == '\0');
+	assert(snapshot.manual_ifname[0] == '\0');
+	assert(snapshot.transport_ifname[0] == '\0');
+	assert(snapshot.viptv_ifname[0] == '\0');
+	assert(snapshot.proto[0] == '\0');
+}
+
+
+static void
 test_transactional_ap_host_identity_snapshot(void)
 {
 	static const char *const names[2] = {
@@ -3593,6 +3688,7 @@ main(void)
 	test_checked_nvram_copy_rejects_invalid_arguments();
 	test_transactional_dhcp_renew_snapshot_copies_complete_state();
 	test_transactional_iptv_overlap_lan_subnet_snapshot();
+	test_wan_teardown_snapshot_reads_one_nvram_generation();
 	test_transactional_ap_host_identity_snapshot();
 	test_transactional_wan_route_snapshot_reads_one_generation();
 	test_transactional_dhcp_route_options_snapshot();

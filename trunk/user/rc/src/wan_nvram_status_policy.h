@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -597,6 +598,99 @@ rc_wan_nvram_copy_snapshot(const struct rc_wan_nvram_snapshot_field *fields,
 			fields[i].destination[0] = '\0';
 	}
 	return status;
+}
+
+
+/*
+ * WAN teardown decisions span modem identity, manual/transport interfaces,
+ * IPTV DHCP identity and protocol selection. Read them under one NVRAM
+ * transaction so a configuration writer cannot interleave generations.
+ */
+#define RC_WAN_TEARDOWN_MODEM_TEXT_SIZE 32
+#define RC_WAN_TEARDOWN_IFNAME_SIZE 16
+#define RC_WAN_TEARDOWN_VIPTV_IFNAME_SIZE 24
+#define RC_WAN_TEARDOWN_PROTO_TEXT_SIZE 32
+
+struct rc_wan_nvram_wan_teardown_snapshot {
+	char modem_dev[RC_WAN_TEARDOWN_MODEM_TEXT_SIZE];
+	char modem_type[RC_WAN_TEARDOWN_MODEM_TEXT_SIZE];
+	char manual_ifname[RC_WAN_TEARDOWN_IFNAME_SIZE];
+	char transport_ifname[RC_WAN_TEARDOWN_IFNAME_SIZE];
+	char viptv_ifname[RC_WAN_TEARDOWN_VIPTV_IFNAME_SIZE];
+	char proto[RC_WAN_TEARDOWN_PROTO_TEXT_SIZE];
+};
+
+static inline int
+rc_wan_nvram_wan_teardown_snapshot_read_with(
+	int unit, struct rc_wan_nvram_wan_teardown_snapshot *snapshot,
+	rc_wan_nvram_transaction_fn begin_transaction,
+	rc_wan_nvram_get_fn get_value,
+	rc_wan_nvram_transaction_fn end_transaction, void *context)
+{
+	struct rc_wan_nvram_wan_teardown_snapshot candidate;
+	struct rc_wan_nvram_snapshot_field fields[6];
+	char modem_dev_name[32], manual_ifname_name[32];
+	char transport_ifname_name[32], proto_name[32];
+	int length, status;
+
+	if (!snapshot)
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+	if (unit < 0 || !begin_transaction || !get_value ||
+	    !end_transaction)
+		return EINVAL;
+
+	length = snprintf(modem_dev_name, sizeof(modem_dev_name),
+			  "wan%d_modem_dev", unit);
+	if (length < 0)
+		return errno > 0 ? errno : EIO;
+	if ((size_t)length >= sizeof(modem_dev_name))
+		return ENAMETOOLONG;
+	length = snprintf(manual_ifname_name, sizeof(manual_ifname_name),
+			  "wan%d_ifname", unit);
+	if (length < 0)
+		return errno > 0 ? errno : EIO;
+	if ((size_t)length >= sizeof(manual_ifname_name))
+		return ENAMETOOLONG;
+	length = snprintf(transport_ifname_name, sizeof(transport_ifname_name),
+			  "wan%d_ifname_t", unit);
+	if (length < 0)
+		return errno > 0 ? errno : EIO;
+	if ((size_t)length >= sizeof(transport_ifname_name))
+		return ENAMETOOLONG;
+	length = snprintf(proto_name, sizeof(proto_name), "wan%d_proto", unit);
+	if (length < 0)
+		return errno > 0 ? errno : EIO;
+	if ((size_t)length >= sizeof(proto_name))
+		return ENAMETOOLONG;
+
+	memset(&candidate, 0, sizeof(candidate));
+	fields[0].param_name = modem_dev_name;
+	fields[0].destination = candidate.modem_dev;
+	fields[0].destination_size = sizeof(candidate.modem_dev);
+	fields[1].param_name = "modem_type";
+	fields[1].destination = candidate.modem_type;
+	fields[1].destination_size = sizeof(candidate.modem_type);
+	fields[2].param_name = manual_ifname_name;
+	fields[2].destination = candidate.manual_ifname;
+	fields[2].destination_size = sizeof(candidate.manual_ifname);
+	fields[3].param_name = transport_ifname_name;
+	fields[3].destination = candidate.transport_ifname;
+	fields[3].destination_size = sizeof(candidate.transport_ifname);
+	fields[4].param_name = "viptv_ifname";
+	fields[4].destination = candidate.viptv_ifname;
+	fields[4].destination_size = sizeof(candidate.viptv_ifname);
+	fields[5].param_name = proto_name;
+	fields[5].destination = candidate.proto;
+	fields[5].destination_size = sizeof(candidate.proto);
+
+	status = rc_wan_nvram_copy_snapshot(
+		fields, (unsigned int)(sizeof(fields) / sizeof(fields[0])),
+		begin_transaction, get_value, end_transaction, context);
+	if (status != 0)
+		return status;
+	*snapshot = candidate;
+	return 0;
 }
 
 

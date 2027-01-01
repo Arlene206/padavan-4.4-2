@@ -744,6 +744,32 @@ jobs:
                   "get_usb_modem_wan(unit)" not in callback_compact and
                   "is_ifunit_modem(wan_ifname,unit)" not in callback_compact), (
                   "WAN DHCP bound must reject unknown modem identity before snapshot/interface mutation")
+          teardown = body(source, "stop_wan_locked(void)")
+          teardown_compact = "".join(teardown.split())
+          teardown_snapshot_call = "rc_wan_nvram_wan_teardown_snapshot_read_with("
+          assert teardown_compact.count(teardown_snapshot_call) == 1
+          assert teardown_compact.index(teardown_snapshot_call) < teardown_compact.index(
+              "notify_pause_detect_internet()"
+          )
+          for independent_read in (
+              "get_usb_modem_wan_status(",
+              "get_wan_modem_is_ndis_status(",
+              "get_wan_unit_value_copy_status(",
+              "rc_wan_nvram_copy_value(",
+              "get_wan_unit_proto_checked_status(",
+          ):
+              assert independent_read not in teardown
+          for transaction_callback in (
+              "wan_nvram_transaction_begin_callback",
+              "wan_nvram_transaction_get_callback",
+              "wan_nvram_transaction_end_callback",
+          ):
+              assert transaction_callback in teardown
+          assert "test_wan_teardown_snapshot_reads_one_nvram_generation" in Path(
+              "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
+          ).read_text()
+          assert "wan%d_modem_dev" in (rc / "wan_nvram_status_policy.h").read_text()
+          assert "fields[5].param_name = proto_name;" in (rc / "wan_nvram_status_policy.h").read_text()
           viptv_bound = body(source, "udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)")
           viptv_compact = "".join(viptv_bound.split())
           for key in ("lan_ipaddr", "lan_netmask"):
@@ -2029,6 +2055,8 @@ jobs:
               ".github/workflows/wan-dhcp-callback-stability.yml",
               "scripts/check_wan_dhcp_dltime_publication.py",
               "trunk/user/rc/src/net_wan.c",
+              "trunk/user/rc/src/wan_nvram_status_policy.h",
+              "trunk/user/rc/src/tests/wan_nvram_status_policy.c",
               "trunk/user/rc/src/net6.c",
               "trunk/user/rc/src/tests/file_write_status.c",
               "trunk/user/shared/src/netutils.c",

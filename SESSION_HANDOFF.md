@@ -1,37 +1,34 @@
 # Cross-session execution mandate
 
-Continue repository work as one persistent developer. Each logical slice uses one atomic main commit, tests before commit and exact-SHA push Actions after commit. Pending Actions do not block independent work. Do not ask the user what to do next.
+Continue repository work as one persistent developer. Each logical task must use a small atomic commit, tests before commit and exact-SHA Actions after commit. Pending Actions do not block independent work. Do not ask the user what to do next.
 
 ## Current repository state — 2026-12-31
 
-- Live main at handoff start: `67d27ded67657a276ce5db9c70773c792d9570c5`. Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- LAN mode consistency source fixes remain in `net_lan.c`: `d315c3ad0a6b4815119c22800b180ab49c596856` adds multicast bridge snapshot guarding, and `b05864daaa9701a9f2af5d5fdf5965e280bf3cd3` validates `wan_route_x` in the same transaction before router-only switch VLAN programming.
-- Firmware-update KMS DNS convergence remains in `ff9aa2055773178f00c3d6d48f55bfa3807902e8`: DNSMasq is refreshed after VLMCSD stop and again after abort restoration so stale `_VLMCS._tcp` records cannot survive a failed daemon restart.
-- Commit `67d27ded67657a276ce5db9c70773c792d9570c5` added `-I trunk/user/shared/src` to the bridge-policy regression compiles in Process Lifecycle, WAN DHCP callback and WAN route workflows, and added the shared header to path filters for all five bridge workflows. The exact 67d27 WAN route (#53092339799), LAN bridge (#53092339702), WAN DHCP callback (#53092339635), Firewall Startup (#53092339637) and workflow-size (#53092339661) runs all passed. Their bridge policy compilation/execution steps passed; the original missing-header problem is resolved.
-- Exact 67d27 Process Lifecycle #53092339641 failed only in `scripts/check_optional_app_start_status.py`: its firmware stop-gate contract still expected the old two-term condition and old diagnostic after the KMS DNS convergence gate was added. All bridge-init and multicast GNU89/ASan/UBSan steps in that run passed. The checker is being aligned in the current follow-up commit; this is not a production failure.
-- Exact 67d27 XY-C1 Firmware Validation #53092339600 was last observed running at 56/66 (“Verify atomic musl sys/queue.h installation”); Build XY-C1, TRX verification and artifact upload were pending. Older b058 XY-C1 #53091910056 remained at Build XY-C1, and DBDC #53091910060 remained at cross-build for JCG-836PRO and JCG-Q10Pro. No firmware L3 claim until source-bearing Build, TRX verification and artifact upload pass; physical-router L4 remains NOT VERIFIED.
-- No local checkout or host test runner is available in this session; local GNU89/ASan/UBSan was NOT RUN.
+- Main parent for the WAN teardown consistency change: `ee3f23faa764286e6cc83713c48e41da7040a203`. Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- LAN mode consistency fixes remain in `net_lan.c`: `d315c3ad0a6b4815119c22800b180ab49c596856` adds multicast bridge snapshot guarding; `b05864daaa9701a9f2af5d5fdf5965e280bf3cd3` validates `wan_route_x` in the same transaction before router-only switch VLAN programming.
+- Firmware-update KMS DNS convergence is in `ff9aa2055773178f00c3d6d48f55bfa3807902e8`; DNSMasq is refreshed after VLMCSD stop and after abort restoration to prevent stale `_VLMCS._tcp` advertisement.
+- Workflow bridge-policy shared include correction is `67d27ded67657a276ce5db9c70773c792d9570c5`; the optional-app checker alignment is `ee3f23faa764286e6cc83713c48e41da7040a203`.
+- A race was confirmed in `stop_wan_locked()`: modem identity, modem transport type, manual WAN interface, transport interface, IPTV DHCP interface and WAN protocol were separate NVRAM reads. The NVRAM lock is released between calls, so a concurrent config writer could interleave and make a teardown combine interface, PPP/NDIS and DHCP PID identities from different generations.
+- This commit adds a six-field transactional snapshot and a GNU89 regression for successful cache-backed copies, each field-read failure, missing modem_type default, and transaction-close failure. The WAN DHCP inline checker now rejects the old independent reads and requires snapshot-before-pause ordering.
+- No local checkout or host compiler/test runner is available. The C regression has NOT been run locally; exact-SHA GitHub Actions are the next verification.
+- Source-bearing XY-C1 and DBDC firmware validation remained pending on prior poll (b058 source SHA): XY-C1 #53091910056 at Build XY-C1; DBDC #53091910060 at cross-build. Do not claim firmware L3 until Build, TRX verification and artifact upload all pass on the same production source tree. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Verify exact-SHA Process Lifecycle after the checker alignment and inspect any next failure at its earliest failing assertion.
-2. Poll exact 67d27 XY-C1 and older b058 XY-C1/DBDC build → TRX → artifact steps, recording only completed outcomes and artifact IDs.
-3. Continue source review on WAN teardown identity snapshot consistency only after establishing whether concurrent NVRAM writers can interleave the currently separate modem/interface reads. Do not change production code until that race is confirmed and regression coverage is designed.
+1. Inspect exact-SHA WAN DHCP callback Action for the six-field snapshot GNU89/ASan/UBSan regression and static source contract. Fix the first failure before continuing.
+2. Check exact-SHA Process Lifecycle after the optional-app checker update; confirm all bridge regressions and optional-app contracts pass.
+3. Poll source-bearing XY-C1 and DBDC build → TRX → artifact jobs; record only completed results and artifact IDs.
+4. Continue WAN teardown review only after the snapshot test and exact-SHA CI pass.
 
 ## Verification boundary
 
-- Exact 67d27 workflow results: WAN route PASS; LAN bridge PASS; WAN DHCP callback PASS; Firewall Startup PASS; Workflow size PASS; Process Lifecycle FAIL at stale firmware stop-gate checker (bridge-related steps PASS); XY-C1 PENDING.
-- The previous bridge compile failures on b058 were only missing `-I trunk/user/shared/src`; exact 67d27 runs confirm corrected commands now compile and execute.
-- Source-bearing firmware Build/TRX/artifact checks have NOT completed. No L3 or physical router L4 claim.
+- WAN teardown snapshot code and regression were committed; local execution was NOT RUN. Exact-SHA Actions are pending.
+- The earlier exact 67d bridge workflow results passed: WAN route #53092339799, LAN bridge #53092339702, WAN DHCP callback #53092339635, Firewall Startup #53092339637 and workflow size #53092339661. Process Lifecycle #53092339641 failed only at the old optional-app source checker; that checker has been updated in ee3f23f.
+- XY-C1 #53091910056 and DBDC #53091910060 were last observed pending at source-bearing Build/cross-build steps. No firmware L3 claim; physical-router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen backup, then poll the exact-head Process Lifecycle rerun and XY-C1 build/TRX/artifact steps. If Process Lifecycle fails again, inspect its first failed step/log before changing code. Keep the WAN teardown NVRAM snapshot idea uncommitted until the concurrency evidence is conclusive.
-
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, every session MUST inspect live main, the frozen backup branch, exact-head Actions, the firmware/hardware validation boundary and the precise first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.
-
+Fetch live main and the frozen backup, then inspect the exact current SHA's WAN DHCP callback and Process Lifecycle Actions. For WAN teardown, verify the new six-field snapshot C test and inline static checker. If either fails, inspect its first failing log/step before editing.
 
 ## Completed work to avoid repeating
 
