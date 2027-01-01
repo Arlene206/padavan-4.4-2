@@ -19,6 +19,7 @@ BUSYBOX_CONFIG = ROOT / "trunk/configs/boards/busybox.config"
 DEV_INIT = ROOT / "trunk/user/scripts/files/sbin/dev_init.sh"
 DEV_INIT_CHECK = ROOT / "scripts/check_dev_init_boot.py"
 LOCK_TEST = ROOT / "trunk/user/scripts/tests/optware_lifecycle_lock.sh"
+CONTROLLER_TEST = ROOT / "trunk/user/scripts/tests/optware_daemon_controller_lock.sh"
 START_TEST = ROOT / "trunk/user/scripts/tests/optware_lifecycle_startup.sh"
 STOP_TEST = ROOT / "trunk/user/scripts/tests/optware_lifecycle_teardown.sh"
 START_CALLER = ROOT / "trunk/user/optware/opt-start.sh"
@@ -45,6 +46,7 @@ optware_policy_test = OPTWARE_POLICY_TEST.read_text()
 dev_init = DEV_INIT.read_text()
 dev_check = DEV_INIT_CHECK.read_text()
 lock_test = LOCK_TEST.read_text()
+controller_test = CONTROLLER_TEST.read_text()
 start_test = START_TEST.read_text()
 stop_test = STOP_TEST.read_text()
 start_caller = START_CALLER.read_text()
@@ -625,9 +627,9 @@ require('Optware daemon fd 0 handoff preserves fd 9 storage paths: PASS' in lock
         '"/proc/self/fd/0"' in lock_test and
         'daemon child unexpectedly released the inherited parent lock' in lock_test,
         "missing daemon fd-0 handoff and inherited-parent ownership regression")
-require("func_restart()" in lock_test and
-        "func_stop || return $?" in lock_test and
-        "func_start" in lock_test,
+require("func_restart()" in controller_test and
+        "func_stop || return $?" in controller_test and
+        "func_start" in controller_test,
         "Optware controller fixture must model restart as stop-then-start and preserve stop errors")
 require('Optware service entry, inherited lock, S/K daemon forwarding and ordinary-hook isolation: PASS' in lock_test and
         'optware_lifecycle_lock_is_inherited "$lock_file"' in lock_test,

@@ -1,3 +1,9 @@
+## 2027-01-01 — Point Optware restart stub assertion at the controller fixture
+
+- Exact Process-inventory run `#53116047952` on `9daae5a66a09db7ef0eb41aafcc4fedfaf9b8933` passed its preceding process inventory, C/GNU89, ASan/UBSan, scanner and Optware lifecycle regressions, then failed the Python source contract. The new `func_restart()` stub was correctly added to `optware_daemon_controller_lock.sh`, but `check_optware_lifecycle_lock.py` incorrectly searched for it in the separate `optware_lifecycle_lock.sh` fixture.
+- Added a dedicated `CONTROLLER_TEST` input and moved only the restart-stub assertion to that file. The existing lock handoff/service assertions remain attached to `LOCK_TEST`. The daemon-controller test path is already watched by both Process workflow events.
+- No production code changed. Exact Process-inventory Actions on the corrected source SHA are required; no local checker execution is claimed.
+
 ## 2027-01-01 — Fix MentoHUST restart checker newline locators
 
 - The first MentoHUST restart preflight commit `1976df4711f5b52af46216dfd6464f58651b80c0` changed runtime ordering and added a focused regression. Review of the generated Python source contract found that its JS-generated newline locators were double-escaped and would search for literal backslash-n text instead of actual line boundaries.
