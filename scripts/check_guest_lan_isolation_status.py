@@ -505,7 +505,7 @@ for signature, main_if in (
     control_compact = "".join(control.split())
     assert "wireless_guest_activation_policy_rollback_required" in policy
     assert "test_guest_activation_policy_blocked_state_rolls_back" in regression
-assert "mode_x < 0 || mode_x > 4" in policy
+    assert "mode_x < 0 || mode_x > 4" in policy
     band = 1 if "control_guest_wl" in signature else 0
     snapshot_call = f"activation_policy_status=wireless_guest_activation_snapshot_status({band},&radio_on,&i_mode_x)"
     policy_error_gate = control_compact.index(

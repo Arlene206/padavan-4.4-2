@@ -1,3 +1,10 @@
+## 2027-01-01 11:08 UTC+8 — Fix guest-isolation checker indentation
+
+- Exact FC56 Wireless radio state regression `#53071168731` passed the updated mode-selector checker (step 4), then failed step 7 while running `scripts/check_guest_lan_isolation_status.py`: Python raised `IndentationError: unexpected indent` at line 509. The previous checker edit had inserted the mode-range assertion at column zero immediately before an indented statement inside the guest-control loop. This was a checker syntax defect, not a C regression failure.
+- Corrected the assertion indentation so the mode-range guard and per-band snapshot checks remain inside the same loop. CI output before the checker error showed the wireless multi-key schedule regression, radio/interface lifecycle policies, Ralink config transaction and guest LAN isolation aggregation checks passing.
+- Exact-head FC56 XY-C1 `#53071168773` remains IN_PROGRESS at last poll; Build/TRX/artifact steps have not yet started. Parent LAN Process run `#53071071086` remains IN_PROGRESS before step 134. This correction's exact-head Actions are pending.
+- No local test/compile was run. No L3 or physical-router L4 result is claimed.
+
 ## 2027-01-01 10:55 UTC+8 — Align wireless mode checker with guest transaction
 
 - Exact Be34 run `#53070855666` (Wireless radio state regression) failed at step 4, `Verify wireless mode selectors reject values outside 0 through 4`, line 74 of the inline checker. Production guest controls now correctly use `wireless_guest_activation_snapshot_status()` to read radio-enable and mode together, but this older checker still required both guest controls to call `wireless_nvram_get_int_status()` independently. AP startup continues to use the scalar checked getter; only the guest-control expectation was stale.
