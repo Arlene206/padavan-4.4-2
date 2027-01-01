@@ -4000,14 +4000,14 @@ for restart, band, own_auth_stop, peer_auth_stop in (
             "stop_status=stop_wifi_all_rt();",
         )
         marker_name = "reload_svc_wl"
-        start_call = "start_status=start_wifi_ap_wl(radio_on);"
+        start_call = "start_status=start_wifi_ap_wl_with_mode_snapshot_and_cleanup_status(radio_on,wl_mode_x,&startup_cleanup_status);"
     else:
         radio_stop_calls = (
             "stop_status=stop_wifi_all_rt();",
             "stop_status=stop_wifi_all_wl();",
         )
         marker_name = "reload_svc_rt"
-        start_call = "start_status=start_wifi_ap_rt(radio_on);"
+        start_call = "start_status=start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status(radio_on,rt_mode_x,is_ap_mode,&startup_cleanup_status);"
 
     radio_stop_positions = [restart.index(call) for call in radio_stop_calls]
     radio_stop_guards = [
@@ -4054,11 +4054,11 @@ for restart, band, own_auth_stop, peer_auth_stop in (
     start_position = restart.index(start_call)
     start_gate_position = restart.index("if(start_status<0){", start_position)
     start_wds = restart.index(
-        "if(start_status==0){errno=0;start_status=start_wifi_wds_" + band + "(radio_on);}",
+        ("if(start_status==0){errno=0;start_status=start_wifi_wds_wl_with_mode_snapshot_and_cleanup_status(radio_on,wl_mode_x,&startup_cleanup_status);}" if band == "wl" else "if(start_status==0){errno=0;start_status=start_wifi_wds_rt_with_mode_snapshot_and_cleanup_status(radio_on,rt_mode_x,&startup_cleanup_status);}"),
         start_position,
     )
     start_apcli = restart.index(
-        "if(start_status==0){errno=0;start_status=start_wifi_apcli_" + band + "(radio_on);}",
+        ("if(start_status==0){errno=0;start_status=start_wifi_apcli_wl_internal(radio_on,1,wl_mode_x,&wl_apcli_snapshot,&startup_cleanup_status);}" if band == "wl" else "if(start_status==0){errno=0;start_status=start_wifi_apcli_rt_internal(radio_on,1,rt_mode_x,&rt_apcli_snapshot,&startup_cleanup_status);}"),
         start_wds,
     )
     auth_start = restart.index(
