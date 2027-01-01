@@ -495,11 +495,13 @@ jobs:
               return "".join(text.split())
 
           snapshot = compact(body(
-              source, "wireless_restart_start_snapshot_status(int *wl_mode_x,"
+              source, "wireless_restart_start_snapshot_status(\\n\\tint wl_radio_on,"
           ))
           assert "wireless_restart_start_snapshot_read(" in snapshot
           assert "wireless_restart_start_snapshot_read_mode" in source
           assert "wireless_restart_start_snapshot_read_ap_mode" in source
+          assert "wireless_restart_start_snapshot_read_apcli" in source
+          assert "wireless_restart_apcli_start_snapshot_copy(" in source
           assert '"wan_route_x"' in source
           assert "rc_ap_mode_read_status(" in source
 
@@ -510,13 +512,28 @@ jobs:
                "stop_wifi_all_rt()", "rt_mode_x", "wl_mode_x"),
           ):
               restart = compact(body(source, signature))
-              capture = "mode_snapshot_status=wireless_restart_start_snapshot_status(&wl_mode_x,&rt_mode_x,&is_ap_mode);"
+              capture = (
+                  "mode_snapshot_status=wireless_restart_start_snapshot_status("
+                  + ("radio_on,snapshot_rt_radio_on," if primary == "wl_mode_x"
+                     else "snapshot_wl_radio_on,radio_on,")
+                  + "&wl_mode_x,&rt_mode_x,&is_ap_mode,&wl_apcli_snapshot,&rt_apcli_snapshot);"
+              )
               assert capture in restart
               assert restart.index(capture) < restart.index(stop)
               assert f"start_wifi_wds_{'wl' if primary == 'wl_mode_x' else 'rt'}_with_mode_snapshot_and_cleanup_status" in restart
-              assert f"start_wifi_apcli_{'wl' if primary == 'wl_mode_x' else 'rt'}_with_mode_snapshot_and_cleanup_status" in restart
               assert f"start_wifi_wds_{'wl' if peer == 'wl_mode_x' else 'rt'}_with_mode_snapshot_and_cleanup_status" in restart
-              assert f"start_wifi_apcli_{'wl' if peer == 'wl_mode_x' else 'rt'}_with_mode_snapshot_and_cleanup_status" in restart
+              primary_apcli = (
+                  "start_wifi_apcli_wl_internal(radio_on,1,wl_mode_x,&wl_apcli_snapshot,"
+                  if primary == "wl_mode_x" else
+                  "start_wifi_apcli_rt_internal(radio_on,1,rt_mode_x,&rt_apcli_snapshot,"
+              )
+              peer_apcli = (
+                  "start_wifi_apcli_rt_internal(rt_radio_on,1,rt_mode_x,&rt_apcli_snapshot,"
+                  if primary == "wl_mode_x" else
+                  "start_wifi_apcli_wl_internal(wl_radio_on,1,wl_mode_x,&wl_apcli_snapshot,"
+              )
+              assert primary_apcli in restart
+              assert peer_apcli in restart
               assert "start_wifi_ap_wl(radio_on)" not in restart
               assert "start_wifi_ap_rt(radio_on)" not in restart
               assert "start_wifi_wds_wl(radio_on)" not in restart
@@ -529,6 +546,7 @@ jobs:
           ))
           assert restore.index("wireless_restart_start_snapshot_status(") < restore.index("wireless_restart_restore_interfaces(")
           assert "context.mode_x=is_5g?wl_mode_x:rt_mode_x;" in restore
+          assert "context.apcli_snapshot=is_5g?wl_apcli_snapshot:rt_apcli_snapshot;" in restore
           print("Wireless restart primary/peer and rollback selector generation: PASS")
           PY
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
@@ -2283,21 +2301,21 @@ jobs:
               ("restart_wifi_wl",
                ("start_wifi_ap_wl_with_mode_snapshot_and_cleanup_status(radio_on,wl_mode_x,&startup_cleanup_status)",
                 "start_wifi_wds_wl_with_mode_snapshot_and_cleanup_status(radio_on,wl_mode_x,&startup_cleanup_status)",
-                "start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(radio_on,wl_mode_x,&startup_cleanup_status)"),
+                "start_wifi_apcli_wl_internal(radio_on,1,wl_mode_x,&wl_apcli_snapshot,&startup_cleanup_status)"),
                "start_8021x_wl()",
                ("start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status(rt_radio_on,rt_mode_x,is_ap_mode,&startup_cleanup_status)",
                 "start_wifi_wds_rt_with_mode_snapshot_and_cleanup_status(rt_radio_on,rt_mode_x,&startup_cleanup_status)",
-                "start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(rt_radio_on,rt_mode_x,&startup_cleanup_status)"),
+                "start_wifi_apcli_rt_internal(rt_radio_on,1,rt_mode_x,&rt_apcli_snapshot,&startup_cleanup_status)"),
                "start_8021x_rt()", "wireless_restart_stop_band_with_retry(1)",
                "wireless_restart_stop_band_with_retry(0)"),
               ("restart_wifi_rt",
                ("start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status(radio_on,rt_mode_x,is_ap_mode,&startup_cleanup_status)",
                 "start_wifi_wds_rt_with_mode_snapshot_and_cleanup_status(radio_on,rt_mode_x,&startup_cleanup_status)",
-                "start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(radio_on,rt_mode_x,&startup_cleanup_status)"),
+                "start_wifi_apcli_rt_internal(radio_on,1,rt_mode_x,&rt_apcli_snapshot,&startup_cleanup_status)"),
                "start_8021x_rt()",
                ("start_wifi_ap_wl_with_mode_snapshot_and_cleanup_status(wl_radio_on,wl_mode_x,&startup_cleanup_status)",
                 "start_wifi_wds_wl_with_mode_snapshot_and_cleanup_status(wl_radio_on,wl_mode_x,&startup_cleanup_status)",
-                "start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(wl_radio_on,wl_mode_x,&startup_cleanup_status)"),
+                "start_wifi_apcli_wl_internal(wl_radio_on,1,wl_mode_x,&wl_apcli_snapshot,&startup_cleanup_status)"),
                "start_8021x_wl()", "wireless_restart_stop_band_with_retry(0)",
                "wireless_restart_stop_band_with_retry(1)"),
           ):

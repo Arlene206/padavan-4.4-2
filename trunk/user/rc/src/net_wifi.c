@@ -1334,13 +1334,23 @@ wireless_restart_start_snapshot_read_ap_mode(void *context, int *is_ap_mode)
 }
 
 static int
-wireless_restart_start_snapshot_status(int *wl_mode_x, int *rt_mode_x,
-				       int *is_ap_mode)
+wireless_restart_start_snapshot_read_apcli(
+	void *context, int is_5g, int radio_on, int check_ap_mode,
+	int mode_snapshot, int is_ap_mode,
+	wireless_restart_apcli_start_snapshot_t *snapshot);
+
+static int
+wireless_restart_start_snapshot_status(
+	int wl_radio_on, int rt_radio_on,
+	int *wl_mode_x, int *rt_mode_x, int *is_ap_mode,
+	wireless_restart_apcli_start_snapshot_t *wl_apcli_snapshot,
+	wireless_restart_apcli_start_snapshot_t *rt_apcli_snapshot)
 {
 	static const wireless_restart_start_snapshot_ops_t operations = {
 		wireless_guest_activation_snapshot_begin,
 		wireless_restart_start_snapshot_read_mode,
 		wireless_restart_start_snapshot_read_ap_mode,
+		wireless_restart_start_snapshot_read_apcli,
 		wireless_guest_activation_snapshot_end
 	};
 	struct nvram_transaction transaction;
@@ -1352,9 +1362,15 @@ wireless_restart_start_snapshot_status(int *wl_mode_x, int *rt_mode_x,
 #else
 		0,
 #endif
-		wl_mode_x, rt_mode_x, is_ap_mode);
+		wl_radio_on, rt_radio_on,
+#if defined(USE_RT3352_MII)
+		0,
+#else
+		1,
+#endif
+		wl_mode_x, rt_mode_x, is_ap_mode,
+		wl_apcli_snapshot, rt_apcli_snapshot);
 }
-
 
 static int
 wireless_guest_activation_snapshot_status(int is_5g, int *radio_on,
@@ -1433,6 +1449,77 @@ failed:
 	*sta_auto = 0;
 	errno = status;
 	return status;
+}
+
+/*
+ * Read AP-client selectors while the enclosing restart transaction is still
+ * open. The band mode and global AP/router selector are arguments from that
+ * same generation; this callback must not begin another NVRAM transaction.
+ */
+static int
+wireless_restart_start_snapshot_read_apcli(
+	void *context, int is_5g, int radio_on, int check_ap_mode,
+	int mode_snapshot, int is_ap_mode,
+	wireless_restart_apcli_start_snapshot_t *snapshot)
+{
+	struct nvram_transaction *transaction =
+		(struct nvram_transaction *)context;
+	const char *ssid_key, *wisp_key, *sta_auto_key;
+	const char *route_mode = is_ap_mode ? "IP_Bridged" : "IP_Routed";
+	char ssid[128] = {0};
+	int mode_value = 0, wisp_enabled = 0, sta_auto_value = 0;
+	int ssid_status = 0, wisp_status = 0, sta_auto_status = 0;
+	int ssid_present = 0, status;
+	int resolved_mode = 0, ssid_configured = 0, is_wisp = 0;
+	int resolved_ap_mode = 0, resolved_sta_auto = 0;
+
+	if (!transaction || !snapshot ||
+	    (is_5g != 0 && is_5g != 1) ||
+	    (radio_on != 0 && radio_on != 1) ||
+	    (check_ap_mode != 0 && check_ap_mode != 1) ||
+	    (is_ap_mode != 0 && is_ap_mode != 1))
+		return EINVAL;
+	wireless_restart_apcli_start_snapshot_reset(snapshot);
+
+	status = wireless_radio_mode_x_resolve(0, mode_snapshot, &mode_value);
+	if (status != 0)
+		return status;
+
+	ssid_key = is_5g ? "wl_sta_ssid" : "rt_sta_ssid";
+	wisp_key = is_5g ? "wl_sta_wisp" : "rt_sta_wisp";
+	sta_auto_key = is_5g ? "wl_sta_auto" : "rt_sta_auto";
+
+	if (radio_on && (mode_value == 3 || mode_value == 4)) {
+		ssid_status = wireless_apcli_snapshot_text(
+			transaction, ssid_key, ssid, sizeof(ssid));
+		if (ssid_status == 0) {
+			ssid_present = (ssid[0] != '\0');
+			if (ssid_present) {
+				wisp_status = wireless_apcli_snapshot_int(
+					transaction, wisp_key, &wisp_enabled);
+				if (wisp_status == 0 && check_ap_mode)
+					sta_auto_status = wireless_apcli_snapshot_int(
+						transaction, sta_auto_key, &sta_auto_value);
+			}
+		}
+	}
+
+	status = wireless_apcli_start_snapshot_resolve(
+		0, mode_value, radio_on, ssid_status, ssid_present,
+		wisp_status, wisp_enabled, sta_auto_status, sta_auto_value,
+		0, route_mode, check_ap_mode, &resolved_mode,
+		&ssid_configured, &is_wisp, &resolved_ap_mode,
+		&resolved_sta_auto);
+	if (status != 0)
+		return status;
+
+	snapshot->valid = 1;
+	snapshot->mode_x = resolved_mode;
+	snapshot->ssid_configured = ssid_configured;
+	snapshot->is_wisp = is_wisp;
+	snapshot->is_ap_mode = resolved_ap_mode;
+	snapshot->sta_auto = resolved_sta_auto;
+	return 0;
 }
 
 /*
@@ -3811,6 +3898,7 @@ start_wifi_wds_rt_with_mode_snapshot_and_cleanup_status(
 static int
 start_wifi_apcli_wl_internal(int radio_on, int mode_snapshot_valid,
 				 int mode_snapshot,
+				 const wireless_restart_apcli_start_snapshot_t *restart_snapshot,
 				 int *cleanup_failure_status_out)
 {
 	if (cleanup_failure_status_out)
@@ -3825,10 +3913,18 @@ start_wifi_apcli_wl_internal(int radio_on, int mode_snapshot_valid,
 	int cleanup_status = 0, autoconnect_status;
 	int operation_status, operation_errno;
 
-	mode_status = wireless_apcli_start_snapshot_status(
-		1, radio_on, 1, mode_snapshot_valid, mode_snapshot,
-		&i_mode_x, &ssid_configured, &is_wisp, &is_ap_mode,
-		&sta_auto);
+	if (restart_snapshot) {
+		mode_status = mode_snapshot_valid ?
+			wireless_restart_apcli_start_snapshot_copy(
+				restart_snapshot, mode_snapshot, radio_on, 1,
+				&i_mode_x, &ssid_configured, &is_wisp,
+				&is_ap_mode, &sta_auto) : EINVAL;
+	} else {
+		mode_status = wireless_apcli_start_snapshot_status(
+			1, radio_on, 1, mode_snapshot_valid, mode_snapshot,
+			&i_mode_x, &ssid_configured, &is_wisp, &is_ap_mode,
+			&sta_auto);
+	}
 	if (mode_status != 0) {
 		errno = mode_status;
 		logmessage(LOGNAME,
@@ -3901,6 +3997,7 @@ start_wifi_apcli_wl_internal(int radio_on, int mode_snapshot_valid,
 	(void)radio_on;
 	(void)mode_snapshot_valid;
 	(void)mode_snapshot;
+	(void)restart_snapshot;
 	return 0;
 #endif
 }
@@ -3908,7 +4005,7 @@ start_wifi_apcli_wl_internal(int radio_on, int mode_snapshot_valid,
 int
 start_wifi_apcli_wl(int radio_on)
 {
-	return start_wifi_apcli_wl_internal(radio_on, 0, 0, NULL);
+	return start_wifi_apcli_wl_internal(radio_on, 0, 0, NULL, NULL);
 }
 
 int
@@ -3918,7 +4015,7 @@ start_wifi_apcli_wl_with_cleanup_status(int radio_on,
 	if (!cleanup_failure_status_out)
 		return -EINVAL;
 	return start_wifi_apcli_wl_internal(
-		radio_on, 0, 0, cleanup_failure_status_out);
+		radio_on, 0, 0, NULL, cleanup_failure_status_out);
 }
 
 int
@@ -3929,13 +4026,14 @@ start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(
 		return -EINVAL;
 	*cleanup_failure_status_out = 0;
 	return start_wifi_apcli_wl_internal(
-		radio_on, 1, mode_x, cleanup_failure_status_out);
+		radio_on, 1, mode_x, NULL, cleanup_failure_status_out);
 }
 
 
 static int
 start_wifi_apcli_rt_internal(int radio_on, int mode_snapshot_valid,
 				 int mode_snapshot,
+				 const wireless_restart_apcli_start_snapshot_t *restart_snapshot,
 				 int *cleanup_failure_status_out)
 {
 	int all_started = 1;
@@ -3958,10 +4056,18 @@ start_wifi_apcli_rt_internal(int radio_on, int mode_snapshot_valid,
 #else
 	bridge_managed = 1;
 #endif
-	mode_status = wireless_apcli_start_snapshot_status(
-		0, radio_on, bridge_managed, mode_snapshot_valid,
-		mode_snapshot, &i_mode_x, &ssid_configured, &is_wisp,
-		&is_ap_mode, &sta_auto);
+	if (restart_snapshot) {
+		mode_status = mode_snapshot_valid ?
+			wireless_restart_apcli_start_snapshot_copy(
+				restart_snapshot, mode_snapshot, radio_on,
+				bridge_managed, &i_mode_x, &ssid_configured,
+				&is_wisp, &is_ap_mode, &sta_auto) : EINVAL;
+	} else {
+		mode_status = wireless_apcli_start_snapshot_status(
+			0, radio_on, bridge_managed, mode_snapshot_valid,
+			mode_snapshot, &i_mode_x, &ssid_configured, &is_wisp,
+			&is_ap_mode, &sta_auto);
+	}
 	if (mode_status != 0) {
 		errno = mode_status;
 		logmessage(LOGNAME,
@@ -4039,7 +4145,7 @@ else {
 int
 start_wifi_apcli_rt(int radio_on)
 {
-	return start_wifi_apcli_rt_internal(radio_on, 0, 0, NULL);
+	return start_wifi_apcli_rt_internal(radio_on, 0, 0, NULL, NULL);
 }
 
 int
@@ -4049,7 +4155,7 @@ start_wifi_apcli_rt_with_cleanup_status(int radio_on,
 	if (!cleanup_failure_status_out)
 		return -EINVAL;
 	return start_wifi_apcli_rt_internal(
-		radio_on, 0, 0, cleanup_failure_status_out);
+		radio_on, 0, 0, NULL, cleanup_failure_status_out);
 }
 
 int
@@ -4060,7 +4166,7 @@ start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(
 		return -EINVAL;
 	*cleanup_failure_status_out = 0;
 	return start_wifi_apcli_rt_internal(
-		radio_on, 1, mode_x, cleanup_failure_status_out);
+		radio_on, 1, mode_x, NULL, cleanup_failure_status_out);
 }
 
 
@@ -4193,6 +4299,7 @@ typedef struct wireless_restart_restore_context {
     int radio_on;
     int mode_x;
     int is_ap_mode;
+    wireless_restart_apcli_start_snapshot_t apcli_snapshot;
 } wireless_restart_restore_context_t;
 
 static int
@@ -4238,10 +4345,12 @@ wireless_restart_restore_apcli(void *opaque)
     if (!context)
         return -EINVAL;
     return context->is_5g ?
-        start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(
-            context->radio_on, context->mode_x, &cleanup_status) :
-        start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(
-            context->radio_on, context->mode_x, &cleanup_status);
+        start_wifi_apcli_wl_internal(
+            context->radio_on, 1, context->mode_x,
+            &context->apcli_snapshot, &cleanup_status) :
+        start_wifi_apcli_rt_internal(
+            context->radio_on, 1, context->mode_x,
+            &context->apcli_snapshot, &cleanup_status);
 }
 
 static int
@@ -4257,9 +4366,13 @@ wireless_restart_restore_band(int is_5g, int radio_on)
     int isolation_status;
     int wl_mode_x = 0, rt_mode_x = 0, is_ap_mode = 0;
     int cleanup_status;
+    wireless_restart_apcli_start_snapshot_t wl_apcli_snapshot;
+    wireless_restart_apcli_start_snapshot_t rt_apcli_snapshot;
 
     status = wireless_restart_start_snapshot_status(
-        &wl_mode_x, &rt_mode_x, &is_ap_mode);
+        is_5g ? radio_on : 0, is_5g ? 0 : radio_on,
+        &wl_mode_x, &rt_mode_x, &is_ap_mode,
+        &wl_apcli_snapshot, &rt_apcli_snapshot);
     if (status != 0) {
         errno = status;
         logmessage(LOGNAME,
@@ -4276,6 +4389,8 @@ wireless_restart_restore_band(int is_5g, int radio_on)
     context.radio_on = !!radio_on;
     context.mode_x = is_5g ? wl_mode_x : rt_mode_x;
     context.is_ap_mode = is_ap_mode;
+    context.apcli_snapshot = is_5g ?
+        wl_apcli_snapshot : rt_apcli_snapshot;
     status = wireless_restart_restore_interfaces(&operations, &context);
 
     /*
@@ -4682,6 +4797,9 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	int auth_daemon_cleanup_status = 0;
 	int wl_mode_x = 0, rt_mode_x = 0, is_ap_mode = 0;
 	int mode_snapshot_status, startup_cleanup_status = 0;
+	int snapshot_rt_radio_on = 0;
+	wireless_restart_apcli_start_snapshot_t wl_apcli_snapshot;
+	wireless_restart_apcli_start_snapshot_t rt_apcli_snapshot;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	int peer_band_cleanup_status = 0;
 	int rollback_peer_status = 0;
@@ -4703,16 +4821,6 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			   preflight_status);
 		return preflight_status;
 	}
-	mode_snapshot_status = wireless_restart_start_snapshot_status(
-		&wl_mode_x, &rt_mode_x, &is_ap_mode);
-	if (mode_snapshot_status != 0) {
-		errno = mode_snapshot_status;
-		logmessage(LOGNAME,
-			   "5GHz wireless restart aborted before shutdown: cannot capture one coherent band/mode selector snapshot (status=%d)",
-			   mode_snapshot_status);
-		rc_service_lifecycle_restore_errno(mode_snapshot_status);
-		return -mode_snapshot_status;
-	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	/* Snapshot the peer radio before either band is taken down so rollback
 	 * never has to guess whether a scheduled radio should be enabled. */
@@ -4725,8 +4833,20 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 				   rt_radio_status);
 			return -rt_radio_status;
 		}
+		snapshot_rt_radio_on = rt_radio_on;
 	}
 #endif
+	mode_snapshot_status = wireless_restart_start_snapshot_status(
+		radio_on, snapshot_rt_radio_on, &wl_mode_x, &rt_mode_x,
+		&is_ap_mode, &wl_apcli_snapshot, &rt_apcli_snapshot);
+	if (mode_snapshot_status != 0) {
+		errno = mode_snapshot_status;
+		logmessage(LOGNAME,
+			   "5GHz wireless restart aborted before shutdown: cannot capture one coherent band/AP-client selector snapshot (status=%d)",
+			   mode_snapshot_status);
+		rc_service_lifecycle_restore_errno(mode_snapshot_status);
+		return -mode_snapshot_status;
+	}
 	stop_status = stop_wifi_all_wl();
 	if (stop_status < 0) {
 		logmessage(LOGNAME, "5GHz wireless restart aborted: previous interfaces did not all stop; restoring them");
@@ -4822,8 +4942,9 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	}
 	if (start_status == 0) {
 		errno = 0;
-		start_status = start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(
-			radio_on, wl_mode_x, &startup_cleanup_status);
+		start_status = start_wifi_apcli_wl_internal(
+			radio_on, 1, wl_mode_x, &wl_apcli_snapshot,
+			&startup_cleanup_status);
 	}
 	if (start_status < 0) {
 		start_errno = wireless_restart_failure_errno(start_status, errno);
@@ -4905,8 +5026,9 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 		}
 		if (start_status == 0) {
 			errno = 0;
-			start_status = start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(
-			rt_radio_on, rt_mode_x, &startup_cleanup_status);
+			start_status = start_wifi_apcli_rt_internal(
+			rt_radio_on, 1, rt_mode_x, &rt_apcli_snapshot,
+			&startup_cleanup_status);
 		}
 		if (start_status < 0) {
 			start_errno = wireless_restart_failure_errno(start_status, errno);
@@ -5083,6 +5205,9 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	int auth_daemon_cleanup_status = 0;
 	int wl_mode_x = 0, rt_mode_x = 0, is_ap_mode = 0;
 	int mode_snapshot_status, startup_cleanup_status = 0;
+	int snapshot_wl_radio_on = 0;
+	wireless_restart_apcli_start_snapshot_t wl_apcli_snapshot;
+	wireless_restart_apcli_start_snapshot_t rt_apcli_snapshot;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	int peer_band_cleanup_status = 0;
 	int rollback_peer_status = 0;
@@ -5101,16 +5226,6 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 			   preflight_status);
 		return preflight_status;
 	}
-	mode_snapshot_status = wireless_restart_start_snapshot_status(
-		&wl_mode_x, &rt_mode_x, &is_ap_mode);
-	if (mode_snapshot_status != 0) {
-		errno = mode_snapshot_status;
-		logmessage(LOGNAME,
-			   "2.4GHz wireless restart aborted before shutdown: cannot capture one coherent band/mode selector snapshot (status=%d)",
-			   mode_snapshot_status);
-		rc_service_lifecycle_restore_errno(mode_snapshot_status);
-		return -mode_snapshot_status;
-	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	/* Capture the peer band target before the primary radio is stopped. */
 	if (need_reload_conf) {
@@ -5122,8 +5237,20 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 				   wl_radio_status);
 			return -wl_radio_status;
 		}
+		snapshot_wl_radio_on = wl_radio_on;
 	}
 #endif
+	mode_snapshot_status = wireless_restart_start_snapshot_status(
+		snapshot_wl_radio_on, radio_on, &wl_mode_x, &rt_mode_x,
+		&is_ap_mode, &wl_apcli_snapshot, &rt_apcli_snapshot);
+	if (mode_snapshot_status != 0) {
+		errno = mode_snapshot_status;
+		logmessage(LOGNAME,
+			   "2.4GHz wireless restart aborted before shutdown: cannot capture one coherent band/AP-client selector snapshot (status=%d)",
+			   mode_snapshot_status);
+		rc_service_lifecycle_restore_errno(mode_snapshot_status);
+		return -mode_snapshot_status;
+	}
 	stop_status = stop_wifi_all_rt();
 	if (stop_status < 0) {
 		logmessage(LOGNAME, "2.4GHz wireless restart aborted: previous interfaces did not all stop; restoring them");
@@ -5219,8 +5346,9 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	}
 	if (start_status == 0) {
 		errno = 0;
-		start_status = start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(
-			radio_on, rt_mode_x, &startup_cleanup_status);
+		start_status = start_wifi_apcli_rt_internal(
+			radio_on, 1, rt_mode_x, &rt_apcli_snapshot,
+			&startup_cleanup_status);
 	}
 	if (start_status < 0) {
 		start_errno = wireless_restart_failure_errno(start_status, errno);
@@ -5302,8 +5430,9 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		}
 		if (start_status == 0) {
 			errno = 0;
-			start_status = start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(
-			wl_radio_on, wl_mode_x, &startup_cleanup_status);
+			start_status = start_wifi_apcli_wl_internal(
+			wl_radio_on, 1, wl_mode_x, &wl_apcli_snapshot,
+			&startup_cleanup_status);
 		}
 		if (start_status < 0) {
 			start_errno = wireless_restart_failure_errno(start_status, errno);

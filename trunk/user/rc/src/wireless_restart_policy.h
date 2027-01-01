@@ -46,19 +46,104 @@ wireless_restart_preflight(int need_reload_conf,
  * selector in one NVRAM transaction, then pass those values through every
  * interface start instead of re-reading a newer generation at each stage.
  */
+typedef struct wireless_restart_apcli_start_snapshot {
+    int valid;
+    int mode_x;
+    int ssid_configured;
+    int is_wisp;
+    int is_ap_mode;
+    int sta_auto;
+} wireless_restart_apcli_start_snapshot_t;
+
 typedef int (*wireless_restart_snapshot_begin_fn)(void *context);
 typedef int (*wireless_restart_snapshot_mode_fn)(void *context,
                                                  const char *name, int *value);
 typedef int (*wireless_restart_snapshot_ap_mode_fn)(void *context,
                                                     int *is_ap_mode);
+typedef int (*wireless_restart_snapshot_apcli_fn)(
+    void *context, int is_5g, int radio_on, int check_ap_mode,
+    int mode_x, int is_ap_mode,
+    wireless_restart_apcli_start_snapshot_t *snapshot);
 typedef int (*wireless_restart_snapshot_end_fn)(void *context);
 
 typedef struct wireless_restart_start_snapshot_ops {
     wireless_restart_snapshot_begin_fn begin;
     wireless_restart_snapshot_mode_fn read_mode;
     wireless_restart_snapshot_ap_mode_fn read_ap_mode;
+    wireless_restart_snapshot_apcli_fn read_apcli;
     wireless_restart_snapshot_end_fn end;
 } wireless_restart_start_snapshot_ops_t;
+
+static inline void
+wireless_restart_apcli_start_snapshot_reset(
+    wireless_restart_apcli_start_snapshot_t *snapshot)
+{
+    if (!snapshot)
+        return;
+    snapshot->valid = 0;
+    snapshot->mode_x = 0;
+    snapshot->ssid_configured = 0;
+    snapshot->is_wisp = 0;
+    snapshot->is_ap_mode = 0;
+    snapshot->sta_auto = 0;
+}
+
+static inline int
+wireless_restart_apcli_start_snapshot_validate(
+    const wireless_restart_apcli_start_snapshot_t *snapshot,
+    int mode_x, int radio_on, int check_ap_mode)
+{
+    if (!snapshot || (radio_on != 0 && radio_on != 1) ||
+        (check_ap_mode != 0 && check_ap_mode != 1))
+        return EINVAL;
+    if (snapshot->valid != 1 || mode_x < 0 || mode_x > 4 ||
+        snapshot->mode_x != mode_x ||
+        (snapshot->ssid_configured != 0 && snapshot->ssid_configured != 1) ||
+        (snapshot->is_wisp != 0 && snapshot->is_wisp != 1) ||
+        (snapshot->is_ap_mode != 0 && snapshot->is_ap_mode != 1))
+        return EINVAL;
+    if ((!radio_on || (mode_x != 3 && mode_x != 4) ||
+         !snapshot->ssid_configured) &&
+        (snapshot->ssid_configured || snapshot->is_wisp ||
+         snapshot->is_ap_mode || snapshot->sta_auto))
+        return EINVAL;
+    if ((!check_ap_mode &&
+         (snapshot->is_ap_mode || snapshot->sta_auto)) ||
+        (!snapshot->is_wisp && snapshot->is_ap_mode))
+        return EINVAL;
+    return 0;
+}
+
+static inline int
+wireless_restart_apcli_start_snapshot_copy(
+    const wireless_restart_apcli_start_snapshot_t *snapshot,
+    int mode_snapshot, int radio_on, int check_ap_mode,
+    int *mode_x, int *ssid_configured, int *is_wisp,
+    int *is_ap_mode, int *sta_auto)
+{
+    int status;
+
+    if (!mode_x || !ssid_configured || !is_wisp || !is_ap_mode ||
+        !sta_auto)
+        return EINVAL;
+    *mode_x = 0;
+    *ssid_configured = 0;
+    *is_wisp = 0;
+    *is_ap_mode = 0;
+    *sta_auto = 0;
+
+    status = wireless_restart_apcli_start_snapshot_validate(
+        snapshot, mode_snapshot, radio_on, check_ap_mode);
+    if (status != 0)
+        return status;
+
+    *mode_x = snapshot->mode_x;
+    *ssid_configured = snapshot->ssid_configured;
+    *is_wisp = snapshot->is_wisp;
+    *is_ap_mode = snapshot->is_ap_mode;
+    *sta_auto = snapshot->sta_auto;
+    return 0;
+}
 
 static inline int
 wireless_restart_snapshot_operation_status(int operation_status,
@@ -71,23 +156,42 @@ wireless_restart_snapshot_operation_status(int operation_status,
     return operation_errno > 0 ? operation_errno : EIO;
 }
 
+/*
+ * Capture AP/WDS/AP-client selectors for both bands in the same NVRAM
+ * transaction. AP-client SSID, WISP and AutoConnect values must not be read
+ * later using a second transaction after the radios have been stopped.
+ */
 static inline int
 wireless_restart_start_snapshot_read(
     const wireless_restart_start_snapshot_ops_t *operations,
-    void *context, int include_5g, int *wl_mode_x, int *rt_mode_x,
-    int *is_ap_mode)
+    void *context, int include_5g, int wl_radio_on, int rt_radio_on,
+    int rt_check_ap_mode, int *wl_mode_x, int *rt_mode_x,
+    int *is_ap_mode, wireless_restart_apcli_start_snapshot_t *wl_apcli,
+    wireless_restart_apcli_start_snapshot_t *rt_apcli)
 {
     int wl_mode = 0, rt_mode = 0, ap_mode = 0;
     int status, operation_status, operation_errno, end_status;
+    wireless_restart_apcli_start_snapshot_t wl_snapshot;
+    wireless_restart_apcli_start_snapshot_t rt_snapshot;
 
+    wireless_restart_apcli_start_snapshot_reset(&wl_snapshot);
+    wireless_restart_apcli_start_snapshot_reset(&rt_snapshot);
     if (!operations || !operations->begin || !operations->read_mode ||
-        !operations->read_ap_mode || !operations->end || !wl_mode_x ||
-        !rt_mode_x || !is_ap_mode || (include_5g != 0 && include_5g != 1))
+        !operations->read_ap_mode || !operations->read_apcli ||
+        !operations->end || !wl_mode_x || !rt_mode_x || !is_ap_mode ||
+        !wl_apcli || !rt_apcli ||
+        (include_5g != 0 && include_5g != 1) ||
+        (wl_radio_on != 0 && wl_radio_on != 1) ||
+        (rt_radio_on != 0 && rt_radio_on != 1) ||
+        (rt_check_ap_mode != 0 && rt_check_ap_mode != 1) ||
+        (!include_5g && wl_radio_on))
         return EINVAL;
 
     *wl_mode_x = 0;
     *rt_mode_x = 0;
     *is_ap_mode = 0;
+    wireless_restart_apcli_start_snapshot_reset(wl_apcli);
+    wireless_restart_apcli_start_snapshot_reset(rt_apcli);
 
     errno = 0;
     operation_status = operations->begin(context);
@@ -122,6 +226,27 @@ wireless_restart_start_snapshot_read(
     operation_errno = errno;
     status = wireless_restart_snapshot_operation_status(
         operation_status, operation_errno);
+    if (status != 0)
+        goto close_transaction;
+
+    if (include_5g) {
+        errno = 0;
+        operation_status = operations->read_apcli(
+            context, 1, wl_radio_on, 1, wl_mode, ap_mode, &wl_snapshot);
+        operation_errno = errno;
+        status = wireless_restart_snapshot_operation_status(
+            operation_status, operation_errno);
+        if (status != 0)
+            goto close_transaction;
+    }
+
+    errno = 0;
+    operation_status = operations->read_apcli(
+        context, 0, rt_radio_on, rt_check_ap_mode, rt_mode, ap_mode,
+        &rt_snapshot);
+    operation_errno = errno;
+    status = wireless_restart_snapshot_operation_status(
+        operation_status, operation_errno);
 
 close_transaction:
     errno = 0;
@@ -135,12 +260,21 @@ close_transaction:
         (wl_mode < 0 || wl_mode > 4 || rt_mode < 0 || rt_mode > 4 ||
          (ap_mode != 0 && ap_mode != 1)))
         status = EINVAL;
+    if (status == 0 && include_5g)
+        status = wireless_restart_apcli_start_snapshot_validate(
+            &wl_snapshot, wl_mode, wl_radio_on, 1);
+    if (status == 0)
+        status = wireless_restart_apcli_start_snapshot_validate(
+            &rt_snapshot, rt_mode, rt_radio_on, rt_check_ap_mode);
     if (status != 0)
         goto failed_without_transaction;
 
     *wl_mode_x = wl_mode;
     *rt_mode_x = rt_mode;
     *is_ap_mode = ap_mode;
+    if (include_5g)
+        *wl_apcli = wl_snapshot;
+    *rt_apcli = rt_snapshot;
     errno = 0;
     return 0;
 
@@ -148,6 +282,8 @@ failed_without_transaction:
     *wl_mode_x = 0;
     *rt_mode_x = 0;
     *is_ap_mode = 0;
+    wireless_restart_apcli_start_snapshot_reset(wl_apcli);
+    wireless_restart_apcli_start_snapshot_reset(rt_apcli);
     errno = status;
     return status;
 }
