@@ -3600,6 +3600,8 @@ int restart_smbd(void)
 	int stop_status, stop_errno = 0, fastpath_status;
 	int mount_status = 0, restart_status = -1, restart_errno = 0;
 	int samba_enabled, wins_enabled = 0, wins_state_known = 0;
+	int wins_after_enabled = 0, wins_after_state_known = 0;
+	int wins_after_read_errno = 0;
 	int restart_attempted = 0, refresh_status = 0, refresh_errno = 0;
 	int mount_errno = 0, preflight_status;
 	enum samba_storage_restart_action restart_action;
@@ -3741,14 +3743,34 @@ out:
 	file_unlock(storage_lock);
 
 	/*
-	 * DNSMasq advertises the local WINS DHCP option only while nmbd is
-	 * confirmed present. restart_smbd() can bring nmbd back after a prior
-	 * crash, or leave it absent after a failed start; refresh either way so
-	 * DHCP option 44 follows the post-restart process inventory. Do this
-	 * after releasing the storage eject barrier.
+	 * run_samba() and start_wins() take their own checked WINS snapshots
+	 * after the preflight read above. Re-read the selector after the daemon
+	 * transition as well: a concurrent 0 -> 1 change must not be hidden by
+	 * the stale pre-restart value, or DNSMasq can miss DHCP option 44.
+	 * The before/after pair also catches 1 -> 0 so stale publication is
+	 * removed. An unreadable post-state is treated conservatively.
 	 */
-	if (samba_wins_dhcp_refresh_required(wins_enabled, wins_state_known,
-					     restart_attempted)) {
+	if (restart_attempted) {
+		errno = 0;
+		if (samba_read_boolean_status("wins_enable", 1,
+					      &wins_after_enabled) != 0) {
+			wins_after_read_errno = errno > 0 ? errno : EIO;
+			logmessage("Samba Server",
+				   "cannot read WINS enable state after restart; DHCP refresh is required (errno %d)",
+				   wins_after_read_errno);
+		} else {
+			wins_after_state_known = 1;
+		}
+	}
+
+	/*
+	 * Refresh after an attempted restart whenever either side of the
+	 * transition enables WINS or either selector read is unknown. This
+	 * keeps DHCP option 44 aligned with the daemon/config transition.
+	 */
+	if (samba_wins_dhcp_refresh_required_for_restart(
+		wins_enabled, wins_state_known, wins_after_enabled,
+		wins_after_state_known, restart_attempted)) {
 		errno = 0;
 		refresh_status = restart_dhcpd();
 		refresh_errno = errno;

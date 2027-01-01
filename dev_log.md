@@ -1,3 +1,11 @@
+## 2027-01-01 — Close the WINS selector-generation race during Samba restart
+
+- Base SHA: `d6033b463d50db2818c6c04e4e0698633cd84ce9`; resulting commit: THIS COMMIT.
+- Caller trace found that `restart_smbd()` made its DHCP option-44 refresh decision from the preflight `wins_enable` read, while `run_samba()` / `start_wins()` independently re-read the selector under their own publication locks before rendering/starting nmbd. A concurrent 0 -> 1 change could therefore start WINS but skip the DHCP refresh.
+- Added a post-transition checked WINS selector read and a policy that refreshes on either enabled endpoint or either unknown/invalid selector; stable 0 -> 0 still avoids a needless dnsmasq restart. Added GNU89 policy cases for 0 -> 1, 1 -> 0, stable disabled, unknown/invalid reads and no attempted restart. Added exact source-order contract.
+- This commit is the implementation and regression; exact-head Samba/storage/XY-C1 Actions must provide verification. No local checkout, target firmware or L4 hardware test is available.
+- Next: inspect exact-head Actions for this commit, then continue the next distinct P1 service/network-state defect.
+
 ## 2027-01-01 — Align wireless radio errno checker with coherent iNIC selector snapshot
 
 - Base SHA: `e3627d64c492b7cfbe497e2ad2c507dd0c81cc77`; resulting commit: THIS COMMIT.

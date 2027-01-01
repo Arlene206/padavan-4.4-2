@@ -36,6 +36,7 @@ on:
       - "trunk/user/rc/src/samba_child_wait_policy.h"
       - "trunk/user/rc/src/tests/samba_child_wait_policy.c"
       - "scripts/check_samba_child_wait.py"
+      - "scripts/check_samba_wins_restart_refresh.py"
       - "trunk/user/rc/src/samba_config_transaction.h"
       - "trunk/user/rc/src/tests/samba_config_transaction.c"
       - "scripts/check_samba_transaction_durability.py"
@@ -97,6 +98,7 @@ on:
       - "trunk/user/rc/src/samba_child_wait_policy.h"
       - "trunk/user/rc/src/tests/samba_child_wait_policy.c"
       - "scripts/check_samba_child_wait.py"
+      - "scripts/check_samba_wins_restart_refresh.py"
       - "trunk/user/rc/src/samba_config_transaction.h"
       - "trunk/user/rc/src/tests/samba_config_transaction.c"
       - "scripts/check_samba_transaction_durability.py"
@@ -1166,6 +1168,8 @@ jobs:
           print("Unix account database rebuild failure gate: PASS")
           PY
 
+      - name: Verify WINS DHCP refresh observes both restart selector snapshots
+        run: python3 scripts/check_samba_wins_restart_refresh.py
       - name: Verify Samba paired-transaction durability ordering
         run: python3 scripts/check_samba_transaction_durability.py
       - name: Verify bounded smbpasswd child wait and exact-child cleanup

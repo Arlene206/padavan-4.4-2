@@ -86,6 +86,28 @@ samba_wins_dhcp_refresh_required(int wins_enabled, int wins_state_known,
 }
 
 /*
+ * restart_smbd() renders/starts Samba using a selector snapshot taken after
+ * its preflight read. Either endpoint may therefore enable WINS while the
+ * restart is in progress. Refresh if either endpoint enables WINS or if
+ * either read is unknown/invalid; a stable disabled -> disabled transition
+ * does not needlessly restart DNSMasq.
+ */
+static int
+samba_wins_dhcp_refresh_required_for_restart(
+	int wins_enabled_before, int wins_before_known,
+	int wins_enabled_after, int wins_after_known,
+	int restart_attempted)
+{
+	if (restart_attempted != 1)
+		return 0;
+	if (wins_before_known != 1 || wins_after_known != 1 ||
+	    (wins_enabled_before != 0 && wins_enabled_before != 1) ||
+	    (wins_enabled_after != 0 && wins_enabled_after != 1))
+		return 1;
+	return wins_enabled_before == 1 || wins_enabled_after == 1;
+}
+
+/*
  * Storage hotplug may call run_samba() without passing through restart_smbd().
  * Treat incomplete identities as a possible presence change so DNSMasq is
  * re-evaluated conservatively; stable, complete states need no refresh.
