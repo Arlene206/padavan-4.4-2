@@ -102,9 +102,10 @@ runtime_auth = function_body(
 compact_refresh = "".join(runtime_refresh.split())
 compact_auth = "".join(runtime_auth.split())
 assert (
-    "miniupnpd_runtime_firewall_authorization_status(upnp_boot_start_allowed,mode_read_status,is_ap_mode,firewall_status)"
+    "miniupnpd_runtime_firewall_authorization_status(upnp_boot_start_allowed,checked_mode_read_status,checked_is_ap_mode,firewall_status)"
     in compact_refresh
 )
+assert "firewall_startup_policy_ap_mode_selector_status(mode_read_status,is_ap_mode)" in compact_refresh
 assert "services_set_upnp_runtime_start_allowed(allow_upnp);" in compact_refresh
 assert "if(!allow_upnp){errno=0;upnp_stop_status=stop_upnp();" in compact_refresh
 assert "upnp_stop_status" in compact_refresh

@@ -1,3 +1,12 @@
+## 2027-01-01 — Align UPnP runtime checker with normalized AP selector
+
+- Base SHA: `200cbca40a6cdd3873680e7e38582601956c05e9`; resulting commit: THIS COMMIT.
+- Firewall Startup run #53176813745 failed at its final `scripts/check_upnp_firewall_restart.py` step. All earlier checks passed, including GNU89 firewall startup policy regression and inbound listener containment.
+- The checker expected raw `mode_read_status,is_ap_mode` arguments in `miniupnpd_runtime_firewall_authorization_status()`, but the runtime service correctly uses normalized `checked_mode_read_status,checked_is_ap_mode`. Updated the checker to require the checked arguments and the selector normalization call.
+- Exact-head AI handoff docs #53176813758 PASS; workflow-size guard #53176813706 PASS. Local tests NOT RUN (no checkout). New exact-head Actions PENDING.
+- XY-C1 #53176435877 and Wireless DBDC #53176435925 were pending at last observation on product SHA `40f462963012c5adcab1de60bf2491b1a81b21ff`; recheck.
+- L4 physical-router validation NOT VERIFIED. Next: inspect exact-head Firewall Startup/docs, then proceed to P1 lifecycle/network-state work.
+
 ## 2027-01-01 — Fix Firewall Startup workflow newline escaping
 
 - Base SHA: `40f462963012c5adcab1de60bf2491b1a81b21ff`; resulting commit: THIS COMMIT.
