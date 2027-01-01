@@ -1,3 +1,9 @@
+## 2026-12-31 — Align checked WAN configuration contract with preflight snapshot
+
+- WAN startup now reads route mode, protocol, interface and physical MTU through one checked NVRAM snapshot before the unit loop and before WAN side effects. The exact-head `check_wan_dns_read_status.py` failure retained an older requirement for physical WAN configuration to be read by the prior getter path.
+- Updated that source contract to require the preflight snapshot call and its MTU/interface/protocol fields, preserving the checked-read requirement while matching the single-generation design.
+- Static validation of the fetched source confirms one snapshot declaration and the preflight/read fields; this is not a substitute for CI. The relative shared-header include correction and this contract change still need exact-head Actions.
+
 ## 2026-12-31 — Make WAN AP-mode policy include self-contained for host tests
 
 - The exact-head WAN IPv4 startup policy compile failed because the host test compiler could not resolve `ap_mode_read_policy.h` from `trunk/user/rc/src/wan_ipv4_startup_snapshot_policy.h` using the test's narrower include search path.
