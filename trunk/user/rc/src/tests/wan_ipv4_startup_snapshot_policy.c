@@ -337,6 +337,33 @@ static void test_protocol_parser_rejects_unknown_values(void)
 	assert(wan_ipv4_startup_protocol_parse("dhcp", 10, 11, 12, 13, 14, NULL) == EINVAL);
 }
 
+static void test_ap_mode_read_policy_and_snapshot_matching(void)
+{
+	int is_ap_mode = -1;
+
+	assert(rc_ap_mode_read_status(1, 0, "IP_Bridged", &is_ap_mode) == 0);
+	assert(is_ap_mode == 1);
+	assert(rc_ap_mode_read_status(1, 0, "IP_Routed", &is_ap_mode) == 0);
+	assert(is_ap_mode == 0);
+
+	is_ap_mode = -1;
+	assert(rc_ap_mode_read_status(0, 0, NULL, &is_ap_mode) == 0);
+	assert(is_ap_mode == 0);
+
+	is_ap_mode = 7;
+	assert(rc_ap_mode_read_status(-1, EACCES, "IP_Routed", &is_ap_mode) == EACCES);
+	assert(is_ap_mode == 7);
+	assert(rc_ap_mode_read_status(0, 0, "IP_Routed", &is_ap_mode) == EIO);
+	assert(rc_ap_mode_read_status(1, 0, NULL, &is_ap_mode) == EIO);
+	assert(rc_ap_mode_read_status(2, 0, "IP_Routed", &is_ap_mode) == EIO);
+	assert(rc_ap_mode_read_status(1, 0, "IP_Routed", NULL) == EINVAL);
+
+	assert(rc_ap_mode_snapshot_matches(1, 1) == 0);
+	assert(rc_ap_mode_snapshot_matches(0, 0) == 0);
+	assert(rc_ap_mode_snapshot_matches(1, 0) == EAGAIN);
+	assert(rc_ap_mode_snapshot_matches(0, 1) == EAGAIN);
+}
+
 int main(void)
 {
 	test_startup_tuple_uses_one_transaction();
@@ -353,6 +380,7 @@ int main(void)
 	test_ap_mode_snapshot_skips_wan_only_values();
 	test_missing_route_selector_preserves_router_default();
 	test_route_selector_read_failure_closes_and_clears();
+	test_ap_mode_read_policy_and_snapshot_matching();
 	test_protocol_parser_rejects_unknown_values();
 	puts("WAN IPv4 startup snapshot policy: PASS");
 	return 0;

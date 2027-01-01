@@ -278,7 +278,7 @@ jobs:
           python3 scripts/check_lan_dhcp_deconfig.py
       - name: Compile and run WAN IPv4 startup snapshot regression
         run: |
-          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src trunk/user/rc/src/tests/wan_ipv4_startup_snapshot_policy.c -o /tmp/wan-ipv4-startup-snapshot
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src trunk/user/rc/src/tests/wan_ipv4_startup_snapshot_policy.c -o /tmp/wan-ipv4-startup-snapshot
           /tmp/wan-ipv4-startup-snapshot
           python3 scripts/check_wan_ipv4_startup_snapshot.py
 

@@ -1,3 +1,11 @@
+## 2026-12-31 — Repair WAN snapshot host regression and exact-SHA source contracts
+
+- Exact b788485 WAN DHCP callback #53065938941 reached the WAN startup snapshot policy compile and failed because its standalone host command omitted the shared include root, even though the production header correctly includes shared `ap_mode_read_policy.h`. Added `-I trunk/user/shared/src` to that test compile command and direct unit assertions for bridge/router parsing, missing-key compatibility, read failures and snapshot mismatch.
+- Exact b788485 WAN route #53065938908 passed the preceding NAT, PPP demand and DNS/manual-mode checks, then failed because the final source assertion still required a per-unit snapshot read. Updated it to require the actual one-time unit-0 preflight read.
+- Exact b788485 AI handoff #53065938905 exposed that the durable handoff used different wording for the required one atomic main commit rule. Updated the checkpoint with the exact canonical phrase and current run states.
+- No production C changes in this repair. No local compiler is available; exact successor-SHA push Actions are required. XY-C1 #53065938918 and Process inventory #53065938915 were pending at last inspection; no L3 or L4 result is claimed.
+- Commit: THIS COMMIT (resolve SHA on next recovery).
+
 ## 2026-12-31 — Align WAN and VPN source checkers with refactored startup APIs
 
 - The WAN startup implementation now reuses one function-scope configuration snapshot read before side effects, but the interface-name and modem status checkers still looked for the removed per-unit read. Updated those assertions to require `wan_ipv4_startup_snapshot_read(0, &startup_snapshot)`.

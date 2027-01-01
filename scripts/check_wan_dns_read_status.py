@@ -584,12 +584,12 @@ require(
 )
 wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)").split())
 wan_start_compact = "".join(wan_start.split())
-snapshot_read_call = "wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)"
+snapshot_read_call = "wan_ipv4_startup_snapshot_read(0, &startup_snapshot)"
 mtu_snapshot_call = "wan_mtu = startup_snapshot.mtu;"
 mtu_ifup_call = 'ifconfig(wan_ifname,IFUP,"0.0.0.0",NULL)'
 require(snapshot_read_call in wan_start,
         "physical WAN configuration must be read from the checked startup snapshot")
-snapshot_read = wan_start_compact.index("wan_ipv4_startup_snapshot_read(unit,&startup_snapshot)")
+snapshot_read = wan_start_compact.index("wan_ipv4_startup_snapshot_read(0,&startup_snapshot)")
 snapshot_error = wan_start_compact.index("if(nvram_status!=0)", snapshot_read)
 snapshot_abort = wan_start_compact.index("continue;", snapshot_error)
 mtu_snapshot = wan_start_compact.index("wan_mtu=startup_snapshot.mtu;")
