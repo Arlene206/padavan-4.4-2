@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <limits.h>
 #include "../firewall_startup_policy.h"
 #include "../service_start_status.h"
 #include "../init_router_result_policy.h"
@@ -858,6 +859,57 @@ test_independent_status_probes_reject_invalid_input_and_continue(void)
 		probes, 2, NULL, NULL) == EINVAL);
 }
 
+
+static void
+test_independent_status_probes_normalize_positive_and_extreme_statuses(void)
+{
+	const firewall_startup_policy_status_probe_fn probes[] = {
+		fake_status_probe_first
+	};
+	struct fake_status_probes fake = { { 0, 0, 0 }, { EACCES, 0, 0 },
+		{ EBUSY, 0, 0 } };
+	struct firewall_startup_policy_status_probe_result result;
+
+	assert(firewall_startup_policy_collect_status_probe_failures(
+		probes, 1, &fake, &result) == EACCES);
+	assert(result.status == EACCES);
+	assert(result.saved_errno == EACCES);
+	assert(errno == EACCES);
+	assert(fake.calls[0] == 1);
+
+	fake.calls[0] = 0;
+	fake.statuses[0] = INT_MIN;
+	assert(firewall_startup_policy_collect_status_probe_failures(
+		probes, 1, &fake, &result) == INT_MIN);
+	assert(result.status == INT_MIN);
+	assert(result.saved_errno == EIO);
+	assert(errno == EIO);
+	assert(fake.calls[0] == 1);
+
+	fake.calls[0] = 0;
+	fake.statuses[0] = -1;
+	fake.operation_errno[0] = 0;
+	assert(firewall_startup_policy_collect_status_probe_failures(
+		probes, 1, &fake, &result) == -1);
+	assert(result.status == -1);
+	assert(result.saved_errno == EIO);
+	assert(errno == EIO);
+	assert(fake.calls[0] == 1);
+}
+
+static void
+test_independent_status_probe_empty_list_preserves_errno(void)
+{
+	struct firewall_startup_policy_status_probe_result result;
+
+	errno = EDOM;
+	assert(firewall_startup_policy_collect_status_probe_failures(
+		NULL, 0, NULL, &result) == 0);
+	assert(result.status == 0);
+	assert(result.saved_errno == 0);
+	assert(errno == EDOM);
+}
+
 int
 main(void)
 {
@@ -915,5 +967,7 @@ main(void)
 	test_independent_status_probes_normalize_errno_statuses();
 	test_independent_status_probes_restore_errno_on_success();
 	test_independent_status_probes_reject_invalid_input_and_continue();
+	test_independent_status_probes_normalize_positive_and_extreme_statuses();
+	test_independent_status_probe_empty_list_preserves_errno();
 	return 0;
 }
