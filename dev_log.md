@@ -1,3 +1,11 @@
+## 2027-01-01 — Harden managed-daemon executable preflight and post-launch liveness
+
+- 在多个独立服务中修复“替代 daemon 不可执行时先停旧进程”或“依赖发布期间 daemon 已退出仍报告启动成功”的生命周期缺陷。覆盖 IAPPD、Adbyby、MentoHUST、Redsocks、Aria2、Transmission、AdGuardHome、ZeroTier；另修正 ttyd source checker 对新 restart wrapper 的旧形态假设。
+- 每项按完整 Git tree 与单父提交推进；补充缺失/非可执行二进制、active daemon 保留、stop 失败、依赖发布后晚退出、错误码传播等 focused regression。期间发现的 fixture/checker 失败均按实际失败原因在后续 SHA 修正，不把旧 SHA 的失败或 PASS 转移到新 SHA。
+- 最终 exact-SHA 验证：IAPPD #53119542597 PASS；Adbyby #53119814969 PASS；MentoHUST #53120177485 / Process inventory #53120177493 PASS；Redsocks #53121013900 PASS；Aria2 #53120782578 / Process inventory #53120782603 PASS；Transmission #53121362726 / Process inventory #53121299625 PASS；AdGuardHome #53121786689 / Process inventory #53121786663 PASS；ttyd checker 所在 storage hotplug #53121699790 PASS；ZeroTier #53122211650 / Process inventory #53122211611 PASS。ZeroTier 同 SHA 的 HTTPD #53122211676、WAN route #53122211655 亦 PASS。
+- 当前代码基线：`00557127420b2cff41049c5eed223defe64af9c2`。XY-C1 #53122211635 仍在运行，目标 Build、TRX、artifact steps 尚未完成；先保持 firmware L3 未验证。未执行本地 shell/Python/交叉编译或硬件测试。
+- 下轮第一项：轮询 #53122211635；之后继续独立、源码证据充分的启动/生命周期问题。
+
 ## 2027-01-01 — Expand Redsocks restart preflight regression matrix
 
 - Extended the Redsocks restart regression to cover out-of-range replacement ports and UNKNOWN daemon inventory in addition to missing config, symlink config, invalid IPv4, and a successful exactly-once restart.

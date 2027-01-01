@@ -1,49 +1,52 @@
 # 2027-01-01 接力更新（本节优先于下方历史记录）
 
-> 本节记录本轮真实已完成工作。旧接力内容保留作历史背景；遇到冲突时以本节中的 SHA、验证状态和下一项任务为准。
+> 本节记录本轮已提交的源码与当前验证状态。下方历史接力记录完整保留；发生冲突时以本节的 SHA、Actions 结论和下一项任务为准。
 
-## 当前代码基线
+## 当前 Git 基线
 
-- 本轮启动协议、历史接力记录读取，以及 `main` / 冻结备份分支核验已在本轮开头完成一次；没有重复恢复审计。
-- 开始本轮时冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 指向 `72f4f157a084f8184b9597ca5bf334b8080e5807`。本轮没有对备份分支写入。
-- 最新源码提交（本次接力文档提交的父提交）：`da0cb818e8c3be9ed7239d79b9b206f1ddbc9b45`。本次提交只更新接力文档与开发日志索引，不改变固件源码。
-- 本轮没有在本地执行 shell/Python 或完整固件编译；运行时测试以标明 SHA 的 GitHub Actions 为准。
+- 仓库：`Arlene206/padavan-4.4-2`。
+- 本轮代码基线（本次接力文档提交的父 SHA）：`00557127420b2cff41049c5eed223defe64af9c2`。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`；本轮未写入备份分支。
+- 启动协议、接力记录及 `main` / 备份分支状态已在本轮开头恢复和确认一次；后续没有重复做全量恢复审计。
+- 没有本地 checkout、shell/Python runner 或目标交叉工具链。本轮没有声称本地执行 shell、Python、GNU89、ASan/UBSan 或完整固件编译。
 
-## 本轮已提交的源码切片
+## 本轮源码切片
 
-- `3cc995f4d46aa6ea214338f77a17cc8a9dafc4e6`：修正 Aria2 生命周期回归检查器读取的 fixture。
-- `9daae5a66a09db7ef0eb41aafcc4fedfaf9b8933`：修复 Aria2 workflow 路径过滤；NVRAM 回归路径从重复的 push 项移到 pull_request，并将检查器改为分别验证两个触发块。
-- `1976df4711f5b52af46216dfd6464f58651b80c0`：MentoHUST 重启前预检二进制及完整私有配置；补充 NVRAM 故障、UNKNOWN 进程清单、缺失二进制与预生成配置复用回归。
-- `7918d845826b1ff85772cd389cad3daacd971aa7`：修复 MentoHUST Python 检查器的换行定位转义。
-- `6f607e1f280c1af8991e0e85a5eca82004d1af89`：修复 Optware 检查器 fixture 路由，将 controller restart stub 断言指向正确测试文件。
-- `71dc3947568efc744c5a2055936ca93af5e8415d`：SCUTClient 重启前加载完整 checked-NVRAM 配置并准备私有凭据，stop/logout 与新进程启动复用同一快照；补充故障与 UNKNOWN 状态回归。
-- `c5618c459e4a7e8f7ddcdeb788b8c2d15ba5d412`：ttyd 重启前读取、归一化并缓存端口，重启启动阶段不重复读取 NVRAM；补充 checked-read 失败、UNKNOWN 状态和 stop 后二次读取失败回归。
-- `eea1fcd3257786f5f055934fb5d44b760763c8e1`：修复 Process lifecycle 集成检查器缺少 `ttyd_lifecycle_test` fixture 绑定导致的 NameError；无生产源码变更。
-- `76a98a34db985d09b8d1b59993f2406d9cad55cd`：修复 Redsocks 重启路径：缺少配置且没有替代服务器/端口时，不再先停掉旧 daemon 再让 `func_start` 成功空操作；有效配置仍由 `func_start` 完成 stop/start 事务。
-- `da0cb818e8c3be9ed7239d79b9b206f1ddbc9b45`：扩展 Redsocks 回归，增加端口越界与 UNKNOWN 进程清单场景。新增专用 workflow 的文件已存在于默认分支，且本提交修改其监视的测试路径。
+- `143229ec518fc201f3f9b0cfb350e21cf804a906`：IAPPD 在 firewall rule 发布后再次核验 daemon 身份；晚退出会触发启动回滚。
+- `d50789d9145225a84b7bce58a8d547242227edef`，后由 `735e7f596914dd4489dd63ae8eea7a2690a1748a` 修正测试注入：Adbyby 在 DNS/firewall/hosts 依赖发布后重新核验 daemon，补充晚退出回归。
+- `bde6ee815733231735c0bbe5760b3859be9a2686`：MentoHUST 增加 stop 返回失败时保留旧客户端且不启动替代进程的回归。
+- Redsocks：`e97b0bee9cba02b961786b25cd2fd9c5cb99f7f6` 增加 restart 前的可执行文件检查；`b3a1658c34df5c4f418ac35baf069c21731bcedb`、`6cd5e4d0bebd465058d7ed3c2fd7106d40467627`、`3ebc48de9cfa7b68298c04470807ba4bc2ee56ee` 依次修正可执行测试夹具与 source checker。
+- Aria2：`0b50043aba5b17466ed60bfaf76585c6d5933b6f` 增加直接启动及 restart 的二进制 `-f/-x` 前置检查；`666883c8956406eef46f04471a295f3af3f87862` 修正 fixture 初始化顺序。
+- Transmission：`229d7e10dd7f36ff0013c76b0bed38c551215475` 在直接启动和 restart teardown 前检查替代二进制；`2de2a0a038766983abc9dbf561c10bcc05bd0ddd` 简化 source-contract 解析。
+- AdGuardHome：`67d8306be1a3f362f0f8e04f06e7883f429c899b` 增加 restart/直接启动二进制预检；`bff0d168dbdbad666a5ead8be69565159d317a0b` 与 `5e0cf52d4a8f2e2f376204e926b54ecbd60178ac` 修正进程与配置安全测试夹具。
+- `15d6650ec7dc9fc8ad9268ea93cbd83ea1548bff`：修正 ttyd restart source checker，使其验证真实的 `func_restart()` 事务，而不是旧的一行 dispatch 形式；未改 ttyd 生产源码。
+- ZeroTier：`a8c096537eb3dfc66ee5421d422257e15d5dd456` 增加 `PROG` 可执行性预检；`f283ab82211ee9f5ab7bdda4c207359af9833be2` 修正非可执行进程身份夹具；`00557127420b2cff41049c5eed223defe64af9c2` 修复 `start_zero()` 把预检错误码归一化为 1 的问题，并增加缺失/非可执行二进制的 restart 回归。最终检查器同时约束 start 与 locked restart 保留原始状态码。
 
-## 已确认的 Actions 结果
+## Exact-SHA Actions
 
-- Aria2：`#53116047960`，SHA `9daae5a66a09db7ef0eb41aafcc4fedfaf9b8933`，PASS。
-- MentoHUST：`#53116939861`，SHA `7918d845826b1ff85772cd389cad3daacd971aa7`，PASS；包括 restart preflight shell 回归和 Python source contract。
-- Process inventory：`#53117032942`，SHA `6f607e1f280c1af8991e0e85a5eca82004d1af89`，PASS。
-- SCUTClient：`#53117486911`，SHA `71dc3947568efc744c5a2055936ca93af5e8415d`，PASS；包括新增 restart preflight 回归。
-- Process inventory：`#53117487019`，SHA `71dc3947568efc744c5a2055936ca93af5e8415d`，PASS。
-- Process lifecycle run `#53117871051`（SHA `c5618c459e4a7e8f7ddcdeb788b8c2d15ba5d412`）最终因 checker 的未定义变量 `ttyd_lifecycle_test` 失败；ttyd shell regression 与相关源契约步骤此前均 PASS。该失败已在 `eea1fcd...` 中修复，不能把旧 SHA 的整体结果标成 PASS。
-- Process lifecycle run `#53118303942` 是 checker 修复后的验证运行；在当前接力记录形成时尚未取得可引用的最终结论，请下一轮先查询该 run 的最终状态。
-- Process inventory `#53118579719` 和 Redsocks 专用回归 `#53118579802` 均针对 `da0cb818e8c3be9ed7239d79b9b206f1ddbc9b45` 启动；本轮最后可见状态仍在运行，必须查询最终结果后再标记 PASS/FAIL。
-- 新增 Redsocks 测试的断言覆盖缺失配置、符号链接配置、非法 IPv4、越界端口、UNKNOWN 进程状态，以及有效配置下 exactly-once stop/launch。当前不能把尚未确认的运行结果写成 PASS。
+- IAPPD：`#53119542597`，SHA `143229ec518fc201f3f9b0cfb350e21cf804a906`，PASS。
+- Adbyby / Process inventory：`#53119814969`，SHA `735e7f596914dd4489dd63ae8eea7a2690a1748a`，PASS。
+- MentoHUST：`#53120177485`，SHA `bde6ee815733231735c0bbe5760b3859be9a2686`，PASS；Process inventory `#53120177493` 同 SHA，PASS。
+- Redsocks / Process lifecycle：`#53121013900`，SHA `3ebc48de9cfa7b68298c04470807ba4bc2ee56ee`，PASS。
+- Aria2：`#53120782578`，SHA `666883c8956406eef46f04471a295f3af3f87862`，PASS；Process inventory `#53120782603` 同 SHA，PASS。
+- Transmission：`#53121362726`，SHA `2de2a0a038766983abc9dbf561c10bcc05bd0ddd`，PASS；Process inventory `#53121299625`，PASS。
+- AdGuardHome config security：`#53121786689`，SHA `5e0cf52d4a8f2e2f376204e926b54ecbd60178ac`，PASS；Process inventory `#53121786663` 同 SHA，PASS。
+- ttyd checker 变更后的 storage hotplug：`#53121699790`，SHA `15d6650ec7dc9fc8ad9268ea93cbd83ea1548bff`，PASS；HTTPD `#53121699826` 同 SHA，PASS。
+- ZeroTier：`#53122211650`，SHA `00557127420b2cff41049c5eed223defe64af9c2`，PASS（shell syntax、bounded lifecycle regression、lifecycle/RC source contracts、WAN-up status contract）；Process inventory `#53122211611` 同 SHA，PASS；HTTPD `#53122211676` 与 WAN route `#53122211655` 同 SHA，均 PASS。
+- XY-C1 Firmware Validation `#53122211635` 针对 `00557127420b2cff41049c5eed223defe64af9c2` 仍为 IN_PROGRESS；最近一次轮询已完成大量 host regression，但仍在 “Verify atomic musl sys/queue.h installation”。Build XY-C1、TRX 验证及 artifact 上传尚未完成，当前不能宣称 firmware L3。
 
 ## 下一轮第一项任务
 
-1. 先查询 `main` 当前 SHA，然后检查 `#53118303942`、`#53118579719`、`#53118579802` 的最终状态；尤其读取 Redsocks 专用 workflow 的失败 step/log（如有）。
-2. 若 Redsocks 测试 FAIL，按具体失败修复脚本或 fixture，再做一个完整 tree/单 commit/expected-SHA 更新，并检查该新 SHA 的专用 workflow。
-3. 若 Process lifecycle run `#53118303942` 仍 FAIL，读取失败 job log；不要把旧 SHA 结果转移到新 SHA。
-4. 之后继续寻找有源码证据的独立缺陷，保持“修改源码 → 测试 → 原子提交 → exact-SHA Actions”循环。PENDING 时先推进独立任务，不要等待。
+1. 先查询 `#53122211635` 的最终结果和 job steps。只有同一 SHA 的 `Build XY-C1`、`Verify TRX output`、artifact upload 都成功，才可标记该 SHA 的 firmware L3；host-only 成功不能替代。
+2. 接着针对当前源码继续独立、可复现的生命周期/启动缺陷；优先读源码和现有回归，避免重复审计本轮已经修复的服务。
+3. 每个逻辑任务仍执行“修改源码 → 相关测试 → 完整 tree/单原子 commit → expected-SHA 非强制更新 main → 检查 exact-SHA Actions”。PENDING 时推进其他独立任务。
+4. 保持冻结备份 `72f4f157a084f8184b9597ca5bf334b8080e5807` 不变；无本地工具链时如实依赖 Actions，不得虚报本地测试、固件构建或硬件验证。
 
 ## 验证边界
 
-本轮没有新建完整固件镜像，也没有物理路由器验证。历史 L3 镜像证据仅属于此前记录的 `cd71a7c...`（artifact `18390307464`，SHA256 `2badc90b...`），不得视为本轮任一新 SHA 的构建结果。备份分支保持冻结。
+- 本轮提交的是独立源码切片与其回归/检查器修复；没有部署到路由器，也没有做物理设备验证。
+- 5e0 / 15d 上较早的 XY-C1 Actions 虽为 workflow SUCCESS，但 Build XY-C1、TRX、artifact 上传均 SKIPPED，仅 host-only；不属于 firmware L3。
+- `#53122211635` 是当前唯一需继续查询的 exact-source XY-C1 目标构建流程；在完成前不作 L3 结论。
 
 ---
 
