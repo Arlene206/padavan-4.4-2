@@ -466,7 +466,7 @@ failed:
 }
 
 
-int start_auth_eapol(char *ifname, int unit, int eap_algo)
+static int start_auth_eapol_internal(char *ifname, int unit, int eap_algo, int skip_if_unconfigured)
 {
     int ret, status, cleanup_status, restore_status;
     int restore_supplicant_cleanup_status, restore_cli_cleanup_status;
@@ -504,10 +504,21 @@ int start_auth_eapol(char *ifname, int unit, int eap_algo)
     status = eapol_start_config_snapshot_read_with(
         unit, auth_eapol_nvram_transaction_begin, auth_kabinet_nvram_get,
         auth_eapol_nvram_transaction_end, &transaction, &config_snapshot);
-    if (status == 0)
-        status = eapol_start_config_snapshot_validate(&config_snapshot, ifname);
     if (status != 0) {
-        memset(&config_snapshot, 0, sizeof(config_snapshot));
+        eapol_start_config_snapshot_clear(&config_snapshot);
+        logmessage("EAPoL",
+                   "cannot read one coherent wired-IPoE identity and credential snapshot; preserving current authentication (status=%d)",
+                   status);
+        return status;
+    }
+    status = eapol_start_config_snapshot_validate(&config_snapshot, ifname);
+    if (status != 0) {
+        eapol_start_config_snapshot_clear(&config_snapshot);
+        if (skip_if_unconfigured && status == EAGAIN) {
+            logmessage("EAPoL",
+                       "current WAN snapshot does not select wired IPoE EAPOL; skipping firmware rollback restore");
+            return 0;
+        }
         logmessage("EAPoL",
                    "cannot verify one consistent wired-IPoE identity and credential snapshot; preserving current authentication (status=%d)",
                    status);
@@ -717,6 +728,19 @@ int start_auth_eapol(char *ifname, int unit, int eap_algo)
     }
 
     return ret;
+}
+
+
+int
+start_auth_eapol(char *ifname, int unit, int eap_algo)
+{
+    return start_auth_eapol_internal(ifname, unit, eap_algo, 0);
+}
+
+int
+start_auth_eapol_restore(char *ifname, int unit)
+{
+    return start_auth_eapol_internal(ifname, unit, 0, 1);
 }
 
 

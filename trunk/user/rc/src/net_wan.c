@@ -6359,7 +6359,7 @@ start_auth_eapol_if_configured(void)
 {
 	char wan_ifname_nvram[16], wan_ifname[16];
 	const char *failed_read = "WAN interface identity";
-	int status, wan_proto = 0, auth_mode = 0;
+	int status;
 #if defined (USE_USB_SUPPORT)
 	int is_usb_modem = 0;
 #endif
@@ -6385,25 +6385,12 @@ start_auth_eapol_if_configured(void)
 		return 0;
 #endif
 
-	failed_read = "WAN protocol";
-	status = get_wan_unit_proto_checked_status(0, &wan_proto);
-	if (status != 0)
-		goto read_error;
-	if (wan_proto != IPV4_WAN_PROTO_IPOE_STATIC &&
-	    wan_proto != IPV4_WAN_PROTO_IPOE_DHCP)
-		return 0;
-
-	failed_read = "authentication mode";
-	status = get_wan_unit_value_int_status(0, "auth_mode", &auth_mode);
-	if (status != 0)
-		goto read_error;
-	status = rc_wan_nvram_auth_mode_status(status, auth_mode, &auth_mode);
-	if (status != 0)
-		goto read_error;
-	if (auth_mode <= 1)
-		return 0;
-
-	return start_auth_eapol(wan_ifname, 0, auth_mode - 2);
+	/*
+	 * Protocol, interface, mode and credentials are verified together by
+	 * auth.c. Separate rollback selector reads could suppress a newly selected
+	 * EAPOL start when NVRAM transitions between read generations.
+	 */
+	return start_auth_eapol_restore(wan_ifname, 0);
 
 read_error:
 	if (status <= 0)
