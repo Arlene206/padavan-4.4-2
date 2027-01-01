@@ -1,3 +1,11 @@
+## 2027-01-02 00:24 UTC+8 — Align firewall startup source checks with the NAT loopback transaction
+
+- Base SHA: 1841415d1e73e031276c742fd4291a57ce21f492; resulting commit SHA: THIS COMMIT (resolve from live main during next recovery).
+- Firewall Startup Stability Regression #53165310320 ran on exact SHA 1841415d1e73e031276c742fd4291a57ce21f492 and failed after the new NAT loopback C regression and source-integration contract had passed. The first failure was an obsolete Python contract that still required the removed independent lan_ipaddr, lan_netmask and nf_nat_loop reads in ipt_nat_default_with_snapshot().
+- Replaced those stale ordering assertions with the transactional snapshot contract and added the new snapshot header/test paths to the workflow's own push/PR path-filter inventory. No production source was changed in this checker-only repair.
+- Exact-head run #53165310320: new C test/build step PASS; new Python call-site contract PASS; overall workflow FAIL only at the old nat_ip_read substring lookup. Retest is triggered by this commit. XY-C1 run #53165310394 belongs to SHA 1841415d1e73e031276c742fd4291a57ce21f492; its exact run state must be checked separately before claiming L3.
+- Next engineering item after the checker is green: capture lan_ipaddr + lan_netmask as one NVRAM transaction inside start_firewall_ex_locked(), which currently performs two independent checked reads before deriving the LAN subnet.
+
 ## 2027-01-02 00:20 UTC+8 — Read IPv4 NAT loopback settings from one NVRAM generation
 
 - Base SHA: de7a87615b03ec96ba6837ca969e3666445c72d6; resulting commit SHA: THIS COMMIT (resolve from the live main ref during the next recovery).

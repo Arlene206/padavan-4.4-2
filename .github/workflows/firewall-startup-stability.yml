@@ -1014,14 +1014,14 @@ jobs:
           nat_default = body(firewall_source_for_ttl, "ipt_nat_default_with_snapshot(int is_nat_enabled)")
           nat_enable_read = nat_wrapper.index('firewall_read_enabled_setting("wan_nat_x", &is_nat_enabled)')
           nat_snapshot_call = nat_wrapper.index("ipt_nat_default_with_snapshot(is_nat_enabled)")
-          nat_ip_read = nat_default.index('firewall_read_string_setting("lan_ipaddr", &lan_ip_setting)')
-          nat_mask_read = nat_default.index('firewall_read_string_setting("lan_netmask", &lan_netmask_setting)')
-          nat_mask_check = nat_default.index("ipv4_netmask_is_contiguous(lan_netmask_setting)")
-          nat_loop_read = nat_default.index('firewall_read_enabled_setting("nf_nat_loop", &is_nat_loopback_enabled)')
+          nat_snapshot_read = nat_default.index("firewall_nat_loopback_snapshot_read(")
+          nat_mask_check = nat_default.index("ipv4_netmask_is_contiguous(loopback_snapshot.lan_netmask)")
           nat_file_open = nat_default.index('firewall_open_rule_file(ipt_file, "IPv4 default NAT")')
           assert nat_enable_read < nat_snapshot_call
-          assert nat_ip_read < nat_mask_read < nat_mask_check < nat_file_open
-          assert nat_mask_check < nat_loop_read < nat_file_open
+          assert nat_snapshot_read < nat_mask_check < nat_file_open
+          assert 'firewall_read_string_setting("lan_ipaddr"' not in nat_default
+          assert 'firewall_read_string_setting("lan_netmask"' not in nat_default
+          assert 'firewall_read_enabled_setting("nf_nat_loop"' not in nat_default
           assert "nvram_safe_get(" not in nat_default
           assert "nvram_match(" not in nat_default
           assert "ip2class(lan_ip, lan_netmask, lan_net" in nat_default
@@ -1953,6 +1953,8 @@ jobs:
               "trunk/user/rc/src/tests/rc_io_retry_policy.c",
               "trunk/user/rc/src/firewall_nvram_match_policy.h",
               "trunk/user/rc/src/tests/firewall_nvram_match_policy.c",
+              "trunk/user/rc/src/firewall_nat_loopback_snapshot_policy.h",
+              "trunk/user/rc/src/tests/firewall_nat_loopback_snapshot_policy.c",
               "trunk/user/rc/src/firewall_lifecycle_lock.h",
               "trunk/user/rc/src/tests/firewall_lifecycle_lock.c",
               "trunk/user/rc/src/firewall_restore_transaction.h",
