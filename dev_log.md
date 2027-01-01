@@ -1,3 +1,9 @@
+## 2027-01-01 — Fix MentoHUST restart checker newline locators
+
+- The first MentoHUST restart preflight commit `1976df4711f5b52af46216dfd6464f58651b80c0` changed runtime ordering and added a focused regression. Review of the generated Python source contract found that its JS-generated newline locators were double-escaped and would search for literal backslash-n text instead of actual line boundaries.
+- Corrected the function-body and final restart-dispatch locators. Exact-head MentoHUST workflow `#53116841893` was still in progress at the time; its result applies only to the earlier SHA and must not be transferred.
+- This follow-up changes only the source checker. No local Python execution is available here.
+
 ## 2027-01-01 — Preserve MentoHUST during restart preflight failure
 
 - Found a service-availability gap in `trunk/user/mentohust/scripts/mentohust.sh`: `restart` stopped the running client before validating the replacement executable and generating its private config from checked NVRAM. A transient NVRAM/config failure could leave a healthy 802.1X client down.

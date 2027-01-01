@@ -62,7 +62,7 @@ assert "execvp(startas, argv);" in START_STOP_DAEMON
 assert 'return optional_daemon_presence("bin_mentohust", NULL);' in SERVICES
 assert '"/usr/bin/mentohust.sh"' in SERVICES
 
-prepare = function_body(SCRIPT, "func_prepare_restart()", "\\nfunc_start(){")
+prepare = function_body(SCRIPT, "func_prepare_restart()", "\nfunc_start(){")
 prepare_state = prepare.index('pl_process_state "$mentohust_process_name"')
 prepare_binary = prepare.index('if [ ! -f "$mentohust_binary" ] || [ ! -x "$mentohust_binary" ]; then')
 prepare_config = prepare.index('if [ -d "$bin_conf_file" ]; then')
@@ -73,7 +73,7 @@ start_prepared = start.index('if [ "$mentohust_restart_config_prepared" -eq 1 ];
 start_fallback = start.index("func_gen_conf", start_prepared)
 assert start_prepared < start_fallback
 assert 'readlink "$bin_conf_file"' in start[start_prepared:start_fallback]
-restart_start = SCRIPT.rindex("\\nrestart)\\n")
+restart_start = SCRIPT.rindex("\nrestart)\n")
 restart_action = SCRIPT[restart_start:]
 assert restart_action.index("func_prepare_restart") < restart_action.index("func_stop")
 assert "MENTOHUST_NVRAM_FAIL_KEY=mentohust_password" in RESTART_TEST
