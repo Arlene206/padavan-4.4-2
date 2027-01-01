@@ -9,6 +9,7 @@ fi
 
 # Match the exact executable, not merely a process comm name accepted by pidof.
 dns_forwarder_bin="/usr/bin/dns-forwarder"
+dns_forwarder_start_config_ready=0
 dns_forwarder_lifecycle_lock_path() {
   echo /tmp/.dns-forwarder.lifecycle.lock
 }
@@ -607,6 +608,41 @@ dns_forwarder_read_enable_state() {
   esac
 }
 
+# Capture a complete start configuration before a restart can stop the live daemon.
+dns_forwarder_clear_start_config() {
+  dns_forwarder_bind_snapshot=
+  dns_forwarder_port_snapshot=
+  dns_forwarder_server_snapshot=
+  dns_forwarder_start_config_ready=0
+}
+
+dns_forwarder_prepare_start_config() {
+  dns_forwarder_clear_start_config
+  if dns_forwarder_read_nvram_checked dns_forwarder_bind; then
+    dns_forwarder_bind_snapshot="$dns_forwarder_nvram_value"
+  else
+    dns_forwarder_config_status=$?
+    dns_forwarder_clear_start_config
+    return "$dns_forwarder_config_status"
+  fi
+  if dns_forwarder_read_nvram_checked dns_forwarder_port; then
+    dns_forwarder_port_snapshot="$dns_forwarder_nvram_value"
+  else
+    dns_forwarder_config_status=$?
+    dns_forwarder_clear_start_config
+    return "$dns_forwarder_config_status"
+  fi
+  if dns_forwarder_read_nvram_checked dns_forwarder_server; then
+    dns_forwarder_server_snapshot="$dns_forwarder_nvram_value"
+  else
+    dns_forwarder_config_status=$?
+    dns_forwarder_clear_start_config
+    return "$dns_forwarder_config_status"
+  fi
+  dns_forwarder_start_config_ready=1
+  return 0
+}
+
 # A detached launcher may publish a late child after the final readiness
 # probe or even after the first stop observes ABSENT. Keep checking for a
 # bounded grace window and latch UNKNOWN so a later clean scan cannot erase it.
@@ -677,28 +713,14 @@ dns_forwarder_start_rollback() {
   return "$dns_forwarder_rollback_primary_status"
 }
 
-func_start() {
-  # restart pins the checked selector before stopping the existing daemon.
-  if [ "${dns_forwarder_enable_snapshot:-0}" != 1 ]; then
-    dns_forwarder_read_enable_state || return $?
-  fi
-  [ "$dns_forwarder_enable_value" = "1" ] || return 0
-
-  if dns_forwarder_read_nvram_checked dns_forwarder_bind; then
-    bind_address="$dns_forwarder_nvram_value"
-  else
-    return $?
-  fi
-  if dns_forwarder_read_nvram_checked dns_forwarder_port; then
-    bind_port="$dns_forwarder_nvram_value"
-  else
-    return $?
-  fi
-  if dns_forwarder_read_nvram_checked dns_forwarder_server; then
-    server="$dns_forwarder_nvram_value"
-  else
-    return $?
-  fi
+dns_forwarder_launch_prepared() {
+  [ "${dns_forwarder_start_config_ready:-0}" = 1 ] || {
+    logger -t "DNS Forwarder" "startup refused without a complete checked configuration"
+    return 22
+  }
+  bind_address="$dns_forwarder_bind_snapshot"
+  bind_port="$dns_forwarder_port_snapshot"
+  server="$dns_forwarder_server_snapshot"
 
   # Make start idempotent and protect against duplicate/stale RC requests.
   if dns_forwarder_is_running; then
@@ -748,6 +770,25 @@ func_start() {
   done
 }
 
+func_start() {
+  # restart pins the checked selector before stopping the existing daemon.
+  if [ "${dns_forwarder_enable_snapshot:-0}" != 1 ]; then
+    dns_forwarder_read_enable_state || return $?
+  fi
+  [ "$dns_forwarder_enable_value" = "1" ] || return 0
+
+  if [ "${dns_forwarder_start_config_ready:-0}" != 1 ]; then
+    dns_forwarder_prepare_start_config || return $?
+  fi
+  if dns_forwarder_launch_prepared; then
+    dns_forwarder_launch_status=0
+  else
+    dns_forwarder_launch_status=$?
+  fi
+  dns_forwarder_clear_start_config
+  return "$dns_forwarder_launch_status"
+}
+
 dns_forwarder_locked_action() {
   case "$1" in
     start)
@@ -757,14 +798,19 @@ dns_forwarder_locked_action() {
       func_stop
       ;;
     restart)
-      # Validate and pin the enable selector before the destructive stop.
+      # Validate the enable selector and full replacement config before stopping.
+      dns_forwarder_clear_start_config
       dns_forwarder_read_enable_state || return $?
       dns_forwarder_enable_snapshot=1
+      if [ "$dns_forwarder_enable_value" = "1" ]; then
+        dns_forwarder_prepare_start_config || return $?
+      fi
       # Never launch a replacement over a process which failed to stop.
       if func_stop; then
         :
       else
         dns_forwarder_stop_status=$?
+        dns_forwarder_clear_start_config
         logger -t "DNS Forwarder" "restart aborted because stop did not complete (status=$dns_forwarder_stop_status)"
         return "$dns_forwarder_stop_status"
       fi

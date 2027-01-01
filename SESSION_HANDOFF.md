@@ -1,30 +1,31 @@
 # SESSION HANDOFF — 2027-01-01 continuation
 
 ## Current Git state
-- Repository: Arlene206/padavan-4.4-2.
-- Current parent for DDNSTO checker fix: bdc0873c6911bc1e6cd3556ce9a8fe491b7f39cc.
-- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only.
-- Startup recovery and branch inventory already completed once; do not repeat the audit.
-- No local shell/Python/test runner is available; GitHub Actions provide executable verification.
+- Repository: `Arlene206/padavan-4.4-2`.
+- Parent for this DNS Forwarder source slice: `9da84ad127119d2732ac0c47fd6f2ae1d9ebe368`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- Startup protocol/branch audit completed once; do not repeat without new evidence.
+- No local checkout/test runner is available. Exact-SHA Actions are required; do not claim local shell/Python/GNU89/ASan/UBSan/firmware results.
 
-## DDNSTO restart preflight and tests
-- Source fix be976ce7b83bb29be90ae83e198b6f1ae9ca6498 moves executable and checked identity preflight before restart tears down an active daemon; cached identity is reused for launch.
-- Fixture correction commits 2e6f09501c8dc32cc6b4535be4be9596541298c4 and c6c8079bf6e57e19e00bb01ad60a9a0756a54d3 fixed the three helper-import sed continuations. Exact run #53114044951 on c6 passed shell syntax, all DDNSTO lifecycle regressions, and the existing Python source checker.
-- Checker-guard commit bdc0873c6911bc1e6cd3556ce9a8fe491b7f39cc added a guard for one trailing continuation slash, but exact run #53114149967 failed in the checker step after the lifecycle shell regression passed. Python raised NameError because the new guard called require() before require() was defined. This is a checker-order bug, not a product or shell-test failure.
-- This correction uses a direct assert for the helper-line guard, removing the forward reference. Re-run exact-SHA DDNSTO workflow to close it.
+## WireGuard and DDNSTO status
+- WireGuard lifecycle #53113624556 and AI handoff #53113624506 passed on `2b49aa6df1b1bd9fc0adf72cd7bb2f8475c5b0fa`; process inventory fail-closed #53113624731 later completed PASS.
+- XY-C1 #53113624567 on `2b49aa6...` passed host-only validation, but Build XY-C1, TRX verification and artifact upload were SKIPPED. No firmware L3 evidence for that SHA.
+- DDNSTO production fix `be976ce7b83bb29be90ae83e198b6f1ae9ca6498` preflights executable and identity before restart teardown. Exact lifecycle #53114044951 on `c6c8079bf6e57e19e00bb01ad60a9a0756a54d3c` passed shell syntax, lifecycle tests, and source checker; AI handoff #53114044912 passed.
+- DDNSTO checker guard was refined in `bdc0873c6911bc1e6cd3556ce9a8fe491b7f39cc` and checker ordering fixed in `9da84ad127119d2732ac0c47fd6f2ae1d9ebe368`. Exact DDNSTO #53114290778 and AI handoff #53114290719 on `9da84ad...` PASS.
+
+## DNS Forwarder restart preflight — current slice
+- Found a service-availability defect in `trunk/user/dns-forwarder/dns-forwarder.sh`: locked `restart` checked `dns_forwarder_enable`, stopped the active daemon, then `func_start()` read `dns_forwarder_bind`, `dns_forwarder_port`, and `dns_forwarder_server`. A checked-NVRAM backend failure in any replacement setting could leave a previously running daemon stopped.
+- The source change extracts a complete bind/port/server snapshot before restart teardown and reuses it after a successful stop. Direct start retains checked-read behavior; failed preflight preserves the active process; failed stop clears cached configuration and never starts a second daemon.
+- Added lifecycle regressions injecting backend failure for each enable/bind/port/server selector while a daemon is active, asserting no signal and no replacement launch. Successful restart checks each selector is read exactly once. Updated `scripts/check_dns_forwarder_launch.py` to enforce preflight → stop → reuse and rollback function separation.
+- The atomic commit changes DNS Forwarder launcher, shell lifecycle test, launch-path checker, `SESSION_HANDOFF.md`, and `dev_log.md`. Exact Actions are pending; no local execution is claimed.
 
 ## First task next
-1. Check exact Actions on the resulting checker-order correction SHA. Require DDNSTO shell regression and Python source checker PASS.
-2. Poll process inventory run #53114044989 and all outstanding MiniUPnP matrix runs from c6; then poll relevant workflows on the new head.
-3. Continue the next distinct, source-backed service-lifecycle/rollback issue. Avoid re-auditing PID1 wait/recovery, LAN identity, MiniUPnP, WAN snapshot, BusyBox procps, and WireGuard without fresh evidence.
-4. XY-C1 firmware L3 requires Build, TRX verification, and artifact upload all PASS for the same source SHA; physical-router L4 remains unperformed.
-
-## Firmware evidence boundary
-- Exact-source XY-C1 Build/TRX/artifact L3 is verified only for cd71a7c5106acbd397b2eeac8cd042b703566d8a, artifact #18390307464, 13,093,641 bytes, SHA-256 2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6.
-- No later-source L3 or physical hardware L4 claim.
+1. Fetch resulting live `main` and check exact-head DNS Forwarder launch-path, AI handoff, process inventory, and remaining regression runs. Diagnose first failure and inspect its job log.
+2. Continue with another source-backed P1 service-lifecycle/rollback defect only after DNS Forwarder is closed. Avoid repeating PID1, LAN identity, MiniUPnP, WAN snapshot, procps, WireGuard and DDNSTO audits without new evidence.
+3. XY-C1 source-build L3 remains proven only for `cd71a7c5106acbd397b2eeac8cd042b703566d8a`, artifact #18390307464 (13,093,641 bytes; SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`). No physical-router L4 has been performed.
 
 ## Commit discipline
-One complete Git tree and one parent per logical task. Update main only with force=false and expected_sha equal to the fetched parent. Frozen backup stays untouched; pending Actions do not block independent work.
+Use one complete Git tree and one parent per logical task. Advance `main` only with `force=false` and expected SHA equal to fetched parent. Keep the frozen backup untouched. Pending Actions do not block independent work.
 
 ---
 # SESSION HANDOFF — continuation snapshot (2026-12-31)

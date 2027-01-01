@@ -144,6 +144,7 @@ chmod 700 "$tmp/dns-forwarder-glob-test.sh"
 cat > "$tmp/bin/nvram" <<'STUB'
 #!/bin/sh
 [ "$1" = get_checked ] || exit 2
+printf '%s\n' "$2" >> "$FAKE_NVRAM_LOG"
 [ "${FAKE_NVRAM_FAIL_KEY:-}" = "$2" ] && exit "${FAKE_NVRAM_FAIL_STATUS:-73}"
 case "$2" in
   dns_forwarder_enable) printf '%s\n' "${FAKE_ENABLED-1}" ;;
@@ -287,6 +288,7 @@ STUB
 chmod 700 "$tmp/bin/"*
 
 export FAKE_RUNNING_FILE="$tmp/running"
+export FAKE_NVRAM_LOG="$tmp/nvram.log"
 export FAKE_LAUNCH_LOG="$tmp/launch.log"
 export FAKE_STOP_LOG="$tmp/stop.log"
 export FAKE_SIGNAL_LOG="$tmp/signal.log"
@@ -561,9 +563,16 @@ run_status 1 restart
 # A completed stop allows exactly one replacement under the same lock.
 FAKE_KILL_KEEP=0
 export FAKE_KILL_KEEP
+: > "$FAKE_NVRAM_LOG"
 run_status 0 restart
 [ -s "$FAKE_RUNNING_FILE" ]
 [ "$(launch_count)" = 2 ]
+for key in dns_forwarder_enable dns_forwarder_bind dns_forwarder_port dns_forwarder_server; do
+  [ "$(grep -Fxc "$key" "$FAKE_NVRAM_LOG" || :)" = 1 ] || {
+    echo "successful restart did not reuse one checked snapshot for $key" >&2
+    exit 1
+  }
+done
 
 # Disabled restart stops the old process but does not start a new one.
 printf '%s\n' 123 > "$FAKE_RUNNING_FILE"
@@ -623,6 +632,40 @@ for key in dns_forwarder_enable dns_forwarder_bind dns_forwarder_port dns_forwar
   }
 done
 unset FAKE_NVRAM_FAIL_KEY FAKE_NVRAM_FAIL_STATUS
+
+# Restart must preserve a healthy daemon when any replacement setting is unreadable.
+for key in dns_forwarder_enable dns_forwarder_bind dns_forwarder_port dns_forwarder_server; do
+  rm -rf "$PL_PROC_ROOT/123"
+  write_fake_stat 123 dns-forwarder 1600
+  ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/123/exe"
+  printf '%s\n' 123 > "$FAKE_RUNNING_FILE"
+  : > "$FAKE_SIGNAL_LOG"
+  : > "$FAKE_NVRAM_LOG"
+  launches_before=$(launch_count)
+  FAKE_NVRAM_FAIL_KEY="$key"
+  FAKE_NVRAM_FAIL_STATUS=73
+  export FAKE_NVRAM_FAIL_KEY FAKE_NVRAM_FAIL_STATUS
+  run_status 73 restart
+  [ "$(cat "$FAKE_RUNNING_FILE")" = 123 ] || {
+    echo "restart stopped the active daemon before preflighting $key" >&2
+    exit 1
+  }
+  [ ! -s "$FAKE_SIGNAL_LOG" ] || {
+    echo "restart signalled the active daemon before preflighting $key" >&2
+    exit 1
+  }
+  [ "$(launch_count)" = "$launches_before" ] || {
+    echo "restart launched a replacement despite failed preflight for $key" >&2
+    exit 1
+  }
+  [ "$(grep -Fxc "$key" "$FAKE_NVRAM_LOG" || :)" = 1 ] || {
+    echo "restart did not read $key exactly once before failure" >&2
+    exit 1
+  }
+  unset FAKE_NVRAM_FAIL_KEY FAKE_NVRAM_FAIL_STATUS
+  rm -f "$FAKE_RUNNING_FILE"
+  rm -rf "$PL_PROC_ROOT/123"
+done
 
 # Report both launch errors and a launcher which exits zero without a daemon.
 FAKE_ENABLED=1 FAKE_START_FAIL=1

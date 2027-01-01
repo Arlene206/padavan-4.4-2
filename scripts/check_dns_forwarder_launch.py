@@ -188,13 +188,27 @@ assert 'case "$dns_forwarder_enable_value" in' in enable_state_body
 assert "''|0|1)" in enable_state_body
 assert "return 22" in enable_state_body
 start_body = function_body(launcher_script, "func_start()")
+prepare_body = function_body(launcher_script, "dns_forwarder_prepare_start_config()")
+clear_body = function_body(launcher_script, "dns_forwarder_clear_start_config()")
+prepared_body = function_body(launcher_script, "dns_forwarder_launch_prepared()")
 assert "dns_forwarder_read_enable_state" in start_body
 assert '[ "$dns_forwarder_enable_value" = "1" ] || return 0' in start_body
 assert 'dns_forwarder_enable_snapshot' in start_body
+assert 'dns_forwarder_prepare_start_config || return $?' in start_body
+assert 'dns_forwarder_launch_prepared' in start_body
+assert 'dns_forwarder_clear_start_config' in start_body
+assert all(f"dns_forwarder_read_nvram_checked {key}" in prepare_body
+           for key in ("dns_forwarder_bind", "dns_forwarder_port", "dns_forwarder_server"))
+assert prepare_body.index("dns_forwarder_read_nvram_checked dns_forwarder_bind") < prepare_body.index("dns_forwarder_read_nvram_checked dns_forwarder_port") < prepare_body.index("dns_forwarder_read_nvram_checked dns_forwarder_server") < prepare_body.index("dns_forwarder_start_config_ready=1")
+assert all(f"dns_forwarder_{key}_snapshot=" in prepare_body
+           for key in ("bind", "port", "server"))
+assert "dns_forwarder_start_config_ready=0" in clear_body
+assert 'return 22' in prepared_body
 restart_body = function_body(launcher_script, "dns_forwarder_locked_action()")
 restart_case = restart_body[restart_body.index("restart)"):]
-assert restart_case.index("dns_forwarder_read_enable_state") < restart_case.index("func_stop")
-assert "dns_forwarder_enable_snapshot=1" in restart_case
+assert restart_case.index("dns_forwarder_read_enable_state") < restart_case.index("dns_forwarder_enable_snapshot=1") < restart_case.index("dns_forwarder_prepare_start_config") < restart_case.index("if func_stop; then")
+assert "dns_forwarder_clear_start_config" in restart_case
+assert restart_case.index("if func_stop; then") < restart_case.index("func_start")
 assert "FAKE_ENABLED=" in lifecycle_test
 assert "FAKE_ENABLED=2" in lifecycle_test
 assert "for invalid_enable in 2 invalid; do" in lifecycle_test
@@ -342,6 +356,10 @@ assert all(
 )
 assert "FAKE_NVRAM_FAIL_KEY" in lifecycle_test
 assert "run_status 73 start" in lifecycle_test
+assert "run_status 73 restart" in lifecycle_test
+assert "restart stopped the active daemon before preflighting" in lifecycle_test
+assert "successful restart did not reuse one checked snapshot" in lifecycle_test
+assert "FAKE_NVRAM_LOG" in lifecycle_test
 assert '[ -s "$FAKE_RUNNING_FILE" ]' in lifecycle_test
 assert lifecycle_test.count('printf \'%s\\n\' 123 > "$FAKE_RUNNING_FILE"') >= 3
 
@@ -392,17 +410,17 @@ with tempfile.TemporaryDirectory(prefix="dns-forwarder-cwd-") as tmp:
     assert result.returncode == 0, result.stderr.decode(errors="replace")
     assert marker.read_text(encoding="utf-8") == "start"
 
-start_pos = launcher_script.index("func_start() {")
-start_end = launcher_script.index("\ndns_forwarder_locked_action()", start_pos)
-start_body = launcher_script[start_pos:start_end]
-unknown_pos = start_body.index('logger -t "DNS Forwarder" "cannot verify startup daemon state"')
-unknown_rollback_pos = start_body.index("dns_forwarder_start_rollback 2", unknown_pos)
-timeout_pos = start_body.index('logger -t "DNS Forwarder" "launcher returned success but no daemon appeared"')
-timeout_rollback_pos = start_body.index("dns_forwarder_start_rollback 1", timeout_pos)
+prepared_pos = launcher_script.index("dns_forwarder_launch_prepared() {")
+prepared_end = launcher_script.index("\n}\n\nfunc_start() {", prepared_pos)
+prepared_launch_body = launcher_script[prepared_pos:prepared_end]
+unknown_pos = prepared_launch_body.index('logger -t "DNS Forwarder" "cannot verify startup daemon state"')
+unknown_rollback_pos = prepared_launch_body.index("dns_forwarder_start_rollback 2", unknown_pos)
+timeout_pos = prepared_launch_body.index('logger -t "DNS Forwarder" "launcher returned success but no daemon appeared"')
+timeout_rollback_pos = prepared_launch_body.index("dns_forwarder_start_rollback 1", timeout_pos)
 assert unknown_pos < unknown_rollback_pos
 assert timeout_pos < timeout_rollback_pos
 rollback_pos = launcher_script.index("dns_forwarder_start_rollback() {")
-rollback_end = launcher_script.index("\n}\n\nfunc_start() {", rollback_pos)
+rollback_end = launcher_script.index("\n}\n\ndns_forwarder_launch_prepared() {", rollback_pos)
 rollback_body = launcher_script[rollback_pos:rollback_end]
 assert "if func_stop; then" in rollback_body
 assert "dns_forwarder_rollback_attempt" in rollback_body
