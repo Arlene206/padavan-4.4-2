@@ -1,3 +1,10 @@
+## 2027-01-01 11:22:00 UTC+8 — Share one selector generation across wireless restart startup
+
+- Base `main`: `c59084c116462c1413fa188f0b8b5ce541b13140`. Found a source-level race in `restart_wifi_wl()`/`restart_wifi_rt()`: the sequential AP, WDS and AP-client public start functions each performed their own `*_mode_x` read. A concurrent NVRAM configuration apply between calls could combine mode selectors from different generations; the same split was present in DBDC primary/peer start sequences and stop-failure interface restoration.
+- Added `wireless_restart_start_snapshot_read()` policy and mocked begin/read/end regression cases. Production `net_wifi.c` now reads both `wl_mode_x` and `rt_mode_x` plus `wan_route_x` in one transaction before shutting interfaces down, then passes the captured band mode and AP/router selector through AP → WDS → AP-client startup. Rollback restore now takes one complete snapshot and stops the band rather than guessing when it cannot be read.
+- Updated `check_wireless_radio_control_error.py` for snapshot-aware DBDC start ordering and extended `wireless-radio-state.yml` to compile/run the restart policy regression under GNU89, ASan and UBSan and verify the production call graph.
+- Local C/Python test execution NOT RUN: no local checkout and environment network/DNS is unavailable. New exact-SHA Actions and XY-C1 firmware Build/TRX/artifact must validate this production change. Prior 64320 firmware L3 does not apply to this changed `net_wifi.c`; physical-router L4 remains NOT VERIFIED.
+
 ## 2027-01-01 11:21:00 UTC+8 — Reconcile VPN slice, firmware build and wireless/process regressions
 
 - Live main at checkpoint: `9dec1f62371207899257160e08617b4b8a9ccf3f`; backup unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.

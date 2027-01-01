@@ -39,6 +39,7 @@ on:
       - "trunk/user/rc/src/tests/rc_eeprom_mac_cli_policy.c"
       - "trunk/user/rc/src/wireless_radio_policy.h"
       - "trunk/user/rc/src/wireless_restart_policy.h"
+      - "trunk/user/rc/src/tests/wireless_restart_policy.c"
       - "trunk/user/rc/src/service_wait_policy.h"
       - "trunk/user/rc/src/tests/service_wait_policy.c"
       - "trunk/user/rc/src/tests/wireless_radio_policy.c"
@@ -467,6 +468,74 @@ jobs:
             trunk/user/shared/src/tests/wlan_ifname_lookup_policy.c \
             -o /tmp/wlan-ifname-lookup-policy
           /tmp/wlan-ifname-lookup-policy
+
+      - name: Verify restart interface startup shares one selector generation
+        run: |
+          set -eu
+          python3 - <<'PY'
+          from pathlib import Path
+
+          rc = Path("trunk/user/rc/src")
+          source = (rc / "net_wifi.c").read_text()
+
+          def body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          def compact(text):
+              return "".join(text.split())
+
+          snapshot = compact(body(
+              source, "wireless_restart_start_snapshot_status(int *wl_mode_x,"
+          ))
+          assert "wireless_restart_start_snapshot_read(" in snapshot
+          assert "wireless_restart_start_snapshot_read_mode" in source
+          assert "wireless_restart_start_snapshot_read_ap_mode" in source
+          assert '"wan_route_x"' in source
+          assert "rc_ap_mode_read_status(" in source
+
+          for signature, stop, primary, peer in (
+              ("restart_wifi_wl(int radio_on, int need_reload_conf)",
+               "stop_wifi_all_wl()", "wl_mode_x", "rt_mode_x"),
+              ("restart_wifi_rt(int radio_on, int need_reload_conf)",
+               "stop_wifi_all_rt()", "rt_mode_x", "wl_mode_x"),
+          ):
+              restart = compact(body(source, signature))
+              capture = "mode_snapshot_status=wireless_restart_start_snapshot_status(&wl_mode_x,&rt_mode_x,&is_ap_mode);"
+              assert capture in restart
+              assert restart.index(capture) < restart.index(stop)
+              assert f"start_wifi_wds_{'wl' if primary == 'wl_mode_x' else 'rt'}_with_mode_snapshot_and_cleanup_status" in restart
+              assert f"start_wifi_apcli_{'wl' if primary == 'wl_mode_x' else 'rt'}_with_mode_snapshot_and_cleanup_status" in restart
+              assert f"start_wifi_wds_{'wl' if peer == 'wl_mode_x' else 'rt'}_with_mode_snapshot_and_cleanup_status" in restart
+              assert f"start_wifi_apcli_{'wl' if peer == 'wl_mode_x' else 'rt'}_with_mode_snapshot_and_cleanup_status" in restart
+              assert "start_wifi_ap_wl(radio_on)" not in restart
+              assert "start_wifi_ap_rt(radio_on)" not in restart
+              assert "start_wifi_wds_wl(radio_on)" not in restart
+              assert "start_wifi_wds_rt(radio_on)" not in restart
+              assert "start_wifi_apcli_wl(radio_on)" not in restart
+              assert "start_wifi_apcli_rt(radio_on)" not in restart
+
+          restore = compact(body(
+              source, "wireless_restart_restore_band(int is_5g, int radio_on)"
+          ))
+          assert restore.index("wireless_restart_start_snapshot_status(") < restore.index("wireless_restart_restore_interfaces(")
+          assert "context.mode_x=is_5g?wl_mode_x:rt_mode_x;" in restore
+          print("Wireless restart primary/peer and rollback selector generation: PASS")
+          PY
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/wireless_restart_policy.c \
+            -o /tmp/wireless-restart-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/wireless-restart-policy
 
       - name: Compile and verify radio state publication gates
         run: |

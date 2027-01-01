@@ -41,6 +41,118 @@ wireless_restart_preflight(int need_reload_conf,
 }
 
 /*
+ * A radio restart brings AP, WDS and AP-client interfaces back as one logical
+ * configuration. Capture both band mode selectors and the bridge/router
+ * selector in one NVRAM transaction, then pass those values through every
+ * interface start instead of re-reading a newer generation at each stage.
+ */
+typedef int (*wireless_restart_snapshot_begin_fn)(void *context);
+typedef int (*wireless_restart_snapshot_mode_fn)(void *context,
+                                                 const char *name, int *value);
+typedef int (*wireless_restart_snapshot_ap_mode_fn)(void *context,
+                                                    int *is_ap_mode);
+typedef int (*wireless_restart_snapshot_end_fn)(void *context);
+
+typedef struct wireless_restart_start_snapshot_ops {
+    wireless_restart_snapshot_begin_fn begin;
+    wireless_restart_snapshot_mode_fn read_mode;
+    wireless_restart_snapshot_ap_mode_fn read_ap_mode;
+    wireless_restart_snapshot_end_fn end;
+} wireless_restart_start_snapshot_ops_t;
+
+static inline int
+wireless_restart_snapshot_operation_status(int operation_status,
+                                           int operation_errno)
+{
+    if (operation_status == 0)
+        return 0;
+    if (operation_status > 0)
+        return operation_status;
+    return operation_errno > 0 ? operation_errno : EIO;
+}
+
+static inline int
+wireless_restart_start_snapshot_read(
+    const wireless_restart_start_snapshot_ops_t *operations,
+    void *context, int include_5g, int *wl_mode_x, int *rt_mode_x,
+    int *is_ap_mode)
+{
+    int wl_mode = 0, rt_mode = 0, ap_mode = 0;
+    int status, operation_status, operation_errno, end_status;
+
+    if (!operations || !operations->begin || !operations->read_mode ||
+        !operations->read_ap_mode || !operations->end || !wl_mode_x ||
+        !rt_mode_x || !is_ap_mode || (include_5g != 0 && include_5g != 1))
+        return EINVAL;
+
+    *wl_mode_x = 0;
+    *rt_mode_x = 0;
+    *is_ap_mode = 0;
+
+    errno = 0;
+    operation_status = operations->begin(context);
+    operation_errno = errno;
+    status = wireless_restart_snapshot_operation_status(
+        operation_status, operation_errno);
+    if (status != 0)
+        goto failed_without_transaction;
+
+    if (include_5g) {
+        errno = 0;
+        operation_status = operations->read_mode(
+            context, "wl_mode_x", &wl_mode);
+        operation_errno = errno;
+        status = wireless_restart_snapshot_operation_status(
+            operation_status, operation_errno);
+        if (status != 0)
+            goto close_transaction;
+    }
+
+    errno = 0;
+    operation_status = operations->read_mode(
+        context, "rt_mode_x", &rt_mode);
+    operation_errno = errno;
+    status = wireless_restart_snapshot_operation_status(
+        operation_status, operation_errno);
+    if (status != 0)
+        goto close_transaction;
+
+    errno = 0;
+    operation_status = operations->read_ap_mode(context, &ap_mode);
+    operation_errno = errno;
+    status = wireless_restart_snapshot_operation_status(
+        operation_status, operation_errno);
+
+close_transaction:
+    errno = 0;
+    end_status = operations->end(context);
+    operation_errno = errno;
+    if (status == 0)
+        status = wireless_restart_snapshot_operation_status(
+            end_status, operation_errno);
+
+    if (status == 0 &&
+        (wl_mode < 0 || wl_mode > 4 || rt_mode < 0 || rt_mode > 4 ||
+         (ap_mode != 0 && ap_mode != 1)))
+        status = EINVAL;
+    if (status != 0)
+        goto failed_without_transaction;
+
+    *wl_mode_x = wl_mode;
+    *rt_mode_x = rt_mode;
+    *is_ap_mode = ap_mode;
+    errno = 0;
+    return 0;
+
+failed_without_transaction:
+    *wl_mode_x = 0;
+    *rt_mode_x = 0;
+    *is_ap_mode = 0;
+    errno = status;
+    return status;
+}
+
+/*
  * Publish the driver reload marker after the old radio services have stopped
  * but before new interfaces are started. If NVRAM publication fails, keep
  * starting the radio to avoid leaving it down, while retaining an error in

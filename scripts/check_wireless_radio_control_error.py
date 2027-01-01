@@ -1068,19 +1068,72 @@ def main() -> None:
         )
 
 
+    # The entire band restart must share one NVRAM generation for both
+    # band mode selectors and the AP/router bridge selector. AP, WDS and
+    # AP-client cannot independently re-read a newer mode during startup.
+    start_snapshot = compact(function_body(
+        source, "wireless_restart_start_snapshot_status(int *wl_mode_x,"
+    ))
+    require(
+        "wireless_restart_start_snapshot_read(" in start_snapshot and
+        "wireless_guest_activation_snapshot_begin" in source and
+        "wireless_restart_start_snapshot_read_ap_mode" in source,
+        "restart snapshot must capture mode_x selectors and AP/router mode in one transaction",
+    )
+    for signature, stop_name, mode_vars in (
+        ("restart_wifi_wl(int radio_on, int need_reload_conf)", "stop_wifi_all_wl", ("wl_mode_x", "rt_mode_x")),
+        ("restart_wifi_rt(int radio_on, int need_reload_conf)", "stop_wifi_all_rt", ("rt_mode_x", "wl_mode_x")),
+    ):
+        restart = compact(function_body(source, signature))
+        snapshot_call = "mode_snapshot_status=wireless_restart_start_snapshot_status(&wl_mode_x,&rt_mode_x,&is_ap_mode);"
+        require(
+            snapshot_call in restart and
+            restart.index(snapshot_call) < restart.index(f"{stop_name}()"),
+            f"{signature}: capture selectors successfully before stopping interfaces",
+        )
+        require(
+            "wireless_restart_start_snapshot_status(" in restart and
+            "start_wifi_ap_" in restart and
+            "start_wifi_wds_" in restart and
+            "start_wifi_apcli_" in restart,
+            f"{signature}: restart must start AP/WDS/AP-client from captured selectors",
+        )
+    restore_band = compact(function_body(
+        source, "wireless_restart_restore_band(int is_5g, int radio_on)"
+    ))
+    require(
+        restore_band.index("wireless_restart_start_snapshot_status(") <
+        restore_band.index("wireless_restart_restore_interfaces(") and
+        "context.mode_x=is_5g?wl_mode_x:rt_mode_x;" in restore_band and
+        "context.is_ap_mode=is_ap_mode;" in restore_band,
+        "stop-failure restoration must reuse one validated mode/AP-mode snapshot",
+    )
+
     # Preserve the first startup failure through primary/peer DBDC rollback.
     for signature, primary_band, peer_band, peer_radio in (
         ("restart_wifi_wl(int radio_on, int need_reload_conf)", "wl", "rt", "rt_radio_on"),
         ("restart_wifi_rt(int radio_on, int need_reload_conf)", "rt", "wl", "wl_radio_on"),
     ):
         restart = compact(function_body(source, signature))
+        primary_mode = "wl_mode_x" if primary_band == "wl" else "rt_mode_x"
+        peer_mode = "wl_mode_x" if peer_band == "wl" else "rt_mode_x"
+        primary_ap = (
+            f"start_wifi_ap_wl_with_mode_snapshot_and_cleanup_status(radio_on,{primary_mode},&startup_cleanup_status);"
+            if primary_band == "wl" else
+            f"start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status(radio_on,{primary_mode},is_ap_mode,&startup_cleanup_status);"
+        )
+        peer_ap = (
+            f"start_wifi_ap_wl_with_mode_snapshot_and_cleanup_status({peer_radio},{peer_mode},&startup_cleanup_status);"
+            if peer_band == "wl" else
+            f"start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status({peer_radio},{peer_mode},is_ap_mode,&startup_cleanup_status);"
+        )
         sequences = (
-            f"errno=0;start_status=start_wifi_ap_{primary_band}(radio_on);"
-            f"if(start_status==0){{errno=0;start_status=start_wifi_wds_{primary_band}(radio_on);}}"
-            f"if(start_status==0){{errno=0;start_status=start_wifi_apcli_{primary_band}(radio_on);}}",
-            f"errno=0;start_status=start_wifi_ap_{peer_band}({peer_radio});"
-            f"if(start_status==0){{errno=0;start_status=start_wifi_wds_{peer_band}({peer_radio});}}"
-            f"if(start_status==0){{errno=0;start_status=start_wifi_apcli_{peer_band}({peer_radio});}}",
+            f"errno=0;start_status={primary_ap}"
+            f"if(start_status==0){{errno=0;start_status=start_wifi_wds_{primary_band}_with_mode_snapshot_and_cleanup_status(radio_on,{primary_mode},&startup_cleanup_status);}}"
+            f"if(start_status==0){{errno=0;start_status=start_wifi_apcli_{primary_band}_with_mode_snapshot_and_cleanup_status(radio_on,{primary_mode},&startup_cleanup_status);}}",
+            f"errno=0;start_status={peer_ap}"
+            f"if(start_status==0){{errno=0;start_status=start_wifi_wds_{peer_band}_with_mode_snapshot_and_cleanup_status({peer_radio},{peer_mode},&startup_cleanup_status);}}"
+            f"if(start_status==0){{errno=0;start_status=start_wifi_apcli_{peer_band}_with_mode_snapshot_and_cleanup_status({peer_radio},{peer_mode},&startup_cleanup_status);}}",
         )
         for sequence in sequences:
             require(sequence in restart,
