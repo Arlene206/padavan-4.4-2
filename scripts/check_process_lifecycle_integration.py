@@ -3351,6 +3351,17 @@ mode_restore = lan_status_update.index(
 mode_return = lan_status_update.index("return status;", mode_restore)
 assert mode_failure < mode_restore < mode_return
 
+lan_dhcp_runtime_policy = (
+    root / "trunk/user/rc/src/lan_dhcp_callback_policy.h"
+).read_text()
+lan_dhcp_runtime_test = (
+    root / "trunk/user/rc/src/tests/lan_dhcp_callback_policy.c"
+).read_text()
+assert "lan_dhcp_runtime_mode_resolve(" in lan_dhcp_runtime_policy
+assert 'strcmp(dhcp_enabled_value, "1") == 0' in lan_dhcp_runtime_policy
+assert "test_runtime_gateway_mode_uses_coherent_snapshot" in lan_dhcp_runtime_test
+assert "test_runtime_gateway_mode_uses_coherent_snapshot();" in lan_dhcp_runtime_test
+
 hosts_retry = c_function_body(
     net_lan_dhcp,
     "lan_dhcp_publish_hosts_and_schedule_retry(void)"
