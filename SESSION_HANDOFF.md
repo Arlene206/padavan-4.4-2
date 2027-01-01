@@ -16,7 +16,7 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 ## Active task
 
-1. Verify the exact-head AP-mode consumer workflow and XY-C1 host regression for the LAN mode-generation fence. Fix any real or stale contract failure without weakening checks.
+1. Verify exact-head AP-mode and WAN DHCP runs for the checker alignment; retrieve logs and fix any further evidenced failures.
 2. Inspect the exact-head XY-C1 Build, TRX and artifact result for the prior `c2cf0aa` production SHA; separately inspect the new SHA's firmware gate if production inputs changed.
 3. Continue the next distinct P1 service-startup or network-state consistency defect once this fence is validated.
 
@@ -24,7 +24,7 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 - Exact `c2cf0aa`: WAN route #53062944264 PASS, WAN DHCP callback #53062944269 PASS, HTTPD Security #53062944263 PASS, AI handoff #53062944271 PASS.
 - Exact `c2cf0aa` XY-C1 #53062944237 was still running at the last poll. The host policy/source-contract steps through the WAN firewall and PPPoE-MWAN checks all passed; Build XY-C1 was in progress and TRX/artifact pending.
-- The LAN selector-generation repair and explicit include correction have not yet completed their exact-head Actions. No local compilation, target Build/TRX, artifact or hardware L4 result is claimed for this repair.
+- The LAN selector-generation repair compiled its shared policy regression, but exact 7086 AP-mode and WAN DHCP workflow source contracts failed on stale checker expectations. This follow-up updates those contracts; new exact-head Actions are pending. No local compilation, target Build/TRX, artifact or hardware L4 result is claimed for this repair.
 
 ## Exact first action for the next GPT
 

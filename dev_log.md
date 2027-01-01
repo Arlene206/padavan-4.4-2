@@ -1,3 +1,9 @@
+## 2026-12-31 — Refresh LAN snapshot checker contracts for the mode fence
+
+- Exact 7086 AP-mode consumer run #53063670319 passed the compiled AP-mode policy test, then failed because the checker compared un-compacted multiline C calls as single-line strings. Normalized the LAN startup body for call/order assertions.
+- Exact 7086 WAN DHCP callback #53063670514 passed the LAN DHCP runtime/deconfig policy binary and failed only at the old source contract requiring a 7-element snapshot array with AP fields at indexes 2–6. The newly added router-mode selector makes the array size 8, uses index 2 for `wan_route_x`, shifts AP fields to 3–7, and uses counts 3/8. Updated the checker to this actual source contract; no product code changed in this correction.
+- Exact-head AP-mode, WAN DHCP, WAN route and XY-C1 Actions on the replacement SHA must validate the corrected contracts.
+
 ## 2026-12-31 — Make the LAN mode policy dependency explicit
 
 - Follow-up build review found `net_lan.c` used `rc_ap_mode_read_status()` and the new snapshot comparison helper through transitive includes. Added the direct `ap_mode_read_policy.h` include so the dependency remains explicit and robust to unrelated header changes.

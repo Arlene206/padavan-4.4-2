@@ -86,18 +86,20 @@ def main() -> None:
     lan_source = without_comments(Path("trunk/user/rc/src/net_lan.c").read_text())
     start_lan_at = lan_source.index("start_lan(int is_ap_mode, int do_wait)")
     lan_start = lan_source[start_lan_at:]
-    route_field = 'identity_fields[2].param_name = "wan_route_x";'
+    lan_start_compact = "".join(lan_start.split())
+    route_field = 'identity_fields[2].param_name="wan_route_x";'
     snapshot_call = "rc_wan_nvram_copy_snapshot("
-    mode_parse = "rc_ap_mode_read_status(1, 0, wan_route_mode, &snapshot_ap_mode)"
-    mode_match = "rc_ap_mode_snapshot_matches(is_ap_mode, snapshot_ap_mode)"
-    bridge_setup = "ifconfig(lan_ifname, IFUP, lan_ipaddr, lan_netmsk)"
-    assert route_field in lan_start
-    assert "identity_count = 3;" in lan_start and "identity_count = 8;" in lan_start
-    assert mode_parse in lan_start and mode_match in lan_start
-    assert lan_start.index(route_field) < lan_start.index(snapshot_call)
-    assert lan_start.index(snapshot_call) < lan_start.index(mode_parse)
-    assert lan_start.index(mode_parse) < lan_start.index(mode_match)
-    assert lan_start.index(mode_match) < lan_start.index(bridge_setup)
+    mode_parse = "rc_ap_mode_read_status(1,0,wan_route_mode,&snapshot_ap_mode)"
+    mode_match = "rc_ap_mode_snapshot_matches(is_ap_mode,snapshot_ap_mode)"
+    bridge_setup = "ifconfig(lan_ifname,IFUP,lan_ipaddr,lan_netmsk)"
+    assert route_field in lan_start_compact
+    assert "identity_count=3;" in lan_start_compact
+    assert "identity_count=8;" in lan_start_compact
+    assert mode_parse in lan_start_compact and mode_match in lan_start_compact
+    assert lan_start_compact.index(route_field) < lan_start_compact.index(snapshot_call)
+    assert lan_start_compact.index(snapshot_call) < lan_start_compact.index(mode_parse)
+    assert lan_start_compact.index(mode_parse) < lan_start_compact.index(mode_match)
+    assert lan_start_compact.index(mode_match) < lan_start_compact.index(bridge_setup)
     print("Checked AP/router mode consumers and LAN startup generation fence: PASS")
 
 

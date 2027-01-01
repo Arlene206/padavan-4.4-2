@@ -297,17 +297,20 @@ start_ifconfig = lan_start_body.index(
 assert start_tuple_guard < start_ifconfig
 assert "refusing invalid static LAN address/netmask before interface activation" in lan_start_body
 lan_start_compact = "".join(lan_start_body.split())
-assert "structrc_wan_nvram_snapshot_fieldidentity_fields[7];" in lan_start_compact
+assert "structrc_wan_nvram_snapshot_fieldidentity_fields[8];" in lan_start_compact
+assert 'identity_fields[2].param_name="wan_route_x";' in lan_start_compact
+assert "identity_fields[2].destination=wan_route_mode;" in lan_start_compact
 for index, key, destination in (
-    (2, "lan_domain", "lan_dname"),
-    (3, "lan_proto_x", "lan_proto_text"),
-    (4, "lan_gateway", "lan_gateway"),
-    (5, "lan_dns1", "lan_dns1"),
-    (6, "lan_dns2", "lan_dns2"),
+    (3, "lan_domain", "lan_dname"),
+    (4, "lan_proto_x", "lan_proto_text"),
+    (5, "lan_gateway", "lan_gateway"),
+    (6, "lan_dns1", "lan_dns1"),
+    (7, "lan_dns2", "lan_dns2"),
 ):
     assert f'identity_fields[{index}].param_name="{key}";' in lan_start_compact
     assert f'identity_fields[{index}].destination={destination};' in lan_start_compact
-assert "identity_count=7;" in lan_start_compact
+assert "identity_count=3;" in lan_start_compact
+assert "identity_count=8;" in lan_start_compact
 assert "rc_wan_nvram_copy_snapshot(identity_fields,identity_count," in lan_start_compact
 assert 'identity_fields[6].param_name="lan_dns2";' in lan_start_compact
 assert lan_start_compact.index('identity_fields[6].param_name="lan_dns2";') < lan_start_compact.index("rc_wan_nvram_copy_snapshot(identity_fields,identity_count,")
