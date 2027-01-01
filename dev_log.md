@@ -376,3 +376,9 @@
 - Exact ancestor WAN route #53061365481 failed only in `check_wan_vlan_setup.py`: it still required the old independent checked `dr_enable_x` read in `start_udhcpc_wan()`. The production path now includes dynamic-route intent in the same three-key transaction as hostname and vendor class. Updated the contract while retaining direct checked-read requirements for route-add and IPTV DHCP, plus the transaction missing/read/close-failure regression matrix.
 - No product C source changed. Local checkout/compiler is unavailable; exact-head push Actions are required to validate both checker corrections.
 
+## 2026-12-31 — generation-consistent wireless restart targets
+
+- Fixed scheduled radio restart target capture so mode selectors, AP/router selector, APCLI values, and primary/DBDC peer radio targets are read within one NVRAM transaction (`11891a9598396e496bd30b7ade246ca0a44e0ea8`).
+- Added policy regression coverage for target-read ordering and fail-closed target-read failure.
+- Aligned static CI contracts with the snapshot flow and strengthened DBDC peer-target ordering checks through `d1833e21b9e4f7e2329cf6fc02a2e7c46f596624`.
+- Local compile/host execution/cross-build was not available in this session; GitHub Actions state is recorded in `SESSION_HANDOFF.md`. No hardware runtime verification claimed.
