@@ -2853,6 +2853,7 @@ isolation_status = restart_guest_lan_isolation();
 	return wireless_radio_startup_result_with_status(
 		all_started, cleanup_status);
 #else
+	(void)radio_on;
 	(void)mode_x;
 	(void)cleanup_failure_status_out;
 	return 0;
