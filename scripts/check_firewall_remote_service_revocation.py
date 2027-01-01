@@ -105,7 +105,7 @@ probe_collector = compact(
 assert "for(i=0;i<probe_count;i++)" in probe_collector
 assert "status=probes[i](context)" in probe_collector
 assert "if(status!=0&&first_status==0)" in probe_collector
-assert "elseerrno=incoming_errno;" in probe_collector
+assert "errno=first_status!=0?first_errno:incoming_errno;" in probe_collector
 startup_test = (RC / "tests/firewall_startup_policy.c").read_text()
 for marker in (
     "test_independent_status_probes_all_run_and_preserve_first_failure",
