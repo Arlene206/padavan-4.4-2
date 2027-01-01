@@ -56,6 +56,7 @@ def function_body(source, signature):
 source = read("trunk/user/networkmap/src/networkmap.c")
 policy = read("trunk/user/networkmap/src/networkmap_signal_policy.h")
 arp_policy = read("trunk/user/networkmap/src/networkmap_arp_policy.h")
+arp_nvram_snapshot_policy = read("trunk/user/networkmap/src/networkmap_arp_nvram_snapshot_policy.h")
 arp_test = read("trunk/user/networkmap/src/tests/networkmap_arp_policy.c")
 socket_error_policy = function_body(
     arp_policy, "networkmap_arp_socket_error_status(")
@@ -409,7 +410,31 @@ assert "exit_status = errno ? errno : EIO;" in main[fatal_receive:receive_log]
 init = function_body(source, "nmap_init(void)")
 assert "static int\nnmap_init(void)" in source
 assert "struct timeval arp_timeout = {2, 0};" in init
+assert "networkmap_arp_nvram_snapshot_read(" in init
+assert "nvram_safe_get(" not in init
+assert init.index("networkmap_arp_nvram_snapshot_read(") < init.index("ether_atoe(")
+assert "config_snapshot.hardware_address" in init
+assert "config_snapshot.ipv4_address" in init
+assert "config_snapshot.netmask" in init
 assert "networkmap_arp_init_config_status(" in init
+for key in ("lan_hwaddr", "lan_ipaddr_t", "lan_netmask_t"):
+    assert '"'+key+'"' in arp_nvram_snapshot_policy
+assert "networkmap_arp_nvram_snapshot_begin" in source
+assert "nvram_transaction_begin" in function_body(source, "networkmap_arp_nvram_snapshot_begin(void *context)")
+assert "nvram_transaction_get" in function_body(source, "networkmap_arp_nvram_snapshot_get(void *context,")
+assert "nvram_transaction_end" in function_body(source, "networkmap_arp_nvram_snapshot_end(void *context)")
+assert "test_networkmap_arp_nvram_snapshot_is_one_checked_transaction" in arp_test
+for token in (
+    "fake.begin_calls == 1U",
+    "fake.get_calls == 3U",
+    "fake.end_calls == 1U",
+    "fake.begin_errno = EACCES",
+    "fake.get_errno = ENOMEM",
+    "fake.values[1] = NULL",
+    "012345678901234567890123",
+    "fake.end_errno = EIO",
+):
+    assert token in arp_test, token
 assert "networkmap_arp_sender_mac_is_valid(my_hwaddr)" in init
 assert "networkmap_arp_netmask_is_contiguous(ntohl(my_ipmask.s_addr))" in init
 assert "if (init_status != 0)" in init

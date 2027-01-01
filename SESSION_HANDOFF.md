@@ -2,41 +2,39 @@
 
 ## Current repository state
 
-- Live `main` base for this source fix: `5c19725601787ff070402191a5ceb427c65ef7ff`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- Current source product history includes the user-added RT3352 iNIC selector snapshot at `a3a642f2f960251a7534aff3143c3dfe121cd9d7`. Later commits `1d596203`, `e3627d64` and `d6033b46` repaired stale wireless/USB source contracts; no production C changed in those checker-only descendants.
-- Exact push Actions on `d6033b463d50db2818c6c04e4e0698633cd84ce9`: Wireless radio #53179907087 PASS, 802.1X event-loop #53179907109 PASS, AI handoff docs #53179907042 PASS, HTTPD #53179907064 PASS, six MiniUPnP regressions #53179907080/#53179907067/#53179907068/#53179907020/#53179907070/#53179907130 PASS. No exact-head XY-C1 Build/TRX/artifact is claimed for this checker-only tree.
+- Live `main` after this atomic change: THIS COMMIT (parent `06c8590ad710f3303b2e24de352fcf1f17ea73f6`).
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
+- The WINS selector-generation fix remains validated: Samba share stability #53181656332 PASS and workflow-size #53181656429 PASS on `f8a9d2fd08ef059bb7e995d97972b421a7c764f8`. Its later failed-hotplug WINS reconciliation fix is on `1752e307a65a8037ed255dc39df4bc23e5d88867`; the follow-up source-contract correction is `06c8590ad710f3303b2e24de352fcf1f17ea73f6`. On exact SHA 06c859, Samba #53183358139, AI docs #53183358106, workflow-size #53183358264, 802.1X #53183358186 and the six MiniUPnP source regressions #53183358220/#53183358158/#53183358155/#53183358270/#53183358096/#53183358198 PASS.
+- Exact 06c859 HTTPD #53183358230 was still in progress at last poll. The older XY-C1 firmware validation #53181237335 on product SHA `96f8484a3c6b9e946b1fd769706144b620d25b12` passed Build XY-C1, TRX verification and artifact upload; artifact `18419062395` (13,098,321 bytes). That historical L3 evidence does not transfer to this new source tree.
 - No local checkout, target cross-toolchain or physical router is available.
 
 ## Active task
 
-### Complete the failed-hotplug WINS DHCP reconciliation checker migration
+### Validate the networkmap coherent ARP configuration snapshot
 
-- Commit `1752e307a65a8037ed255dc39df4bc23e5d88867` adds the stable-absent failed-start case to `samba_nmbd_dhcp_refresh_required()` and its GNU89 regression. The exact-head Samba policy compile/run passed, including those added cases.
-- Samba share run #53183103275 then failed in the later source-contract step because its inline checker still searched `start_stor_apps()` for the removed `samba_nmbd_presence_may_have_changed()` gate. The implementation now calls the new helper with before state, after state and `service_status`; update the checker to that contract.
-- Storage hotplug #53183103293 was still executing the Transmission/Aria startup status checks at last poll; its preceding source-contract checks had no reported failure.
+- `nmap_init()` previously fetched `lan_hwaddr`, `lan_ipaddr_t` and `lan_netmask_t` through three independent `nvram_safe_get()` calls. DHCP lease publication updates the temporary address/netmask as one NVRAM transaction, so networkmap could combine different generations; the safe getters also concealed backend/lock errors as empty values.
+- This change replaces those reads with one checked `nvram_transaction`, copies each cached value before the next read, and rejects/clears missing, oversized, read-failed or transaction-release-failed snapshots. A primary read error survives a later release failure.
+- Added a GNU89/ASan/UBSan host policy regression for transaction ordering and begin/read/missing/oversize/release errors. Updated both workflow path filters, Makefile dependency and the source contract checker.
+- Exact-head Actions for THIS COMMIT are pending. No local host test, new firmware build, or hardware validation is claimed.
 
 ## Verification boundary
 
-- New product/test commit `1752e307...`: Samba share run #53183103275 passed the GNU89 Samba config publication regression, detached-daemon rollback regression and earlier source checks, then failed only because its inline source contract still expected the old nmbd presence helper. This commit updates that stale assertion.
-- Storage hotplug #53183103293 on `1752e307...` was in progress; its active step was Transmission/Aria launcher syntax and startup status propagation, with no prior failed step.
-- Previous WINS selector-generation source fix #53181656332 PASS (22 steps) and workflow-size #53181656429 PASS. Prior AI docs #53181884107, MiniUPnP #53181884083 and 802.1X event-loop #53181884110 PASS.
-- Local tests NOT RUN (no checkout). No fresh target firmware build/TRX/artifact or L4 hardware validation claimed.
+- The exact product/source commit created here must pass the networkmap signal-stability workflow, including the new ASan/UBSan policy test and `scripts/check_networkmap_signals.py`.
+- Existing 96f8484 L3 Build/TRX/artifact success applies only to that older source tree. No current-tree L3 or L4 claim.
+- PENDING does not block independent work. Diagnose any FAIL from its complete job log.
 
 ## Exact first action for the next GPT
 
-1. Inspect Samba share stability on this checker-fix SHA; confirm the new nmbd failed-start source order assertion passes and all remaining Samba checks complete.
-2. Recheck storage hotplug #53183103293, workflow-size, AI docs and XY-C1 runs on `1752e307...`; do not claim firmware build unless Build XY-C1, TRX verification and artifact upload all pass.
-3. Continue an independent P1 network/service-lifecycle fix after this WINS source-contract slice is green; keep the frozen backup unchanged.
+1. Fetch push Actions for THIS COMMIT and verify networkmap policy regression, source-contract checker and workflow-size guard. For FAIL, inspect full job logs, fix and commit one atomic follow-up.
+2. Reconcile the HTTPD run #53183358230 on parent `06c8590ad710f3303b2e24de352fcf1f17ea73f6` and inspect any still-pending exact-SHA workflow from the 1752 WINS source fix.
+3. Continue a caller-backed P1 service-lifecycle/network-state defect outside the already closed WINS, iNIC and MAN snapshot slices. Keep the frozen backup unchanged.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, finish the active safe slice, verify its exact commit SHA and relevant Actions, and leave the next task explicit.
-
-Inspect live main and exact-head relevant Actions before ending. Record material CI transitions and the next unfinished source task. Finish the current safe slice and leave an explicit SHA-scoped validation boundary. If these facts remain accurate, do not create a no-op documentation commit.
+Before context exhaustion, finish the active safe slice, verify its exact commit SHA and relevant Actions, and leave the next task explicit. Inspect live `main` and exact-head workflows before ending. If no material fact changes, do not create a no-op documentation commit.
 
 ## Continuous execution rules
 
-- one atomic main commit: stage all changed blobs in one complete tree and create one commit, then update main with the expected parent SHA using a non-forced compare-and-swap. Never publish per-file partial commits or force-push. Preserve unchanged tree entries.
-- PENDING does not block independent work. Diagnose FAIL from full logs. Never claim unrun tests, firmware artifacts or hardware checks.
-- Recover the project once per handoff. Do not ask what to do next or request repeated authorization. Preserve the frozen backup and all historical handoff archives byte-for-byte.
+- one atomic main commit: stage all changed blobs in one complete Git tree, create one commit with the current `main` parent, then update `main` using the expected SHA and a non-forced compare-and-swap. Never publish per-file partial commits or force-push.
+- Preserve the frozen backup and all historical handoff archives byte-for-byte. PENDING never blocks independent work; never claim tests, firmware artifacts or hardware checks that did not pass.
+- The literal phrase `Before context exhaustion` is the mandatory checkpoint trigger.

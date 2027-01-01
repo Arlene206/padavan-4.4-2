@@ -1,3 +1,13 @@
+## 2027-01-01 — Snapshot networkmap ARP inputs in one checked NVRAM transaction
+
+- Base SHA: `06c8590ad710f3303b2e24de352fcf1f17ea73f6`; resulting commit: THIS COMMIT.
+- Caller review found `nmap_init()` read `lan_hwaddr`, `lan_ipaddr_t` and `lan_netmask_t` with three independent `nvram_safe_get()` calls. DHCP lease publication updates the LAN address/netmask tuple transactionally, so a scan could mix generations; each safe getter also hid backend/lock failures as empty strings.
+- Added one checked begin/get/end snapshot under the shared-userland NVRAM transaction lock. Values are copied before the cache's next read; missing, oversized, read-failed or release-failed snapshots are rejected and cleared. The first read error remains primary over a later release error.
+- Added GNU89/ASan/UBSan policy regression coverage for the single ordered transaction and begin/read/missing/oversize/release failure paths. Updated source-contract assertions, both workflow path filters and the Makefile dependency.
+- Exact-head networkmap Actions are pending. Local tests NOT RUN (no checkout); no firmware/TRX or L4 hardware validation is claimed.
+- Prior 96f8484 SHA had XY-C1 Build, TRX verification and artifact upload PASS (#53181237335; artifact `18419062395`). That result is not evidence for this changed source tree.
+- Next: verify networkmap Actions on THIS COMMIT, reconcile parent HTTPD #53183358230 and any pending WINS-hotplug run, then continue a distinct caller-backed P1 service-lifecycle/network-state review.
+
 ## 2027-01-01 — Align Samba lifecycle source checker with failed-start WINS reconciliation
 
 - Base SHA: `1752e307a65a8037ed255dc39df4bc23e5d88867`; resulting commit: THIS COMMIT.

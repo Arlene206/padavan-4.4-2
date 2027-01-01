@@ -28,6 +28,7 @@
 #include "networkmap_lease_file_policy.h"
 #include "networkmap_signal_policy.h"
 #include "networkmap_arp_policy.h"
+#include "networkmap_arp_nvram_snapshot_policy.h"
 #include "networkmap_output_file_policy.h"
 #include "networkmap_pid_file_policy.h"
 
@@ -704,25 +705,73 @@ networkmap_restore_receive_timeout(void)
 	return networkmap_set_receive_timeout(&timeout);
 }
 static int
+networkmap_arp_nvram_snapshot_begin(void *context)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_begin((struct nvram_transaction *)context);
+}
+
+static int
+networkmap_arp_nvram_snapshot_get(void *context, const char *name,
+				  char **value)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_get((struct nvram_transaction *)context,
+				     name, value);
+}
+
+static int
+networkmap_arp_nvram_snapshot_end(void *context)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_end((struct nvram_transaction *)context);
+}
+
+static const struct networkmap_arp_nvram_snapshot_ops
+networkmap_arp_nvram_snapshot_ops = {
+	networkmap_arp_nvram_snapshot_begin,
+	networkmap_arp_nvram_snapshot_get,
+	networkmap_arp_nvram_snapshot_end
+};
+
+static int
 nmap_init(void)
 {
 	unsigned int lan_pool;
 	int hardware_address_valid, ipv4_address_valid, netmask_valid;
-	int init_status, peer_status;
+	int init_status, peer_status, snapshot_status;
+	struct nvram_transaction transaction;
+	struct networkmap_arp_nvram_snapshot config_snapshot;
 	struct timeval arp_timeout = {2, 0};
 
 	scan_rfc3021_peer = 0;
 	scan_rfc3021_peer_valid = 0;
 	scan_block = 1;
+	snapshot_status = networkmap_arp_nvram_snapshot_read(
+		&networkmap_arp_nvram_snapshot_ops, &transaction,
+		&config_snapshot);
+	if (snapshot_status != 0) {
+		errno = snapshot_status;
+		return -1;
+	}
 	hardware_address_valid =
-		ether_atoe(nvram_safe_get("lan_hwaddr"), my_hwaddr) ? 1 : 0;
+		ether_atoe(config_snapshot.hardware_address, my_hwaddr) ? 1 : 0;
 	if (hardware_address_valid)
 		hardware_address_valid =
 			networkmap_arp_sender_mac_is_valid(my_hwaddr);
 	ipv4_address_valid = hardware_address_valid &&
-		inet_aton(nvram_safe_get("lan_ipaddr_t"), &my_ipaddr) ? 1 : 0;
+		inet_aton(config_snapshot.ipv4_address, &my_ipaddr) ? 1 : 0;
 	netmask_valid = ipv4_address_valid &&
-		inet_aton(nvram_safe_get("lan_netmask_t"), &my_ipmask) ? 1 : 0;
+		inet_aton(config_snapshot.netmask, &my_ipmask) ? 1 : 0;
 	if (netmask_valid)
 		netmask_valid =
 			networkmap_arp_netmask_is_contiguous(ntohl(my_ipmask.s_addr));

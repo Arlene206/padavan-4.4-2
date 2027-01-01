@@ -6,7 +6,7 @@ LDFLAGS += -lshared
 
 all: $(EXEC)
 
-networkmap.o: networkmap_lease_file_policy.h
+networkmap.o: networkmap_lease_file_policy.h networkmap_arp_nvram_snapshot_policy.h
 
 $(EXEC): $(OBJS)
 	$(CC) -o $@ $^ $(LDFLAGS) $(CFLAGS)

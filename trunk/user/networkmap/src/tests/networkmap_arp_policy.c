@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include "networkmap_arp_policy.h"
+#include "networkmap_arp_nvram_snapshot_policy.h"
 
 static unsigned int networkmap_test_sendto_eintr;
 static unsigned int networkmap_test_sendto_calls;
@@ -30,6 +31,158 @@ networkmap_test_sendto(int fd, const void *buffer, size_t length, int flags,
 	if (networkmap_test_sendto_short)
 		return length > 0U ? (ssize_t)(length - 1U) : 0;
 	return sendto(fd, buffer, length, flags, address, address_length);
+}
+
+
+struct networkmap_nvram_snapshot_fake {
+	const char *values[3];
+	int begin_result;
+	int begin_errno;
+	int fail_get_index;
+	int get_result;
+	int get_errno;
+	int end_result;
+	int end_errno;
+	unsigned int begin_calls;
+	unsigned int get_calls;
+	unsigned int end_calls;
+};
+
+static const char *const networkmap_nvram_snapshot_names[3] = {
+	"lan_hwaddr", "lan_ipaddr_t", "lan_netmask_t"
+};
+
+static int
+networkmap_nvram_snapshot_fake_begin(void *context)
+{
+	struct networkmap_nvram_snapshot_fake *fake =
+		(struct networkmap_nvram_snapshot_fake *)context;
+
+	++fake->begin_calls;
+	if (fake->begin_result != 0) {
+		errno = fake->begin_errno;
+		return fake->begin_result;
+	}
+	return 0;
+}
+
+static int
+networkmap_nvram_snapshot_fake_get(void *context, const char *name,
+				   char **value)
+{
+	struct networkmap_nvram_snapshot_fake *fake =
+		(struct networkmap_nvram_snapshot_fake *)context;
+	unsigned int index = fake->get_calls++;
+
+	assert(index < 3U);
+	assert(strcmp(name, networkmap_nvram_snapshot_names[index]) == 0);
+	if ((int)index == fake->fail_get_index) {
+		*value = NULL;
+		errno = fake->get_errno;
+		return fake->get_result;
+	}
+	*value = (char *)fake->values[index];
+	return fake->values[index] ? 1 : 0;
+}
+
+static int
+networkmap_nvram_snapshot_fake_end(void *context)
+{
+	struct networkmap_nvram_snapshot_fake *fake =
+		(struct networkmap_nvram_snapshot_fake *)context;
+
+	++fake->end_calls;
+	if (fake->end_result != 0) {
+		errno = fake->end_errno;
+		return fake->end_result;
+	}
+	return 0;
+}
+
+static const struct networkmap_arp_nvram_snapshot_ops
+networkmap_nvram_snapshot_fake_ops = {
+	networkmap_nvram_snapshot_fake_begin,
+	networkmap_nvram_snapshot_fake_get,
+	networkmap_nvram_snapshot_fake_end
+};
+
+static void
+networkmap_nvram_snapshot_fake_init(
+	struct networkmap_nvram_snapshot_fake *fake)
+{
+	memset(fake, 0, sizeof(*fake));
+	fake->values[0] = "02:11:22:33:44:55";
+	fake->values[1] = "192.168.1.1";
+	fake->values[2] = "255.255.255.0";
+	fake->fail_get_index = -1;
+}
+
+static void
+test_networkmap_arp_nvram_snapshot_is_one_checked_transaction(void)
+{
+	struct networkmap_nvram_snapshot_fake fake;
+	struct networkmap_arp_nvram_snapshot snapshot;
+
+	networkmap_nvram_snapshot_fake_init(&fake);
+	assert(networkmap_arp_nvram_snapshot_read(
+		&networkmap_nvram_snapshot_fake_ops, &fake, &snapshot) == 0);
+	assert(fake.begin_calls == 1U && fake.get_calls == 3U &&
+	       fake.end_calls == 1U);
+	assert(strcmp(snapshot.hardware_address, fake.values[0]) == 0);
+	assert(strcmp(snapshot.ipv4_address, fake.values[1]) == 0);
+	assert(strcmp(snapshot.netmask, fake.values[2]) == 0);
+
+	/* A failed begin performs no read and cannot publish partial state. */
+	networkmap_nvram_snapshot_fake_init(&fake);
+	fake.begin_result = -1;
+	fake.begin_errno = EACCES;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(networkmap_arp_nvram_snapshot_read(
+		&networkmap_nvram_snapshot_fake_ops, &fake, &snapshot) == EACCES);
+	assert(errno == EACCES && fake.get_calls == 0U && fake.end_calls == 0U);
+	assert(snapshot.hardware_address[0] == '\0');
+
+	/* Read errors remain primary when transaction release also fails. */
+	networkmap_nvram_snapshot_fake_init(&fake);
+	fake.fail_get_index = 1;
+	fake.get_result = -1;
+	fake.get_errno = ENOMEM;
+	fake.end_result = -1;
+	fake.end_errno = EPERM;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(networkmap_arp_nvram_snapshot_read(
+		&networkmap_nvram_snapshot_fake_ops, &fake, &snapshot) == ENOMEM);
+	assert(errno == ENOMEM && fake.get_calls == 2U && fake.end_calls == 1U);
+	assert(snapshot.hardware_address[0] == '\0' &&
+	       snapshot.ipv4_address[0] == '\0');
+
+	/* Missing required keys do not become empty/default scan addresses. */
+	networkmap_nvram_snapshot_fake_init(&fake);
+	fake.values[1] = NULL;
+	assert(networkmap_arp_nvram_snapshot_read(
+		&networkmap_nvram_snapshot_fake_ops, &fake, &snapshot) == EINVAL);
+	assert(errno == EINVAL && fake.end_calls == 1U);
+	assert(snapshot.hardware_address[0] == '\0' &&
+	       snapshot.ipv4_address[0] == '\0');
+
+	/* Oversized values are rejected instead of silently truncated. */
+	networkmap_nvram_snapshot_fake_init(&fake);
+	fake.values[0] = "012345678901234567890123";
+	assert(networkmap_arp_nvram_snapshot_read(
+		&networkmap_nvram_snapshot_fake_ops, &fake, &snapshot) == ENAMETOOLONG);
+	assert(errno == ENAMETOOLONG && fake.end_calls == 1U);
+	assert(snapshot.hardware_address[0] == '\0');
+
+	/* A release failure invalidates an otherwise complete snapshot. */
+	networkmap_nvram_snapshot_fake_init(&fake);
+	fake.end_result = -1;
+	fake.end_errno = EIO;
+	assert(networkmap_arp_nvram_snapshot_read(
+		&networkmap_nvram_snapshot_fake_ops, &fake, &snapshot) == EIO);
+	assert(errno == EIO && fake.get_calls == 3U && fake.end_calls == 1U);
+	assert(snapshot.hardware_address[0] == '\0' &&
+	       snapshot.ipv4_address[0] == '\0' &&
+	       snapshot.netmask[0] == '\0');
 }
 
 static void
@@ -357,6 +510,7 @@ test_sender_ipv4_rejects_network_and_broadcast_addresses(void)
 int
 main(void)
 {
+	test_networkmap_arp_nvram_snapshot_is_one_checked_transaction();
 	test_interface_name_must_fit_the_ifreq_field();
 	test_invalid_interface_indices_are_rejected_before_binding();
 	test_truncated_arp_datagrams_are_rejected();
