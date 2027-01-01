@@ -2266,8 +2266,13 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
         restart_arm = dispatch[restart_at + len("restart)"):].split(";;", 1)[0]
         normalized_restart_arm = " ".join(restart_arm.split())
         if name == "ttyd":
-            require("if func_stop; then func_start; action_status=$?; else action_status=$?; fi" in normalized_restart_arm,
-                    "ttyd shell restart must preserve stop/start status")
+            ttyd_restart = body(ttyd_script, "func_restart()")
+            normalized_ttyd_restart = " ".join(ttyd_restart.split())
+            require("func_restart action_status=$?" in normalized_restart_arm and
+                    "if func_prepare_restart; then" in normalized_ttyd_restart and
+                    "if func_stop; then func_start action_status=$? else action_status=$? fi" in normalized_ttyd_restart and
+                    'return "$action_status"' in ttyd_restart,
+                    "ttyd shell restart must preflight, preserve stop/start status and return the transaction result")
         else:
             require("if func_stop; then func_start action_status=$? else action_status=$? fi" in normalized_restart_arm,
                     "shell restart must stop first and preserve replacement-start/stop status: " + name)
