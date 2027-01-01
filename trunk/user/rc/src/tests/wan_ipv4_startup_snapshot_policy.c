@@ -398,18 +398,27 @@ static void test_modem_type_read_failure_discards_startup_tuple(void)
 	assert(snapshot.modem_devnum == 0 && snapshot.modem_type == 0);
 }
 
-static void test_invalid_modem_type_discards_startup_tuple(void)
+static void test_modem_type_keeps_legacy_numeric_prefix(void)
 {
 	struct fake_nvram fake;
 	struct wan_ipv4_startup_snapshot snapshot;
 	init_fake(&fake);
 	fake.modem_dev = "2";
-	fake.modem_type = "3x";
-	memset(&snapshot, 0x5a, sizeof(snapshot));
-	assert(read_snapshot(&fake, &snapshot) == EINVAL);
+	fake.modem_type = "3legacy";
+	assert(read_snapshot(&fake, &snapshot) == 0);
 	assert(fake.end_calls == 1 && !fake.active);
-	assert(snapshot.proto[0] == '\0' && snapshot.ifname[0] == '\0');
-	assert(snapshot.modem_devnum == 0 && snapshot.modem_type == 0);
+	assert(snapshot.modem_devnum == 2 && snapshot.modem_type == 3);
+}
+
+static void test_missing_modem_type_defaults_to_zero(void)
+{
+	struct fake_nvram fake;
+	struct wan_ipv4_startup_snapshot snapshot;
+	init_fake(&fake);
+	fake.modem_dev = "2";
+	fake.modem_type = NULL;
+	assert(read_snapshot(&fake, &snapshot) == 0);
+	assert(snapshot.modem_devnum == 2 && snapshot.modem_type == 0);
 }
 #endif
 
@@ -529,7 +538,8 @@ int main(void)
 	test_wired_startup_skips_unused_modem_type();
 	test_modem_identity_read_failure_discards_startup_tuple();
 	test_modem_type_read_failure_discards_startup_tuple();
-	test_invalid_modem_type_discards_startup_tuple();
+	test_modem_type_keeps_legacy_numeric_prefix();
+	test_missing_modem_type_defaults_to_zero();
 #endif
 	test_ap_mode_read_policy_and_snapshot_matching();
 	test_protocol_parser_rejects_unknown_values();

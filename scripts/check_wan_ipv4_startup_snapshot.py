@@ -69,7 +69,7 @@ assert "test_pppoe_idle_time_failure_invalidates_startup_tuple" in test
 assert "candidate.auth_mode" in policy and '"wan%d_auth_mode"' in policy
 assert "usb_modem_wan_format_nvram_key" in policy
 assert "usb_modem_wan_parse_devnum_status" in policy
-assert "rc_wan_nvram_read_int_status" in policy
+assert "rc_wan_nvram_legacy_int_range_status" in policy
 assert "candidate.modem_devnum != 0" in policy
 assert "candidate.modem_type" in policy
 startup_policy_compact = "".join(policy.split())
@@ -96,7 +96,8 @@ assert "test_usb_modem_identity_uses_startup_transaction" in test
 assert "test_wired_startup_skips_unused_modem_type" in test
 assert "test_modem_identity_read_failure_discards_startup_tuple" in test
 assert "test_modem_type_read_failure_discards_startup_tuple" in test
-assert "test_invalid_modem_type_discards_startup_tuple" in test
+assert "test_modem_type_keeps_legacy_numeric_prefix" in test
+assert "test_missing_modem_type_defaults_to_zero" in test
 assert "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in start
 assert not re.search(r'get_wan_unit_value_copy_status\s*\(\s*unit\s*,\s*"ifname"', start)
 assert not re.search(r'get_wan_unit_value_int_status\s*\(\s*unit\s*,\s*"(?:mtu|pppoe_man)"', start)

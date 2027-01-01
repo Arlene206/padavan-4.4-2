@@ -15,7 +15,7 @@
 - `start_wan_internal()` already captured WAN route mode, protocol, interface, MTU and protocol-specific options through `wan_ipv4_startup_snapshot_read()`.
 - Before this slice, USB modem ownership (`wanN_modem_dev`) was read separately with `get_usb_modem_wan_status()`; the global `modem_type` was then read separately after physical interface setup. A concurrent modem reassignment could combine an earlier WAN interface/protocol tuple with a later modem identity/type, selecting a mismatched RAS/NDIS branch.
 - This commit extends `wan_ipv4_startup_snapshot` under `USE_USB_SUPPORT` to read modem ownership and, only for an active modem, its transport type inside the same NVRAM transaction. `start_wan_internal()` consumes those snapshot fields and no longer performs split identity/type reads.
-- Host regression coverage includes USB-enabled and non-USB builds, modem ownership/type capture, skipping unused type reads for wired WAN, backend failures invalidating the whole snapshot, and strict transport-type parsing.
+- Host regression coverage includes USB-enabled and non-USB builds, modem ownership/type capture, skipping unused type reads for wired WAN, backend failures invalidating the whole snapshot, and legacy-compatible transport-type parsing, including empty/missing values and numeric-prefix defaults.
 
 ## Verification boundary
 

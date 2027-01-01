@@ -163,8 +163,9 @@ wan_ipv4_startup_snapshot_read_with(
 				get_value, context, "modem_type", modem_type_text,
 				sizeof(modem_type_text));
 			if (status == 0)
-				status = rc_wan_nvram_read_int_status(
-					1, 0, modem_type_text, 0, &candidate.modem_type);
+				status = rc_wan_nvram_legacy_int_range_status(
+					1, 0, modem_type_text, INT_MIN, INT_MAX, 0,
+					&candidate.modem_type);
 		}
 	}
 #endif
