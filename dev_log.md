@@ -1,3 +1,9 @@
+## 2026-12-31 — Fence LAN startup against a stale AP/router mode selection
+
+- `rc.c` selects AP/router mode before bridge initialization and passes that Boolean into `start_lan()`. The LAN identity transaction previously captured IP/netmask and, for AP mode, domain/protocol/gateway/DNS, but not `wan_route_x`; a concurrent route-mode update could therefore make the branch choice disagree with the NVRAM generation that supplies the interface/resolver tuple.
+- Added `wan_route_x` to the same transaction for both router and AP startup. `start_lan()` now parses the captured selector and rejects a mismatch with the caller's earlier mode using `EAGAIN` before `br0` IP configuration or dependent service activation.
+- Extended the existing GNU89 AP-mode policy regression to cover both drift directions and Boolean normalization. The AP-mode checker now enforces snapshot/compare ordering before bridge activation. Exact-head AP-mode, WAN, HTTPD and XY-C1 Actions are the validation gate; no local compile is available.
+
 ## 2026-12-31 — Update WAN firewall recovery contract to the fenced PPP launch API
 
 - Exact 47a4 XY-C1 host validation #53062652599 passed the WAN firewall UPnP refresh status checks, then failed `scripts/check_wan_firewall_status.py` because its three ordered-operation markers still expected `launch_wan_pppd(unit, wan_proto)`. The production call includes the original `wan_ifname` to enforce the PPP protocol/interface snapshot generation.

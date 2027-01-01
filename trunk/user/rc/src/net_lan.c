@@ -2613,12 +2613,13 @@ start_lan(int is_ap_mode, int do_wait)
 	char lan_netmsk[16];
 	char lan_dname[256];
 	char lan_proto_text[32] = {0};
+	char wan_route_mode[32] = {0};
 	char lan_gateway[16];
 	char lan_dns1[16];
 	char lan_dns2[16];
 	struct nvram_transaction identity_transaction;
-	struct rc_wan_nvram_snapshot_field identity_fields[7];
-	unsigned int identity_count = 2;
+	struct rc_wan_nvram_snapshot_field identity_fields[8];
+	unsigned int identity_count = 3;
 	char *lan_ifname = IFNAME_BR;
 	int start_status = 0;
 	int start_errno = 0;
@@ -2627,6 +2628,7 @@ start_lan(int is_ap_mode, int do_wait)
 	int metadata_status = 0;
 	int lan_proto_dhcp = 0;
 	int lan_proto_status;
+	int snapshot_ap_mode = 0;
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	int bridge_mode_override = SWAPI_WAN_BRIDGE_DISABLE;
 	int bridge_mode_override_valid = 0;
@@ -2677,23 +2679,26 @@ start_lan(int is_ap_mode, int do_wait)
 	identity_fields[1].param_name = "lan_netmask";
 	identity_fields[1].destination = lan_netmsk;
 	identity_fields[1].destination_size = sizeof(lan_netmsk);
+	identity_fields[2].param_name = "wan_route_x";
+	identity_fields[2].destination = wan_route_mode;
+	identity_fields[2].destination_size = sizeof(wan_route_mode);
 	if (is_ap_mode) {
-		identity_fields[2].param_name = "lan_domain";
-		identity_fields[2].destination = lan_dname;
-		identity_fields[2].destination_size = sizeof(lan_dname);
-		identity_fields[3].param_name = "lan_proto_x";
-		identity_fields[3].destination = lan_proto_text;
-		identity_fields[3].destination_size = sizeof(lan_proto_text);
-		identity_fields[4].param_name = "lan_gateway";
-		identity_fields[4].destination = lan_gateway;
-		identity_fields[4].destination_size = sizeof(lan_gateway);
-		identity_fields[5].param_name = "lan_dns1";
-		identity_fields[5].destination = lan_dns1;
-		identity_fields[5].destination_size = sizeof(lan_dns1);
-		identity_fields[6].param_name = "lan_dns2";
-		identity_fields[6].destination = lan_dns2;
-		identity_fields[6].destination_size = sizeof(lan_dns2);
-		identity_count = 7;
+		identity_fields[3].param_name = "lan_domain";
+		identity_fields[3].destination = lan_dname;
+		identity_fields[3].destination_size = sizeof(lan_dname);
+		identity_fields[4].param_name = "lan_proto_x";
+		identity_fields[4].destination = lan_proto_text;
+		identity_fields[4].destination_size = sizeof(lan_proto_text);
+		identity_fields[5].param_name = "lan_gateway";
+		identity_fields[5].destination = lan_gateway;
+		identity_fields[5].destination_size = sizeof(lan_gateway);
+		identity_fields[6].param_name = "lan_dns1";
+		identity_fields[6].destination = lan_dns1;
+		identity_fields[6].destination_size = sizeof(lan_dns1);
+		identity_fields[7].param_name = "lan_dns2";
+		identity_fields[7].destination = lan_dns2;
+		identity_fields[7].destination_size = sizeof(lan_dns2);
+		identity_count = 8;
 	}
 	errno = 0;
 	operation_status = rc_wan_nvram_copy_snapshot(
@@ -2707,6 +2712,26 @@ start_lan(int is_ap_mode, int do_wait)
 			   "cannot snapshot LAN identity before interface activation (status=%d)",
 			   lan_interface_start_status);
 		errno = lan_interface_start_status;
+		return lan_interface_start_status;
+	}
+
+	/* The caller selected mode before this transaction; reject a generation
+	 * change before configuring br0 or activating any dependent LAN service. */
+	errno = 0;
+	operation_status = rc_ap_mode_read_status(
+		1, 0, wan_route_mode, &snapshot_ap_mode);
+	if (operation_status == 0)
+		operation_status = rc_ap_mode_snapshot_matches(
+			is_ap_mode, snapshot_ap_mode);
+	if (operation_status != 0) {
+		lan_interface_start_status = rc_lan_interface_failure_status(
+			operation_status, errno);
+		errno = lan_interface_start_status;
+		logmessage(LOGNAME,
+			   "aborting LAN startup because AP/router mode changed after caller selection (requested=%d snapshot=%d status=%d)",
+			   is_ap_mode != 0, snapshot_ap_mode,
+			   lan_interface_start_status);
+		rc_service_lifecycle_restore_errno(lan_interface_start_status);
 		return lan_interface_start_status;
 	}
 

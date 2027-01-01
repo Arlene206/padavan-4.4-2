@@ -8,32 +8,29 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 ## Current repository state
 
-- Main parent for the current WAN firewall checker correction: `a1118274f8b9756d7a28eeed8875347dce183bd4`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- PPP callback generation guard compares `wanN_proto`/`wanN_ifname` inside the same option transaction before reading option values or launching. Public PPP launcher now receives the captured `wan_ifname` and checks/forwards it under the VPN lifecycle lock.
-- WAN DHCP startup captures hostname, vendor class and `dr_enable_x` in one NVRAM transaction; missing optional keys retain empty/false defaults and read/close errors clear the whole tuple and block launch.
-- On 47a4, WAN DHCP callback #53062652722 PASS; HTTPD Security #53062652645 PASS; USB modem identity #53062652646 PASS; AI handoff docs #53062652819 PASS; Firewall Startup #53062652665 PASS; workflow file-size guard #53062652697 PASS.
-- Exact 47a4 WAN route #53062652760 FAILED only at the new DHCP snapshot source assertion due to a mismatch between no-whitespace expected tokens and spaced-normalized source. Commit `a111827` adds a whitespace-free token stream; exact run #53062820709 is queued/in progress.
-- Exact 47a4 XY-C1 #53062652599 reached host-only source validation and failed in `check_wan_firewall_status.py` at an obsolete two-argument `launch_wan_pppd()` marker; the current correction updates its three launch tokens. Build, TRX verification, and artifact upload were skipped by the production-input detector because these are checker/document changes. Process inventory #53062652682 was still in progress at last poll.
-- No local checkout/compiler execution. No firmware L3 or physical-router L4 claim.
+- Main parent for the LAN mode-generation fence: `c2cf0aa8c1d280c57e1437154c1b91adf659c1fe`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- WAN DHCP callback #53062944269, WAN route #53062944264 (75/75 steps), HTTPD Security #53062944263, AI handoff #53062944271 all PASS on exact `c2cf0aa`.
+- XY-C1 #53062944237 remains in progress on exact `c2cf0aa`; its GNU89/ASan/UBSan startup and rollback policy checks, including WAN IPv4 startup snapshot, WAN firewall result propagation and PPPoE-MWAN rollback, have passed. Build XY-C1 was running; TRX and artifact steps were pending. Do not wait idle; this session is advancing a separate LAN consistency slice.
+- New P1 LAN issue identified: `rc.c` selects AP/router mode before bridge initialization, then passes that earlier Boolean to `start_lan()`. Its identity transaction captured LAN address/netmask and AP resolver fields but not `wan_route_x`, allowing a concurrent mode change to mismatch branch selection with the tuple. The current atomic change adds the selector to the transaction and rejects drift with `EAGAIN` before `br0` address configuration.
+- PPP callback identity fencing and WAN three-key DHCP option snapshots remain in place. No local checkout/compiler execution. Firmware L3 and physical-router L4 are NOT VERIFIED.
 
 ## Active task
 
-1. Validate exact-head route #53062820709 after `a111827`'s token normalization; fix the next evidenced checker failure if present.
-2. Validate exact-head WAN DHCP #53062820716, HTTPD #53062820708, AI handoff #53062820742, and re-run XY-C1 because the firewall checker changed. Confirm Process inventory #53062652682 outcome.
-3. Continue a distinct P1 WAN/service startup or rollback cross-generation consistency defect after the relevant failures are closed.
+1. Verify the exact-head AP-mode consumer workflow and XY-C1 host regression for the LAN mode-generation fence. Fix any real or stale contract failure without weakening checks.
+2. Inspect the exact-head XY-C1 Build, TRX and artifact result for the prior `c2cf0aa` production SHA; separately inspect the new SHA's firmware gate if production inputs changed.
+3. Continue the next distinct P1 service-startup or network-state consistency defect once this fence is validated.
 
 ## Verification boundary
 
-- Exact 47a4 route #53062652760 passed compiled route-policy and sanitizer regressions, then failed the source assertion for the atomic DHCP snapshot due to token whitespace only. Replacement exact route run #53062820709 is pending at handoff.
-- Exact 47a4 XY-C1 #53062652599 passed the WAN firewall UPnP refresh status test, then failed at an old 2-arg PPP launch source marker in `check_wan_firewall_status.py`. The build detector classified that SHA as host-only: firmware Build, TRX and artifact stages were skipped.
-- Exact 47a4 WAN DHCP #53062652722, HTTPD #53062652645, USB modem identity #53062652646, AI docs #53062652819, Firewall Startup #53062652665 and workflow-file size guard #53062652697 PASS.
-- Process inventory #53062652682 remained pending. No local test run, firmware L3, or hardware L4 result is claimed.
+- Exact `c2cf0aa`: WAN route #53062944264 PASS, WAN DHCP callback #53062944269 PASS, HTTPD Security #53062944263 PASS, AI handoff #53062944271 PASS.
+- Exact `c2cf0aa` XY-C1 #53062944237 was still running at the last poll. The host policy/source-contract steps through the WAN firewall and PPPoE-MWAN checks all passed; Build XY-C1 was in progress and TRX/artifact pending.
+- The LAN selector-generation repair in the current commit has not yet run on Actions. No local compilation, target Build/TRX, artifact or hardware L4 result is claimed for this repair.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head WAN route #53062820709 and WAN DHCP #53062820716 logs for the current checker normalization. Also inspect HTTPD #53062820708 and AI docs #53062820742.
-2. Confirm XY-C1 is triggered by `scripts/check_wan_firewall_status.py` on the new SHA and verify the corrected host contract. Don't claim L3 when firmware build/TRX/artifact stages are skipped.
-3. Inspect Process inventory #53062652682; then resume the next independent P1 startup/rollback consistency repair.
+1. Fetch live `main`; inspect exact-head AP-mode status workflow, WAN route/DHCP and XY-C1 runs for the current LAN mode fence. Retrieve logs for any failure.
+2. Confirm `c2cf0aa` XY-C1's Build/TRX/artifact final status, then inspect the new SHA's firmware gate on its own exact head.
+3. Continue another independent P1 service-startup or configuration-generation consistency repair after validation.
 
 ## Mandatory handoff checkpoint
 
