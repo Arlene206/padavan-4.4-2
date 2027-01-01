@@ -1,3 +1,9 @@
+## 2026-12-31 — Finish aligning the LAN DHCP snapshot checker index
+
+- Exact-head aa6f504 AP/router mode regression #53063928804 passed both its GNU89 policy binary and AP/router source-contract checker.
+- Exact-head WAN DHCP callback #53063928730 passed the LAN DHCP runtime/deconfig policy binary and earlier array/index checks, then failed on one redundant legacy assertion still expecting lan_dns2 at index 6. Updated this final assertion and its ordering check to index 7, matching the eight-entry snapshot with wan_route_x at index 2. Product source unchanged.
+- Exact-head XY-C1 #53063928762 remained in progress at last poll; Build/TRX/artifact had not started yet. The current checker-only correction will run on the next SHA.
+
 ## 2026-12-31 — Refresh LAN snapshot checker contracts for the mode fence
 
 - Exact 7086 AP-mode consumer run #53063670319 passed the compiled AP-mode policy test, then failed because the checker compared un-compacted multiline C calls as single-line strings. Normalized the LAN startup body for call/order assertions.

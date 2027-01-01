@@ -312,8 +312,8 @@ for index, key, destination in (
 assert "identity_count=3;" in lan_start_compact
 assert "identity_count=8;" in lan_start_compact
 assert "rc_wan_nvram_copy_snapshot(identity_fields,identity_count," in lan_start_compact
-assert 'identity_fields[6].param_name="lan_dns2";' in lan_start_compact
-assert lan_start_compact.index('identity_fields[6].param_name="lan_dns2";') < lan_start_compact.index("rc_wan_nvram_copy_snapshot(identity_fields,identity_count,")
+assert 'identity_fields[7].param_name="lan_dns2";' in lan_start_compact
+assert lan_start_compact.index('identity_fields[7].param_name="lan_dns2";') < lan_start_compact.index("rc_wan_nvram_copy_snapshot(identity_fields,identity_count,")
 assert "test_transactional_ap_lan_manual_startup_captures_one_generation" in nvram_snapshot_test
 assert "test_transactional_ap_lan_manual_startup_captures_one_generation();" in nvram_snapshot_test
 

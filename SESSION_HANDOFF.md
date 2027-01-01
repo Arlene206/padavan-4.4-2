@@ -8,29 +8,31 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 ## Current repository state
 
-- Main parent for the LAN mode-generation fence: `c2cf0aa8c1d280c57e1437154c1b91adf659c1fe`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- WAN DHCP callback #53062944269, WAN route #53062944264 (75/75 steps), HTTPD Security #53062944263, AI handoff #53062944271 all PASS on exact `c2cf0aa`.
-- XY-C1 #53062944237 remains in progress on exact `c2cf0aa`; its GNU89/ASan/UBSan startup and rollback policy checks, including WAN IPv4 startup snapshot, WAN firewall result propagation and PPPoE-MWAN rollback, have passed. Build XY-C1 was running; TRX and artifact steps were pending. Do not wait idle; this session is advancing a separate LAN consistency slice.
-- New P1 LAN issue identified and fenced: `rc.c` selects AP/router mode before bridge initialization, then passes that earlier Boolean to `start_lan()`. The LAN identity transaction now captures `wan_route_x` with LAN address/netmask and AP resolver fields, rejects drift with `EAGAIN` before `br0` address configuration, and includes the AP-mode policy header explicitly.
-- PPP callback identity fencing and WAN three-key DHCP option snapshots remain in place. No local checkout/compiler execution. Firmware L3 and physical-router L4 are NOT VERIFIED.
+- Main parent for this checker-only correction: aa6f504526811fd8647a8454ad4adf6f5e3c985c. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
+- The P1 LAN startup mode-generation fence is in production: start_lan() snapshots wan_route_x together with LAN addressing and AP resolver settings, then rejects stale caller-selected AP/router mode with EAGAIN before configuring br0 or starting dependent LAN services.
+- Exact-head aa6f504 AP/router mode workflow #53063928804 passed its GNU89 policy test and source-contract checker.
+- Exact-head WAN DHCP callback #53063928730 passed its LAN DHCP runtime/deconfig policy binary, then failed on one redundant checker assertion that still expected AP DNS2 at snapshot index 6. Production source correctly shifted it to index 7 because wan_route_x now occupies index 2; the present correction updates the last assertion/order check.
+- Exact-head AI handoff docs #53063928824 PASS; 802.1x #53063928815 PASS; MiniUPnP option parser #53063928777 PASS; UDP datagram framing #53063928771 PASS; SSDP M-SEARCH #53063928737 PASS.
+- Exact-head XY-C1 #53063928762 was still in progress at last poll; Build XY-C1/TRX/artifact pending. No local checkout/compiler execution. No L3 or hardware L4 claim.
 
 ## Active task
 
-1. Verify exact-head AP-mode and WAN DHCP runs for the checker alignment; retrieve logs and fix any further evidenced failures.
-2. Inspect the exact-head XY-C1 Build, TRX and artifact result for the prior `c2cf0aa` production SHA; separately inspect the new SHA's firmware gate if production inputs changed.
-3. Continue the next distinct P1 service-startup or network-state consistency defect once this fence is validated.
+1. Verify new-SHA WAN DHCP callback and AP/router mode runs after the corrected final LAN snapshot assertion.
+2. Inspect XY-C1 Build, TRX and artifact result on the production SHA containing the LAN generation fence. Claim L3 only if all stages PASS on one exact SHA.
+3. Continue review of LAN restart/boot readiness gates to ensure DNSMasq and bridge-bound services cannot start after start_lan() rejects a mode-generation mismatch.
 
 ## Verification boundary
 
-- Exact `c2cf0aa`: WAN route #53062944264 PASS, WAN DHCP callback #53062944269 PASS, HTTPD Security #53062944263 PASS, AI handoff #53062944271 PASS.
-- Exact `c2cf0aa` XY-C1 #53062944237 was still running at the last poll. The host policy/source-contract steps through the WAN firewall and PPPoE-MWAN checks all passed; Build XY-C1 was in progress and TRX/artifact pending.
-- The LAN selector-generation repair compiled its shared policy regression, but exact 7086 AP-mode and WAN DHCP workflow source contracts failed on stale checker expectations. This follow-up updates those contracts; new exact-head Actions are pending. No local compilation, target Build/TRX, artifact or hardware L4 result is claimed for this repair.
+- Exact aa6f504 AP/router mode workflow #53063928804: both compiled GNU89 policy test and source checker PASS.
+- Exact aa6f504 WAN DHCP callback #53063928730: LAN DHCP runtime/deconfig regression PASS; source checker failed at one stale DNS2 index-6 assertion. Exact new-SHA Actions not yet run for the correction.
+- Exact aa6f504 AI handoff docs #53063928824 PASS, 802.1x #53063928815 PASS, MiniUPnP option parser #53063928777 PASS, UDP framing #53063928771 PASS, SSDP header bound #53063928737 PASS.
+- Exact aa6f504 XY-C1 #53063928762 was still in progress with Build/TRX/artifact pending. No target build or hardware validation claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect exact-head AP-mode status workflow, WAN route/DHCP and XY-C1 runs for the current LAN mode fence. Retrieve logs for any failure.
-2. Confirm `c2cf0aa` XY-C1's Build/TRX/artifact final status, then inspect the new SHA's firmware gate on its own exact head.
-3. Continue another independent P1 service-startup or configuration-generation consistency repair after validation.
+1. Fetch live main and inspect exact-head WAN DHCP callback and AP/router mode runs for the correction to the last lan_dns2 assertion.
+2. Inspect XY-C1 Build/TRX/artifact on the exact production SHA that contains the LAN generation fence.
+3. Trace the DNSMasq and bridge-bound service gates after LAN start failure; implement a fail-closed fix with regression coverage if any start path bypasses lan_interface_readiness_status().
 
 ## Mandatory handoff checkpoint
 
