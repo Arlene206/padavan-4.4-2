@@ -1248,23 +1248,26 @@ jobs:
           assert "intwireless_radio_power_status(intis_5g,int*is_on);" in header_compact
           notification_handler = function_body(rc_source, "handle_notifications(void)")
           assert notification_handler.count("rc_notify_apply_radio_control(") == 6
-          assert notification_handler.count("wireless_radio_restart_target_status(") == 4
+          # Restart target reads now occur inside restart_wifi_*'s
+          # generation-consistent mode/APCLI snapshot. Only the manual radio
+          # controls resolve their target directly in the notification path.
+          assert notification_handler.count("wireless_radio_restart_target_status(") == 2
           for token in ("get_enabled_radio_wl()", "get_enabled_radio_rt()",
                         "is_radio_allowed_wl()", "is_radio_allowed_rt()"):
               assert token not in notification_handler
           for band, name in ((1, "5GHz"), (0, "2.4GHz")):
               restart_marker = ("RCN_RESTART_WIFI5" if band else "RCN_RESTART_WIFI2")
               control_marker = ('"control_wifi_radio_wl"' if band else '"control_wifi_radio_rt"')
+              restart_call = ("restart_wifi_wl(0, 1)" if band else "restart_wifi_rt(0, 1)")
               restart_pos = notification_handler.index(restart_marker)
               control_pos = notification_handler.index(control_marker)
               restart_end = notification_handler.find("\\n\\t\\telse if", restart_pos + 1)
               control_end = notification_handler.find("\\n\\t\\telse if", control_pos + 1)
               restart_branch = notification_handler[restart_pos:restart_end]
               control_branch = notification_handler[control_pos:control_end]
-              assert "wireless_radio_restart_target_status(" in restart_branch
-              assert "if (radio_status != 0)" in restart_branch
-              assert "restart_wifi_" in restart_branch
-              assert restart_branch.index("if (radio_status != 0)") < restart_branch.index("restart_wifi_")
+              assert "wireless_radio_restart_target_status(" not in restart_branch
+              assert restart_call in restart_branch
+              assert "if (radio_status != 0)" not in restart_branch
               assert "wireless_radio_restart_target_status(" in control_branch
               assert "if (radio_status != 0)" in control_branch
               assert "rc_notify_apply_radio_control(" in control_branch
