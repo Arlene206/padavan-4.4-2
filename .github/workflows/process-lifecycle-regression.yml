@@ -3439,7 +3439,8 @@ jobs:
           start_lan_compact = "".join(start_lan.split())
           assert (
               "operation_status=lan_up_manual_with_snapshot("
-              "lan_ifname,lan_dname,lan_gateway,lan_dns1,lan_dns2);"
+              "lan_ifname,lan_dname,lan_gateway,lan_dns1,lan_dns2,"
+              "lan_ipaddr,lan_netmsk,wan_route_mode);"
           ) in start_lan_compact
           assert "operation_status = add_static_lan_routes(lan_ifname);" in start_lan
           assert '#include "udhcpc_script_link_policy.h"' in lan
