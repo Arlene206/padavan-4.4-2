@@ -180,14 +180,25 @@ for token in ("rc_wan_nvram_read_status(api_result, saved_errno)",
     require(token in read_int, "checked read policy missing " + token)
 
 dns_status = body(source, "get_wan_dns_static_status(int *is_static)")
-require("get_usb_modem_wan_status(unit, &is_usb_modem)" in dns_status and
+dns_snapshot_policy = (ROOT / "trunk/user/rc/src/wan_dns_static_snapshot_policy.h").read_text()
+dns_status_compact = "".join(dns_status.split())
+require("wan_dns_static_snapshot_read_with(" in dns_status and
+        "wan_nvram_transaction_begin_callback" in dns_status and
+        "wan_nvram_transaction_get_callback" in dns_status and
+        "wan_nvram_transaction_end_callback" in dns_status and
         "if (status != 0)" in dns_status and
-        dns_status.index("get_usb_modem_wan_status(unit, &is_usb_modem)") <
-        dns_status.index('nvram_get_checked("modem_dnsa", &stored_value)') and
-        'nvram_get_checked("modem_dnsa", &stored_value)' in dns_status,
-        "USB modem DNS mode must check modem identity before modem-specific NVRAM")
-require('get_wan_unit_value_int_status(unit, "dnsenable_x", &dns_enabled)' in dns_status,
-        "WAN DNS mode must use checked integer reads")
+        "errno = status;" in dns_status and
+        "return status;" in dns_status and
+        "get_usb_modem_wan_status(" not in dns_status and
+        "get_wan_unit_proto_checked_status(" not in dns_status and
+        'nvram_get_checked("modem_dnsa"' not in dns_status,
+        "WAN DNS mode must delegate modem/protocol/DNS selection to one checked transaction snapshot")
+require("wan_dns_static_snapshot_read_with(" in dns_snapshot_policy and
+        "begin_transaction(context)" in dns_snapshot_policy and
+        "end_transaction(context)" in dns_snapshot_policy and
+        "usb_modem_wan_parse_devnum_status(" in dns_snapshot_policy and
+        "wan_ipv4_startup_protocol_parse(" in dns_snapshot_policy,
+        "WAN DNS mode transaction policy must remain checked and injectable for deterministic tests")
 legacy_dns = body(source, "get_wan_dns_static(void)")
 require("get_wan_dns_static_status(&is_static)" in legacy_dns and
         "if (status != 0)" in legacy_dns,
