@@ -1,3 +1,8 @@
+## 2027-01-01 — Satisfy exact AI handoff atomic-commit contract
+
+- The AI handoff workflow on documentation SHA `6476d99a83270401dd4d7c7a40efdaa5bcd23159` passed both byte limits (roadmap 128,517 bytes; handoff 4,374 bytes) but failed the checker because it requires the exact literal `one atomic main commit`, not just equivalent wording. Added the literal rule and refreshed the handoff's PASS/FAIL/PENDING run references for source SHA `ab29e773...`.
+- No source code changed; this is a narrowly scoped validator-contract correction. New exact-head AI workflow must confirm the repair.
+
 ## 2027-01-01 — Refresh DNSMasq WINS state after storage-hotplug Samba start
 
 - `start_stor_apps()` called `run_samba()` directly during storage start/rollback, outside `restart_smbd()`; an ABSENT-to-RUNNING `nmbd` transition could therefore leave DNSMasq's live-process-gated local WINS DHCP option stale.
