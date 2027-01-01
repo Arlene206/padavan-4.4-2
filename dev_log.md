@@ -1,3 +1,11 @@
+## 2027-01-02 — Align detect_internet teardown contract with coherent MAN route snapshot
+
+- Base SHA: `11d844e730b30dd87f887dc49cf16ac358e54bbf`; resulting commit: THIS COMMIT.
+- Exact detect_internet push run #53176436158 on production SHA `40f462963012c5adcab1de60bf2491b1a81b21ff` passed the GNU89 signal policy, checked endpoint, interrupted-connect, bounded daemon-readiness and NVRAM retry tests, then failed in the final embedded source contract with `ValueError: substring not found`.
+- Root cause: the workflow still searched `man_down_internal()` for the removed `wan_man_gateway_snapshot()` call. Current production code uses `wan_man_gateway_route_snapshot_read(unit, &snapshot)` after monitor-pause status accumulation and logging. Updated the workflow contract to that exact call and added an explicit assertion that the obsolete helper is absent; retained the ordering checks. Product C source unchanged.
+- Local host tests NOT RUN (no checkout). Exact-head Actions for THIS COMMIT: PENDING until checked. XY-C1 Build/TRX/artifact on the product source SHA above PASS (#53176435877); DBDC #53176435925 was partially PENDING at last observation. L4 hardware NOT VERIFIED.
+- Next: verify this commit's detect_internet/docs/size Actions and recheck the outstanding DBDC board; then resume P1 RC/PID 1 startup-result propagation outside already closed slices.
+
 ## 2027-01-01 — Align UPnP runtime checker with normalized AP selector
 
 - Base SHA: `200cbca40a6cdd3873680e7e38582601956c05e9`; resulting commit: THIS COMMIT.

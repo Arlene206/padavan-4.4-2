@@ -2,34 +2,37 @@
 
 ## Current repository state
 
-- Current `main` base before this checker-contract correction: `200cbca40a6cdd3873680e7e38582601956c05e9`.
-- Product change `40f462963012c5adcab1de60bf2491b1a81b21ff` normalizes AP mode selectors at protected-listener boot/runtime service boundaries; workflow extractor newline correction is `200cbca40a6cdd3873680e7e38582601956c05e9`.
-- On `200cbca40a6cdd3873680e7e38582601956c05e9`, exact-head AI handoff documentation `#53176813758` PASS and workflow-size guard `#53176813706` PASS. Firewall Startup `#53176813745` failed only at its final UPnP source checker after all prior steps passed, including the GNU89 startup policy regression and inbound-listener containment contract.
-- Failure cause: `scripts/check_upnp_firewall_restart.py` still expected the pre-normalization raw `mode_read_status,is_ap_mode` arguments to `miniupnpd_runtime_firewall_authorization_status()`. Production now correctly passes `checked_mode_read_status,checked_is_ap_mode`; the checker is being updated to validate both normalized arguments and the selector normalization call.
+- Live `main` base before this checker correction: `11d844e730b30dd87f887dc49cf16ac358e54bbf`.
+- Product source baseline: `40f462963012c5adcab1de60bf2491b1a81b21ff`; it normalizes AP mode selectors at protected-listener boot/runtime service boundaries. The UPnP source-contract follow-up is `11d844e730b30dd87f887dc49cf16ac358e54bbf`.
+- Exact-head push Actions on `11d844e730b30dd87f887dc49cf16ac358e54bbf`: Firewall Startup Stability `#53177001357`, AI handoff docs `#53177001408`, HTTPD `#53177001343`, and the other nine returned workflows all PASS.
+- A distinct exact-head failure remains to repair: detect_internet workflow `#53176436158` on product SHA `40f462963012c5adcab1de60bf2491b1a81b21ff`. Its GNU89 policy, endpoint, EINTR, daemon-readiness and NVRAM tests all passed; only the final embedded source contract failed with `ValueError: substring not found`. The contract still searched for the removed `wan_man_gateway_snapshot()` call in `man_down_internal()`.
+- Current `net_wan.c` performs monitor pause, accumulates/logs its result, then reads the coherent snapshot with `wan_man_gateway_route_snapshot_read(unit, &snapshot)`. The failure is a stale workflow assertion, not evidence of a product C regression. This commit updates that assertion and explicitly rejects the obsolete helper name.
+- The same product SHA `40f462963012c5adcab1de60bf2491b1a81b21ff` passed XY-C1 Build, TRX verification and artifact upload in run `#53176435877`; this L3 evidence applies to that production SHA only. Wireless DBDC `#53176435925` had one board complete and the other still building at last observation; recheck once.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - No local checkout, target cross-toolchain or physical router is available.
 
 ## Active task
 
-### Align the UPnP runtime source contract with checked AP mode inputs
+### Align detect_internet teardown contract with the coherent MAN route snapshot
 
-- Change only the source checker and handoff/log records; do not weaken runtime policy.
-- Require `miniupnpd_runtime_firewall_authorization_status()` to receive `checked_mode_read_status` and `checked_is_ap_mode`.
-- Also assert that `services_refresh_protected_listeners_runtime_policy()` invokes `firewall_startup_policy_ap_mode_selector_status(mode_read_status,is_ap_mode)`, so the source contract catches regressions at the normalization boundary.
+- In `.github/workflows/detect-internet-signal-stability.yml`, make the embedded MAN teardown source contract require the current `wan_man_gateway_route_snapshot_read(unit, &snapshot)` call.
+- Preserve the monitor-pause -> status accumulation -> error log -> coherent snapshot ordering assertion.
+- Explicitly reject the obsolete `wan_man_gateway_snapshot()` helper in this function.
+- No product C source changes are part of this checker correction.
 
 ## Verification boundary
 
-- Exact-head Firewall Startup run `#53176813745` on `200cbca40a6cdd3873680e7e38582601956c05e9`: all steps passed through firewall/NAT regressions, including GNU89 policy test and inbound-listener source contract; its final `Compile UPnP/firewall restart result regression` failed in `scripts/check_upnp_firewall_restart.py` because it expected raw AP mode arguments.
-- Exact-head AI handoff docs `#53176813758` PASS; workflow file size guard `#53176813706` PASS.
-- Earlier exact-head AP/router checked-consumer `#53176435954` PASS; process inventory/lifecycle `#53176435977` PASS on the product SHA `40f462963012c5adcab1de60bf2491b1a81b21ff`.
-- XY-C1 `#53176435877` and Wireless DBDC `#53176435925` were still IN_PROGRESS on that product SHA at last observation; check whether they completed.
-- No local host tests are run (no checkout). New exact-head Actions are authoritative. L4 physical-router validation NOT VERIFIED.
+- Detect-internet run `#53176436158`, exact push SHA `40f462963012c5adcab1de60bf2491b1a81b21ff`: five preceding C/source checks PASS; final embedded contract failed at the stale MAN snapshot anchor with `ValueError: substring not found`.
+- XY-C1 run `#53176435877` on the same product SHA: Build XY-C1, TRX verification and artifact upload all PASS. This does not verify later source SHAs.
+- Wireless DBDC `#53176435925` on the same product SHA: JCG-836PRO/MT7615 passed; JCG-Q10Pro/MT7915 was IN_PROGRESS at the last observation. Recheck; do not block other work.
+- Exact-head Firewall Startup Stability `#53177001357` and AI handoff docs `#53177001408` PASS on `11d844e730b30dd87f887dc49cf16ac358e54bbf`; current-head exact push Actions were green for all 10 returned runs.
+- Local host tests NOT RUN (no checkout). Target L3 evidence above is SHA-scoped; L4 physical-router validation NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Firewall Startup Stability and AI handoff documentation Actions for the resulting SHA; read the complete log for any failure.
-2. Recheck XY-C1 and Wireless DBDC runs on `40f462963012c5adcab1de60bf2491b1a81b21ff`. If those pass and the source contracts pass, continue the next unfinished P1 service-lifecycle/network-state task in `REFACTOR_ROADMAP.md`.
-3. Preserve the frozen backup unchanged; do not claim local tests, target firmware builds or hardware validation.
+1. Inspect the new main SHA's detect-internet workflow, AI handoff documentation and workflow-size guard runs; read the complete job log if any fails. Confirm the obsolete-anchor assertion and ordering check pass.
+2. Recheck DBDC run `#53176435925` for completion on its original SHA.
+3. Once the checker slice is green, continue the roadmap's P1 RC/PID 1 startup-result propagation and service-lifecycle review. Start with a caller-backed status/errno/cleanup defect outside the already closed WAN snapshot and AP-selector slices; do not repeat their audits.
 
 ## Mandatory handoff checkpoint
 
