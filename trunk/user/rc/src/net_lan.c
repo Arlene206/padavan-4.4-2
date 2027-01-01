@@ -3108,7 +3108,7 @@ stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)
 	int conntrack_status = 0, route_status = 0, ipv6_status = 0;
 	int conntrack_errno = 0, route_errno = 0, ipv6_errno = 0, bridge_errno = 0;
 	int ap_dhcp_stop_status = -1, ap_dhcp_stop_errno = 0;
-	int gateway_status, ap_gateway_valid = 0;
+	int gateway_status;
 	char ap_gateway[16] = "";
 	char lan_ip[16] = "";
 	int lan_ip_status = 0;
@@ -3151,18 +3151,6 @@ stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)
 			return gateway_status;
 		}
 
-		gateway_status = manual_lan_gateway_parse_status(
-			ap_gateway, &ap_gateway_valid);
-		if (gateway_status != 0) {
-			int gateway_errno = lan_restart_stop_errno(
-				gateway_status, errno);
-
-			logmessage(LOGNAME,
-				   "refusing AP LAN teardown because the previous gateway is invalid (status=%d)",
-				   gateway_status);
-			errno = gateway_errno;
-			return gateway_status;
-		}
 		/* Keep Internet detection quiescent while AP DHCP is released. */
 		{
 			int pause_status, pause_errno;
@@ -3240,7 +3228,7 @@ stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)
 		 * Remove the last active gateway before a restart can add a new one.
 		 * DHCP deconfig may already have removed it, so ESRCH is harmless.
 		 */
-		if (ap_gateway_valid) {
+		if (is_valid_ipv4(ap_gateway)) {
 			errno = 0;
 			route_status = route_status_idempotent_delete(
 				route_del(IFNAME_BR, 0, "0.0.0.0", ap_gateway, "0.0.0.0"));
