@@ -6464,31 +6464,13 @@ handle_notifications(void)
 		}
 		else if (!strcmp(entry->d_name, RCN_RESTART_WIFI5))
 		{
-			int radio_on = 0;
-			int radio_status = wireless_radio_restart_target_status(1, &radio_on);
-			if (radio_status != 0) {
-				errno = radio_status;
-				logmessage(LOGNAME,
-					   "5GHz radio restart skipped: cannot resolve scheduled target (status=%d)",
-					   radio_status);
-				action_result = rc_notify_merge_action_result(action_result, radio_status);
-			} else if (restart_wifi_wl(radio_on, 1) < 0) {
+			if (restart_wifi_wl(0, 1) < 0)
 				action_result = -1;
-			}
 		}
 		else if (!strcmp(entry->d_name, RCN_RESTART_WIFI2))
 		{
-			int radio_on = 0;
-			int radio_status = wireless_radio_restart_target_status(0, &radio_on);
-			if (radio_status != 0) {
-				errno = radio_status;
-				logmessage(LOGNAME,
-					   "2.4GHz radio restart skipped: cannot resolve scheduled target (status=%d)",
-					   radio_status);
-				action_result = rc_notify_merge_action_result(action_result, radio_status);
-			} else if (restart_wifi_rt(radio_on, 1) < 0) {
+			if (restart_wifi_rt(0, 1) < 0)
 				action_result = -1;
-			}
 		}
 		else if (!strcmp(entry->d_name, "control_wifi_guest_wl"))
 		{

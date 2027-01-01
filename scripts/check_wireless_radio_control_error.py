@@ -1068,34 +1068,37 @@ def main() -> None:
         )
 
 
-    # The entire band restart must share one NVRAM generation for both
-    # band mode selectors and the AP/router bridge selector. AP, WDS and
-    # AP-client cannot independently re-read a newer mode during startup.
+    # Mode, AP/router, scheduled radio targets and AP-client selectors all
+    # belong to one NVRAM generation for a complete radio restart.
     start_snapshot = compact(function_body(
-        source, "wireless_restart_start_snapshot_status(\n\tint wl_radio_on, int rt_radio_on,"
+        source, "wireless_restart_start_snapshot_status(\\n\\tint resolve_wl_radio_target, int resolve_rt_radio_target,"
     ))
     require(
         "wireless_restart_start_snapshot_read(" in start_snapshot and
-        "wireless_guest_activation_snapshot_begin" in source and
-        "wireless_restart_start_snapshot_read_ap_mode" in source,
-        "restart snapshot must capture mode_x selectors and AP/router mode in one transaction",
+        "wireless_restart_start_snapshot_read_radio_target" in start_snapshot and
+        "wireless_restart_start_snapshot_read_mode" in source and
+        "wireless_restart_start_snapshot_read_ap_mode" in source and
+        "wireless_guest_schedule_config_status" in source and
+        "wireless_guest_schedule_time_allowed" in source,
+        "restart snapshot must include schedule targets and mode/AP-client selectors in one transaction",
     )
     for signature, stop_name, mode_vars in (
         ("restart_wifi_wl(int radio_on, int need_reload_conf)", "stop_wifi_all_wl", ("wl_mode_x", "rt_mode_x")),
         ("restart_wifi_rt(int radio_on, int need_reload_conf)", "stop_wifi_all_rt", ("rt_mode_x", "wl_mode_x")),
     ):
         restart = compact(function_body(source, signature))
-        snapshot_call = (
-    "mode_snapshot_status=wireless_restart_start_snapshot_status("
-    + ("radio_on,snapshot_rt_radio_on," if "restart_wifi_wl" in signature
-       else "snapshot_wl_radio_on,radio_on,")
-    + "&wl_mode_x,&rt_mode_x,&is_ap_mode,"
-    "&wl_apcli_snapshot,&rt_apcli_snapshot);"
-)
+        snapshot_call = "mode_snapshot_status=wireless_restart_start_snapshot_status("
+        target_outputs = (
+            "&radio_on,&snapshot_rt_radio_on,&wl_mode_x,&rt_mode_x,&is_ap_mode,"
+            if "restart_wifi_wl" in signature else
+            "&snapshot_wl_radio_on,&radio_on,&wl_mode_x,&rt_mode_x,&is_ap_mode,"
+        )
         require(
-            snapshot_call in restart and
+            snapshot_call in restart and target_outputs in restart and
+            "!!need_reload_conf" in restart and
+            "wireless_radio_restart_target_status(" not in restart and
             restart.index(snapshot_call) < restart.index(f"{stop_name}()"),
-            f"{signature}: capture selectors successfully before stopping interfaces",
+            f"{signature}: capture scheduled targets and selectors before stopping interfaces",
         )
         require(
             "wireless_restart_start_snapshot_status(" in restart and

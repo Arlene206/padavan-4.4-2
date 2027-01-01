@@ -42,9 +42,10 @@ wireless_restart_preflight(int need_reload_conf,
 
 /*
  * A radio restart brings AP, WDS and AP-client interfaces back as one logical
- * configuration. Capture both band mode selectors and the bridge/router
- * selector in one NVRAM transaction, then pass those values through every
- * interface start instead of re-reading a newer generation at each stage.
+ * configuration. Capture scheduled radio targets, both band mode selectors
+ * and the bridge/router selector in one NVRAM transaction, then pass those
+ * values through every interface start instead of re-reading a newer
+ * generation at each stage.
  */
 typedef struct wireless_restart_apcli_start_snapshot {
     int valid;
@@ -60,6 +61,8 @@ typedef int (*wireless_restart_snapshot_mode_fn)(void *context,
                                                  const char *name, int *value);
 typedef int (*wireless_restart_snapshot_ap_mode_fn)(void *context,
                                                     int *is_ap_mode);
+typedef int (*wireless_restart_snapshot_radio_fn)(void *context,
+                                                  int is_5g, int *radio_on);
 typedef int (*wireless_restart_snapshot_apcli_fn)(
     void *context, int is_5g, int radio_on, int check_ap_mode,
     int mode_x, int is_ap_mode,
@@ -70,6 +73,7 @@ typedef struct wireless_restart_start_snapshot_ops {
     wireless_restart_snapshot_begin_fn begin;
     wireless_restart_snapshot_mode_fn read_mode;
     wireless_restart_snapshot_ap_mode_fn read_ap_mode;
+    wireless_restart_snapshot_radio_fn read_radio_target;
     wireless_restart_snapshot_apcli_fn read_apcli;
     wireless_restart_snapshot_end_fn end;
 } wireless_restart_start_snapshot_ops_t;
@@ -164,34 +168,45 @@ wireless_restart_snapshot_operation_status(int operation_status,
 static inline int
 wireless_restart_start_snapshot_read(
     const wireless_restart_start_snapshot_ops_t *operations,
-    void *context, int include_5g, int wl_radio_on, int rt_radio_on,
-    int rt_check_ap_mode, int *wl_mode_x, int *rt_mode_x,
-    int *is_ap_mode, wireless_restart_apcli_start_snapshot_t *wl_apcli,
+    void *context, int include_5g,
+    int resolve_wl_radio_target, int resolve_rt_radio_target,
+    int *wl_radio_on, int *rt_radio_on, int rt_check_ap_mode,
+    int *wl_mode_x, int *rt_mode_x, int *is_ap_mode,
+    wireless_restart_apcli_start_snapshot_t *wl_apcli,
     wireless_restart_apcli_start_snapshot_t *rt_apcli)
 {
     int wl_mode = 0, rt_mode = 0, ap_mode = 0;
+    int wl_radio, rt_radio;
     int status, operation_status, operation_errno, end_status;
     wireless_restart_apcli_start_snapshot_t wl_snapshot;
     wireless_restart_apcli_start_snapshot_t rt_snapshot;
 
     wireless_restart_apcli_start_snapshot_reset(&wl_snapshot);
     wireless_restart_apcli_start_snapshot_reset(&rt_snapshot);
-    if (!operations || !operations->begin || !operations->read_mode ||
-        !operations->read_ap_mode || !operations->read_apcli ||
-        !operations->end || !wl_mode_x || !rt_mode_x || !is_ap_mode ||
-        !wl_apcli || !rt_apcli ||
-        (include_5g != 0 && include_5g != 1) ||
-        (wl_radio_on != 0 && wl_radio_on != 1) ||
-        (rt_radio_on != 0 && rt_radio_on != 1) ||
-        (rt_check_ap_mode != 0 && rt_check_ap_mode != 1) ||
-        (!include_5g && wl_radio_on))
+    if (!wl_radio_on || !rt_radio_on || !wl_mode_x || !rt_mode_x ||
+        !is_ap_mode || !wl_apcli || !rt_apcli)
         return EINVAL;
-
+    wl_radio = *wl_radio_on;
+    rt_radio = *rt_radio_on;
+    *wl_radio_on = 0;
+    *rt_radio_on = 0;
     *wl_mode_x = 0;
     *rt_mode_x = 0;
     *is_ap_mode = 0;
     wireless_restart_apcli_start_snapshot_reset(wl_apcli);
     wireless_restart_apcli_start_snapshot_reset(rt_apcli);
+
+    if (!operations || !operations->begin || !operations->read_mode ||
+        !operations->read_ap_mode || !operations->read_radio_target ||
+        !operations->read_apcli || !operations->end ||
+        (include_5g != 0 && include_5g != 1) ||
+        (resolve_wl_radio_target != 0 && resolve_wl_radio_target != 1) ||
+        (resolve_rt_radio_target != 0 && resolve_rt_radio_target != 1) ||
+        (wl_radio != 0 && wl_radio != 1) ||
+        (rt_radio != 0 && rt_radio != 1) ||
+        (rt_check_ap_mode != 0 && rt_check_ap_mode != 1) ||
+        (!include_5g && (wl_radio || resolve_wl_radio_target)))
+        return EINVAL;
 
     errno = 0;
     operation_status = operations->begin(context);
@@ -229,10 +244,32 @@ wireless_restart_start_snapshot_read(
     if (status != 0)
         goto close_transaction;
 
+    if (resolve_wl_radio_target) {
+        errno = 0;
+        operation_status = operations->read_radio_target(
+            context, 1, &wl_radio);
+        operation_errno = errno;
+        status = wireless_restart_snapshot_operation_status(
+            operation_status, operation_errno);
+        if (status != 0)
+            goto close_transaction;
+    }
+
+    if (resolve_rt_radio_target) {
+        errno = 0;
+        operation_status = operations->read_radio_target(
+            context, 0, &rt_radio);
+        operation_errno = errno;
+        status = wireless_restart_snapshot_operation_status(
+            operation_status, operation_errno);
+        if (status != 0)
+            goto close_transaction;
+    }
+
     if (include_5g) {
         errno = 0;
         operation_status = operations->read_apcli(
-            context, 1, wl_radio_on, 1, wl_mode, ap_mode, &wl_snapshot);
+            context, 1, wl_radio, 1, wl_mode, ap_mode, &wl_snapshot);
         operation_errno = errno;
         status = wireless_restart_snapshot_operation_status(
             operation_status, operation_errno);
@@ -242,7 +279,7 @@ wireless_restart_start_snapshot_read(
 
     errno = 0;
     operation_status = operations->read_apcli(
-        context, 0, rt_radio_on, rt_check_ap_mode, rt_mode, ap_mode,
+        context, 0, rt_radio, rt_check_ap_mode, rt_mode, ap_mode,
         &rt_snapshot);
     operation_errno = errno;
     status = wireless_restart_snapshot_operation_status(
@@ -258,17 +295,21 @@ close_transaction:
 
     if (status == 0 &&
         (wl_mode < 0 || wl_mode > 4 || rt_mode < 0 || rt_mode > 4 ||
-         (ap_mode != 0 && ap_mode != 1)))
+         (ap_mode != 0 && ap_mode != 1) ||
+         (wl_radio != 0 && wl_radio != 1) ||
+         (rt_radio != 0 && rt_radio != 1)))
         status = EINVAL;
     if (status == 0 && include_5g)
         status = wireless_restart_apcli_start_snapshot_validate(
-            &wl_snapshot, wl_mode, wl_radio_on, 1);
+            &wl_snapshot, wl_mode, wl_radio, 1);
     if (status == 0)
         status = wireless_restart_apcli_start_snapshot_validate(
-            &rt_snapshot, rt_mode, rt_radio_on, rt_check_ap_mode);
+            &rt_snapshot, rt_mode, rt_radio, rt_check_ap_mode);
     if (status != 0)
         goto failed_without_transaction;
 
+    *wl_radio_on = wl_radio;
+    *rt_radio_on = rt_radio;
     *wl_mode_x = wl_mode;
     *rt_mode_x = rt_mode;
     *is_ap_mode = ap_mode;
@@ -279,6 +320,8 @@ close_transaction:
     return 0;
 
 failed_without_transaction:
+    *wl_radio_on = 0;
+    *rt_radio_on = 0;
     *wl_mode_x = 0;
     *rt_mode_x = 0;
     *is_ap_mode = 0;
@@ -287,7 +330,6 @@ failed_without_transaction:
     errno = status;
     return status;
 }
-
 /*
  * Publish the driver reload marker after the old radio services have stopped
  * but before new interfaces are started. If NVRAM publication fails, keep

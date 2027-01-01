@@ -1145,10 +1145,12 @@ test_startup_retry_errno_follows_selected_stop(void)
 }
 
 typedef struct wireless_start_snapshot_test_context {
-    int active, event_count, events[8];
+    int active, event_count, events[10];
     int begin_status, wl_status, rt_status, ap_status;
+    int wl_radio_status, rt_radio_status;
     int wl_apcli_status, rt_apcli_status, end_status;
     int wl_mode, rt_mode, is_ap_mode;
+    int wl_radio_on, rt_radio_on;
     int wl_ssid_configured, wl_is_wisp, wl_sta_auto;
     int rt_ssid_configured, rt_is_wisp, rt_sta_auto;
 } wireless_start_snapshot_test_context_t;
@@ -1158,7 +1160,7 @@ wireless_start_snapshot_test_begin(void *opaque)
 {
     wireless_start_snapshot_test_context_t *context =
         (wireless_start_snapshot_test_context_t *)opaque;
-    if (!context || context->event_count >= 8)
+    if (!context || context->event_count >= 10)
         return EINVAL;
     context->events[context->event_count++] = 1;
     if (context->begin_status)
@@ -1175,7 +1177,7 @@ wireless_start_snapshot_test_read_mode(void *opaque, const char *name,
         (wireless_start_snapshot_test_context_t *)opaque;
     int event, mode;
     if (!context || !context->active || !name || !value ||
-        context->event_count >= 8)
+        context->event_count >= 10)
         return EINVAL;
     if (strcmp(name, "wl_mode_x") == 0) {
         event = 2;
@@ -1203,12 +1205,37 @@ wireless_start_snapshot_test_read_ap_mode(void *opaque, int *is_ap_mode)
     wireless_start_snapshot_test_context_t *context =
         (wireless_start_snapshot_test_context_t *)opaque;
     if (!context || !context->active || !is_ap_mode ||
-        context->event_count >= 8)
+        context->event_count >= 10)
         return EINVAL;
     context->events[context->event_count++] = 4;
     if (context->ap_status)
         return context->ap_status;
     *is_ap_mode = context->is_ap_mode;
+    return 0;
+}
+
+static int
+wireless_start_snapshot_test_read_radio(void *opaque, int is_5g,
+                                        int *radio_on)
+{
+    wireless_start_snapshot_test_context_t *context =
+        (wireless_start_snapshot_test_context_t *)opaque;
+    int event, status, value;
+
+    if (!context || !context->active || !radio_on ||
+        (is_5g != 0 && is_5g != 1) ||
+        context->event_count >= 10)
+        return EINVAL;
+    event = is_5g ? 8 : 9;
+    context->events[context->event_count++] = event;
+    status = is_5g ? context->wl_radio_status :
+                     context->rt_radio_status;
+    if (status)
+        return status;
+    value = is_5g ? context->wl_radio_on : context->rt_radio_on;
+    if (value != 0 && value != 1)
+        return EINVAL;
+    *radio_on = value;
     return 0;
 }
 
@@ -1226,7 +1253,7 @@ wireless_start_snapshot_test_read_apcli(
         (radio_on != 0 && radio_on != 1) ||
         (check_ap_mode != 0 && check_ap_mode != 1) ||
         (is_ap_mode != 0 && is_ap_mode != 1) ||
-        context->event_count >= 8)
+        context->event_count >= 10)
         return EINVAL;
     event = is_5g ? 5 : 6;
     context->events[context->event_count++] = event;
@@ -1261,7 +1288,7 @@ wireless_start_snapshot_test_end(void *opaque)
 {
     wireless_start_snapshot_test_context_t *context =
         (wireless_start_snapshot_test_context_t *)opaque;
-    if (!context || !context->active || context->event_count >= 8)
+    if (!context || !context->active || context->event_count >= 10)
         return EINVAL;
     context->events[context->event_count++] = 7;
     context->active = 0;
@@ -1273,9 +1300,26 @@ wireless_start_snapshot_test_ops = {
     wireless_start_snapshot_test_begin,
     wireless_start_snapshot_test_read_mode,
     wireless_start_snapshot_test_read_ap_mode,
+    wireless_start_snapshot_test_read_radio,
     wireless_start_snapshot_test_read_apcli,
     wireless_start_snapshot_test_end
 };
+
+static int
+wireless_start_snapshot_test_read_with_targets(
+    wireless_start_snapshot_test_context_t *context, int include_5g,
+    int resolve_wl_radio_target, int resolve_rt_radio_target,
+    int *wl_radio_on, int *rt_radio_on, int rt_check_ap_mode,
+    int *wl_mode, int *rt_mode, int *is_ap_mode,
+    wireless_restart_apcli_start_snapshot_t *wl_apcli,
+    wireless_restart_apcli_start_snapshot_t *rt_apcli)
+{
+    return wireless_restart_start_snapshot_read(
+        &wireless_start_snapshot_test_ops, context, include_5g,
+        resolve_wl_radio_target, resolve_rt_radio_target,
+        wl_radio_on, rt_radio_on, rt_check_ap_mode,
+        wl_mode, rt_mode, is_ap_mode, wl_apcli, rt_apcli);
+}
 
 static int
 wireless_start_snapshot_test_read(
@@ -1285,10 +1329,13 @@ wireless_start_snapshot_test_read(
     wireless_restart_apcli_start_snapshot_t *wl_apcli,
     wireless_restart_apcli_start_snapshot_t *rt_apcli)
 {
-    return wireless_restart_start_snapshot_read(
-        &wireless_start_snapshot_test_ops, context, include_5g,
-        wl_radio_on, rt_radio_on, rt_check_ap_mode, wl_mode, rt_mode,
-        is_ap_mode, wl_apcli, rt_apcli);
+    int captured_wl_radio_on = wl_radio_on;
+    int captured_rt_radio_on = rt_radio_on;
+
+    return wireless_start_snapshot_test_read_with_targets(
+        context, include_5g, 0, 0,
+        &captured_wl_radio_on, &captured_rt_radio_on, rt_check_ap_mode,
+        wl_mode, rt_mode, is_ap_mode, wl_apcli, rt_apcli);
 }
 
 static int
@@ -1436,6 +1483,67 @@ test_start_snapshot_rejects_invalid_mode_before_apcli_reads(void)
 }
 
 static int
+test_start_snapshot_reads_scheduled_radio_targets_before_apcli_in_one_transaction(void)
+{
+    wireless_start_snapshot_test_context_t context;
+    wireless_restart_apcli_start_snapshot_t wl_apcli, rt_apcli;
+    int wl_radio_on = 1, rt_radio_on = 1;
+    int wl_mode = 9, rt_mode = 9, is_ap_mode = 9;
+
+    memset(&context, 0, sizeof(context));
+    context.wl_mode = 3;
+    context.rt_mode = 4;
+    context.is_ap_mode = 1;
+    context.wl_radio_on = 0;
+    context.rt_radio_on = 1;
+    context.rt_ssid_configured = 1;
+    context.rt_is_wisp = 1;
+    context.rt_sta_auto = 1;
+    if (wireless_start_snapshot_test_read_with_targets(
+            &context, 1, 1, 1, &wl_radio_on, &rt_radio_on, 1,
+            &wl_mode, &rt_mode, &is_ap_mode, &wl_apcli, &rt_apcli) != 0)
+        return 1;
+    if (context.active || context.event_count != 9 ||
+        context.events[0] != 1 || context.events[1] != 2 ||
+        context.events[2] != 3 || context.events[3] != 4 ||
+        context.events[4] != 8 || context.events[5] != 9 ||
+        context.events[6] != 5 || context.events[7] != 6 ||
+        context.events[8] != 7)
+        return 1;
+    return wl_radio_on != 0 || rt_radio_on != 1 ||
+           wl_mode != 3 || rt_mode != 4 || is_ap_mode != 1 ||
+           wl_apcli.valid != 1 || wl_apcli.mode_x != 3 ||
+           wl_apcli.ssid_configured != 0 ||
+           rt_apcli.valid != 1 || rt_apcli.mode_x != 4 ||
+           rt_apcli.ssid_configured != 1 || rt_apcli.is_wisp != 1 ||
+           rt_apcli.is_ap_mode != 1 || rt_apcli.sta_auto != 1;
+}
+
+static int
+test_start_snapshot_radio_target_read_failure_closes_and_discards_all_values(void)
+{
+    wireless_start_snapshot_test_context_t context;
+    wireless_restart_apcli_start_snapshot_t wl_apcli, rt_apcli;
+    int wl_radio_on = 1, rt_radio_on = 1;
+    int wl_mode = 9, rt_mode = 9, is_ap_mode = 9;
+
+    memset(&context, 0, sizeof(context));
+    context.wl_mode = 3;
+    context.rt_mode = 4;
+    context.is_ap_mode = 1;
+    context.wl_radio_status = EACCES;
+    if (wireless_start_snapshot_test_read_with_targets(
+            &context, 1, 1, 1, &wl_radio_on, &rt_radio_on, 1,
+            &wl_mode, &rt_mode, &is_ap_mode, &wl_apcli, &rt_apcli) != EACCES)
+        return 1;
+    return context.active || context.event_count != 6 ||
+           context.events[4] != 8 || context.events[5] != 7 ||
+           wl_radio_on != 0 || rt_radio_on != 0 ||
+           wl_mode != 0 || rt_mode != 0 || is_ap_mode != 0 ||
+           wl_apcli.valid != 0 || rt_apcli.valid != 0;
+}
+
+static int
 test_preloaded_apcli_snapshot_is_validated_before_start(void)
 {
     wireless_restart_apcli_start_snapshot_t snapshot;
@@ -1534,6 +1642,8 @@ main(void)
         test_preloaded_apcli_snapshot_is_validated_before_start() ||
         test_start_snapshot_begin_failure_does_not_close_unopened_transaction() ||
         test_start_snapshot_mii_skips_router_only_apcli_fields() ||
+        test_start_snapshot_reads_scheduled_radio_targets_before_apcli_in_one_transaction() ||
+        test_start_snapshot_radio_target_read_failure_closes_and_discards_all_values() ||
         test_system_status_preserves_wait_status_and_errno() ||
         test_stop_failure_errno_is_normalized_before_recovery() ||
         test_first_failure_errno_is_not_replaced_by_later_cleanup() ||

@@ -1305,32 +1305,119 @@ wireless_guest_activation_snapshot_end(void *context)
 	return 0;
 }
 
+typedef struct wireless_restart_start_snapshot_context {
+	struct nvram_transaction transaction;
+	int time_status;
+	int weekday, hour, minute;
+} wireless_restart_start_snapshot_context_t;
+
 static int
-wireless_restart_start_snapshot_read_mode(void *context, const char *name,
-					  int *mode_x)
+wireless_restart_start_snapshot_begin(void *opaque)
 {
-	if (!context || !name || !mode_x)
+	wireless_restart_start_snapshot_context_t *context =
+		(wireless_restart_start_snapshot_context_t *)opaque;
+
+	if (!context)
 		return EINVAL;
-	return wireless_apcli_snapshot_int(
-		(struct nvram_transaction *)context, name, mode_x);
+	return wireless_guest_activation_snapshot_begin(&context->transaction);
 }
 
 static int
-wireless_restart_start_snapshot_read_ap_mode(void *context, int *is_ap_mode)
+wireless_restart_start_snapshot_end(void *opaque)
 {
-	struct nvram_transaction *transaction =
-		(struct nvram_transaction *)context;
+	wireless_restart_start_snapshot_context_t *context =
+		(wireless_restart_start_snapshot_context_t *)opaque;
+
+	if (!context)
+		return EINVAL;
+	return wireless_guest_activation_snapshot_end(&context->transaction);
+}
+
+static int
+wireless_restart_start_snapshot_read_mode(void *opaque, const char *name,
+					  int *mode_x)
+{
+	wireless_restart_start_snapshot_context_t *context =
+		(wireless_restart_start_snapshot_context_t *)opaque;
+
+	if (!context || !name || !mode_x)
+		return EINVAL;
+	return wireless_apcli_snapshot_int(
+		&context->transaction, name, mode_x);
+}
+
+static int
+wireless_restart_start_snapshot_read_ap_mode(void *opaque, int *is_ap_mode)
+{
+	wireless_restart_start_snapshot_context_t *context =
+		(wireless_restart_start_snapshot_context_t *)opaque;
 	char *wan_route_value = NULL;
 	int api_result, saved_errno;
 
-	if (!transaction || !is_ap_mode)
+	if (!context || !is_ap_mode)
 		return EINVAL;
 	errno = 0;
 	api_result = nvram_transaction_get(
-		transaction, "wan_route_x", &wan_route_value);
+		&context->transaction, "wan_route_x", &wan_route_value);
 	saved_errno = errno;
 	return rc_ap_mode_read_status(
 		api_result, saved_errno, wan_route_value, is_ap_mode);
+}
+
+static int
+wireless_radio_schedule_read_value(struct nvram_transaction *transaction,
+				   const char *name, char *buffer,
+				   size_t buffer_size);
+
+static int
+wireless_restart_start_snapshot_read_radio_target(void *opaque, int is_5g,
+						  int *radio_on)
+{
+	wireless_restart_start_snapshot_context_t *context =
+		(wireless_restart_start_snapshot_context_t *)opaque;
+	const char *radio_key, *date_key, *weekday_key, *weekend_key;
+	char date[8] = {0}, weekday_time[9] = {0}, weekend_time[9] = {0};
+	int enabled = 0, schedule_allowed, status;
+	if (!context || !radio_on || (is_5g != 0 && is_5g != 1))
+		return EINVAL;
+	*radio_on = 0;
+#if !BOARD_HAS_5G_RADIO
+	if (is_5g)
+		return 0;
+#endif
+	radio_key = is_5g ? "wl_radio_x" : "rt_radio_x";
+	date_key = is_5g ? "wl_radio_date_x" : "rt_radio_date_x";
+	weekday_key = is_5g ? "wl_radio_time_x" : "rt_radio_time_x";
+	weekend_key = is_5g ? "wl_radio_time2_x" : "rt_radio_time2_x";
+
+	status = wireless_apcli_snapshot_int(
+		&context->transaction, radio_key, &enabled);
+	if (status != 0 || !enabled)
+		return status;
+
+	status = wireless_radio_schedule_read_value(
+		&context->transaction, date_key, date, sizeof(date));
+	if (status == 0)
+		status = wireless_radio_schedule_read_value(
+			&context->transaction, weekday_key, weekday_time,
+			sizeof(weekday_time));
+	if (status == 0)
+		status = wireless_radio_schedule_read_value(
+			&context->transaction, weekend_key, weekend_time,
+			sizeof(weekend_time));
+	if (status == 0)
+		status = wireless_guest_schedule_config_status(
+			date, weekday_time, weekend_time);
+	if (status != 0)
+		return status;
+
+	if (context->time_status != 0)
+		return context->time_status;
+	schedule_allowed = wireless_guest_schedule_time_allowed(
+		date, weekday_time, weekend_time, context->weekday,
+		context->hour, context->minute);
+	*radio_on = !!schedule_allowed;
+	return 0;
 }
 
 static int
@@ -1341,27 +1428,50 @@ wireless_restart_start_snapshot_read_apcli(
 
 static int
 wireless_restart_start_snapshot_status(
-	int wl_radio_on, int rt_radio_on,
+	int resolve_wl_radio_target, int resolve_rt_radio_target,
+	int *wl_radio_on, int *rt_radio_on,
 	int *wl_mode_x, int *rt_mode_x, int *is_ap_mode,
 	wireless_restart_apcli_start_snapshot_t *wl_apcli_snapshot,
 	wireless_restart_apcli_start_snapshot_t *rt_apcli_snapshot)
 {
 	static const wireless_restart_start_snapshot_ops_t operations = {
-		wireless_guest_activation_snapshot_begin,
+		wireless_restart_start_snapshot_begin,
 		wireless_restart_start_snapshot_read_mode,
 		wireless_restart_start_snapshot_read_ap_mode,
+		wireless_restart_start_snapshot_read_radio_target,
 		wireless_restart_start_snapshot_read_apcli,
-		wireless_guest_activation_snapshot_end
+		wireless_restart_start_snapshot_end
 	};
-	struct nvram_transaction transaction;
+	wireless_restart_start_snapshot_context_t context;
+	time_t now;
+	struct tm *local_time;
+
+	memset(&context, 0, sizeof(context));
+	if (resolve_wl_radio_target || resolve_rt_radio_target) {
+		errno = 0;
+		if (time(&now) == (time_t)-1) {
+			context.time_status = errno > 0 ? errno : EIO;
+		} else {
+			errno = 0;
+			local_time = localtime(&now);
+			if (!local_time) {
+				context.time_status = errno > 0 ? errno : EIO;
+			} else {
+				context.weekday = local_time->tm_wday;
+				context.hour = local_time->tm_hour;
+				context.minute = local_time->tm_min;
+			}
+		}
+	}
 
 	return wireless_restart_start_snapshot_read(
-		&operations, &transaction,
+		&operations, &context,
 #if BOARD_HAS_5G_RADIO
 		1,
 #else
 		0,
 #endif
+		resolve_wl_radio_target, resolve_rt_radio_target,
 		wl_radio_on, rt_radio_on,
 #if defined(USE_RT3352_MII)
 		0,
@@ -1458,12 +1568,14 @@ failed:
  */
 static int
 wireless_restart_start_snapshot_read_apcli(
-	void *context, int is_5g, int radio_on, int check_ap_mode,
+	void *opaque, int is_5g, int radio_on, int check_ap_mode,
 	int mode_snapshot, int is_ap_mode,
 	wireless_restart_apcli_start_snapshot_t *snapshot)
 {
+	wireless_restart_start_snapshot_context_t *context =
+		(wireless_restart_start_snapshot_context_t *)opaque;
 	struct nvram_transaction *transaction =
-		(struct nvram_transaction *)context;
+		context ? &context->transaction : NULL;
 	const char *ssid_key, *wisp_key, *sta_auto_key;
 	const char *route_mode = is_ap_mode ? "IP_Bridged" : "IP_Routed";
 	char ssid[128] = {0};
@@ -4365,12 +4477,14 @@ wireless_restart_restore_band(int is_5g, int radio_on)
     int status;
     int isolation_status;
     int wl_mode_x = 0, rt_mode_x = 0, is_ap_mode = 0;
+    int snapshot_wl_radio_on = is_5g ? radio_on : 0;
+    int snapshot_rt_radio_on = is_5g ? 0 : radio_on;
     int cleanup_status;
     wireless_restart_apcli_start_snapshot_t wl_apcli_snapshot;
     wireless_restart_apcli_start_snapshot_t rt_apcli_snapshot;
 
     status = wireless_restart_start_snapshot_status(
-        is_5g ? radio_on : 0, is_5g ? 0 : radio_on,
+        0, 0, &snapshot_wl_radio_on, &snapshot_rt_radio_on,
         &wl_mode_x, &rt_mode_x, &is_ap_mode,
         &wl_apcli_snapshot, &rt_apcli_snapshot);
     if (status != 0) {
@@ -4807,7 +4921,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	int auth_peer_cleanup_status = 0;
 	int auth_cleanup_status = 0;
 	int rt_radio_on = 0;
-	int rt_radio_status;
+
 #endif
 #if BOARD_HAS_5G_RADIO
 	int marker_status;
@@ -4821,32 +4935,27 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			   preflight_status);
 		return preflight_status;
 	}
-#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
-	/* Snapshot the peer radio before either band is taken down so rollback
-	 * never has to guess whether a scheduled radio should be enabled. */
-	if (need_reload_conf) {
-		rt_radio_status = wireless_radio_restart_target_status(0, &rt_radio_on);
-		if (rt_radio_status != 0) {
-			errno = rt_radio_status;
-			logmessage(LOGNAME,
-				   "DBDC restart aborted before shutdown: cannot resolve 2.4GHz radio target (status=%d)",
-				   rt_radio_status);
-			return -rt_radio_status;
-		}
-		snapshot_rt_radio_on = rt_radio_on;
-	}
-#endif
 	mode_snapshot_status = wireless_restart_start_snapshot_status(
-		radio_on, snapshot_rt_radio_on, &wl_mode_x, &rt_mode_x,
-		&is_ap_mode, &wl_apcli_snapshot, &rt_apcli_snapshot);
+		!!need_reload_conf,
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+		!!need_reload_conf,
+#else
+		0,
+#endif
+		&radio_on, &snapshot_rt_radio_on,
+		&wl_mode_x, &rt_mode_x, &is_ap_mode,
+		&wl_apcli_snapshot, &rt_apcli_snapshot);
 	if (mode_snapshot_status != 0) {
 		errno = mode_snapshot_status;
 		logmessage(LOGNAME,
-			   "5GHz wireless restart aborted before shutdown: cannot capture one coherent band/AP-client selector snapshot (status=%d)",
+			   "5GHz wireless restart aborted before shutdown: cannot capture one coherent radio target/band/AP-client selector snapshot (status=%d)",
 			   mode_snapshot_status);
 		rc_service_lifecycle_restore_errno(mode_snapshot_status);
 		return -mode_snapshot_status;
 	}
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+	rt_radio_on = snapshot_rt_radio_on;
+#endif
 	stop_status = stop_wifi_all_wl();
 	if (stop_status < 0) {
 		logmessage(LOGNAME, "5GHz wireless restart aborted: previous interfaces did not all stop; restoring them");
@@ -5215,7 +5324,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	int auth_peer_cleanup_status = 0;
 	int auth_cleanup_status = 0;
 	int wl_radio_on = 0;
-	int wl_radio_status;
+
 #endif
 
 	preflight_status = wireless_restart_preflight(
@@ -5226,31 +5335,27 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 			   preflight_status);
 		return preflight_status;
 	}
-#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
-	/* Capture the peer band target before the primary radio is stopped. */
-	if (need_reload_conf) {
-		wl_radio_status = wireless_radio_restart_target_status(1, &wl_radio_on);
-		if (wl_radio_status != 0) {
-			errno = wl_radio_status;
-			logmessage(LOGNAME,
-				   "DBDC restart aborted before shutdown: cannot resolve 5GHz radio target (status=%d)",
-				   wl_radio_status);
-			return -wl_radio_status;
-		}
-		snapshot_wl_radio_on = wl_radio_on;
-	}
-#endif
 	mode_snapshot_status = wireless_restart_start_snapshot_status(
-		snapshot_wl_radio_on, radio_on, &wl_mode_x, &rt_mode_x,
-		&is_ap_mode, &wl_apcli_snapshot, &rt_apcli_snapshot);
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+		!!need_reload_conf,
+#else
+		0,
+#endif
+		!!need_reload_conf,
+		&snapshot_wl_radio_on, &radio_on,
+		&wl_mode_x, &rt_mode_x, &is_ap_mode,
+		&wl_apcli_snapshot, &rt_apcli_snapshot);
 	if (mode_snapshot_status != 0) {
 		errno = mode_snapshot_status;
 		logmessage(LOGNAME,
-			   "2.4GHz wireless restart aborted before shutdown: cannot capture one coherent band/AP-client selector snapshot (status=%d)",
+			   "2.4GHz wireless restart aborted before shutdown: cannot capture one coherent radio target/band/AP-client selector snapshot (status=%d)",
 			   mode_snapshot_status);
 		rc_service_lifecycle_restore_errno(mode_snapshot_status);
 		return -mode_snapshot_status;
 	}
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+	wl_radio_on = snapshot_wl_radio_on;
+#endif
 	stop_status = stop_wifi_all_rt();
 	if (stop_status < 0) {
 		logmessage(LOGNAME, "2.4GHz wireless restart aborted: previous interfaces did not all stop; restoring them");

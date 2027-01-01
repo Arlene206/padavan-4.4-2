@@ -502,7 +502,10 @@ jobs:
           assert "wireless_restart_start_snapshot_read(" in snapshot
           assert "wireless_restart_start_snapshot_read_mode" in source
           assert "wireless_restart_start_snapshot_read_ap_mode" in source
+          assert "wireless_restart_start_snapshot_read_radio_target" in snapshot
           assert "wireless_restart_start_snapshot_read_apcli" in source
+          assert "wireless_guest_schedule_config_status" in source
+          assert "wireless_guest_schedule_time_allowed" in source
           assert "wireless_restart_apcli_start_snapshot_copy(" in source
           assert '"wan_route_x"' in source
           assert "rc_ap_mode_read_status(" in source
@@ -514,13 +517,15 @@ jobs:
                "stop_wifi_all_rt()", "rt_mode_x", "wl_mode_x"),
           ):
               restart = compact(body(source, signature))
-              capture = (
-                  "mode_snapshot_status=wireless_restart_start_snapshot_status("
-                  + ("radio_on,snapshot_rt_radio_on," if primary == "wl_mode_x"
-                     else "snapshot_wl_radio_on,radio_on,")
-                  + "&wl_mode_x,&rt_mode_x,&is_ap_mode,&wl_apcli_snapshot,&rt_apcli_snapshot);"
+              capture = "mode_snapshot_status=wireless_restart_start_snapshot_status("
+              target_outputs = (
+                  "&radio_on,&snapshot_rt_radio_on,&wl_mode_x,&rt_mode_x,&is_ap_mode,"
+                  if primary == "wl_mode_x" else
+                  "&snapshot_wl_radio_on,&radio_on,&wl_mode_x,&rt_mode_x,&is_ap_mode,"
               )
-              assert capture in restart
+              assert capture in restart and target_outputs in restart
+              assert "!!need_reload_conf" in restart
+              assert "wireless_radio_restart_target_status(" not in restart
               assert restart.index(capture) < restart.index(stop)
               assert f"start_wifi_wds_{'wl' if primary == 'wl_mode_x' else 'rt'}_with_mode_snapshot_and_cleanup_status" in restart
               assert f"start_wifi_wds_{'wl' if peer == 'wl_mode_x' else 'rt'}_with_mode_snapshot_and_cleanup_status" in restart
@@ -546,6 +551,7 @@ jobs:
           restore = compact(body(
               source, "wireless_restart_restore_band(int is_5g, int radio_on)"
           ))
+          assert "wireless_restart_start_snapshot_status(0,0,&snapshot_wl_radio_on,&snapshot_rt_radio_on," in restore
           assert restore.index("wireless_restart_start_snapshot_status(") < restore.index("wireless_restart_restore_interfaces(")
           assert "context.mode_x=is_5g?wl_mode_x:rt_mode_x;" in restore
           assert "context.apcli_snapshot=is_5g?wl_apcli_snapshot:rt_apcli_snapshot;" in restore

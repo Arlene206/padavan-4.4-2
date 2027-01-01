@@ -117,19 +117,18 @@ for alias_name, event_name, direct_call in (
     assert f"notify_rc_status({event_name})" in alias_compact
     assert direct_call not in alias_compact
 
-# PID 1 retains the checked scheduled target and performs each complete
-# restart from its serialized notification-dispatch path.
-for event_name, band, restart_call in (
-    ("RCN_RESTART_WIFI2", 0, "restart_wifi_rt(radio_on, 1)"),
-    ("RCN_RESTART_WIFI5", 1, "restart_wifi_wl(radio_on, 1)"),
+# The restart captures its scheduled radio target together with the mode
+# and AP-client selectors; PID 1 must not pre-read a separate NVRAM generation.
+for event_name, restart_call in (
+    ("RCN_RESTART_WIFI2", "restart_wifi_rt(0, 1)"),
+    ("RCN_RESTART_WIFI5", "restart_wifi_wl(0, 1)"),
 ):
     dispatch, _ = body_after(
         RC, f"else if (!strcmp(entry->d_name, {event_name}))"
     )
     dispatch_compact = compact(dispatch)
-    assert f"wireless_radio_restart_target_status({band},&radio_on)" in dispatch_compact
+    assert "wireless_radio_restart_target_status(" not in dispatch_compact
     assert compact(restart_call) in dispatch_compact
-    assert "rc_notify_merge_action_result" in dispatch_compact
 
 # Samba and MiniDLNA depend on bridge readiness stored in PID 1's address space.
 # A short-lived RC applet has only the default EIO readiness value and must not
