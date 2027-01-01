@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Live `main`: `c34c4f099213572e6cc0e534af429b6118840fc4` (the documentation checkpoint in this commit is a child of this production/test baseline).
+- Production/test baseline: `c34c4f099213572e6cc0e534af429b6118840fc4`. Live `main` before this documentation checkpoint: `5eb85a7b1e02917917986a89560138f15f5a068c`; this revision is documentation-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserved, immutable and read-only.
 - The work session followed the repository startup and handoff protocol, checked the branch refs once, and used exact-SHA Actions for verification. Additional concurrent work may move `main`; always fetch the live ref before any new edit.
 - No local checkout, cross-toolchain or physical router was available. No local build/test or hardware L4 result is claimed.
@@ -47,14 +47,14 @@ Do not claim L3 yet. For L3, one exact production-source SHA must complete Build
 
 ### Finish exact-head validation, then continue a distinct P1
 
-The noncanonical firewall listener grant fail-open case is fixed at `c34c4f0`; focused Firewall Startup Actions PASS. The next session's first action is to fetch live `main` and the frozen backup ref, then poll `#53199644109`, `#53199644187`, `#53199644139`, and `#53199644123`. Confirm each run's `head_sha`; on FAIL, inspect its first causal job step and logs. PENDING must not block independent work.
+The noncanonical firewall listener grant fail-open case is fixed at `c34c4f0`; focused Firewall Startup Actions PASS. The next session's first action is to fetch live `main` and the frozen backup ref, then poll `#53199644109` and `#53199644187` (XY-C1 and DBDC). Process inventory `#53199644139` and NVRAM audit `#53199644123` have since completed PASS. Confirm each run's `head_sha`; on FAIL, inspect its first causal job step and logs. PENDING must not block independent work.
 
 After that, continue a caller-backed P1 from `REFACTOR_ROADMAP.md`, with emphasis on distinct PID 1/RC startup-result propagation or network/router-state consistency. Trace callers, callee, state transitions, cleanup and existing test/workflow coverage before modifying source. Do not reopen the listener gate, snapshot-release errno, firewall restore errno, or stale checker assertions just fixed without new evidence.
 
 ## Exact first action for the next GPT
 
 1. Fetch live `main` and the frozen backup ref; do not assume this commit remains current.
-2. Poll XY-C1 `#53199644109`, DBDC `#53199644187`, Process inventory `#53199644139`, and NVRAM audit `#53199644123`; check exact head SHA. Diagnose failures from logs.
+2. Poll XY-C1 `#53199644109` and DBDC `#53199644187`; Process inventory `#53199644139` and NVRAM audit `#53199644123` already completed PASS on `c34c4f0`. Confirm exact head SHA and inspect logs if either firmware run fails.
 3. Continue other independent P1 review while these jobs are pending.
 4. Make one atomic logical change at a time: complete all blobs and one complete tree from the exact current parent, commit, then non-forced `update_ref` with `expected_sha`. Never force-push or create per-file partial commits.
 5. Before context exhaustion, leave the actual main SHA, exact test/CI statuses, and one concrete next task here.
