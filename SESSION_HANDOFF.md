@@ -8,35 +8,38 @@ This repository is maintained continuously across ChatGPT conversations. Recover
 
 ## Current repository state
 
-- Pre-change main `a610aab6604820f94f5afbb61ff1a79775a284c6`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and untouched.
-- PID 1 delayed protected-listener dispatch and its tests/checkers are aligned. On parent `7d0a143c`, Process step 5 and optional-listener regression step 87 passed; its subsequent step 91 failure was a stale direct-Shadowsocks checker. Commit `a610aab6604820f94f5afbb61ff1a79775a284c6` updated that checker; exact Process run #53070293671 was in progress at step 91 at last poll, while other returned exact-head Actions passed.
-- WAN AP-mode include fix `7d0a143c835da805554ae4e6fd7d2101847341e7` uses the staged shared-header include and adds the host test include path. XY-C1 #53069984681 on that SHA was still in Build step 60 at last poll; TRX and artifact upload pending. It is not L3 verified unless all three exact-SHA stages pass.
-- New P1 defect: `control_guest_wl()` and `control_guest_rt()` read each band's `*_radio_x` enable flag and `*_mode_x` selector in separate NVRAM calls, permitting a concurrent WebUI update to create a mixed-generation activation decision. This commit replaces those reads with a single checked NVRAM transaction and rejects selectors outside 0–4. Host regression covers band key pairing, transaction boundaries, read/close errors and no partial output.
-- Legacy PR #1 remains closed/unmerged. Do not transplant its historic changes over evolved main.
+- Pre-checker-fix main `be34b16545d4530955bfd8878adac5f36d55dd56`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and untouched.
+- PID 1 delayed protected-listener dispatch and its regression/checkers are aligned: Process step 5 and optional-listener regression step 87 passed on the corrected source. Shadowsocks direct-launch checker was corrected in `a610aab6604820f94f5afbb61ff1a79775a284c6`.
+- WAN staged-header include fix `7d0a143c835da805554ae4e6fd7d2101847341e7` is included in current main; Build/TRX/artifact still needs exact-SHA confirmation.
+- Guest wireless activation consistency fix `be34b16545d4530955bfd8878adac5f36d55dd56` replaces separate `*_radio_x`/`*_mode_x` reads with one NVRAM transaction for 5GHz/2.4GHz guest AP control, rejects invalid selectors, and adds failure-path regressions.
+- The a610 Process lifecycle run `#53070293671` failed at step 134 due stale source checker expectations for LAN identity snapshot field indices: actual current `start_lan()` uses index 2 `wan_route_x`, 3 `lan_domain`, 4 `lan_proto_x`. This commit updates the workflow contract, including ordering; no production-source change is needed for that failure.
+- Parent be34 exact Process inventory `#53070855869` PASS; Process lifecycle `#53070855647` IN_PROGRESS at last poll; XY-C1 `#53070855778` IN_PROGRESS (job `164337759111`); Wireless radio state regression `#53070855666` FAILED and must be diagnosed from its logs. Several other exact-head workflow checks have already passed.
+- Legacy PR #1 is closed/unmerged. Do not transplant old patches over current main.
 
 ## Active tasks
 
-1. Verify this guest-activation snapshot commit's exact-head Process and XY-C1 workflows. Inspect its host regression and source checker; repair failures without weakening the coherent-snapshot contract.
-2. Reconcile a610 Process #53070293671 and 7d XY-C1 #53069984681 Build/TRX/artifact state. If 7d XY is cancelled by descendant push, inspect this commit's exact-head XY job.
-3. Continue roadmap P1 service lifecycle and network/wireless consistency review with distinct caller-backed defects only; do not reopen completed listener dispatch or WAN header correction.
+1. Verify this workflow source-contract correction's exact-head Process run. It must pass step 134 and continue to later checks.
+2. Diagnose and fix Wireless radio state regression `#53070855666` on be34, preserving production policy.
+3. Follow be34 exact-head XY-C1 `#53070855778` through Build, TRX verification and artifact upload; retain the L3 boundary unless all pass on one SHA.
+4. Continue P1 service lifecycle / wireless consistency audit with new caller-backed defects only; do not repeat completed PID 1 dispatch, LAN identity snapshot or WAN include checks.
 
 ## Verification boundary
 
-- Parent `a610aab6604820f94f5afbb61ff1a79775a284c6`: Process inventory/lifecycle #53070293671 was IN_PROGRESS at step 91 at last inspection; optional-listener regression step 87 PASS.
-- XY-C1 #53069984681 on `7d0a143c835da805554ae4e6fd7d2101847341e7`: Build step 60 IN_PROGRESS; TRX and artifact upload pending.
-- This commit's exact-head Actions are PENDING. Local compile/test not run. No MIPS/TRX/artifact/L3 or physical-router/L4 success claimed.
+- Parent `be34b16545d4530955bfd8878adac5f36d55dd56`: Process inventory `#53070855869` PASS; Process lifecycle `#53070855647` IN_PROGRESS at last poll; XY-C1 `#53070855778` IN_PROGRESS; Wireless radio state regression `#53070855666` FAILED.
+- Older a610 Process `#53070293671`: FAILED at step 134 due stale LAN snapshot field index checker. Its source failure is now corrected in the workflow.
+- Local tests/compile not run. No Build/TRX/artifact/L3 or physical-router/L4 success claimed unless exact-head checks show it.
 
 ## Exact first action for the next GPT
 
-1. Fetch this commit's exact-head Process and XY-C1 Actions; confirm the guest activation C regression and checker pass.
-2. Fetch a610 Process #53070293671 and 7d XY-C1 #53069984681 final results; require Build, TRX and artifact upload all PASS on one exact production SHA.
-3. Continue a distinct P1 service lifecycle or wireless/network snapshot defect from the roadmap.
+1. Fetch this commit's exact-head Process workflow and ensure step 134 now passes.
+2. Fetch the log and steps for Wireless radio state regression `#53070855666`; correct its first causal failure.
+3. Check exact be34 XY-C1 Build/TRX/artifact steps. Do not wait passively; progress independent failures.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
 
-Before context exhaustion, reconcile live main, frozen backup, exact-head Actions, verification boundary, active work and first next action. Only update if materially stale; never create a no-op SHA synchronization commit.
+Before context exhaustion, reconcile live main, frozen backup, exact-head Actions, validation boundary, active task and first next action. Only update if materially stale; never create a no-op SHA synchronization commit.
 
 ## Completed work to avoid repeating
 

@@ -1,3 +1,11 @@
+## 2027-01-01 10:41 UTC+8 — Refresh LAN identity snapshot source contract
+
+- The Process inventory/lifecycle workflow on parent `a610aab6604820f94f5afbb61ff1a79775a284c6` failed at step 134, `Verify LAN startup error propagation through PID 1 and LAN restart`. The source-level regression still expected `identity_fields[2]=lan_domain` and `identity_fields[3]=lan_proto_x`, but `start_lan()` now correctly snapshots `wan_route_x` at index 2 and shifts AP-only `lan_domain`/`lan_proto_x` to indices 3/4. This was a stale checker contract; the source transaction itself already reads IP, mask, route, domain and protocol together before interface activation.
+- Updated the workflow contract to assert the actual field indices and include `wan_route_x` in the ordering assertion, preserving the snapshot-before-ifup requirement and all fail-closed checks.
+- Parent main `be34b16545d4530955bfd8878adac5f36d55dd56`: exact Process inventory `#53070855869` PASS; Process lifecycle run `#53070855647` IN_PROGRESS at last poll; XY-C1 `#53070855778` IN_PROGRESS (job 164337759111); Wireless radio state regression `#53070855666` FAILED and requires log inspection. Other returned exact-head targeted Actions were PASS.
+- Earlier WAN staged-header run `#53069984681` on SHA `7d0a143c835da805554ae4e6fd7d2101847341e7` remained IN_PROGRESS at last check; use exact-descendant XY-C1 evidence only if all Build/TRX/artifact stages pass on the same SHA.
+- Local shell/C tests were NOT RUN. No L3 artifact or physical-router L4 result is claimed. This workflow correction's exact-head Actions remain PENDING.
+
 ## 2027-01-01 10:28 UTC+8 — Snapshot guest radio activation selectors atomically
 
 - Reviewed `control_guest_wl()` and `control_guest_rt()`: each read its `*_radio_x` enable flag and `*_mode_x` selector with separate checked NVRAM calls. A concurrent WebUI apply could combine a radio-on value from one configuration generation with station/WISP mode from another before deciding whether guest AP activation is permitted.
