@@ -430,8 +430,9 @@ ordered(stop_action, ("ssp_close || return $?", "ss_drop_caches"),
 ordered(restart_action, ("ssp_close || return $?", 'if [ "$ss_enable" = "1" ]; then ssp_start || return $?; fi',
                          "ss_drop_caches"),
         "locked Shadowsocks restart must stop before conditionally starting")
-ordered(reserver_action, ("ssp_close || return $?", "ressp || return $?", "ss_drop_caches"),
-        "locked Shadowsocks reserver must stop before restore")
+ordered(reserver_action, ("ss_read_backup_server", "ssp_close || return $?",
+                          'ressp "$backup_server" || return $?', "ss_drop_caches"),
+        "locked Shadowsocks reserver must preflight the replacement selector before stopping the primary proxy")
 require('ss_lifecycle_lock_run "$1"' in script and
         "case $1 in" in script and
         "if ! ssp_close" not in script,
@@ -963,7 +964,12 @@ require("FAIL_TCP=31" in startup_test and "FAIL_UDP=32" in startup_test and
         "FAIL_DETECT=42" in startup_test and "FAIL_AUTO_UPDATE=55" in startup_test and
         "Shadowsocks startup/shutdown status regression: PASS" in startup_test,
         "startup status regression must cover required failures and disabled semantics")
-require('BACKUP_SERVER=$(nvram get backup_server)' in backup_start and
+backup_selector = shell_function(script, "ss_read_backup_server")
+require('nvram get_checked backup_server' in backup_selector and
+        'case "$ss_backup_server" in' in backup_selector and
+        "Backup server is not configured; refusing backup start" in backup_selector and
+        'BACKUP_SERVER=$1' in backup_start and
+        'BACKUP_SERVER=$(ss_read_backup_server)' in backup_start and
         'GLOBAL_SERVER=$BACKUP_SERVER' in backup_start and
         'if rules; then' in backup_start and
         'if start_redir_tcp; then' in backup_start and
@@ -977,7 +983,8 @@ require('BACKUP_SERVER=$(nvram get backup_server)' in backup_start and
         'start_redir $BACKUP_SERVER' not in backup_start and
         'start_rules $BACKUP_SERVER' not in backup_start,
         "backup startup must use the selected node, real proxy stages and checked failure status")
-require('ressp || return $?' in locked_action and
+require('ss_read_backup_server' in locked_action and
+        'ressp "$backup_server" || return $?' in locked_action and
         'Backup server is not configured; refusing backup start' in backup_start and
         'FAIL_BACKUP_READ=74' in startup_test and
         'backup TCP start failure' in startup_test and
@@ -1226,7 +1233,9 @@ require("stat -c '%u %a %h'" in lock_helper and "flock -n 9" in lock_helper and
         "the stable lock inode must be private, bounded and fail closed without flock")
 require("lifecycle actions interleaved" in lock_test and "FD 9 leaked" in lock_test and
         "invalid enable selector was accepted" in lock_test and
-        "restart stopped the service after selector read failure" in lock_test,
+        "restart stopped the service after selector read failure" in lock_test and
+        "backup selector failure stopped or changed the primary proxy" in lock_test and
+        "backup-switch stop failure" in lock_test,
         "Shadowsocks regression must cover contention, FD hygiene and selector failures")
 require("trunk/user/shadowsocks/scripts/shadowsocks_lifecycle_lock.sh" in workflow and
         "trunk/user/shadowsocks/tests/lifecycle_lock.sh" in workflow and

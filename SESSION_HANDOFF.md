@@ -1,3 +1,31 @@
+# SESSION HANDOFF — 2027-01-01 continuation
+
+## Current Git state
+- Repository: `Arlene206/padavan-4.4-2`.
+- Parent for this Shadowsocks failover preflight fix: `b667a79376676eff6bfc6fdf2b2a4af618201d64`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- Startup protocol and branch inventory were recovered once; do not repeat startup audit.
+- No local checkout/test runner available. Exact-SHA Actions are required for shell/Python verification.
+
+## Shadowsocks backup failover correction
+- The locked `reserver` action stops the current Shadowsocks proxy and then starts the configured backup node. Before this change it called `ssp_close` before `ressp`; `ressp` only then read `backup_server`. A missing value or checked NVRAM read failure therefore left a working primary proxy stopped with no backup to launch.
+- Added `ss_read_backup_server()` to read `backup_server` with checked status and reject empty/`nil` selectors. The locked `reserver` action now captures this selector before `ssp_close` and passes the exact snapshot into `ressp`, avoiding a second read. Direct `ressp` calls still use the same checked helper. Added action-order regressions for successful snapshot reuse, selector-read failure before close (primary remains running), and stop-failure rollback (no backup launch).
+- Exact Shadowsocks lifecycle workflow and AI handoff Actions on the new commit must validate this change. No local shell/test execution claimed.
+
+## First task next
+1. Check exact `shadowsocks-lifecycle.yml` and AI handoff Actions on this commit. Require lifecycle shell tests, source checker, and docs check PASS; inspect the first failure log if not.
+2. Poll XY-C1 run #53114816917 on parent `b667a793...`; the build/TRX/artifact gate is per-source-SHA, so no L3 claim on later commits unless the full exact-source chain passes.
+3. Continue one independent source-backed service-lifecycle defect after Shadowsocks closes. Do not re-audit already fixed DDNSTO/DNS Forwarder/WireGuard or the previous PID1/LAN/MiniUPnP work without fresh evidence.
+
+## Firmware evidence boundary
+- Exact-source XY-C1 Build/TRX/artifact L3 is verified only for `cd71a7c5106acbd397b2eeac8cd042b703566d8a`, artifact #18390307464, 13,093,641 bytes, SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`.
+- No later-source L3 transfer; physical-router L4 has not been performed.
+
+## Commit discipline
+One complete Git tree and one parent per logical task. Advance main only with `force=false` and expected SHA equal to current parent. Never modify the frozen backup.
+
+---
+
 # SESSION HANDOFF — 2027-01-01 iperf3 continuation
 
 ## Current repository state

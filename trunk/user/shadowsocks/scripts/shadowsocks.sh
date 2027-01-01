@@ -1627,25 +1627,46 @@ ss_service_presence() {
 }
 
 # ========== 启用备用服务器 ==========
+ss_read_backup_server() {
+	local ss_backup_server
+	local ss_backup_status
+
+	if ss_backup_server=$(nvram get_checked backup_server); then
+		:
+	else
+		ss_backup_status=$?
+		log "Cannot read backup server selector (status=$ss_backup_status)"
+		return "$ss_backup_status"
+	fi
+	case "$ss_backup_server" in
+		''|nil)
+			log "Backup server is not configured; refusing backup start"
+			return 1
+			;;
+	esac
+	printf '%s\n' "$ss_backup_server"
+}
+
+
 ressp() {
 	local stage_status
 	local local_server
 	local cgroups_init_attempted=0
 
 	SS_START_STATUS=0
-	if BACKUP_SERVER=$(nvram get backup_server); then
-		:
-	else
-		stage_status=$?
-		log "Cannot read backup server configuration (status=$stage_status)"
-		return "$stage_status"
+	if [ "$#" -gt 1 ]; then
+		return 2
 	fi
-	case "$BACKUP_SERVER" in
-		''|nil)
-			log "Backup server is not configured; refusing backup start"
-			return 1
-			;;
-	esac
+	if [ "$#" -eq 1 ]; then
+		BACKUP_SERVER=$1
+	else
+		if BACKUP_SERVER=$(ss_read_backup_server); then
+			:
+		else
+			stage_status=$?
+			return "$stage_status"
+		fi
+	fi
 
 	# Firewall and config generators read GLOBAL_SERVER, not an argument.
 	GLOBAL_SERVER=$BACKUP_SERVER
@@ -1730,6 +1751,8 @@ ss_drop_caches() {
 }
 
 ss_lifecycle_locked_action() {
+	local backup_server
+	local backup_status
 	ss_action="$1"
 	case "$ss_action" in
 		start|start-for-firmware-restore|restart) ss_load_enabled_selector || return $? ;;
@@ -1761,8 +1784,15 @@ ss_lifecycle_locked_action() {
 			ss_drop_caches
 			;;
 		reserver)
+			# Validate the replacement node before interrupting a working proxy.
+			if backup_server=$(ss_read_backup_server); then
+				:
+			else
+				backup_status=$?
+				return "$backup_status"
+			fi
 			ssp_close || return $?
-			ressp || return $?
+			ressp "$backup_server" || return $?
 			ss_drop_caches
 			;;
 		*) return 2 ;;

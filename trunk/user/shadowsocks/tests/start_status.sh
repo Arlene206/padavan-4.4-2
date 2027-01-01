@@ -24,6 +24,7 @@ sed -n \
 	-e '/^ssp_run_pppoe_detect() {/,/^}/p' \
 	-e '/^ssp_start() {/,/^}/p' \
 	-e '/^ssp_start_for_firmware_restore() {/,/^}/p' \
+	-e '/^ss_read_backup_server() {/,/^}/p' \
 	-e '/^ressp() {/,/^}/p' \
 	-e '/^ss_find_executable() {/,/^}/p' \
 	-e '/^ss_dns_proxy_config_read() {/,/^}/p' \
@@ -197,7 +198,8 @@ nvram() {
 			[ "${FAIL_TUNNEL_READ:-0}" -eq 0 ] || return "$FAIL_TUNNEL_READ"
 			echo "${MOCK_TUNNEL_FORWARD:-8.8.8.8#53}"
 			;;
-		get:backup_server)
+		get_checked:backup_server)
+			record get_checked:backup_server
 			[ "${FAIL_BACKUP_READ:-0}" -eq 0 ] || return "$FAIL_BACKUP_READ"
 			echo "${MOCK_BACKUP_SERVER:-backup-node}"
 			;;

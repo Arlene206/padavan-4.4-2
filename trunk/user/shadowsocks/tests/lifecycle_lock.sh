@@ -72,10 +72,10 @@ if ss_lifecycle_lock_prepare "$lock_file"; then fail "hard-linked lock accepted"
 
 ACTION_FILE="$TMP_DIR/actions.sh"
 awk '
-	/^(ss_load_runtime_state|ss_load_enabled_selector|ss_drop_caches|ss_lifecycle_locked_action)\(\) \{$/ { capture = 1; found++ }
+	/^(ss_load_runtime_state|ss_load_enabled_selector|ss_read_backup_server|ss_drop_caches|ss_lifecycle_locked_action)\(\) \{$/ { capture = 1; found++ }
 	capture { print }
 	capture && /^}$/ { capture = 0; print "" }
-	END { if (found != 4) exit 1 }
+	END { if (found != 5) exit 1 }
 ' "$SCRIPT" > "$ACTION_FILE"
 [ -s "$ACTION_FILE" ] || fail "could not extract lifecycle action functions"
 . "$ACTION_FILE"
@@ -83,6 +83,8 @@ awk '
 test_enable=1
 test_adblock=0
 fail_selector=0
+fail_backup_selector=0
+test_backup_server=backup-node
 fail_close=0
 fail_start=0
 log() { :; }
@@ -93,6 +95,11 @@ nvram() {
 			[ "$fail_selector" -eq 0 ] || return "$fail_selector"
 			printf '%s\n' "$test_enable"
 			;;
+		get_checked:backup_server)
+			printf 'backup-selector\n' >> "$events"
+			[ "$fail_backup_selector" -eq 0 ] || return "$fail_backup_selector"
+			printf '%s\n' "$test_backup_server"
+			;;
 		get:*) printf '\n' ;;
 		*) return 2 ;;
 	esac
@@ -102,7 +109,7 @@ ss_drop_caches() { printf 'caches\n' >> "$events"; }
 ssp_close() { printf 'close\n' >> "$events"; [ "$fail_close" -eq 0 ] || return "$fail_close"; }
 ssp_start() { printf 'start\n' >> "$events"; [ "$fail_start" -eq 0 ] || return "$fail_start"; }
 ssp_start_for_firmware_restore() { printf 'restore-start\n' >> "$events"; }
-ressp() { printf 'reserver\n' >> "$events"; }
+ressp() { printf 'reserver:%s\n' "$1" >> "$events"; }
 
 : > "$events"
 ss_lifecycle_locked_action restart || fail "enabled restart failed"
@@ -149,6 +156,26 @@ test_enable=1
 ss_lifecycle_locked_action start-for-firmware-restore || fail "firmware restore start failed"
 [ "$(cat "$events")" = "$(printf 'state\nrestore-start\ncaches')" ] || fail "firmware restore action changed"
 : > "$events"
+test_backup_server=backup-node
+fail_backup_selector=0
+ss_lifecycle_locked_action reserver || fail "backup switch failed with a valid selector"
+[ "$(cat "$events")" = "$(printf 'state\nbackup-selector\nclose\nreserver:backup-node\ncaches')" ] || fail "backup selector was not validated and captured before primary shutdown"
+
+: > "$events"
+fail_backup_selector=43
+if ss_lifecycle_locked_action reserver; then fail "backup switch accepted an unreadable selector"; else status=$?; fi
+[ "$status" -eq 43 ] || fail "backup selector failure returned $status instead of 43"
+[ "$(cat "$events")" = "$(printf 'state\nbackup-selector')" ] || fail "backup selector failure stopped or changed the primary proxy"
+
+: > "$events"
+fail_backup_selector=0
+fail_close=37
+if ss_lifecycle_locked_action reserver; then fail "backup switch continued after stop failure"; else status=$?; fi
+[ "$status" -eq 37 ] || fail "backup-switch stop failure returned $status instead of 37"
+[ "$(cat "$events")" = "$(printf 'state\nbackup-selector\nclose')" ] || fail "backup launch ran after primary stop failed"
+
+: > "$events"
+fail_close=0
 fail_selector=41
 ss_lifecycle_locked_action stop || fail "explicit stop depended on enable selector availability"
 [ "$(cat "$events")" = "$(printf 'state\nclose\ncaches')" ] || fail "explicit stop was skipped after selector failure"
