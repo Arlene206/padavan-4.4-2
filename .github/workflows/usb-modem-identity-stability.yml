@@ -1204,7 +1204,7 @@ jobs:
           assert "wan_ipv4_startup_protocol_parse(" in dns_policy
           assert "if(status==0)*is_static=candidate_is_static;" in dns_compact
 
-          ifname_getter = body(wan_network, "\\nget_wan_ifname(char wan_ifname[16])\\n{")
+          ifname_getter = body(wan_network, "get_wan_ifname(char wan_ifname[16])")\\n{")
           ifname_compact = "".join(ifname_getter.split())
           ifname_t_read = 'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"wan0_ifname_t",ifname_temp,sizeof(ifname_temp))'
           modem_read = "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,modem_key,modem_dev_text,sizeof(modem_dev_text))"
