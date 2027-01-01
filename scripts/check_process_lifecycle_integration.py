@@ -4298,13 +4298,22 @@ assert '"trunk/user/rc/src/char_to_ascii_policy.h"' in process_workflow
 assert '"trunk/user/rc/src/tests/char_to_ascii_policy.c"' in process_workflow
 
 auth_source = (root / "trunk/user/rc/src/auth.c").read_text()
-auth_stop_kabinet = auth_source.split("int stop_auth_kabinet(void)", 1)[1].split("\n}", 1)[0]
-auth_stop_eapol = auth_source.split("int stop_auth_eapol(void)", 1)[1].split("\n}", 1)[0]
-auth_start_eapol = auth_source.split("int start_auth_eapol(", 1)[1].split("\n}", 1)[0]
-auth_start_kabinet = auth_source.split("int start_auth_kabinet(void)", 1)[1].split("\n}", 1)[0]
-auth_nvram_get = auth_source.split("auth_kabinet_nvram_get(void *context", 1)[1].split("\n}", 1)[0]
-auth_read_value = auth_source.split("auth_kabinet_read_value(void *context", 1)[1].split("\n}", 1)[0]
-auth_start_service = auth_source.split("auth_kabinet_start_service(void *context", 1)[1].split("\n}", 1)[0]
+auth_stop_kabinet = c_function_body(auth_source, "int stop_auth_kabinet(void)")
+auth_stop_eapol = c_function_body(auth_source, "int stop_auth_eapol(void)")
+auth_start_eapol = c_function_body(
+    auth_source,
+    "static int start_auth_eapol_internal(char *ifname, int unit, int eap_algo, int skip_if_unconfigured)",
+)
+auth_start_eapol_wrapper = c_function_body(
+    auth_source, "start_auth_eapol(char *ifname, int unit, int eap_algo)"
+)
+auth_start_eapol_restore = c_function_body(
+    auth_source, "start_auth_eapol_restore(int unit)"
+)
+auth_start_kabinet = c_function_body(auth_source, "int start_auth_kabinet(void)")
+auth_nvram_get = c_function_body(auth_source, "auth_kabinet_nvram_get(void *context")
+auth_read_value = c_function_body(auth_source, "auth_kabinet_read_value(void *context")
+auth_start_service = c_function_body(auth_source, "auth_kabinet_start_service(void *context")
 auth_policy = (root / "trunk/user/rc/src/auth_kabinet_restart_policy.h").read_text()
 assert "return kill_services(svcs, 3, 1);" in auth_stop_kabinet
 assert "return kill_services(svcs, 3, 1);" in auth_stop_eapol
@@ -4312,19 +4321,110 @@ assert "auth_kabinet_restart_with_ops(" in auth_start_kabinet
 assert "nvram_safe_get(" not in auth_start_kabinet
 assert "nvram_transaction_get((struct nvram_transaction *)context" in auth_nvram_get
 assert "nvram_get_checked(name, value)" not in auth_nvram_get
-assert "auth_eapol_read_config_snapshot(" in auth_start_eapol
+assert "eapol_start_config_snapshot_read_with(" in auth_start_eapol
+assert "eapol_start_config_snapshot_select_ifname(" in auth_start_eapol
 assert "rc_wan_nvram_copy_snapshot(" in auth_source
 assert "rc_wan_nvram_copy_value(auth_kabinet_nvram_get" in auth_read_value
 assert 'eval("/usr/sbin/lanauth", "-f", credential_path)' in auth_start_service
 auth_start_service_compact = " ".join(auth_start_service.split())
 assert 'eval("/usr/sbin/lanauth", "-s", gateway, "-f", credential_path)' in auth_start_service_compact
 assert '"-p", password' not in auth_start_service
-auth_credential_writer = auth_source.split("auth_kabinet_write_password_file(", 1)[1].split("\n}", 1)[0]
+auth_credential_writer = c_function_body(
+    auth_source, "auth_kabinet_write_password_file("
+)
 assert "mkstemp(temporary_path)" in auth_credential_writer
 assert "fchmod(fd, S_IRUSR | S_IWUSR)" in auth_credential_writer
 assert "write(fd, password + written" in auth_credential_writer
 assert "fsync(fd)" in auth_credential_writer
 assert "memset(credential_path, 0, sizeof(credential_path))" in auth_source
+
+auth_policy_body = auth_policy.split("auth_kabinet_restart_with_ops(", 1)[1].split("\n}", 1)[0]
+assert auth_policy_body.index("AUTH_KABINET_GATEWAY_KEY") < auth_policy_body.index("AUTH_KABINET_PASSWORD_KEY")
+assert auth_policy_body.index("AUTH_KABINET_PASSWORD_KEY") < auth_policy_body.index("stop_service(context)") < auth_policy_body.index("start_service(context, gateway, password)")
+assert "memset(password, 0, password_size)" in auth_policy_body
+assert "memset(gateway, 0, gateway_size)" in auth_policy_body
+
+eapol_snapshot_policy = (root / "trunk/user/rc/src/eapol_start_config_snapshot_policy.h").read_text()
+eapol_snapshot_test = (root / "trunk/user/rc/src/tests/eapol_start_config_snapshot_policy.c").read_text()
+assert '#include "eapol_start_config_snapshot_policy.h"' in auth_source
+assert "eapol_start_config_snapshot_read_with(" in eapol_snapshot_policy
+assert "rc_wan_nvram_copy_snapshot(" in eapol_snapshot_policy
+assert "auth_eapol_nvram_transaction_begin" in auth_source
+assert "auth_eapol_nvram_transaction_end" in auth_source
+for key in ("wan%d_proto", "wan%d_ifname", "wan%d_auth_mode",
+            "wan%d_auth_user", "wan%d_auth_pass"):
+    assert key in eapol_snapshot_policy
+compact_eapol_snapshot_policy = "".join(eapol_snapshot_policy.split())
+assert 'fields[0].param_name="wan_route_x"' in compact_eapol_snapshot_policy
+assert "rc_wan_nvram_copy_snapshot(fields,6" in compact_eapol_snapshot_policy
+assert "volatileunsignedchar*bytes" in compact_eapol_snapshot_policy
+assert "for(i=0;i<sizeof(*snapshot);++i)bytes[i]=0;" in compact_eapol_snapshot_policy
+assert compact_eapol_snapshot_policy.count(
+    "eapol_start_config_snapshot_clear(&candidate)"
+) == 2
+assert "eapol_start_config_snapshot_clear(snapshot)" in compact_eapol_snapshot_policy
+for marker in (
+    "test_rollback_uses_interface_from_credential_snapshot",
+    "test_normal_start_rejects_stale_caller_interface",
+    "test_all_inputs_are_one_generation",
+    "test_stale_protocol_interface_and_disabled_mode",
+    "test_ap_mode_is_rejected",
+    "test_invalid_interface_fails_closed",
+    "test_read_failure_closes_and_clears",
+    "test_close_failure_clears_snapshot",
+    "test_snapshot_clear_wipes_full_buffer",
+):
+    assert marker in eapol_snapshot_test
+
+assert "start_auth_eapol_internal(ifname, unit, eap_algo, 0)" in auth_start_eapol_wrapper
+assert "start_auth_eapol_internal(NULL, unit, 0, 1)" in auth_start_eapol_restore
+assert "get_wan_unit_value_copy_status(" not in auth_start_eapol
+assert "auth_eapol_read_config_snapshot(" not in auth_source
+assert "eapol_start_config_snapshot_read_with(" in auth_start_eapol
+assert auth_start_eapol.index("eapol_start_config_snapshot_read_with(") < auth_start_eapol.index(
+    "eapol_start_config_snapshot_select_ifname("
+)
+auth_snapshot_read = auth_start_eapol.index("eapol_start_config_snapshot_read_with(")
+auth_temp_write = auth_start_eapol.index("write_wpa_config_temp(")
+auth_stop = auth_start_eapol.index("ret = stop_auth_eapol();")
+auth_stop_gate = auth_start_eapol.index("if (ret != 0)", auth_stop)
+auth_publish = auth_start_eapol.index("rename(wpa_conf_temp, wpa_conf)")
+auth_launch = auth_start_eapol.index("wpa_eapol_start_with_rollback(")
+auth_cli_launch = auth_start_eapol.index(
+    "wpa_eapol_start_with_rollback(", auth_launch + 1
+)
+assert auth_snapshot_read < auth_temp_write < auth_stop < auth_stop_gate < auth_publish < auth_launch < auth_cli_launch
+assert auth_start_eapol.count("wpa_eapol_start_with_rollback(") == 2
+assert "if (use_snapshot_ifname)" in auth_start_eapol
+assert "wpa_argv[6] = ifname" in auth_start_eapol
+assert "cli_argv[3] = ifname" in auth_start_eapol
+assert "eapol_eval_argv, eapol_stop_rollback, wpa_argv" in auth_start_eapol
+assert "eapol_eval_argv, eapol_stop_rollback, cli_argv" in auth_start_eapol
+assert "wpa_supplicant launch failed" in auth_start_eapol
+assert "wpa_cli event handler failed to start" in auth_start_eapol
+assert 'get_wan_unit_value(unit, "auth_user")' not in auth_start_eapol
+assert 'get_wan_unit_value(unit, "auth_pass")' not in auth_start_eapol
+assert 'fopen(wpa_conf, "w")' not in auth_start_eapol
+
+auth_config_writer = c_function_body(auth_source, "write_wpa_config_temp(")
+assert "mkstemp(temporary_path)" in auth_config_writer
+assert "fchmod(fd, S_IRUSR | S_IWUSR)" in auth_config_writer
+assert "fsync(fileno(fp))" in auth_config_writer
+assert "wpa_eapol_config_write_quoted(fp, username)" in auth_config_writer
+assert "wpa_eapol_config_write_quoted(fp, password)" in auth_config_writer
+
+auth_start_policy = (root / "trunk/user/rc/src/eapol_start_policy.h").read_text()
+auth_start_test = (root / "trunk/user/rc/src/tests/eapol_start_policy.c").read_text()
+assert '#include "eapol_start_policy.h"' in auth_source
+assert "errno = start_errno" in auth_start_policy
+for marker in ("test_failed_launch_cleans_up_and_preserves_errno",
+               "test_cleanup_failure_does_not_mask_launch_error",
+               "test_success_skips_cleanup",
+               "test_invalid_callbacks_are_rejected"):
+    assert marker in auth_start_test and marker + "() == 0" in auth_start_test
+assert '"trunk/user/rc/src/auth.c"' in process_workflow
+assert '"trunk/user/rc/src/auth.c"' in xy_workflow
+
 lanauth_source = (root / "trunk/user/lanauth/src/lanauth.c").read_text()
 lanauth_policy = (root / "trunk/user/lanauth/src/lanauth_credential_file_policy.h").read_text()
 lanauth_privilege_policy = (root / "trunk/user/lanauth/src/lanauth_privilege_drop_policy.h").read_text()
