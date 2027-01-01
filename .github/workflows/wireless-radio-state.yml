@@ -13,7 +13,9 @@ on:
       - "trunk/user/rc/src/wireless_guest_schedule_policy.h"
       - "trunk/user/rc/src/tests/wireless_guest_schedule_policy.c"
       - "trunk/user/rc/src/wireless_auth_mode_policy.h"
+      - "trunk/user/rc/src/wireless_auth_start_snapshot_policy.h"
       - "trunk/user/rc/src/tests/wireless_auth_mode_policy.c"
+      - "trunk/user/rc/src/tests/wireless_auth_start_snapshot_policy.c"
       - "trunk/user/rc/src/ralink.c"
       - "trunk/user/rc/src/tests/ralink_config_file.c"
       - "trunk/user/rc/src/ralink_config_file.h"
@@ -56,7 +58,9 @@ on:
       - "trunk/user/rc/src/wireless_guest_schedule_policy.h"
       - "trunk/user/rc/src/tests/wireless_guest_schedule_policy.c"
       - "trunk/user/rc/src/wireless_auth_mode_policy.h"
+      - "trunk/user/rc/src/wireless_auth_start_snapshot_policy.h"
       - "trunk/user/rc/src/tests/wireless_auth_mode_policy.c"
+      - "trunk/user/rc/src/tests/wireless_auth_start_snapshot_policy.c"
       - "trunk/user/rc/src/ralink.c"
       - "trunk/user/rc/src/tests/ralink_config_file.c"
       - "trunk/user/rc/src/ralink_config_file.h"
@@ -856,13 +860,13 @@ jobs:
               assert "nvram_get_int(" not in body
               assert "iwpriv" in body and "wireless_radio_status_merge" in body
               assert "startup deferred: cannot resolve effective radio schedule" in body
-              assert "startup deferred: cannot read RSSI driver settings" in body
+              assert "startup deferred: cannot read coherent startup configuration" in body
               assert compact.index(radio_read) < compact.index("if(read_status!=0)") < compact.index("if(!radio_on)")
               if band == "5GHz":
                   assert "#if BOARD_HAS_5G_RADIO" in body
               else:
                   assert "#if !defined(USE_RT3352_MII)" in body
-              assert body.index("startup deferred: cannot read RSSI driver settings") < body.index("eval(") if "eval(" in body else True
+              assert body.index("startup deferred: cannot read coherent startup configuration") < body.index("eval(") if "eval(" in body else True
           assert "wireless_radio_nvram_int_status(" in source
           assert "wireless_radio_status_merge(" in source
           assert "wireless_guest_isolation_nvram_flag_status" in guest_policy
