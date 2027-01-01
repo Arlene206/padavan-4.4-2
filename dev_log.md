@@ -1,3 +1,15 @@
+## 2027-01-02 — Close PID-file signal authority races and reject malformed firewall grants
+
+- Firewall source/test commit `c369eb9239e4b52b15346f1ece7300f423ff70e4` accepts only the canonical grant value `1` at the UPnP and VPN boot setter boundaries. Added GNU89 coverage for malformed integers and updated the remote-service source contract.
+- Process source/test commit `dfe41e02341e0a4999d353f51d2dd6ec1219d321` re-reads the current PID-file authority after path-backed signal dispatch returns `ESRCH`, preserving replacement/live targets as retryable and retaining unknown-state errors.
+- Follow-up process source/test commit `9bac56eb575a582504396b6eda874e5459da383b` applies the same authority revalidation to both earlier identity-loss exits. The integration checker now requires all three path-backed authority checks before snapshot release.
+- Exact `9bac56e` Process inventory and lifecycle fail-closed regression `#53206463207` PASS (159/159 steps, no failures or skips); Service lifecycle ESRCH `#53206463133`, HTTPD `#53206463084`, VPN `#53206463127`, detect_link `#53206463143`, AP/router `#53206463192`, Process lifecycle inventory `#53206463128`, LLTD `#53206463152`, watchdog `#53206463118`, and NVRAM audit `#53206463115` also PASS.
+- Exact-head XY-C1 Firmware Validation `#53206463147` remains IN_PROGRESS at the Build XY-C1 step; TRX verification and artifact upload remain pending. Wireless DBDC cross-build `#53206463081` also remains IN_PROGRESS. Both report `head_sha=9bac56eb575a582504396b6eda874e5459da383b`.
+- No current-source L3 claim until exact-SHA Build, TRX verification, and artifact upload all PASS. Physical hardware L4 remains NOT VERIFIED. No full local firmware build was available; the focused local GNU89/ASan/UBSan check covered an isolated errno-policy helper only.
+- Next distinct P1: review LAN DHCPv4 multi-WAN and DHCPv6 callback integration in `net_lan.c`/`net_lan6.c`, excluding the already completed LAN status snapshot and DHCPv6 IA teardown/Reply error fixes.
+
+---
+
 ## 2027-01-02 — Fail closed on noncanonical firewall listener grants
 
 - Production/test commit: `c34c4f099213572e6cc0e534af429b6118840fc4`.
