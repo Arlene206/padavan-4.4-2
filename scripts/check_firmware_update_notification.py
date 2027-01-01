@@ -623,7 +623,7 @@ stop_calls = (
     "upnp_stop_status = stop_upnp();",
     "usb_stop_status = stop_usb_printer_spoolers_with_rollback();",
     "service_stop_status = stop_services_without_usb_printer(0);",
-    "dnsmasq_stop_refresh_status = restart_dhcpd();",
+    "vlmcsd_dns_stop_refresh_status = restart_dhcpd();",
     "pppoe_stop_status = set_passthrough_pppoe(0);",
 )
 search_from = 0
@@ -677,25 +677,17 @@ assert flash.index(upnp_stop_call) < flash.index(services_stop_call)
 upnp_failure = block(flash, "if (upnp_stop_status != 0)")
 assert "MiniUPnPd did not stop" in upnp_failure
 assert "first errno=%d" in upnp_failure
-stop_failure = block(
-    flash,
-    "if (upnp_stop_status != 0 || service_stop_status != 0 ||",
-)
+stop_failure = block(flash, "if (upnp_stop_status != 0 || service_stop_status != 0 ||")
 assert "rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);" in stop_failure
 assert "firmware_update_restore_background_services(&background_services);" in stop_failure
 assert "first errno=%d" in stop_failure
 assert "return -1;" in stop_failure
 assert flash.index("if (upnp_stop_status != 0 || service_stop_status != 0 ||") < flash.index("storage_time_status = storage_save_time(60)")
 flash_compact = "".join(flash.split())
-assert "int dnsmasq_stop_refresh_status = 0;" in flash
-assert "int dnsmasq_stop_refresh_required = 0;" in flash
-assert "#if defined(APP_SMBD) || defined(APP_NMBD)" in flash
-assert "dnsmasq_stop_refresh_required = 1;" in flash
-assert "DNSMasq refresh after service stop failed" in flash
-assert "dnsmasq_stop_refresh_status != 0" in flash
+assert "vlmcsd_dns_stop_refresh_status != 0" in flash
 assert flash_compact.index("service_stop_status=stop_services_without_usb_printer(0);") < flash_compact.index(
-    "dnsmasq_stop_refresh_status=restart_dhcpd();"
-) < flash_compact.index("dnsmasq_stop_refresh_status!=0")
+    "vlmcsd_dns_stop_refresh_status=restart_dhcpd();"
+) < flash_compact.index("vlmcsd_dns_stop_refresh_status!=0")
 
 assert flash.index("if (upnp_stop_status != 0 || service_stop_status != 0 ||") < flash.index(write_call)
 assert '#include "service_wait_policy.h"' in rc_source

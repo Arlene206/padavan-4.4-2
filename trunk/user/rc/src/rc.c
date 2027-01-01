@@ -3399,9 +3399,10 @@ flash_firmware(void)
 	int storage_time_status, storage_mtd_status;
 	int flash_status;
 	int misc_stop_status;
-	int dnsmasq_stop_refresh_status = 0;
-	int dnsmasq_stop_refresh_errno = 0;
-	int dnsmasq_stop_refresh_required = 0;
+	int vlmcsd_dns_stop_refresh_status = 0;
+#if defined(APP_VLMCSD)
+	int vlmcsd_dns_stop_refresh_errno = 0;
+#endif
 	int restore_detect_wan;
 	void *storage_snapshot = NULL;
 	struct firmware_update_service_snapshot background_services = { 0, 0 };
@@ -3549,42 +3550,31 @@ flash_firmware(void)
 	service_stop_status = stop_services_without_usb_printer(0);
 	saved_errno = firmware_update_stop_first_errno(
 		service_stop_status, errno, saved_errno);
-/*
-	 * The shared stop group revokes nmbd but leaves DNSMasq running.
-	 * Refresh after every Samba-capable build so local DHCP option 44 follows
-	 * the live nmbd inventory; an explicitly configured external WINS address
-	 * remains authoritative in the DNSMasq renderer.
-	 */
-#if defined(APP_SMBD) || defined(APP_NMBD)
-	dnsmasq_stop_refresh_required = 1;
-#endif
 #if defined(APP_VLMCSD)
-	/* VLMCSD stop also revokes the _VLMCS._tcp discovery record. */
+	/* stop_services() stops VLMCSD but leaves DNSMasq running. */
 	if (service_stop_status == 0 &&
 	    firmware_update_service_should_restore(
-		    &background_services, FIRMWARE_UPDATE_SERVICE_VLMCSD))
-		dnsmasq_stop_refresh_required = 1;
-#endif
-	if (dnsmasq_stop_refresh_required) {
+		    &background_services, FIRMWARE_UPDATE_SERVICE_VLMCSD)) {
 		errno = 0;
-		dnsmasq_stop_refresh_status = restart_dhcpd();
-		dnsmasq_stop_refresh_errno = errno;
+		vlmcsd_dns_stop_refresh_status = restart_dhcpd();
+		vlmcsd_dns_stop_refresh_errno = errno;
 		saved_errno = firmware_update_stop_first_errno(
-			dnsmasq_stop_refresh_status,
-			dnsmasq_stop_refresh_errno, saved_errno);
-		if (dnsmasq_stop_refresh_status != 0)
+			vlmcsd_dns_stop_refresh_status,
+			vlmcsd_dns_stop_refresh_errno, saved_errno);
+		if (vlmcsd_dns_stop_refresh_status != 0)
 			logmessage(LOGNAME,
-				   "firmware update DNSMasq refresh after service stop failed (status=%d, errno=%d)",
-				   dnsmasq_stop_refresh_status,
-				   dnsmasq_stop_refresh_errno > 0 ?
-				   dnsmasq_stop_refresh_errno : EIO);
+				   "firmware update KMS DNS refresh after VLMCSD stop failed (status=%d, errno=%d)",
+				   vlmcsd_dns_stop_refresh_status,
+				   vlmcsd_dns_stop_refresh_errno > 0 ?
+				   vlmcsd_dns_stop_refresh_errno : EIO);
 	}
+#endif
 	if (upnp_stop_status != 0 || service_stop_status != 0 ||
-	    dnsmasq_stop_refresh_status != 0) {
+	    vlmcsd_dns_stop_refresh_status != 0) {
 		logmessage(LOGNAME,
-			   "firmware update aborted: UPnP, checked services, or DNSMasq convergence failed (UPnP=%d, services=%d, DNSMasq refresh=%d, first errno=%d)",
+			   "firmware update aborted: UPnP, checked services, or KMS DNS convergence failed (UPnP=%d, services=%d, KMS refresh=%d, first errno=%d)",
 			   upnp_stop_status, service_stop_status,
-			   dnsmasq_stop_refresh_status,
+			   vlmcsd_dns_stop_refresh_status,
 			   saved_errno ? saved_errno : EIO);
 		firmware_update_restore_background_services(&background_services);
 		rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);

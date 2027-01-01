@@ -1,3 +1,11 @@
+## 2027-01-01 — Withdraw firmware-update WINS refresh false positive
+
+- Follow-up inspection of `services.c::stop_services_internal()` showed that `stop_services_without_usb_printer(0)` does not stop `nmbd`; the nmbd stop belongs to `stop_services_lan_wan()`, which firmware preparation does not call. Therefore the WINS/DHCP option-44 scenario proposed in commit `46475b8c79de26778460df320d3e62656ecca127` was incorrect.
+- Reverted the unnecessary Samba-triggered DNSMasq restart and restored the pre-existing VLMCSD-only KMS refresh behavior. Firmware update's normal service stop group does stop VLMCSD; the existing rollback path refreshes KMS DNS after its restore attempt. No WINS production defect was established by this investigation.
+- The exact-head Process lifecycle run for the withdrawn implementation was still in progress at correction time; the corrected commit will trigger fresh validation.
+
+---
+
 ## 2027-01-01 — Refresh DHCP WINS state after firmware service teardown
 
 - `stop_services_without_usb_printer(0)` stops `nmbd` while DNSMasq remains active. The DNSMasq renderer advertises the router's local DHCP option 44 only when live process inventory confirms `nmbd`; without a post-stop reload, clients could retain a stale local WINS endpoint during firmware preparation.
