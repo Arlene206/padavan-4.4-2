@@ -1588,7 +1588,7 @@ jobs:
               'operation_status=kill_services_with_pidfiles_argv2(NULL,viptv_udhcpc_pidfiles,"udhcpc",viptv_ifname,0,30,0);'
           )
           wan_daemon_stop = stop_wan.index("operation_status = kill_services(svcs_wan, 3, 1);")
-                    assert "teardown_snapshot.viptv_ifname" in stop_wan
+          assert "teardown_snapshot.viptv_ifname" in stop_wan
           assert "teardown_snapshot.proto" in stop_wan
           assert "wan_ipv4_startup_protocol_parse(" in stop_wan
           assert "rc_wan_nvram_copy_value(" not in stop_wan_compact

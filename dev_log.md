@@ -1,3 +1,8 @@
+## 2027-01-01 — Correct WAN inline checker indentation and handoff contract wording
+
+- Parent main: bb8fb90acf76f03a99c5698b4435899925571a82. Exact WAN DHCP callback run #53093702269 on 87a failed at step 36 with Python IndentationError: one inserted assert line had doubled indentation because the replacement preserved the old line prefix. Normalized the four new assertions to the same indentation as surrounding stop_wan contracts; no source behavior changed.
+- Exact AI handoff documentation run #53093785149 on bb8 failed because SESSION_HANDOFF.md did not include the literal required cross-session rule 'one atomic main commit'. Restored that exact governance phrase while keeping the mandatory end-of-session checkpoint section.
+- Targeted snapshot-backed stop_wan source inspection against net_wan.c passed. This is workflow/handoff/log only; local GNU89/ASan/UBSan was not run. Exact current SHA WAN and AI-doc Actions are required.
 ## 2027-01-01 — Restore required end-of-session handoff checkpoint
 
 - Parent main: 87a473a064ea12c665c470a4553714e28d39b671. Exact AI handoff documentation run #53093575097 on 58282abe5d60f18490ca7f7ba88e4403dbafd697 failed because SESSION_HANDOFF.md no longer contained the mandatory end-of-session accuracy checkpoint heading/text. The checkpoint section had been removed while replacing the stale state block; this was a documentation-contract regression, not a source/test failure.

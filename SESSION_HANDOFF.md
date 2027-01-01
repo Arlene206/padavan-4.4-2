@@ -1,30 +1,30 @@
 # Cross-session execution mandate
 
-Continue repository work as one persistent developer. Each logical task must use a small atomic commit, tests before commit and exact-SHA Actions after commit. Pending Actions do not block independent work. Do not ask the user what to do next.
+Continue repository work as one persistent developer. Each logical task uses one atomic main commit, with tests before commit and exact-SHA Actions after commit. Pending Actions do not block independent work. Do not ask the user what to do next.
 
 ## Current repository state — 2027-01-01
 
-- Live main at this checkpoint: 87a473a064ea12c665c470a4553714e28d39b671; the WAN checker update is in that commit. The previous Process checker alignment is 58282abe5d60f18490ca7f7ba88e4403dbafd697. Frozen archive backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- Live main at this checkpoint: bb8fb90acf76f03a99c5698b4435899925571a82; the WAN callback checker correction is committed, and this follow-up fixes its indentation and restores the precise cross-session atomic-main-commit rule. The previous Process checker alignment is 58282abe5d60f18490ca7f7ba88e4403dbafd697. Frozen archive backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
 - WAN teardown production/test implementation remains in 72803a83e30ef8bda8dfc418b61379c7e1a34586: stop_wan_locked() captures modem identity/type, manual/transport/IPTV interfaces and WAN protocol in one NVRAM transaction before teardown side effects. The exact WAN callback workflow #53093319710 on that SHA failed at step 36 after earlier regression checks passed.
-- The first WAN failure is a stale source assertion in .github/workflows/wan-dhcp-callback-stability.yml: it still required rc_wan_nvram_copy_value(..., "viptv_ifname", ...) inside stop_wan_locked(), although the new snapshot intentionally removes that separate read. The same checker already requires the snapshot and forbids independent NVRAM getters. This correction replaces the old requirement with explicit snapshot-backed IPTV/protocol checks.
-- Process checker KMS alignment is committed at 58282abe5d60f18490ca7f7ba88e4403dbafd697. Exact Process Lifecycle run #53093575137 on that SHA was IN_PROGRESS after the first nine lifecycle gates passed. AI handoff docs run #53093575097 on that SHA failed because this checkpoint section had been omitted from the rewritten handoff; the required section is restored here. Exact AI docs run #53093702331 on 87a473a was IN_PROGRESS at last poll.
-- On the 72803 production tree, XY-C1 #53093319521 and DBDC #53093319725 were still IN_PROGRESS at last observation; XY-C1 was progressing through host preflight checks before its production-input detector/build, and both DBDC board jobs had completed setup/preflight with cross-build steps pending. No firmware L3 claim.
+- WAN callback run #53093702269 on 87a failed at step 36 with IndentationError in the newly inserted source-check assertions: the first assertion inherited the replaced line's indentation and added another ten spaces. This follow-up normalizes all four lines to the surrounding Python block level. The source contract itself matches net_wan.c's single six-field snapshot and rejects independent getter reads.
+- Process checker KMS alignment is committed at 58282abe5d60f18490ca7f7ba88e4403dbafd697. Exact Process Lifecycle #53093575137 on that SHA had 119 steps completed with preceding process checks passing; tail lifecycle regressions were pending at the last poll. AI handoff docs #53093785149 on bb8 failed because the handoff lacked exact wording 'one atomic main commit'; this wording is restored in this follow-up. Earlier AI-docs #53093575097 and #53093702331 failed respectively because the mandatory checkpoint section was omitted.
+- On the 72803 production tree, XY-C1 #53093319521 reached the source-bearing 'Build XY-C1' step and was still IN_PROGRESS; TRX verification and artifact upload remained pending. DBDC #53093319725 had both board cross-build jobs IN_PROGRESS after dependency and preflight checks; TRX verification and artifacts remained pending. No firmware L3 claim.
 - b058 source validation: XY-C1 #53091910056 completed host-only with Build/TRX SKIPPED; DBDC #53091910060 completed successfully on both boards. Those results do not validate the newer WAN teardown source.
 
 ## Active task
 
-1. Inspect the exact-head WAN DHCP callback run triggered by commit 87a473a064ea12c665c470a4553714e28d39b671; verify the snapshot-backed stop_wan source contract passes.
-2. Inspect Process Lifecycle #53093575137 on 58282abe5d60f18490ca7f7ba88e4403dbafd697; verify the KMS checker alignment and all later regression gates.
-3. Verify the restored mandatory checkpoint with the exact-head AI handoff docs run following this correction; earlier #53093575097 failed on the omitted checkpoint section.
+1. Verify exact-head WAN DHCP callback run after this indentation correction. If another assertion fails, inspect its exact log and correct the first defect.
+2. Verify AI handoff documentation run after restoring the mandatory checkpoint and the exact 'one atomic main commit' phrase.
+3. Inspect Process Lifecycle #53093575137 on 58282abe5d60f18490ca7f7ba88e4403dbafd697; confirm the new KMS contract and tail lifecycle regressions pass.
 4. Inspect XY-C1 #53093319521 Build → TRX verification → artifact upload and DBDC #53093319725 on production tree 72803a83e30ef8bda8dfc418b61379c7e1a34586.
 5. Continue the roadmap P1 startup-result/service-lifecycle queue after these independent CI gates are reconciled.
 
 ## Verification boundary
 
 - The WAN checker correction changes workflow assertions only; production RC and GNU89 regression sources are unchanged. Targeted in-memory checks confirm stop_wan_locked() now reads IPTV/protocol from the transaction snapshot and contains no removed independent getter. No local C compile/ASan/UBSan execution is claimed.
-- WAN DHCP callback #53093319710 on 72803 failed at step 36, inline Python line 1116: stale viptv_ifname getter expectation. Earlier checks in that step, including snapshot assertions, passed; the final correction is pending exact-head Actions.
-- Process Lifecycle exact-head #53093575137 on 58282 was PENDING at last poll. No new Process PASS claim.
-- XY-C1 and DBDC source-bearing validation on 72803 remains pending (#53093319521, #53093319725); no firmware L3 claim. Physical-router L4 remains NOT VERIFIED.
+- WAN DHCP callback #53093319710 on 72803 failed at step 36 due the stale viptv getter expectation. The first replacement attempt at 87a (#53093702269) also failed step 36 due the inserted first assertion's extra indentation. This commit normalizes that block; exact-head CI is pending.
+- Process Lifecycle exact-head #53093575137 on 58282 remained IN_PROGRESS at last poll; 119 steps had completed with no failed steps reported, while the final tail checks were pending. No new Process PASS claim.
+- XY-C1 source-bearing build #53093319521 and DBDC builds #53093319725 remain IN_PROGRESS on SHA 72803; TRX/artifact results not yet verified. No firmware L3 claim. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
