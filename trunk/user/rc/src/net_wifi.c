@@ -2896,6 +2896,7 @@ wireless_ap_startup_mode_snapshot_status(const char *band, int mode_x)
 int
 start_wifi_ap_wl(int radio_on)
 {
+#if BOARD_HAS_5G_RADIO
 	int mode_x = 0;
 	int status = wireless_ap_startup_mode_read_status(
 		"5GHz AP", "wl_mode_x", &mode_x);
@@ -2903,40 +2904,58 @@ start_wifi_ap_wl(int radio_on)
 	if (status != 0)
 		return -status;
 	return start_wifi_ap_wl_internal(radio_on, mode_x, NULL);
+#else
+	(void)radio_on;
+	return 0;
+#endif
 }
 
 int
 start_wifi_ap_wl_with_cleanup_status(int radio_on,
 					    int *cleanup_failure_status_out)
 {
-	int mode_x = 0;
-	int status;
-
 	if (!cleanup_failure_status_out)
 		return -EINVAL;
 	*cleanup_failure_status_out = 0;
-	status = wireless_ap_startup_mode_read_status(
-		"5GHz AP", "wl_mode_x", &mode_x);
-	if (status != 0)
-		return -status;
-	return start_wifi_ap_wl_internal(
-		radio_on, mode_x, cleanup_failure_status_out);
+#if BOARD_HAS_5G_RADIO
+	{
+		int mode_x = 0;
+		int status = wireless_ap_startup_mode_read_status(
+			"5GHz AP", "wl_mode_x", &mode_x);
+
+		if (status != 0)
+			return -status;
+		return start_wifi_ap_wl_internal(
+			radio_on, mode_x, cleanup_failure_status_out);
+	}
+#else
+	(void)radio_on;
+	return 0;
+#endif
 }
 
 int
 start_wifi_ap_wl_with_mode_snapshot_and_cleanup_status(
 	int radio_on, int mode_x, int *cleanup_failure_status_out)
 {
-	int status;
-
 	if (!cleanup_failure_status_out)
 		return -EINVAL;
 	*cleanup_failure_status_out = 0;
-	status = wireless_ap_startup_mode_snapshot_status("5GHz AP", mode_x);
-	if (status != 0)
-		return -status;
-	return start_wifi_ap_wl_internal(
-		radio_on, mode_x, cleanup_failure_status_out);
+#if BOARD_HAS_5G_RADIO
+	{
+		int status = wireless_ap_startup_mode_snapshot_status(
+			"5GHz AP", mode_x);
+
+		if (status != 0)
+			return -status;
+		return start_wifi_ap_wl_internal(
+			radio_on, mode_x, cleanup_failure_status_out);
+	}
+#else
+	(void)radio_on;
+	(void)mode_x;
+	return 0;
+#endif
 }
 
 static int

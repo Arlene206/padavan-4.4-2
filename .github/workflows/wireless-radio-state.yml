@@ -192,13 +192,18 @@ jobs:
               body = function_body(source, signature)
               assert "wireless_ap_startup_mode_snapshot_status(" in body
               assert "wireless_radio_mode_x_status(mode_x)" in source
-          for signature, key in (
-              ("start_wifi_ap_wl_with_cleanup_status(", "wl_mode_x"),
-              ("start_wifi_ap_rt_with_cleanup_status(", "rt_mode_x"),
-          ):
-              body = function_body(source, signature)
-              assert f'wireless_ap_startup_mode_read_status(' in body
-              assert f'"{key}"' in body
+          wl_legacy = function_body(source, "start_wifi_ap_wl_with_cleanup_status(")
+          assert "#if BOARD_HAS_5G_RADIO" in wl_legacy
+          assert "(void)radio_on;" in wl_legacy and "return 0;" in wl_legacy
+          rt_legacy = function_body(source, "start_wifi_ap_rt_with_cleanup_status(")
+          assert 'wireless_ap_startup_mode_read_status(' in rt_legacy
+          assert '"rt_mode_x"' in rt_legacy
+          wl_snapshot = function_body(
+              source, "start_wifi_ap_wl_with_mode_snapshot_and_cleanup_status("
+          )
+          assert "#if BOARD_HAS_5G_RADIO" in wl_snapshot
+          assert "(void)mode_x;" in wl_snapshot and "return 0;" in wl_snapshot
+          print("No-5GHz AP wrapper remains a no-op: PASS")
           print("Bridge AP startup reuses the captured wireless mode snapshot: PASS")
 
           # Guest activation must read the radio-enable flag and mode selector
