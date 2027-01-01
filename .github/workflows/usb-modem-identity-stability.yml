@@ -1204,13 +1204,33 @@ jobs:
           assert "wan_ipv4_startup_protocol_parse(" in dns_policy
           assert "if(status==0)*is_static=candidate_is_static;" in dns_compact
 
-          ifname_getter = body(wan_network, "\nget_wan_ifname(char wan_ifname[16])\n{")
-          ifname_identity = ifname_getter.index("get_usb_modem_wan_status(unit, &is_usb_modem)")
-          ifname_failed = ifname_getter.index("if (status != 0)", ifname_identity)
-          ifname_return = ifname_getter.index("return status;", ifname_failed)
-          ifname_ndis = ifname_getter.index("get_wan_modem_is_ndis_status", ifname_identity)
-          assert ifname_identity < ifname_failed < ifname_return < ifname_ndis
-
+          ifname_getter = body(wan_network, "\\nget_wan_ifname(char wan_ifname[16])\\n{")
+          ifname_compact = "".join(ifname_getter.split())
+          ifname_t_read = 'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"wan0_ifname_t",ifname_temp,sizeof(ifname_temp))'
+          modem_read = "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,modem_key,modem_dev_text,sizeof(modem_dev_text))"
+          modem_type_read = 'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"modem_type",modem_type_text,sizeof(modem_type_text))'
+          proto_read = 'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"wan0_proto",proto_text,sizeof(proto_text))'
+          manual_read = 'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"wan0_ifname",manual_ifname,sizeof(manual_ifname))'
+          transaction_end = "wan_nvram_transaction_end_callback(&transaction)"
+          selected_copy = "wan_ifname_copy(wan_ifname,16,selected_ifname)"
+          source_select = "wan_ifname_source_resolve("
+          assert "wan_nvram_transaction_begin_callback(&transaction)" in ifname_compact
+          assert transaction_end in ifname_compact
+          assert ifname_t_read in ifname_compact and modem_read in ifname_compact
+          assert modem_type_read in ifname_compact and proto_read in ifname_compact
+          assert manual_read in ifname_compact and source_select in ifname_compact
+          assert "rc_wan_nvram_modem_is_ndis_status(0,modem_type,&is_ndis_modem)" in ifname_compact
+          assert "wan_ipv4_startup_protocol_parse(" in ifname_compact
+          assert ifname_compact.index(ifname_t_read) < ifname_compact.index(modem_read) < ifname_compact.index(source_select)
+          assert ifname_compact.index(modem_type_read) < ifname_compact.index(source_select)
+          assert ifname_compact.index(proto_read) < ifname_compact.index(source_select)
+          assert ifname_compact.index(source_select) < ifname_compact.index(manual_read) < ifname_compact.index(transaction_end) < ifname_compact.index(selected_copy)
+          assert "get_usb_modem_wan_status(" not in ifname_compact
+          assert "get_wan_modem_is_ndis_status(" not in ifname_compact
+          assert "get_wan_unit_value_copy_status(" not in ifname_compact
+          assert "wan_ifname[0]='\\\\0';" in ifname_compact
+          assert "errno=status;returnstatus;" in ifname_compact
+          
           ip4_getter = body(wan_network, "\nget_wan_ip4(int only_broadband_wan)\n{")
           ip4_identity = ip4_getter.index("get_usb_modem_wan_status(unit, &is_usb_modem)")
           ip4_failed = ip4_getter.index("if (status != 0)", ip4_identity)
