@@ -1,3 +1,10 @@
+## 2027-01-01 — Correct MAN route selector contract and restore end-of-session checkpoint
+
+- Base SHA: 2b789f1918f33f6121e2334ee9995600dec8de50.
+- WAN route status run #53174570306 failed in its embedded snapshot transaction contract: it searched for `proto_name,snapshot.proto_text`, but production passes `snapshot->proto_text`; the modem and DNS selector destinations likewise use pointer-member syntax. Corrected all three assertions without changing product C.
+- AI handoff documentation run #53174570292 failed because `SESSION_HANDOFF.md` lacked the mandatory end-of-session accuracy checkpoint. Restored the validator-required checkpoint language, PENDING-to-PASS/FAIL recording, conditional no-op gate and continuous-execution rules.
+- Exact-head WAN route status, AI handoff docs and remaining triggered Actions must be checked on the resulting commit.
+
 ## 2027-01-02 — Align MAN teardown ordering contract with route snapshot
 
 - Beijing time: 2027-01-02 01:42 (UTC+8).
