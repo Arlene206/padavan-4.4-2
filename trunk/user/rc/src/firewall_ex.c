@@ -48,6 +48,7 @@
 #include "firewall_hook_file.h"
 #include "firewall_nvram_match_policy.h"
 #include "firewall_nat_loopback_snapshot_policy.h"
+#include "firewall_lan_ipv4_snapshot_policy.h"
 #include "firewall_vts_lport_policy.h"
 #if defined (APP_ADBYBY)
 #include "firewall_adbyby_restore_policy.h"
@@ -5019,7 +5020,7 @@ FILE *fp;
 }
 
 static int
-firewall_nat_loopback_transaction_begin(void *context)
+firewall_nvram_transaction_begin(void *context)
 {
 	if (!context) {
 		errno = EINVAL;
@@ -5029,7 +5030,7 @@ firewall_nat_loopback_transaction_begin(void *context)
 }
 
 static int
-firewall_nat_loopback_transaction_get(void *context, const char *param_name,
+firewall_nvram_transaction_get(void *context, const char *param_name,
 				      char **value)
 {
 	if (!context) {
@@ -5041,7 +5042,7 @@ firewall_nat_loopback_transaction_get(void *context, const char *param_name,
 }
 
 static int
-firewall_nat_loopback_transaction_end(void *context)
+firewall_nvram_transaction_end(void *context)
 {
 	if (!context) {
 		errno = EINVAL;
@@ -5068,9 +5069,9 @@ ipt_nat_default_with_snapshot(int is_nat_enabled)
 
 	status = firewall_nat_loopback_snapshot_read(
 		is_nat_enabled,
-		firewall_nat_loopback_transaction_begin,
-		firewall_nat_loopback_transaction_get,
-		firewall_nat_loopback_transaction_end,
+		firewall_nvram_transaction_begin,
+		firewall_nvram_transaction_get,
+		firewall_nvram_transaction_end,
 		firewall_ipv4_address_is_safe, &transaction,
 		&loopback_snapshot);
 	if (status != 0)
@@ -5158,6 +5159,8 @@ start_firewall_ex_locked(void)
 	char wan_if[16], man_if[16], lan_if[16];
 	char wan_ip[16], man_ip[16], lan_ip[16], lan_net[24] = {0};
 	char lan_netmask[16] = {0};
+	struct firewall_lan_ipv4_snapshot lan_snapshot;
+	struct nvram_transaction lan_snapshot_transaction;
 	char dmz_ip[16] = {0};
 	const char *opt_iptables_script = "/opt/bin/update_iptables.sh";
 	const char *int_iptables_script = SCRIPT_POST_FIREWALL;
@@ -5253,10 +5256,18 @@ start_firewall_ex_locked(void)
 		return EINVAL;
 	}
 
-	status = firewall_read_string_setting_copy_status(
-		"lan_ipaddr", lan_ip, sizeof(lan_ip));
-	if (status != 0)
+	status = firewall_lan_ipv4_snapshot_read(
+		firewall_nvram_transaction_begin,
+		firewall_nvram_transaction_get,
+		firewall_nvram_transaction_end,
+		&lan_snapshot_transaction, &lan_snapshot);
+	if (status != 0) {
+		errno = status;
 		return status;
+	}
+	snprintf(lan_ip, sizeof(lan_ip), "%s", lan_snapshot.lan_ipaddr);
+	snprintf(lan_netmask, sizeof(lan_netmask), "%s",
+		 lan_snapshot.lan_netmask);
 	if (!firewall_ipv4_address_is_safe(lan_ip)) {
 		logmessage(LOGNAME, "Invalid LAN IPv4 address for firewall; using 0.0.0.0");
 		strcpy(lan_ip, "0.0.0.0");
@@ -5275,10 +5286,6 @@ start_firewall_ex_locked(void)
 		return status;
 	}
 
-	status = firewall_read_string_setting_copy_status(
-		"lan_netmask", lan_netmask, sizeof(lan_netmask));
-	if (status != 0)
-		return status;
 	if (!ipv4_netmask_is_contiguous(lan_netmask)) {
 		logmessage(LOGNAME, "Invalid LAN IPv4 netmask for firewall; refusing rebuild");
 		errno = EINVAL;

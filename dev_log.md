@@ -1,3 +1,14 @@
+## 2027-01-02 00:25 UTC+8 — Keep firewall LAN address and netmask in one NVRAM generation
+
+- Base SHA: 31ae1f2c5a943157b1c3a0b2d1f46bb064ecb5a0; resulting commit SHA: THIS COMMIT (resolve from live main during the next recovery).
+- Found the same configuration-generation race in start_firewall_ex_locked(): lan_ipaddr and lan_netmask were checked/copied through separate NVRAM reads, then combined by ip2class() to derive the LAN subnet used by firewall/NAT/filter rules.
+- Added firewall_lan_ipv4_snapshot_policy.h on top of the existing bounded transactional tuple reader, reused the NVRAM transaction adapters, and changed the firewall startup caller to validate and derive the subnet only after a complete same-generation pair is copied. Missing LAN address retains the existing 0.0.0.0 fallback; non-contiguous/missing netmask still aborts the rebuild.
+- Added generation-flip, missing-value, per-read failure, begin/end failure and truncation regressions. Added the new test to the ASan/UBSan workflow, both push/PR path filters, and the workflow's static source/path contracts.
+- Local host validation: GCC -std=gnu89 -Wall -Wextra -Werror compile and execution PASS with a temporary shim for the generic NVRAM snapshot API. Exact-head Actions for this source change are pending inspection after push.
+- The preceding firewall regression on 1841415d1e73e031276c742fd4291a57ce21f492 showed the new NAT loopback test and call-site contract PASS, then failed only because an old static check still required the removed split reads. Checker repair is in 31ae1f2c5a943157b1c3a0b2d1f46bb064ecb5a0; inspect its exact-head Actions together with this commit.
+- Current LAN/NAT source changes: L3 target build NOT VERIFIED for this commit; L4 hardware validation NOT RUN.
+- Next: inspect exact-head firewall Actions; then continue checking the remaining WAN/NAT configuration tuple reads in start_firewall_ex_locked().
+
 ## 2027-01-02 00:24 UTC+8 — Align firewall startup source checks with the NAT loopback transaction
 
 - Base SHA: 1841415d1e73e031276c742fd4291a57ce21f492; resulting commit SHA: THIS COMMIT (resolve from live main during next recovery).

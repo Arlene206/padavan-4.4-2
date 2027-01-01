@@ -49,6 +49,8 @@ on:
       - "trunk/user/rc/src/tests/firewall_nvram_match_policy.c"
       - "trunk/user/rc/src/firewall_nat_loopback_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firewall_nat_loopback_snapshot_policy.c"
+      - "trunk/user/rc/src/firewall_lan_ipv4_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/firewall_lan_ipv4_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
       - "trunk/user/rc/src/firewall_module_table_policy.h"
@@ -142,6 +144,8 @@ on:
       - "trunk/user/rc/src/tests/firewall_nvram_match_policy.c"
       - "trunk/user/rc/src/firewall_nat_loopback_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firewall_nat_loopback_snapshot_policy.c"
+      - "trunk/user/rc/src/firewall_lan_ipv4_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/firewall_lan_ipv4_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
       - "trunk/user/rc/src/firewall_module_table_policy.h"
@@ -270,6 +274,37 @@ jobs:
           assert 'firewall_read_string_setting("lan_ipaddr"' not in body
           assert 'firewall_read_string_setting("lan_netmask"' not in body
           assert 'firewall_read_enabled_setting("nf_nat_loop"' not in body
+          PY
+
+      - name: Compile and run firewall LAN IPv4 NVRAM snapshot regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src trunk/user/rc/src/tests/firewall_lan_ipv4_snapshot_policy.c -o "$RUNNER_TEMP/firewall-lan-ipv4-snapshot"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/firewall-lan-ipv4-snapshot"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/firewall_ex.c").read_text()
+          signature = "start_firewall_ex_locked(void)"
+          start = source.index(signature)
+          brace = source.index("{", start)
+          depth = 0
+          for pos in range(brace, len(source)):
+              if source[pos] == "{":
+                  depth += 1
+              elif source[pos] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      body = source[brace + 1:pos]
+                      break
+          else:
+              raise AssertionError("unterminated firewall startup function")
+
+          assert "firewall_lan_ipv4_snapshot_read(" in body
+          assert "ipv4_netmask_is_contiguous(lan_netmask)" in body
+          assert "ip2class(lan_ip, lan_netmask, lan_net" in body
+          assert 'firewall_read_string_setting_copy_status("lan_ipaddr"' not in body
+          assert 'firewall_read_string_setting_copy_status("lan_netmask"' not in body
           PY
       - name: Verify inbound listeners remain closed when router firewall is unverified
         run: |
@@ -1005,10 +1040,10 @@ jobs:
           ) < startup.index("firewall_startup_policy_wan_failure_status(")
 
           firewall_entry_for_mask = body(firewall_source_for_ttl, "start_firewall_ex_locked(void)")
-          mask_read = firewall_entry_for_mask.index('"lan_netmask"')
-          mask_check = firewall_entry_for_mask.index("ipv4_netmask_is_contiguous(lan_netmask)", mask_read)
+          lan_snapshot_read = firewall_entry_for_mask.index("firewall_lan_ipv4_snapshot_read(")
+          mask_check = firewall_entry_for_mask.index("ipv4_netmask_is_contiguous(lan_netmask)")
           subnet_derive = firewall_entry_for_mask.index("ip2class(lan_ip, lan_netmask, lan_net", mask_check)
-          assert mask_read < mask_check < subnet_derive
+          assert lan_snapshot_read < mask_check < subnet_derive
           assert "Invalid LAN IPv4 netmask for firewall; refusing rebuild" in firewall_entry_for_mask
           nat_wrapper = body(firewall_source_for_ttl, "ipt_nat_default(void)")
           nat_default = body(firewall_source_for_ttl, "ipt_nat_default_with_snapshot(int is_nat_enabled)")
@@ -1955,6 +1990,8 @@ jobs:
               "trunk/user/rc/src/tests/firewall_nvram_match_policy.c",
               "trunk/user/rc/src/firewall_nat_loopback_snapshot_policy.h",
               "trunk/user/rc/src/tests/firewall_nat_loopback_snapshot_policy.c",
+              "trunk/user/rc/src/firewall_lan_ipv4_snapshot_policy.h",
+              "trunk/user/rc/src/tests/firewall_lan_ipv4_snapshot_policy.c",
               "trunk/user/rc/src/firewall_lifecycle_lock.h",
               "trunk/user/rc/src/tests/firewall_lifecycle_lock.c",
               "trunk/user/rc/src/firewall_restore_transaction.h",
