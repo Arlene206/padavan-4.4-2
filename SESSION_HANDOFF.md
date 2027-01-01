@@ -1,26 +1,16 @@
-# 2027-01-01 接力更新（SSH selected binary preflight）
+# 2027-01-01 接力更新（SSH binary preflight / Actions 修正）
 
-## 当前 Git / CI 基线
-
-- parent：`2c44109b08d48e997a858d2f65a163987602ac36`。冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持只读，未触碰。
-- FRP follow-up `b2f9b4eacbe37027cd9056ee4c9a3aede2b3fbb5` 和其 test-only printf correction `2c44109b08d48e997a858d2f65a163987602ac36` 的 Actions 在上次查询时还在排队/运行，不能宣称 PASS。更早 `a3bb27...` FRP lifecycle 在 async startup PASSED、crontab harness FAILED，后续 commits 分别补充 fixtures 和修正 resolver 格式。
-- ZeroTier XY-C1 `#53122211635` 在 `00557127420b2cff41049c5eed223defe64af9c2` 上后来已 SUCCESS；Dropbear XY-C1 `#53122609565` 与 FRP predecessor XY-C1 `#53122851291` 上次查询仍 IN_PROGRESS。各自 Process inventory、Dropbear lifecycle 与既有任务 status 不跨 SHA 套用。
-- 没有本地源码 checkout/shell/Python/交叉工具链；固件 Build/TRX/artifact 和设备 L4 仅按对应 SHA 的 workflow 记录。
-
-## SSH daemon executable preflight
-
-- 修复当前明确缺陷：C RC 的 SSH restart/mode-switch 会先 stop 旧 backend 再运行 launcher；如果所选 /usr/sbin/dropbear 或 /usr/sbin/sshd 不存在/不可执行，重启会造成已有远程管理服务中断。OpenSSH shell start 以前还会先创建持久化目录、删除 legacy sshd_config、迁移/生成 host key。
-- C 新增 selected binary stat/regular-file/access(X_OK) preflight；explicit restart 在进程 inventory/stop 前执行；direct mode-switch 在确认不是 idempotent start 后、旧 backend stop 前执行。Dropbear 的 /usr/sbin/dropbear 是指向 dropbearmulti 的 symlink，stat/access 按跟随链接的方式验证，不错误拒绝正常安装。
-- OpenSSH sshd.sh func_start 也在 storage/config/key 操作前验证其可执行文件，失败 127。
-- 新增 sshd_binary_preflight_status C policy cases (disabled mode、Dropbear/OpenSSH、missing、非 regular、non-executable、invalid mode/error fallback)；扩展 OpenSSH host-key test：missing 和 non-executable image 必须保留 legacy config/key，不创建 storage、不调用 keygen/sshd、不 touch utmp；checker 验证实际 preflight 在旧 daemon stop 前以及 shell destructive work 前。
-- Exact SSH workflow 尚待查询，本轮无本地 C 编译、目标固件 Build 或真实路由器 L4。
+- 当前 parent：`49e88d0bee2e432f1035bbce6ed63edb355f82aa`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，只读。
+- SSH exact workflow #53123704967：C policy、detached rollback、lifecycle lock、PID identity、OpenSSH host-key 及新 binary preservation 测试均 PASS；最后 source checker FAIL，根因是旧的 `start_sshd_with_mode(int sshd_mode)` 签名有第二处未同步更新。新提交已把 checker 所有旧签名改为带 `binary_preflight_done` 的定义。
+- 同一 SHA #53123704948 FRP lifecycle 全部步骤 PASS；#53123704968 process inventory PASS。#53123704980 AI handoff docs 因 SESSION_HANDOFF UTF-8 为 65,978 bytes（上限 65,536）FAIL；本提交同时压缩本节最新接力，保留历史记录并降低文件体积。
+- #53123704961 XY-C1 在上次查询仍处于 Build 阶段；不得记录 firmware L3。没有本地 checkout / shell / Python / 交叉工具链或硬件 L4。
+- FRP 修复最终 exact-SHA PASS：`2c44109b08d48e997a858d2f65a163987602ac36` 的 FRP lifecycle #53123253392、process inventory #53123253378、AI docs #53123253520 均 PASS；后续更高 SSH SHA #49e88 的 FRP lifecycle #53123704948 与 process inventory #53123704968 也 PASS。
 
 ## 下一轮第一项
 
-1. 查询本 SSH commit 的 `sshd-start-rollback.yml` exact-head workflow；若失败读取首个失败 step 日志，修正 C 编译/test/checker。
-2. 复核 FRP latest SHA `2c44109...` 的 FRP workflow 和 process inventory exact-head run；异步 startup、cron、checker 都需 PASS 后才能关闭该测试夹具任务。
-3. 复核 Dropbear `#53122609565` 和 FRP predecessor `#53122851291` XY-C1；不跨 SHA 迁移 firmware status。
-4. 之后继续下一项有证据的 daemon startup/rollback 缺陷。
+1. 查询本 checker/handoff 修正提交的 SSH #53123704967 和 AI docs #53123704980 exact-head 重跑结果，另查 XY-C1 #53123704961 是否完成 Build/TRX/artifact。
+2. 若 SSH checker 再失败，依据第一处日志修复；C policy 与 shell regression 在前一 SHA 已 PASS，不重复审计。
+3. 然后继续独立源码稳定性切片，保持 main-only、单 tree/单 commit、expected SHA 更新。
 
 ---
 

@@ -1,3 +1,9 @@
+## 2027-01-01 — Correct SSH source checker signature and handoff byte cap
+
+- Exact SSH #53123704967 on `49e88d0bee2e432f1035bbce6ed63edb355f82aa` passed C policy compilation, detached rollback, lifecycle lock, PID identity and OpenSSH missing/non-executable shell regression. The final source checker failed because a second helper lookup still searched for the old `start_sshd_with_mode(int sshd_mode)` signature; updated all remaining lookups to include the new preflight flag.
+- Exact AI handoff docs #53123704980 found SESSION_HANDOFF at 65,978 UTF-8 bytes, 442 over the 65,536-byte hard limit. Condensed the newest status header while preserving older history and the next-action record. Current handoff UTF-8 bytes: 64841.
+- The SSH and AI documentation exact-head Actions must be rechecked on this commit; no firmware L3 / hardware L4 claim.
+
 ## 2027-01-01 — Correct FRP cron executable fixture resolver output
 
 - Reviewed the new cron test fixture before its Actions run and caught a test-only escaping error: its resolver's shell `printf` format contained two literal backslashes, which would append the characters `\\n` to the executable path. Corrected both fixture resolvers to emit exactly one newline-delimited path.

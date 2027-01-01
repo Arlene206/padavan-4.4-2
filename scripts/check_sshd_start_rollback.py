@@ -94,7 +94,7 @@ assert 'sshd_start_failure_recover(start_status, "retry", NULL, NULL)' in start
 states = body(services, "sshd_process_states_read(int *scan_error,")
 presence_for_name = body(services, "sshd_process_presence_for_name(const char *process_name, int *scan_error)")
 stop = body(services, "stop_sshd_unlocked(void)")
-start_mode = body(services, "start_sshd_with_mode(int sshd_mode)")
+start_mode = body(services, "start_sshd_with_mode(int sshd_mode, int binary_preflight_done)")
 assert 'process_inventory_scan(process_name, &snapshot)' in presence_for_name
 assert '"dropbear"' in states and '"sshd"' in states
 assert "sshd_process_presence_merge" in states
