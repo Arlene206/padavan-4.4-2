@@ -21,6 +21,28 @@ def function_body(text: str, signature: str) -> str:
 
 
 def main() -> None:
+
+    stop = function_body(
+        SOURCE,
+        "stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)",
+    )
+    stop_compact = "".join(stop.split())
+    strict_gateway_parse = (
+        "gateway_status=manual_lan_gateway_parse_status(ap_gateway,&ap_gateway_valid);"
+    )
+    strict_parse_at = stop_compact.index(strict_gateway_parse)
+    parse_error_gate = stop_compact.index("if(gateway_status!=0)", strict_parse_at)
+    parse_error_return = stop_compact.index("returngateway_status;", parse_error_gate)
+    pause_monitor = stop_compact.index("notify_pause_detect_internet();", parse_error_return)
+    gateway_route_gate = stop_compact.index("if(ap_gateway_valid)", pause_monitor)
+    gateway_route_delete = stop_compact.index(
+        'route_del(IFNAME_BR,0,"0.0.0.0",ap_gateway,"0.0.0.0")',
+        gateway_route_gate,
+    )
+    assert strict_parse_at < parse_error_gate < parse_error_return < pause_monitor
+    assert pause_monitor < gateway_route_gate < gateway_route_delete
+    assert "if(is_valid_ipv4(ap_gateway))" not in stop_compact
+
     manual = function_body(
         SOURCE,
         "static int\nlan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,",
