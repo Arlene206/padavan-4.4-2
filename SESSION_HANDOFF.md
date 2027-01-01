@@ -1,3 +1,48 @@
+# SESSION HANDOFF — continuation snapshot (2026-12-31)
+
+This note supersedes older handoff details only where the current repository state below is newer. Do not repeat the already completed startup audit.
+
+## Git state at this snapshot
+- `main` before this handoff commit: `03695473f28f8fc33826bf7272e2af0f90bb8606`.
+- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it.
+- The following documentation update is an atomic child of the above main SHA; check the live ref after commit before starting work.
+
+## Completed implementation in this development line
+The LAN/DHCP startup identity work now captures the exact configured tuple used for successful LAN bridge setup (`lan_ipaddr`, `lan_netmask`, `wan_route_x`), invalidates stale identity before a new start attempt, and only publishes readiness after bridge interface-up succeeds. Runtime snapshot failures on the startup-bound path fail closed; the legacy NULL-tuple wrapper remains compatible. The live readiness gate rechecks the saved tuple against a consistent NVRAM snapshot and makes mismatch sticky.
+
+Bridge-bound daemon startup paths have been tightened so an already-running process cannot bypass LAN readiness: infosvr, LLTD, networkmap, AP IPTV proxies, and MiniUPnP. MiniUPnP uses a shared live-identity preflight that checks startup NVRAM identity, current LAN IP/netmask/MAC/interface state, then rechecks the startup tuple to catch concurrent configuration changes. The preflight is used for MiniUPnP start, update, restart and firewall-table rebuild. A failed firewall preflight returns before listener suppression/table restore so active mappings are preserved.
+
+Important implementation commits in this line include:
+- `37242a0bd3ff8cfe1cff0f667ce5191b989c472e` — persist and revalidate LAN startup identity.
+- `9ed860ba18bd73c088ea22d1947ba188ac462157` — move idempotent LAN-bound service checks before process-presence shortcuts.
+- `97a6d0624b9b45e2c2718d9631fd6fe0d13a3b8f` — AP IPTV readiness gate and source regression.
+- `29adc4290435078ebee3e465c4ba73470eedb76f` — shared MiniUPnP live LAN identity preflight.
+- `692d0d30c9603d0c4f7c2460856dcf81f046febd` — preserve UPnP mappings when firewall rebuild preflight fails.
+- `862a559fe6707b489a4aeed4b54054d76a87b3c9`, `a61184ebc1c92081edec7a2e217b95cb9159c2d8`, `a7e1c22c65689bedf732f7f841cd4b16a40ed1fc` — update the MiniUPnP/process/WAN source-contract checkers to the shared live-identity helper.
+- `9c538876c0550e2d6482af3042d872f5c54f5b3d` — replace the fragile MiniUPnP restart-body parser assertion in the config-stability workflow with a stable function-boundary check.
+
+Other concurrent main-branch work may exist after these commits; always inspect the actual current head and preserve all newer commits.
+
+## CI state and immediate verification
+Exact-SHA Actions visible for the main SHA above at snapshot time:
+- AI handoff documentation contract: queued (run 53104675332)
+- HTTPD Authentication and Security Regression: in_progress (run 53104675285)
+- GitHub Actions Workflow File Size Guard: in_progress (run 53104675339)
+- XY-C1 Firmware Validation: in_progress (run 53104675302)
+- Wireless radio state regression: in_progress (run 53104675303)
+
+A prior `miniupnpd-config-stability` run on `a7e1c22c65689bedf732f7f841cd4b16a40ed1fc` failed in the source-contract step around the restart-preflight assertion. The test was updated in `9c538876c0550e2d6482af3042d872f5c54f5b3d`; that correction must still be verified on an exact-SHA run if the workflow has not been triggered. Do not mark it PASS based on static inspection alone. Earlier failures from stale LAN/WAN/process checker contracts were repaired in follow-up commits; use the newest exact-SHA run logs, not old failures, as the current truth.
+
+No local router firmware or hardware L4 validation was performed in this pass. Build/host regression evidence must come from GitHub Actions; real-device validation remains outstanding.
+
+## First task for the next session
+1. Re-read live `main` and poll Actions for the current main/documentation SHA. Confirm the MiniUPnP config-stability workflow actually runs after `9c538876...`; if it did not trigger, make the smallest relevant source/checker-path change that causes the workflow to run, then investigate any FAIL from its logs. Check XY-C1 target build, TRX creation and artifact upload separately; PENDING does not block independent work.
+2. After CI triage, continue the P1 PID 1 / startup-recovery slice in `trunk/user/rc/src/init.c`, starting with the existing `pid1_sync_child_wait_policy.h` and `tests/pid1_sync_child_wait_policy.c`. Focus on the remaining process/session/wait contract; do not redo LAN identity or MiniUPnP audits already documented above.
+
+Keep small atomic commits. For every source change, add/update its regression, run the narrow checks, commit one complete Git tree with one parent, advance `main` only with `force=false` and `expected_sha`, then inspect Actions for the exact new SHA. Never claim tests or CI passed without the result.
+
+---
+
 # Cross-session execution mandate
 
 Continue repository work as one persistent developer. Each logical task uses one atomic main commit, tests before commit, and exact-SHA Actions after commit. Pending Actions do not block independent work.

@@ -1,3 +1,25 @@
+## 2026-12-31 — LAN startup identity and MiniUPnP live-interface continuation
+
+Main at start of documentation snapshot: `03695473f28f8fc33826bf7272e2af0f90bb8606`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
+Completed in the current development line:
+- Persisted and checked the LAN startup NVRAM tuple and made startup-bound snapshot failures fail closed.
+- Moved idempotent bridge-bound service checks ahead of already-running shortcuts (infosvr, LLTD, networkmap), and gated AP IPTV proxy startup.
+- Added MiniUPnP live-identity preflight for start/update/restart/firewall rebuild, including live br0 IPv4/netmask/MAC/interface checks and a second startup-tuple check against concurrent NVRAM changes.
+- Protected existing UPnP mappings by rejecting an unsafe firewall rebuild before listener suppression or firewall table restore.
+- Repaired stale source-contract tests and workflow locators in follow-up commits; see SESSION_HANDOFF.md for the key SHAs and next tasks.
+
+Exact-SHA runs visible for `03695473f28f8fc33826bf7272e2af0f90bb8606` at log preparation:
+- AI handoff documentation contract: queued (run 53104675332)
+- HTTPD Authentication and Security Regression: in_progress (run 53104675285)
+- GitHub Actions Workflow File Size Guard: in_progress (run 53104675339)
+- XY-C1 Firmware Validation: in_progress (run 53104675302)
+- Wireless radio state regression: in_progress (run 53104675303)
+
+Verification limitation: no physical router hardware/L4 test was available. Do not treat static preflight or a workflow that was not triggered as CI PASS. Next: verify MiniUPnP config-stability on the exact latest SHA, check XY-C1/TRX artifact evidence, then continue the PID 1 child/session/wait lifecycle slice.
+
+---
+
 ## 2027-01-01 — Prevent LAN startup from publishing a newer NVRAM identity over older br0 configuration
 
 - Parent main: 3af18a1dd21efdf7cce4c4929569903d86bf10c4. `start_lan()` configures br0 from one coherent transaction for `lan_ipaddr`, `lan_netmask`, and `wan_route_x`, then AP-DHCP/router branches call `update_lan_status()`, which obtains a second independent transaction. AP-manual does so after routes/resolver. A concurrent config commit between these phases could leave br0 at the old address/mask while `lan_ipaddr_t`/`lan_netmask_t` and other runtime metadata are published from newer config.
