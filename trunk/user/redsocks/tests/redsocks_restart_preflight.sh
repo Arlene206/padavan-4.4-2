@@ -11,6 +11,7 @@ REDSOCKS_CONF="$REDSOCKS_DIR/redsocks.conf"
 BINARY_PATH="$TEST_TMP/redsocks"
 mkdir -p "$REDSOCKS_DIR"
 : > "$BINARY_PATH"
+chmod 755 "$BINARY_PATH"
 mock_process_state=running
 mock_stop_count=0
 mock_launch_count=0
