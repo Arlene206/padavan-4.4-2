@@ -1,3 +1,10 @@
+## 2027-01-01 11:34:00 UTC+8 — Align DBDC rollback peer-start marker with restart snapshot API
+
+- Parent main `ab2bb7c7523749d41cd0f45d8fd10474e12cb543`: Wireless radio state #53082811713 PASS, HTTPD Authentication #53082811777 PASS, workflow-size guard #53082811761 PASS. The updated restart source checker and policy binary pass.
+- Wireless restart marker #53082811781 still failed at inline `<stdin>:340`: the final rollback-order check's `peer_start` anchor expected `start_wifi_ap_rt(rt_radio_on)` / `start_wifi_ap_wl(wl_radio_on)`, but production peer startup now calls the snapshot-aware wrappers. Updated both DBDC directions to exact mode-snapshot AP startup calls. No production or test source changed.
+- Exact parent XY-C1 #53082811793 was pending in Build/TRX/artifact, and prior 2cd DBDC #53082299119 was pending on both JCG-Q10Pro and JCG-836PRO. Reconcile them before claiming firmware L3 / DBDC board validation.
+- Local tests remain NOT RUN (no local checkout/network). Physical-router L4 NOT VERIFIED.
+
 ## 2027-01-01 11:32:00 UTC+8 — Align compacted peer-auth and restart-marker checks
 
 - Parent main `951e83270145213a521146c0edb4fafd4aa95fb6`.

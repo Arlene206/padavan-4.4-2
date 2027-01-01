@@ -364,12 +364,12 @@ jobs:
                "auth_peer_cleanup_status=stop_8021x_rt();",
                "auth_daemon_cleanup_status=stop_8021x_wl();",
                "wireless_restart_stop_band_with_retry(0)", "wireless_restart_stop_band_with_retry(1)",
-               "start_status=start_wifi_ap_rt(rt_radio_on);"),
+               "start_status=start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status(rt_radio_on,rt_mode_x,is_ap_mode,&startup_cleanup_status);"),
               ("restart_wifi_rt(int radio_on, int need_reload_conf)",
                "auth_peer_cleanup_status=stop_8021x_wl();",
                "auth_daemon_cleanup_status=stop_8021x_rt();",
                "wireless_restart_stop_band_with_retry(1)", "wireless_restart_stop_band_with_retry(0)",
-               "start_status=start_wifi_ap_wl(wl_radio_on);"),
+               "start_status=start_wifi_ap_wl_with_mode_snapshot_and_cleanup_status(wl_radio_on,wl_mode_x,&startup_cleanup_status);"),
           ):
               restart = "".join(body(signature).split())
               assert "wireless_restart_auth_start_cleanup_status(auth_band_cleanup_status,auth_daemon_cleanup_status)" in restart
