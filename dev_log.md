@@ -1,3 +1,9 @@
+## 2026-12-31 — Fix integer/string ordering bug in LAN mode source contract
+
+- Exact 139aae9 WAN DHCP callback #53064751736 passed the compile/policy suite and failed only in the embedded Python checker with `TypeError: '<' not supported between instances of 'int' and 'str'` at line 2252. The new assertion compared source offsets against the route-field token string instead of its offset.
+- Converted the route-field token to `start_route_field_at = start_lan_compact.index(start_route_field)` before comparing all source positions. This keeps the intended ordering contract intact; no production C changed.
+- Exact 139aae9 HTTPD Security #53064751704 PASS, 802.1x #53064751748 PASS, AI handoff #53064751696 PASS. XY-C1 on production SHA 8678ecf #53064353255 remains active in Build XY-C1; TRX/artifact pending.
+
 ## 2026-12-31 — Update WAN callback workflow for LAN mode-generation snapshot
 
 - Exact 6ac21ce WAN DHCP callback #53064559020 compiled and passed the DHCP and LAN runtime/deconfig policy binaries, then failed the embedded workflow source assertion because it still expected lan_domain at identity_fields[2]. The production LAN snapshot now stores wan_route_x at index 2 and lan_domain at index 3.
