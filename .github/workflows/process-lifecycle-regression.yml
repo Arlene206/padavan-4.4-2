@@ -4,6 +4,7 @@ on:
     paths:
       - "scripts/check_iptv_proxy_lifecycle_lock.py"
       - "trunk/user/rc/src/gpio_btn.c"
+      - "trunk/user/rc/src/gpio_btn_daemon_policy.h"
       - "trunk/user/rc/src/gpio_btn_instance_lock_policy.h"
       - "trunk/user/rc/src/tests/gpio_btn_instance_lock_policy.c"
       - "trunk/user/rc/src/tests/iptv_proxy_lifecycle_lock.c"
@@ -446,6 +447,7 @@ on:
     paths:
       - "scripts/check_iptv_proxy_lifecycle_lock.py"
       - "trunk/user/rc/src/gpio_btn.c"
+      - "trunk/user/rc/src/gpio_btn_daemon_policy.h"
       - "trunk/user/rc/src/gpio_btn_instance_lock_policy.h"
       - "trunk/user/rc/src/tests/gpio_btn_instance_lock_policy.c"
       - "trunk/user/rc/src/tests/iptv_proxy_lifecycle_lock.c"
@@ -2234,33 +2236,41 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
+          def function_body(source, signature):
+              start = source.index(signature)
+              brace = source.index("{", start)
+              depth = 0
+              for end in range(brace, len(source)):
+                  if source[end] == "{":
+                      depth += 1
+                  elif source[end] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:end]
+              raise AssertionError("unterminated function: " + signature)
+
           source = Path("trunk/user/rc/src/gpio_btn.c").read_text()
           policy = Path("trunk/user/rc/src/gpio_btn_daemon_policy.h").read_text()
-          start = source.index("int start_gpio_btn(void)")
-          brace = source.index("{", start)
-          depth = 0
-          for end in range(brace, len(source)):
-              if source[end] == "{": depth += 1
-              elif source[end] == "}":
-                  depth -= 1
-                  if depth == 0: break
-          else: raise AssertionError("unterminated start_gpio_btn")
-          body = "".join(source[brace + 1:end].split())
-          retry = body.index("gpio_btn_start_scan_retryable_unknown(presence,scan_error)")
-          bounded = body.index("attempt+1>=GPIO_BTN_START_WAIT_ATTEMPTS", retry)
-          timeout = body.index("status=ETIMEDOUT;", bounded)
-          failure_recovery = body.index("gpio_btn_start_failure_recover(status,start_errno)", timeout)
-          assert retry < bounded < timeout < failure_recovery
-          assert "process_presence_start_retryable_unknown(presence,scan_error)" in "".join(policy.split())
+          start = "".join(function_body(source, "int start_gpio_btn(void)").split())
+          preflight_policy = "".join(function_body(policy, "gpio_btn_start_preflight_scan_status(").split())
+          retry_helper = "".join(function_body(policy, "gpio_btn_start_scan_retryable_unknown(").split())
+
+          retry = preflight_policy.index("gpio_btn_start_scan_retryable_unknown(presence,scan_error)")
+          bounded = preflight_policy.index("attempt+1U<attempts", retry)
+          timeout = preflight_policy.index("errno=ETIMEDOUT;", bounded)
+          assert retry < bounded < timeout
+          assert "process_presence_start_retryable_unknown(presence,scan_error)" in retry_helper
           assert "Only UNKNOWN/EAGAIN is retryable" in policy
-          preflight = body.index("gpio_btn_start_preflight_scan_status(")
-          preflight_wait = body.index("gpio_btn_startup_wait()", preflight)
-          launch = body.index('eval("/sbin/gpio_btn")', preflight_wait)
-          assert preflight < preflight_wait < launch
-          invalid_state = body.index("presence!=PROCESS_PRESENCE_UNKNOWN", preflight)
-          invalid_failure = body.index("gpio_btn_start_policy_status(0,presence)", invalid_state)
-          assert preflight < invalid_state < invalid_failure < launch
-          assert "Invalid button daemon inventory state" in source
+
+          preflight_call = start.index("status=gpio_btn_start_preflight_scan_status(presence,scan_error,")
+          preflight_wait = start.index("status=gpio_btn_startup_wait();", preflight_call)
+          launch = start.index('launch_status=eval("/sbin/gpio_btn")', preflight_wait)
+          assert preflight_call < preflight_wait < launch
+          assert "preflight_attempt<GPIO_BTN_START_WAIT_ATTEMPTS" in start
+
+          invalid_state = start.index("presence!=PROCESS_PRESENCE_UNKNOWN", preflight_call)
+          invalid_failure = start.index("gpio_btn_start_policy_status(0,presence)", invalid_state)
+          assert preflight_call < invalid_state < invalid_failure < launch
           assert "Transient process identity races exhausted preflight checks" in source
           print("GPIO daemon transient procfs identity retry contract: PASS")
           PY
