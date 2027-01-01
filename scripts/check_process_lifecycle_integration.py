@@ -2034,7 +2034,7 @@ assert "process_inventory_scan(" not in iptv_restore
 # stop failure only after rollback has completely finished.
 for failure_marker in (
     "firmware update aborted: VPN client/server endpoint stop incomplete",
-    "firmware update aborted: UPnP or checked services did not stop",
+    "firmware update aborted: UPnP, checked services, or KMS DNS convergence failed",
     "firmware update aborted: PPPoE relay daemon did not stop",
 ):
     compact_failure_marker = "".join(failure_marker.split())
@@ -2050,6 +2050,40 @@ for failure_marker in (
     return_at = compact_flash.index("return-1;", errno_restore_at)
     assert failure_at < rollback_at < errno_restore_at < return_at
 
+# VLMCSD teardown changes the live KMS DNS advertisement. The checked DNS
+# refresh is part of the firmware-stop transaction, not best-effort logging:
+# preserve its errno and include its status in the abort gate before rollback.
+service_stop_call = "service_stop_status=stop_services_without_usb_printer(0);"
+kms_refresh_call = "vlmcsd_dns_stop_refresh_status=restart_dhcpd();"
+kms_errno_capture = "vlmcsd_dns_stop_refresh_errno=errno;"
+kms_first_errno = (
+    "firmware_update_stop_first_errno("
+    "vlmcsd_dns_stop_refresh_status,vlmcsd_dns_stop_refresh_errno,saved_errno)"
+)
+kms_refresh_diagnostic = '"firmwareupdateKMSDNSrefreshafterVLMCSDstopfailed'
+kms_failure_gate = (
+    "if(upnp_stop_status!=0||service_stop_status!=0||"
+    "vlmcsd_dns_stop_refresh_status!=0)"
+)
+kms_failure_diagnostic = (
+    '"firmwareupdateaborted:UPnP,checkedservices,orKMSDNSconvergencefailed'
+)
+kms_rollback = "firmware_update_restore_background_services(&background_services);"
+kms_errno_restore = "rc_service_lifecycle_restore_errno(saved_errno>0?saved_errno:EIO);"
+kms_return = "return-1;"
+kms_positions = (
+    compact_flash.index(service_stop_call),
+    compact_flash.index(kms_refresh_call),
+    compact_flash.index(kms_errno_capture),
+    compact_flash.index(kms_first_errno),
+    compact_flash.index(kms_refresh_diagnostic),
+    compact_flash.index(kms_failure_gate),
+    compact_flash.index(kms_failure_diagnostic),
+    compact_flash.index(kms_rollback, compact_flash.index(kms_failure_diagnostic)),
+    compact_flash.index(kms_errno_restore, compact_flash.index(kms_failure_diagnostic)),
+    compact_flash.index(kms_return, compact_flash.index(kms_failure_diagnostic)),
+)
+assert all(left < right for left, right in zip(kms_positions, kms_positions[1:]))
 # Fatal router-configuration and firmware time-persistence helpers return
 # -1 and expose the concrete failure through errno. Keep that errno intact
 # after their diagnostic calls.

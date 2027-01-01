@@ -1,3 +1,8 @@
+## 2027-01-01 — Align Process lifecycle checker with firmware KMS DNS stop gate
+
+- Parent main: 72803a83e30ef8bda8dfc418b61379c7e1a34586. Exact prior Process Lifecycle push #53092635675 on ee3f23faa764286e6cc83713c48e41da7040a203 passed the preceding functional process/C regressions, then failed at step 132 in scripts/check_process_lifecycle_integration.py: its firmware stop contract expected the obsolete two-term UPnP/services diagnostic after KMS DNS refresh became a third fail-closed condition.
+- Updated the expected abort diagnostic and added an explicit source-order contract for service stop → DNS refresh → errno/first-error capture → three-term abort gate → background rollback → primary errno restore.
+- Checker, handoff and log only; no product C or unit-test source changed. The targeted in-memory contract check against the current rc.c passed. The full Python checker and local GNU89/ASan/UBSan suite were not run because no local checkout/test runner is available. Exact-head Process Lifecycle Actions are pending; WAN snapshot regression and XY-C1/DBDC source builds remain pending. No new L3/L4 claim.
 ## 2026-12-31 — Snapshot WAN teardown identity and protocol as one NVRAM generation
 
 - Parent main: ee3f23faa764286e6cc83713c48e41da7040a203. `stop_wan_locked()` previously read `wan0_modem_dev`, `modem_type`, `wan0_ifname`, `wan0_ifname_t`, `viptv_ifname` and `wan0_proto` through separate checked getter calls. Each getter releases the shared NVRAM API lock, so a concurrent UI/config update could interleave and make one teardown combine modem transport, interface and PPP protocol values from different generations.

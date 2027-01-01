@@ -2,33 +2,34 @@
 
 Continue repository work as one persistent developer. Each logical task must use a small atomic commit, tests before commit and exact-SHA Actions after commit. Pending Actions do not block independent work. Do not ask the user what to do next.
 
-## Current repository state — 2026-12-31
+## Current repository state — 2027-01-01
 
-- Main parent for the WAN teardown consistency change: `ee3f23faa764286e6cc83713c48e41da7040a203`. Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- LAN mode consistency fixes remain in `net_lan.c`: `d315c3ad0a6b4815119c22800b180ab49c596856` adds multicast bridge snapshot guarding; `b05864daaa9701a9f2af5d5fdf5965e280bf3cd3` validates `wan_route_x` in the same transaction before router-only switch VLAN programming.
-- Firmware-update KMS DNS convergence is in `ff9aa2055773178f00c3d6d48f55bfa3807902e8`; DNSMasq is refreshed after VLMCSD stop and after abort restoration to prevent stale `_VLMCS._tcp` advertisement.
-- Workflow bridge-policy shared include correction is `67d27ded67657a276ce5db9c70773c792d9570c5`; the optional-app checker alignment is `ee3f23faa764286e6cc83713c48e41da7040a203`.
-- A race was confirmed in `stop_wan_locked()`: modem identity, modem transport type, manual WAN interface, transport interface, IPTV DHCP interface and WAN protocol were separate NVRAM reads. The NVRAM lock is released between calls, so a concurrent config writer could interleave and make a teardown combine interface, PPP/NDIS and DHCP PID identities from different generations.
-- This commit adds a six-field transactional snapshot and a GNU89 regression for successful cache-backed copies, each field-read failure, missing modem_type default, and transaction-close failure. The WAN DHCP inline checker now rejects the old independent reads and requires snapshot-before-pause ordering.
-- No local checkout or host compiler/test runner is available. The C regression has NOT been run locally; exact-SHA GitHub Actions are the next verification.
-- Source-bearing XY-C1 and DBDC firmware validation remained pending on prior poll (b058 source SHA): XY-C1 #53091910056 at Build XY-C1; DBDC #53091910060 at cross-build. Do not claim firmware L3 until Build, TRX verification and artifact upload all pass on the same production source tree. Physical-router L4 remains NOT VERIFIED.
+- Main parent for this checker correction: 72803a83e30ef8bda8dfc418b61379c7e1a34586. Frozen archive backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
+- LAN mode consistency fixes remain in net_lan.c: d315c3ad0a6b4815119c22800b180ab49c596856 adds multicast bridge snapshot guarding; b05864daaa9701a9f2af5d5fdf5965e280bf3cd3 validates wan_route_x in the same transaction before router-only switch VLAN programming.
+- Firmware-update KMS DNS convergence remains in ff9aa2055773178f00c3d6d48f55bfa3807902e8; the DNSMasq refresh after VLMCSD stop and abort restoration is fail-closed.
+- The WAN teardown consistency implementation is on main at 72803a83e30ef8bda8dfc418b61379c7e1a34586: stop_wan_locked() snapshots modem identity/type, manual and transport interfaces, IPTV interface and WAN protocol in one NVRAM transaction before side effects. Its GNU89 regression covers cache-backed copies, all field-read failures, missing modem type and transaction-close failure. No local compiler/test runner is available.
+- Exact prior Process Lifecycle push run #53092635675 (head ee3f23faa764286e6cc83713c48e41da7040a203) passed the preceding functional C/process regressions, then failed at step 132 in scripts/check_process_lifecycle_integration.py: the checker still expected the pre-KMS diagnostic UPnP or checked services did not stop, while production now reports the three-term KMS convergence failure. This is a stale source-contract failure, not a product-code test failure.
+- The 72803 exact-head runs were last observed as follows: Process Lifecycle #53093319649 IN_PROGRESS before this checker correction; WAN DHCP callback #53093319710 QUEUED; XY-C1 #53093319521 IN_PROGRESS in dependency setup; DBDC #53093319725 IN_PROGRESS for JCG-Q10Pro with JCG-836PRO queued. A new Process Lifecycle push run is expected for this checker commit.
+- Older b058 validation: XY-C1 #53091910056 completed successfully through the host-only path with Build XY-C1 and TRX steps SKIPPED; DBDC #53091910060 completed successfully on both board jobs. This does not establish XY-C1 firmware L3 for the WAN snapshot change.
 
 ## Active task
 
-1. Inspect exact-SHA WAN DHCP callback Action for the six-field snapshot GNU89/ASan/UBSan regression and static source contract. Fix the first failure before continuing.
-2. Check exact-SHA Process Lifecycle after the optional-app checker update; confirm all bridge regressions and optional-app contracts pass.
-3. Poll source-bearing XY-C1 and DBDC build → TRX → artifact jobs; record only completed results and artifact IDs.
-4. Continue WAN teardown review only after the snapshot test and exact-SHA CI pass.
+1. Verify the new exact-head Process Lifecycle run after this checker correction. If it fails, inspect its first failed step and job log before editing.
+2. Inspect WAN DHCP callback #53093319710 for the six-field GNU89/ASan/UBSan regression and the inline source contract; fix any first failure before proceeding.
+3. Inspect XY-C1 #53093319521 Build → TRX verification → artifact upload and DBDC #53093319725 both-board results on the 72803 production tree. Record only completed evidence; do not infer L3 from a workflow's overall status.
+4. Resume the roadmap P1 queue with a distinct RC/PID 1 startup-result or service-lifecycle defect after the above gates are reconciled.
 
 ## Verification boundary
 
-- WAN teardown snapshot code and regression were committed; local execution was NOT RUN. Exact-SHA Actions are pending.
-- The earlier exact 67d bridge workflow results passed: WAN route #53092339799, LAN bridge #53092339702, WAN DHCP callback #53092339635, Firewall Startup #53092339637 and workflow size #53092339661. Process Lifecycle #53092339641 failed only at the old optional-app source checker; that checker has been updated in ee3f23f.
-- XY-C1 #53091910056 and DBDC #53091910060 were last observed pending at source-bearing Build/cross-build steps. No firmware L3 claim; physical-router L4 NOT VERIFIED.
+- This checker correction changes no product C or unit-test implementation. The targeted in-memory source-contract regression against current rc.c passed; the full Python integration checker and GNU89/ASan/UBSan suite were not run locally.
+- Exact ee3 Process Lifecycle #53092635675 failed only at the stale KMS diagnostic assertion, after all preceding C regression steps completed successfully. New exact-head Process Lifecycle validation is pending.
+- The WAN teardown six-field source/test slice is committed at parent 72803a83e30ef8bda8dfc418b61379c7e1a34586; its exact WAN callback Action was queued at last observation. No local test pass is claimed for that C test.
+- XY-C1 source build/TRX/artifact on the 72803 production tree is pending (#53093319521); DBDC both-board cross-build is pending (#53093319725). No new firmware L3 claim. Physical-router L4 remains NOT VERIFIED.
+- The completed b058 DBDC run is evidence for its exact source only; the b058 XY-C1 run followed the host-only path and skipped firmware Build/TRX.
 
 ## Exact first action for the next GPT
 
-Fetch live main and the frozen backup, then inspect the exact current SHA's WAN DHCP callback and Process Lifecycle Actions. For WAN teardown, verify the new six-field snapshot C test and inline static checker. If either fails, inspect its first failing log/step before editing.
+Fetch live main and the frozen backup, then inspect the new exact-head Process Lifecycle run produced by this checker commit. Confirm the KMS gate source-order contract passes and all preceding regressions execute. Next inspect WAN DHCP callback #53093319710 for the six-field snapshot regression; keep XY-C1/DBDC validation tied to their exact source SHA.
 
 ## Completed work to avoid repeating
 
