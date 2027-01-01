@@ -4723,6 +4723,10 @@ update_lan_status_with_startup_identity(int is_auto,
 	 */
 	status = lan_dhcp_runtime_snapshot_copy(&snapshot);
 	if (status != 0) {
+		if (lan_dhcp_runtime_snapshot_failure_requires_startup_identity(
+			    startup_address, startup_netmask, startup_route_mode))
+			lan_interface_start_status =
+				rc_lan_interface_failure_status(status, 0);
 		logmessage(LOGNAME,
 			   "cannot snapshot LAN runtime metadata (status=%d)",
 			   status);

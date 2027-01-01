@@ -578,6 +578,15 @@ lan_dhcp_callback_interface_matches(const char *actual_interface,
  * Callers without an expected tuple retain the legacy refresh behavior.
  */
 static inline int
+lan_dhcp_runtime_snapshot_failure_requires_startup_identity(
+	const char *startup_address, const char *startup_netmask,
+	const char *startup_route_mode)
+{
+	return startup_address || startup_netmask || startup_route_mode;
+}
+
+
+static inline int
 lan_dhcp_runtime_snapshot_matches_startup_interface(
 	const char *startup_address, const char *startup_netmask,
 	const char *startup_route_mode, const char *snapshot_address,

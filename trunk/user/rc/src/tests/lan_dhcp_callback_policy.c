@@ -715,6 +715,23 @@ test_runtime_gateway_mode_uses_coherent_snapshot(void)
 
 
 static void
+test_runtime_snapshot_failure_requires_verified_startup_identity(void)
+{
+	const char *address = "192.0.2.1";
+	const char *netmask = "255.255.255.0";
+	const char *route_mode = "IP_Routed";
+
+	assert(!lan_dhcp_runtime_snapshot_failure_requires_startup_identity(
+		NULL, NULL, NULL));
+	assert(lan_dhcp_runtime_snapshot_failure_requires_startup_identity(
+		address, netmask, route_mode));
+	/* Incomplete startup tuples are also fail-closed, never legacy refreshes. */
+	assert(lan_dhcp_runtime_snapshot_failure_requires_startup_identity(
+		address, NULL, NULL));
+}
+
+
+static void
 test_runtime_snapshot_must_match_configured_interface_generation(void)
 {
 	const char *address = "192.0.2.1";
@@ -934,6 +951,7 @@ main(void)
 	test_host_refresh_treats_unknown_mode_as_ap();
 	test_runtime_metadata_refresh_prepares_atomic_four_key_tuple();
 	test_runtime_gateway_mode_uses_coherent_snapshot();
+	test_runtime_snapshot_failure_requires_verified_startup_identity();
 	test_runtime_snapshot_must_match_configured_interface_generation();
 	test_runtime_gateway_selection_preserves_unknown_dhcp_state();
 	test_successful_lease_commit_ignores_ancillary_refresh_failure();

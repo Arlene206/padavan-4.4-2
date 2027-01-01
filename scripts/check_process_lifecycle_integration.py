@@ -3354,6 +3354,26 @@ lan_status_update = c_function_body(net_lan_dhcp, "update_lan_status_with_startu
 lan_status_snapshot = lan_status_update.index(
     "status = lan_dhcp_runtime_snapshot_copy(&snapshot)"
 )
+lan_status_snapshot_failure = lan_status_update.index(
+    "if (status != 0)", lan_status_snapshot
+)
+lan_status_snapshot_restore = lan_status_update.index(
+    "rc_service_lifecycle_restore_errno(status);", lan_status_snapshot_failure
+)
+lan_status_snapshot_return = lan_status_update.index(
+    "return status;", lan_status_snapshot_restore
+)
+lan_status_snapshot_failure_body = lan_status_update[
+    lan_status_snapshot_failure:lan_status_snapshot_return
+]
+assert (
+    "lan_dhcp_runtime_snapshot_failure_requires_startup_identity("
+    in lan_status_snapshot_failure_body
+)
+assert (
+    "lan_interface_start_status ="
+    in lan_status_snapshot_failure_body
+)
 lan_status_identity = lan_status_update.index(
     "status = lan_dhcp_runtime_snapshot_matches_startup_interface("
 )
@@ -3368,6 +3388,9 @@ lan_status_legacy_wrapper = c_function_body(
 )
 assert "update_lan_status_with_startup_identity(" in lan_status_legacy_wrapper
 assert "is_auto, NULL, NULL, NULL" in lan_status_legacy_wrapper
+assert "lan_dhcp_runtime_snapshot_failure_requires_startup_identity(" in lan_dhcp_runtime_policy
+assert "test_runtime_snapshot_failure_requires_verified_startup_identity" in lan_dhcp_runtime_test
+assert "test_runtime_snapshot_failure_requires_verified_startup_identity();" in lan_dhcp_runtime_test
 lan_status_mode_resolve = lan_status_update.index(
     "status = lan_dhcp_runtime_mode_resolve("
 )
