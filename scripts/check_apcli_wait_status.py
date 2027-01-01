@@ -61,7 +61,7 @@ def require(condition, message):
         raise SystemExit("AP-client WAN readiness contract: FAIL: " + message)
 
 
-launch_wanx = body(WAN, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)")
+launch_wanx = body(WAN, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,")
 require("wait_apcli_connected(" not in launch_wanx,
         "physical WAN setup helper must not own the protocol association gate")
 

@@ -1,3 +1,10 @@
+## 2027-01-01 — Align AP-client checker with multiline WAN startup signature
+
+- Parent main: c35d96b06c845b56184850977a9316d3f2bf526c. Exact c35 WAN route #53097615366 failed at scripts/check_apcli_wait_status.py line 64, before its AP-client readiness source assertions, because the checker still searched for the old one-line launch_wanx(char *, int, int, int) signature. Current production adds the startup snapshot parameter on a continuation line.
+- Updated the body locator to use the stable first-line prefix ending in `use_zcip,`; did not relax the subsequent AP-client gate, errno propagation, three caller checks, or wait-policy assertions. In-memory source preflight confirmed the new prefix exists in current net_wan.c.
+- Other exact c35 checks: AI docs, HTTPD, 802.1x and all six listed MiniUPnP checks passed. Full Python checker execution and GNU89/-Werror/ASan/UBSan were NOT RUN locally (no checkout/test runner). New exact-head Actions pending.
+- XY-C1 #53097380623 on checker-only SHA 6fba3b completed host checks PASS, but Build XY-C1, TRX and artifact were all SKIPPED; product source 4c51 L3 remains NOT VERIFIED. DBDC #53095400263 on 4c51 passed both JCG boards. This commit is checker/handoff/log only; no product C changed. Result: THIS COMMIT; exact-head Actions pending.
+
 ## 2027-01-01 — Align WAN route checker with snapshot-backed teardown identity
 
 - Parent main: 6fba3b762e265a4f6720709c6ed7e0003822a579. WAN route #53097380600 failed in check_wan_dns_read_status.py lines 779–786 and 814–829: the stop_wan_locked contract still expected get_usb_modem_wan_status/get_wan_modem_is_ndis_status and an independent get_wan_unit_value_copy_status for manual ifname, although production uses rc_wan_nvram_wan_teardown_snapshot_read_with() for all six WAN teardown identity values.
