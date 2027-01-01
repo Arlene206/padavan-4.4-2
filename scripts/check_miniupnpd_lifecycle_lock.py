@@ -170,12 +170,18 @@ assert "if (should_stop)" in preflight
 assert "miniupnpd_process_presence(&scan_error)" in preflight
 assert "PROCESS_PRESENCE_ABSENT" in preflight
 assert "PROCESS_PRESENCE_RUNNING" in preflight
-assert "miniupnpd_lan_identity_snapshot(" in preflight
-assert "miniupnpd_lan_hwaddr_status(lan_hwaddr, lan_mac)" in preflight
-assert "ipv4_netmask_is_contiguous(lan_mask)" in preflight
-assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in preflight
-assert preflight.index("miniupnpd_lan_identity_snapshot(") < preflight.index("miniupnpd_lan_hwaddr_status(") < preflight.index("miniupnpd_lan_interface_check_live(")
-assert "miniupnpd_lan_interface_status_error(lan_status)" in preflight
+assert 'miniupnpd_lan_live_identity_status("restart")' in preflight
+live_identity = compact(
+    body(SERVICES, "miniupnpd_lan_live_identity_status(const char *operation)")
+)
+assert "miniupnpd_lan_startup_readiness_status(operation)" in live_identity
+assert "miniupnpd_lan_identity_snapshot(" in live_identity
+assert "miniupnpd_lan_hwaddr_status(lan_hwaddr, lan_mac)" in live_identity
+assert "ipv4_netmask_is_contiguous(lan_mask)" in live_identity
+assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in live_identity
+assert "miniupnpd_lan_interface_status_error(lan_status)" in live_identity
+assert live_identity.index("miniupnpd_lan_identity_snapshot(") < live_identity.index("miniupnpd_lan_hwaddr_status(") < live_identity.index("miniupnpd_lan_interface_check_live(")
+assert live_identity.rindex("miniupnpd_lan_startup_readiness_status(operation)") > live_identity.index("miniupnpd_lan_interface_check_live(")
 assert "miniupnpd_copy_nvram_value(" not in SERVICES
 identity_snapshot = compact(body(SERVICES, "miniupnpd_lan_identity_snapshot("))
 assert "miniupnpd_lan_identity_snapshot_with(" in identity_snapshot
