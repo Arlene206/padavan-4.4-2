@@ -1,3 +1,11 @@
+## 2027-01-01 — Reset native WAN temporary-address privacy state during IPv6 teardown
+
+- Confirmed the asymmetry in `net_wan6.c`: native static/DHCPv6 startup calls `control_if_ipv6_privacy()`, which writes `net/ipv6/conf/<if>/use_tempaddr`; `wan6_down()` disabled RA/autoconf and removed addresses/routes but never reset this per-interface sysctl. Disabling IPv6 or migrating away from a native WAN could therefore leave the old interface's temporary-address policy configured.
+- Reset `use_tempaddr` to zero on the requested native interface and separately on a different saved live native interface. SIT is explicitly excluded. Each operation participates in existing first-error/status aggregation, preserving best-effort teardown and errno behavior.
+- Extended `wan6_teardown_policy.c` with native/SIT/empty-name cases and `check_ipv6_service_type_status.py` to require both production cleanup calls, error capture and aggregation. Existing `ipv6-service-type-stability.yml` already builds this test under ASan/UBSan and invokes the source checker; no workflow edits needed.
+- Prior exact-head acceptance: process inventory #53125632016 PASS (159 steps, SHA `0dc1fc8c73e5b36f717040e825b906a407e504c3`); PPPD production SHA XY-C1 #53125438214 PASS (SHA `bc9d734d53301cdfea998fa885ca95836a082f83`). New exact-SHA Actions pending.
+- No local C compiler or router was available in this session; CI is the executable validation gate.
+
 ## 2027-01-01 — Target the PPPD kill adapter definition, not its prototype
 
 - Tightened the checker locator to include the newline between `static int` and `pppd_kill_kernel_call`, so it skips the forward declaration and parses the real function body. The WINBIND check also requires the caller to return `NOT_AUTHENTICATED` after closing its inherited pipe descriptors.

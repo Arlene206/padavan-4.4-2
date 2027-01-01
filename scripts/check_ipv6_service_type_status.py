@@ -1468,13 +1468,24 @@ vanished_restore = down_compact.index("errno=failure_errno>0?failure_errno:EIO;"
 vanished_return = down_compact.index("returnstatus;", vanished_restore)
 assert vanished_route < vanished_first_capture < vanished_metadata < vanished_second_capture < vanished_aggregate < vanished_log < vanished_restore < vanished_return
 
+# The per-interface privacy sysctl is part of native WAN state; reset it
+# for both the requested and saved live interfaces, but never for SIT.
+assert down_compact.count(
+    "wan6_teardown_needs_native_privacy_cleanup(wan_ifname,IFNAME_SIT)"
+) == 1
+assert down_compact.count(
+    "wan6_teardown_needs_native_privacy_cleanup(wan6_ifname,IFNAME_SIT)"
+) == 1
+
 # All regular teardown operations capture the first failure before logging and
 # restore it after subsequent best-effort cleanup.
 for call in (
     "control_if_ipv6_radv(wan_ifname,0)",
     "control_if_ipv6_autoconf(wan_ifname,0)",
+    "control_if_ipv6_privacy(wan_ifname,0)",
     "control_if_ipv6_radv(wan6_ifname,0)",
     "control_if_ipv6_autoconf(wan6_ifname,0)",
+    "control_if_ipv6_privacy(wan6_ifname,0)",
     'WAN6_EVAL_STATUS(eval("ip","link","set","dev",IFNAME_SIT,"down"))',
     "clear_if_route6(wan6_ifname)",
     "clear_if_neigh6(wan6_ifname)",

@@ -2484,6 +2484,17 @@ int wan6_down(char *wan_ifname, int unit)
 		if (operation_status != 0)
 			logmessage("WAN IPv6", "failed to disable address autoconfiguration on %s (status=%d)",
 				   wan_ifname, operation_status);
+
+		if (wan6_teardown_needs_native_privacy_cleanup(wan_ifname, IFNAME_SIT)) {
+			errno = 0;
+			operation_status = control_if_ipv6_privacy(wan_ifname, 0);
+			if (status == 0 && operation_status != 0)
+				failure_errno = operation_status > 0 ? operation_status : (errno > 0 ? errno : EIO);
+			status = route_status_accumulate(status, operation_status);
+			if (operation_status != 0)
+				logmessage("WAN IPv6", "failed to disable temporary IPv6 address privacy on %s (status=%d)",
+					   wan_ifname, operation_status);
+		}
 	}
 
 	/*
@@ -2510,6 +2521,17 @@ int wan6_down(char *wan_ifname, int unit)
 		if (operation_status != 0)
 			logmessage("WAN IPv6", "failed to disable address autoconfiguration on previous interface %s (status=%d)",
 				   wan6_ifname, operation_status);
+
+		if (wan6_teardown_needs_native_privacy_cleanup(wan6_ifname, IFNAME_SIT)) {
+			errno = 0;
+			operation_status = control_if_ipv6_privacy(wan6_ifname, 0);
+			if (status == 0 && operation_status != 0)
+				failure_errno = operation_status > 0 ? operation_status : (errno > 0 ? errno : EIO);
+			status = route_status_accumulate(status, operation_status);
+			if (operation_status != 0)
+				logmessage("WAN IPv6", "failed to disable temporary IPv6 address privacy on previous interface %s (status=%d)",
+					   wan6_ifname, operation_status);
+		}
 	}
 
 	if (strcmp(wan6_ifname, IFNAME_SIT) == 0 && sit_if_exists) {

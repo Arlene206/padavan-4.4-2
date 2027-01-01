@@ -56,6 +56,20 @@ wan6_teardown_needs_previous_interface_cleanup(const char *selected_ifname,
 }
 
 /*
+ * Native WAN startup may enable temporary IPv6 addresses with use_tempaddr.
+ * Teardown must clear that per-interface kernel setting as well as addresses
+ * and autoconfiguration; do not apply the native privacy reset to SIT.
+ */
+static inline int
+wan6_teardown_needs_native_privacy_cleanup(const char *ifname,
+                                           const char *sit_ifname)
+{
+	if (!ifname || !ifname[0] || !sit_ifname || !sit_ifname[0])
+		return 0;
+	return strcmp(ifname, sit_ifname) != 0;
+}
+
+/*
  * Resolve an interface-index probe without treating permission or ioctl
  * failures as proof that the interface disappeared. Only ENODEV/ENXIO
  * are accepted as an absent-interface result.

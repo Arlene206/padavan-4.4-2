@@ -154,6 +154,17 @@ test_lltd_restart_requires_successful_prior_stop(void)
 }
 
 static void
+test_native_privacy_cleanup_excludes_empty_and_sit_interfaces(void)
+{
+	assert(wan6_teardown_needs_native_privacy_cleanup("eth2", "sit0") == 1);
+	assert(wan6_teardown_needs_native_privacy_cleanup("ppp0", "sit0") == 1);
+	assert(wan6_teardown_needs_native_privacy_cleanup("sit0", "sit0") == 0);
+	assert(wan6_teardown_needs_native_privacy_cleanup("", "sit0") == 0);
+	assert(wan6_teardown_needs_native_privacy_cleanup(NULL, "sit0") == 0);
+	assert(wan6_teardown_needs_native_privacy_cleanup("eth2", NULL) == 0);
+}
+
+static void
 test_interface_presence_probe_distinguishes_absence_from_errors(void)
 {
 	int present = 9;
@@ -201,6 +212,7 @@ main(void)
 	test_sit_interface_is_not_treated_as_previous_native_interface();
 	test_missing_selected_interface_needs_no_previous_cleanup();
 	test_interface_presence_probe_distinguishes_absence_from_errors();
+	test_native_privacy_cleanup_excludes_empty_and_sit_interfaces();
 	test_lltd_restart_configuration_is_fail_closed();
 	test_lltd_restart_requires_successful_prior_stop();
 	puts("WAN IPv6 teardown and LLTD restore policy: PASS");

@@ -1,10 +1,14 @@
-# 2027-01-01 接力状态（PPPD child registry OOM）
+# 2027-01-01 接力状态（WAN IPv6 临时地址隐私清理）
 
-- main parent: `6962e20f4e15d203bd8f544939a93f7307758678`; frozen backup `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
-- PPPD registration OOM fix now counts only allocated child records, kills/reaps an untracked child on failure, and returns status to device_script, run_program and WINBIND. Added C injected syscall tests plus process-lifecycle workflow integration.
-- This follow-up makes the checker select the actual multi-line kill-adapter definition rather than its earlier forward declaration; WINBIND checks both full pipe cleanup and authentication failure. Exact-SHA Actions remain the acceptance gate.
-- No local compiler/toolchain/router available; no firmware L3 or hardware L4 claims.
-- Next: inspect current exact-head process/PPPD/SSH Actions and fix the first failing CI contract; then continue independent source defects.
+- main parent: `0dc1fc8c73e5b36f717040e825b906a407e504c3`; frozen backup `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
+- 修复 `wan6_down()` 未复位 native WAN 的 `use_tempaddr`：native DHCPv6 启动可将该 sysctl 设为 2，停用/迁移时旧路径只清 RA/autoconf 与地址，留下内核隐私地址策略。现在对请求接口及保存的旧 native 接口复位为 0，跳过 SIT；失败并入既有 first-error 聚合。
+- 新增 teardown policy 回归和 exact-source checker 约束；由现有 IPv6 service-type workflow 编译/运行。
+- PPPD 生产 SHA `bc9d734d53301cdfea998fa885ca95836a082f83` 的 XY-C1 run #53125438214 已 PASS；当前父 SHA `0dc1fc8c73e5b36f717040e825b906a407e504c3` process inventory #53125632016 PASS（159 steps，attempt 2）。新提交的 IPv6 Actions 需按新 SHA 重查。
+- 无本地编译器/路由器，不声称本地编译或设备验证。
+
+## 下一项
+1. 检查新 SHA 的 IPv6 service-type workflow 与 process inventory；FAIL 时读首个失败日志修复。
+2. 继续一个有源码和回归证据的独立 P1 缺陷；不重复已完成审计。
 
 ---
 
