@@ -99,6 +99,38 @@ wan_teardown_gateway_host_route_required(int gateway_read_status,
 		ppp_index < 0 && gateway_off_subnet;
 }
 
+/*
+ * Resolve MAN DNS-route policy from values copied in the gateway snapshot.
+ * Unknown modem ownership suppresses additions; unknown DNS mode is treated
+ * as manual DNS. A failed protocol read cannot enable the PPPoE route path.
+ */
+static inline int
+wan_teardown_man_dns_route_options_resolve(
+	int proto_status, int configured_proto,
+	int modem_status, int modem_active,
+	int dns_mode_status, int dns_mode,
+	int *wan_proto, int *is_modem_active, int *is_man_dns_auto)
+{
+	if (!wan_proto || !is_modem_active || !is_man_dns_auto)
+		return EINVAL;
+
+	*wan_proto = 0;
+	*is_modem_active = 1;
+	*is_man_dns_auto = 0;
+
+	if (proto_status == 0)
+		*wan_proto = configured_proto;
+	if (modem_status == 0) {
+		if (modem_active != 0 && modem_active != 1)
+			return EINVAL;
+		*is_modem_active = modem_active;
+	}
+	if (dns_mode_status == 0)
+		*is_man_dns_auto = dns_mode > 0;
+
+	return 0;
+}
+
 /* Unknown WAN protocol must never trigger optional MAN DNS-route creation. */
 static inline int
 wan_man_dns_route_add_allowed(int protocol_status, int is_pppoe,

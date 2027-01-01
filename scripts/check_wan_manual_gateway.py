@@ -57,7 +57,40 @@ def main() -> None:
         "add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_route_status)",
     )
     compact = "".join(gateway.split())
-    snapshot = compact.index("wan_man_gateway_snapshot(")
+    snapshot = compact.index("wan_man_gateway_route_snapshot_read(unit,&snapshot)")
+    route_snapshot = function_body(
+        SOURCE,
+        "wan_man_gateway_route_snapshot_read(int unit, struct wan_man_gateway_route_snapshot *snapshot)",
+    )
+    compact_route_snapshot = "".join(route_snapshot.split())
+    for token in (
+        "wan_nvram_transaction_begin_callback(&transaction)",
+        '"wanx_gateway"',
+        '"wanx_ipaddr"',
+        '"wanx_netmask"',
+        '"wanx_dns"',
+        "proto_name,snapshot->proto_text",
+        "modem_name,snapshot->modem_dev_text",
+        "dns_mode_name,snapshot->dns_mode_text",
+        "wan_nvram_transaction_end_callback(&transaction)",
+        "wan_ipv4_startup_protocol_parse(",
+        "usb_modem_wan_parse_devnum_status(",
+        "rc_wan_nvram_parse_int_value(",
+        "wan_teardown_man_dns_route_options_resolve(",
+    ):
+        assert token in compact_route_snapshot, "coherent MAN route snapshot missing: " + token
+    assert compact_route_snapshot.index("wan_nvram_transaction_begin_callback(&transaction)") < compact_route_snapshot.index('"wanx_gateway"')
+    assert compact_route_snapshot.index('"wanx_dns"') < compact_route_snapshot.index("proto_name,snapshot->proto_text")
+    assert compact_route_snapshot.index("dns_mode_name,snapshot->dns_mode_text") < compact_route_snapshot.index("wan_nvram_transaction_end_callback(&transaction)")
+    assert compact_route_snapshot.index("wan_nvram_transaction_end_callback(&transaction)") < compact_route_snapshot.index("wan_ipv4_startup_protocol_parse(")
+    teardown_policy = (ROOT / "trunk/user/rc/src/wan_teardown_policy.h").read_text()
+    teardown_test = (ROOT / "trunk/user/rc/src/tests/wan_teardown_policy.c").read_text()
+    assert "wan_teardown_man_dns_route_options_resolve" in teardown_policy
+    assert "test_man_dns_route_options_resolve_from_one_generation" in teardown_test
+    assert "get_wan_unit_proto_checked_status(" not in gateway
+    assert "get_usb_modem_wan_status(" not in gateway
+    assert "get_wan_unit_value_int_status(" not in gateway
+
     gateway_decision = compact.index(
         "gateway_status=wan_ipv4_gateway_route_required_status(man_gate,&gateway_route_required);",
         snapshot,

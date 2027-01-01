@@ -916,6 +916,133 @@ wan_man_gateway_snapshot(char *gateway, size_t gateway_size,
 	return snapshot_status;
 }
 
+#define WAN_MAN_ROUTE_PROTO_TEXT_SIZE 32
+#define WAN_MAN_ROUTE_DNS_MODE_TEXT_SIZE 16
+
+struct wan_man_gateway_route_snapshot {
+	char gateway[16];
+	char wan_addr[16];
+	char wan_mask[16];
+	char dns_servers[WAN_MAN_DNS_SNAPSHOT_MAX];
+	char proto_text[WAN_MAN_ROUTE_PROTO_TEXT_SIZE];
+	char modem_dev_text[32];
+	char dns_mode_text[WAN_MAN_ROUTE_DNS_MODE_TEXT_SIZE];
+	int proto_status;
+	int modem_status;
+	int dns_mode_status;
+	int wan_proto;
+	int is_modem_active;
+	int is_man_dns_auto;
+};
+
+static int
+wan_man_gateway_route_snapshot_read(
+	int unit, struct wan_man_gateway_route_snapshot *snapshot)
+{
+	struct nvram_transaction transaction;
+	char proto_name[32], modem_name[32], dns_mode_name[32];
+	int length, status, api_result, saved_errno, end_status;
+	int modem_devnum = 0, dns_mode = 0;
+
+	if (!snapshot || unit < 0)
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+
+	length = snprintf(proto_name, sizeof(proto_name), "wan%d_proto", unit);
+	if (length < 0)
+		return errno > 0 ? errno : EIO;
+	if ((size_t)length >= sizeof(proto_name))
+		return ENAMETOOLONG;
+	length = snprintf(dns_mode_name, sizeof(dns_mode_name),
+			  "wan%d_dnsenable_x", unit);
+	if (length < 0)
+		return errno > 0 ? errno : EIO;
+	if ((size_t)length >= sizeof(dns_mode_name))
+		return ENAMETOOLONG;
+	status = usb_modem_wan_format_nvram_key(
+		unit, modem_name, sizeof(modem_name));
+	if (status != 0)
+		return status;
+
+	errno = 0;
+	api_result = wan_nvram_transaction_begin_callback(&transaction);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0)
+		return status;
+
+	/* Required MAN endpoint fields are an indivisible route snapshot. */
+	status = rc_wan_nvram_copy_value(
+		wan_nvram_transaction_get_callback, &transaction,
+		"wanx_gateway", snapshot->gateway, sizeof(snapshot->gateway));
+	if (status == 0)
+		status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			"wanx_ipaddr", snapshot->wan_addr,
+			sizeof(snapshot->wan_addr));
+	if (status == 0)
+		status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			"wanx_netmask", snapshot->wan_mask,
+			sizeof(snapshot->wan_mask));
+	if (status == 0)
+		status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			"wanx_dns", snapshot->dns_servers,
+			sizeof(snapshot->dns_servers));
+
+	/* Optional DNS-route settings are read even when one optional key fails. */
+	if (status == 0) {
+		snapshot->proto_status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			proto_name, snapshot->proto_text,
+			sizeof(snapshot->proto_text));
+		snapshot->modem_status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			modem_name, snapshot->modem_dev_text,
+			sizeof(snapshot->modem_dev_text));
+		snapshot->dns_mode_status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			dns_mode_name, snapshot->dns_mode_text,
+			sizeof(snapshot->dns_mode_text));
+	}
+
+	errno = 0;
+	api_result = wan_nvram_transaction_end_callback(&transaction);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status == 0)
+		status = end_status;
+	if (status != 0) {
+		wan_teardown_invalidate_man_gateway_snapshot(
+			snapshot->gateway, snapshot->wan_addr,
+			snapshot->wan_mask, snapshot->dns_servers);
+		return status;
+	}
+
+	if (snapshot->proto_status == 0)
+		snapshot->proto_status = wan_ipv4_startup_protocol_parse(
+			snapshot->proto_text, IPV4_WAN_PROTO_PPPOE,
+			IPV4_WAN_PROTO_PPTP, IPV4_WAN_PROTO_L2TP,
+			IPV4_WAN_PROTO_IPOE_DHCP, IPV4_WAN_PROTO_IPOE_STATIC,
+			&snapshot->wan_proto);
+	if (snapshot->modem_status == 0)
+		snapshot->modem_status = usb_modem_wan_parse_devnum_status(
+			1, 0, snapshot->modem_dev_text, &modem_devnum);
+	if (snapshot->dns_mode_status == 0)
+		snapshot->dns_mode_status = rc_wan_nvram_parse_int_value(
+			snapshot->dns_mode_text, &dns_mode);
+
+	status = wan_teardown_man_dns_route_options_resolve(
+		snapshot->proto_status, snapshot->wan_proto,
+		snapshot->modem_status, modem_devnum != 0,
+		snapshot->dns_mode_status, dns_mode,
+		&snapshot->wan_proto, &snapshot->is_modem_active,
+		&snapshot->is_man_dns_auto);
+	return status;
+}
+
+
 
 int
 set_wan_unit_error_status(int unit, int error)
@@ -6514,25 +6641,20 @@ read_error:
 static int
 add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_route_status)
 {
-	int is_man_dns_auto, is_modem_active, wan_proto = 0, dns_enabled;
+	struct wan_man_gateway_route_snapshot snapshot;
+	int is_man_dns_auto, is_modem_active, wan_proto;
 	int dns_mode_status, proto_status, modem_status;
 	int status = 0, route_status, snapshot_status;
 	int man_address_valid, man_netmask_valid, gateway_off_subnet;
 	int gateway_route_required, gateway_status;
-	char man_gate_storage[16], man_addr_storage[16], man_mask_storage[16];
-	char man_dns_storage[WAN_MAN_DNS_SNAPSHOT_MAX];
-	char *next, *man_gate = man_gate_storage, *man_addr = man_addr_storage;
-	char *man_mask = man_mask_storage, *man_dns = man_dns_storage;
+	char *next, *man_gate = snapshot.gateway, *man_addr = snapshot.wan_addr;
+	char *man_mask = snapshot.wan_mask, *man_dns = snapshot.dns_servers;
 	char word[100];
 
 	if (gateway_route_status)
 		*gateway_route_status = 0;
 
-	snapshot_status = wan_man_gateway_snapshot(
-		man_gate_storage, sizeof(man_gate_storage),
-		man_addr_storage, sizeof(man_addr_storage),
-		man_mask_storage, sizeof(man_mask_storage),
-		man_dns_storage, sizeof(man_dns_storage));
+	snapshot_status = wan_man_gateway_route_snapshot_read(unit, &snapshot);
 	if (snapshot_status != 0) {
 		if (gateway_route_status)
 			*gateway_route_status = snapshot_status;
@@ -6577,40 +6699,39 @@ add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_rout
 			   man_ifname);
 	}
 
-	proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);
+	proto_status = snapshot.proto_status;
+	modem_status = snapshot.modem_status;
+	dns_mode_status = snapshot.dns_mode_status;
+	wan_proto = snapshot.wan_proto;
+	is_modem_active = snapshot.is_modem_active;
+	is_man_dns_auto = snapshot.is_man_dns_auto;
+
 	if (proto_status != 0) {
 		status = route_status_accumulate(status, proto_status);
 		if (gateway_route_status)
 			*gateway_route_status = route_status_accumulate(
 				*gateway_route_status, proto_status);
 		logmessage(LOGNAME,
-			   "cannot read WAN protocol for MAN DNS routes on %s; skipping optional DNS routes (status=%d)",
+			   "cannot read WAN protocol in MAN route snapshot on %s; skipping optional PPPoE DNS routes (status=%d)",
 			   man_ifname, proto_status);
 	}
-	modem_status = get_usb_modem_wan_status(unit, &is_modem_active);
 	if (modem_status != 0) {
 		status = route_status_accumulate(status, modem_status);
 		if (gateway_route_status)
 			*gateway_route_status = route_status_accumulate(
 				*gateway_route_status, modem_status);
 		logmessage(LOGNAME,
-			   "cannot read modem identity for MAN DNS routes on %s; skipping optional DNS route additions (status=%d)",
+			   "cannot read modem identity in MAN route snapshot on %s; skipping optional DNS route additions (status=%d)",
 			   man_ifname, modem_status);
-		is_modem_active = 1;
 	}
-	dns_mode_status = get_wan_unit_value_int_status(
-		unit, "dnsenable_x", &dns_enabled);
 	if (dns_mode_status != 0) {
 		status = route_status_accumulate(status, dns_mode_status);
 		if (gateway_route_status)
 			*gateway_route_status = route_status_accumulate(
 				*gateway_route_status, dns_mode_status);
 		logmessage(LOGNAME,
-			   "cannot read MAN DNS mode on %s; skipping optional DNS routes (status=%d)",
+			   "cannot read MAN DNS mode in route snapshot on %s; skipping optional DNS route additions (status=%d)",
 			   man_ifname, dns_mode_status);
-		is_man_dns_auto = 0;
-	} else {
-		is_man_dns_auto = dns_enabled > 0;
 	}
 
 	/*
