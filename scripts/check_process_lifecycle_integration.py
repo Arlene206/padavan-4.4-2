@@ -3316,12 +3316,40 @@ assert "return ap_mode_status;" in switch_vlan_restart[switch_vlan_error:switch_
 assert "get_ap_mode()" not in switch_vlan_restart
 
 lan_status_update = c_function_body(net_lan_dhcp, "update_lan_status(int is_auto)")
-lan_status_mode = lan_status_update.index("get_ap_mode_status(&is_ap_mode)")
-lan_status_error = lan_status_update.index("if (ap_mode_status != 0)", lan_status_mode)
-lan_status_snapshot = lan_status_update.index("lan_dhcp_runtime_snapshot_copy(&snapshot)")
-assert lan_status_mode < lan_status_error < lan_status_snapshot
-assert "return ap_mode_status;" in lan_status_update[lan_status_error:lan_status_snapshot]
+lan_status_snapshot = lan_status_update.index(
+    "status = lan_dhcp_runtime_snapshot_copy(&snapshot)"
+)
+lan_status_mode_read = lan_status_update.index(
+    "mode_status = rc_ap_mode_read_status("
+)
+lan_status_mode_resolve = lan_status_update.index(
+    "status = lan_dhcp_runtime_mode_resolve("
+)
+lan_status_gateway = lan_status_update.index(
+    "status = lan_dhcp_runtime_gateway_resolve("
+)
+lan_status_publish = lan_status_update.index(
+    "status = lan_dhcp_nvram_state_publish("
+)
+assert (
+    lan_status_snapshot < lan_status_mode_read < lan_status_mode_resolve
+    < lan_status_gateway < lan_status_publish
+)
+assert "get_ap_mode_status(&is_ap_mode)" not in lan_status_update
+assert "is_dhcpd_enabled_status(" not in lan_status_update
 assert "get_ap_mode()" not in lan_status_update
+assert "snapshot.route_mode" in lan_status_update
+assert "snapshot.dhcp_enabled" in lan_status_update
+assert "fields[9].param_name = \"wan_route_x\";" in net_lan_dhcp
+assert "fields[10].param_name = \"dhcp_enable_x\";" in net_lan_dhcp
+mode_failure = lan_status_update.index(
+    "LAN status update cannot resolve mode/DHCP state from coherent NVRAM snapshot"
+)
+mode_restore = lan_status_update.index(
+    "rc_service_lifecycle_restore_errno(status);", mode_failure
+)
+mode_return = lan_status_update.index("return status;", mode_restore)
+assert mode_failure < mode_restore < mode_return
 
 hosts_retry = c_function_body(
     net_lan_dhcp,
