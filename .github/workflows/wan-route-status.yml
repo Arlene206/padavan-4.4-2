@@ -2079,7 +2079,7 @@ jobs:
           finish_status = body((rc / "route_status_policy.h").read_text(), "route_status_finish(")
           assert "return unlock_status ? unlock_status : operation_status;" in finish_status
 
-          wanx = body(wan, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)")
+          wanx = body(wan, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,")
           assert "address_status = ifconfig(man_ifname, IFUP, man_addr, man_mask);" in wanx
           assert "route_status = man_up_internal(man_ifname, unit, 1, &gateway_route_status);" in wanx
           assert "launch_status = route_status_accumulate(launch_status, route_status);" in wanx

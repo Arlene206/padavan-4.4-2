@@ -1,3 +1,10 @@
+## 2027-01-01 — Fix embedded WAN route checker launch_wanx locator
+
+- Parent main: f9175c8df56302ecb234f21e6e1bf7e933445091. Exact WAN route #53098232699 failed at the workflow's final embedded Python checker (72/74 steps completed). The preceding standalone scripts/check_dhcp_gateway_unicast.py test passed on f917; the traceback maps to the separate inline `wanx = body(...)` call in `.github/workflows/wan-route-status.yml`, which still referenced the old one-line four-argument launch_wanx signature.
+- Updated that single embedded source-body locator to the stable first declaration line ending `use_zcip,`, matching current `net_wan.c` where `startup_snapshot` is the continued fifth parameter. Retained all body-level route/error assertions.
+- In-memory preflight PASS: exactly one inline stale marker replaced, no stale marker remains, and production multiline signature prefix exists. Full embedded script/local C tests not run locally; exact-head Actions required.
+- Exact f917 non-route checks: AI docs, HTTPD, 802.1x and all nine named MiniUPnP checks PASS. XY-C1 #53098232830 was still progressing through host validation at last poll; Build/TRX/artifact not yet confirmed. DBDC 4c51 PASS; XY-C1 L3 and hardware L4 remain NOT VERIFIED. No production C changed. Result: THIS COMMIT; exact-head Actions pending.
+
 ## 2027-01-01 — Fix stale DHCP gateway launch_wanx body locator
 
 - Parent main: 41c7db1ce22a8f7d212ffc1ce4789d5b52dd14e4. Exact WAN route #53098061675 ran 73 of 75 steps and failed at scripts/check_dhcp_gateway_unicast.py line 105 because its manual WAN launch body extraction still searched for the obsolete one-line four-argument launch_wanx definition. Production now has a fifth startup_snapshot argument on the continuation line.
