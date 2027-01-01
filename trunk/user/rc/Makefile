@@ -36,6 +36,7 @@ romfs:
 ifneq ($(filter y,$(CONFIG_FIRMWARE_INCLUDE_FRPC) $(CONFIG_FIRMWARE_INCLUDE_FRPS)),)
 	$(LN) rc $(ROMFSDIR)/sbin/notify_frp
 endif
+	$(LN) rc $(ROMFSDIR)/sbin/notify_protected_listener
 	$(LN) rc $(ROMFSDIR)/sbin/pids
 	$(LN) rc $(ROMFSDIR)/sbin/rstats
 	$(LN) rc $(ROMFSDIR)/sbin/stop_wan

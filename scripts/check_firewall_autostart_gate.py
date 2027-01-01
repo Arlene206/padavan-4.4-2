@@ -7,6 +7,8 @@ RC = (ROOT / "trunk/user/rc/src/rc.c").read_text()
 AUTOSTART = (
     ROOT / "trunk/user/scripts/files/usr/bin/autostart.sh"
 ).read_text()
+RC_MAKEFILE = (ROOT / "trunk/user/rc/Makefile").read_text()
+SERVICES = (ROOT / "trunk/user/rc/src/services.c").read_text()
 
 
 def block_body(source: str, opening_brace: int) -> str:
@@ -106,18 +108,68 @@ assert 'start_detached_script("/etc/storage/started_script.sh", NULL)' in router
 assert 'remote_services_boot_allowed=0' in AUTOSTART
 assert 'case "${1:-}" in\n\t1) remote_services_boot_allowed=1 ;;\nesac' in AUTOSTART
 wireguard_gate = AUTOSTART.index('if [ "$remote_services_boot_allowed" = "1" ]; then')
-wireguard_start = AUTOSTART.index('/usr/bin/wireguard.sh start')
+wireguard_start = AUTOSTART.index(
+    'run_optional_protected_listener_start "WireGuard" "wireguard"'
+)
 assert wireguard_gate < wireguard_start
 assert 'Skipping WireGuard autostart: remote firewall/WAN authorization was not granted' in AUTOSTART
-assert AUTOSTART.count('/usr/bin/wireguard.sh start') == 1
+assert '/usr/bin/wireguard.sh start' not in AUTOSTART
 
+# Delayed launchers must enqueue to PID 1. Its restart handlers re-read current
+# listener policy and acquire the existing service lifecycle locks.
+protected_listener_routes = {
+    "adbyby": ("Adbyby", "RCN_RESTART_ADBYBY", "restart_adbyby"),
+    "adguardhome": ("AdGuardHome", "RCN_RESTART_ADGUARDHOME", "restart_adguardhome"),
+    "shadowsocks": ("Shadowsocks", "RCN_RESTART_SHADOWSOCKS", "restart_ss"),
+    "smartdns": ("SmartDNS", "RCN_RESTART_SMARTDNS", "restart_smartdns"),
+    "aldriver": ("AliyunDrive WebDAV", "RCN_RESTART_ALDRIVER", "restart_aldriver"),
+    "wireguard": ("WireGuard", "RCN_RESTART_WIREGUARD", "restart_wireguard"),
+}
+notifier = function_body(RC, "notify_protected_listener_main(int argc, char **argv)")
+assert "argc != 2" in notifier and "argv[1] == NULL" in notifier
+assert "argv[1][0] == '\\0'" in notifier
+for service, (label, event, handler) in protected_listener_routes.items():
+    call = f'run_optional_protected_listener_start "{label}" "{service}"'
+    assert call in AUTOSTART, f"{label} must be queued through PID 1"
+    script_start = {
+        "adbyby": "/usr/bin/adbyby.sh start",
+        "adguardhome": "/usr/bin/adguardhome.sh start",
+        "shadowsocks": "/usr/bin/shadowsocks.sh start",
+        "smartdns": "/usr/bin/smartdns.sh start",
+        "aldriver": "/usr/bin/aliyundrive-webdav.sh start",
+        "wireguard": "/usr/bin/wireguard.sh start",
+    }[service]
+    assert script_start not in AUTOSTART, f"{label} must not bypass PID 1"
+    assert f'if (strcmp(argv[1], "{service}") == 0)' in notifier
+    assert f"notify_rc_status({event})" in notifier
+    assert f"strcmp(entry->d_name, {event})" in RC
+    event_at = RC.index(f"strcmp(entry->d_name, {event})")
+    assert f"{handler}()" in RC[event_at : event_at + 300]
+    assert (
+        f'services_protected_listener_start_status("{label}")' in SERVICES
+        or (service == "adbyby" and "adbyby_start_authorization_status()" in SERVICES)
+        or (service == "wireguard" and "wireguard_start_authorization_status()" in SERVICES)
+    )
+
+assert 'if (!strcmp(base, "notify_protected_listener"))' in RC
+assert "notify_protected_listener_main(argc, argv)" in RC
+assert '$(LN) rc $(ROMFSDIR)/sbin/notify_protected_listener' in RC_MAKEFILE
+protected_helper = function_body(AUTOSTART, "run_optional_protected_listener_start()")
+assert '/sbin/notify_protected_listener "$_autostart_service"' in protected_helper
+assert "start request rejected" in protected_helper
+
+# AliDDNS, DDNSTO and ZeroTier are outbound clients, not these listener gates.
+# FRP already has its dedicated PID-1 notify_frp alias.
 for marker in (
     "/etc/storage/ap_script.sh >/dev/null 2>&1 &",
-    "/usr/bin/adguardhome.sh start",
-    "/usr/bin/shadowsocks.sh start",
-    "/usr/bin/wireguard.sh start",
+    "/usr/bin/aliddns.sh start",
+    "/usr/bin/ddnsto.sh start",
+    "/usr/bin/zerotier.sh start",
+    "/sbin/notify_frp",
 ):
     assert marker in AUTOSTART
+
+assert "return EINVAL;" in notifier, "unknown service names must fail closed"
 
 print("PID 1 persistent and optional startup scripts require verified firewall/mode authorization: PASS")
 

@@ -8,34 +8,32 @@ This repository is maintained continuously across ChatGPT conversations. Recover
 
 ## Current repository state
 
-- Parent main SHA for this MTU checker repair: `23c6683f046f204861dff9f9f3e4ae6879c29023`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- WAN IPv4 startup reads one coherent unit-0 snapshot before global WAN side effects, rejects read errors and stale AP/bridge mode, and parses that same cached snapshot at the top of the unit loop before interface identity/setup.
-- Exact 23c6683 WAN route #53067532660 passed the earlier WAN/VLAN, PPP, DNS, DHCP, NAT, bridge and gateway ARP checks, then failed at `scripts/check_wan_initial_mtu_status.py:151`. Its contract still expected the removed per-unit `wan_ipv4_startup_snapshot_read(unit, ...)`; this commit updates it to require the unit-0 preflight read and prove read-error/AP-mode rejection precede global setup.
-- Exact 23c6683 WAN DHCP callback #53067532642 PASS; AI handoff #53067532560 PASS; HTTPD #53067532538, 802.1x #53067532525, workflow-size guard #53067532536 and the triggered MiniUPnP regression suite PASS.
-- Exact 23c6683 XY-C1 #53067532504 was still in progress at the last poll, with its cross-build job running. Its final Build/TRX/artifact status must be checked; no L3 result is claimed yet.
-- No local compiler execution or physical-router validation is claimed.
+- Parent main SHA for the delayed-autostart authorization fix: `5b9542172b2709c419bbf1c69284c297ebe45909`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- Exact 5b954 WAN route operation status #53067901112 PASS; AI handoff #53067901141 PASS. The same SHA also passed the triggered MiniUPnP UDP/NFQUEUE/options/select/text-input regressions, 802.1x event-loop safety, HTTPD security and other listed workflow checks. No XY-C1 firmware workflow was triggered by the docs/checker-only change.
+- WAN preflight is checked as a single unit-0 snapshot before global side effects, with MTU parsing from the same snapshot at loop entry; its latest exact route workflow is green.
+- Confirmed current defect: `init_router()` authorizes optional startup once, then delayed `autostart.sh` directly executes Adbyby, AdGuardHome, Shadowsocks, SmartDNS, AliyunDrive WebDAV and WireGuard shell launchers. A firewall/WAN/AP-mode policy revocation between init and delayed execution can therefore be bypassed.
+- Existing PID-1 notification handlers route these six services to authorization-enforcing restart functions. This change adds a strict allowlisted `notify_protected_listener` CLI and switches delayed calls to those handlers; PID 1 rechecks live policy at dispatch. WireGuard also retains its separate boot-time remote authorization argument and is rechecked again.
+- AliDDNS, DDNSTO and ZeroTier remain direct optional outbound-client launches; FRP already uses its dedicated `notify_frp` route. Arbitrary `started_script.sh` stays behind the existing top-level boot-scripts grant.
+- No local cross-compile or physical-router L4 test is claimed. The new commit must be verified via exact-SHA Firewall Startup and XY-C1 Actions.
 
 ## Active task
 
-1. Validate this MTU checker repair on its exact successor SHA through WAN route Actions.
-2. Poll the exact 23c6683 XY-C1 run #53067532504 independently and inspect its Build, TRX verification and artifact upload steps on that same SHA.
-3. Inspect first causal failures only; do not use older-SHA runs as validation for the successor.
-4. Once current WAN source contracts are green, continue the delayed boot-service and custom startup-script AP/router mode review.
+1. Confirm exact source changes for PID-1 allowlisted dispatch, Makefile symlink, six autostart call sites and static regression assertions.
+2. Inspect exact-SHA push Actions for Firewall Startup and XY-C1. Read first causal job failures; if XY-C1 runs, follow Build, TRX and artifact upload on the same SHA.
+3. Fix any compile/static-contract failure without reverting to delayed direct shell launches or weakening live listener authorization.
+4. Continue reviewing other delayed service launchers only after these checks pass.
 
 ## Verification boundary
 
-- Exact 23c6683 WAN route #53067532660: all earlier checks passed through gateway ARP; the first failure was the stale per-unit snapshot reference in the initial MTU checker. No production C failure was reported by that assertion.
-- Exact 23c6683 WAN DHCP #53067532642 and AI handoff #53067532560 PASS.
-- Exact 23c6683 HTTPD, 802.1x, workflow-size guard and triggered MiniUPnP regressions PASS.
-- Exact 23c6683 XY-C1 #53067532504 was in progress at last poll. Build/TRX/artifact completion is not established.
-- No local L2 test/compile, L3 firmware/TRX/artifact or L4 physical-router test is claimed.
+- Exact 5b954 WAN route #53067901112 PASS; AI handoff #53067901141 PASS; triggered MiniUPnP, 802.1x and HTTPD checks also PASS.
+- XY-C1 did not run on 5b954 because only checker/docs files changed. Older XY-C1 run #53067532504 on 23c6683 was still in progress at the last recorded observation and is not current-SHA build evidence.
+- No local C compile, target firmware/TRX/artifact verification or physical-router test is claimed for the new listener-dispatch change.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, frozen backup and exact-head Actions for this MTU checker repair. Inspect its WAN route run first.
-2. Poll XY-C1 #53067532504 and confirm the Build, TRX validation and artifact upload outcomes on its exact SHA; do not infer success from an in-progress cross-build job.
-3. Fix any remaining first-cause checker failure without weakening the preflight snapshot ordering or MTU failure-propagation assertions.
-4. Continue delayed boot-service/custom startup-script AP/router mode review after the current WAN checks pass.
+1. Fetch live `main`, frozen backup and exact-`push` Actions for the listener-dispatch commit. Inspect Firewall Startup and XY-C1 first.
+2. Inspect the exact failed step/log for any FAIL. Verify source checker, shell syntax and target compile/build stages; complete TRX/artifact verification before any L3 claim.
+3. After this repair is green, continue the delayed boot-service audit for other shell launchers that could bypass service lifecycle authorization.
 
 ## Mandatory handoff checkpoint
 

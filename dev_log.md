@@ -1,3 +1,11 @@
+## 2026-12-31 — Route delayed protected-listener autostart through PID 1
+
+- Confirmed a boot-time authorization gap: after `init_router()` granted startup, delayed `autostart.sh` invoked six protected listener scripts directly (Adbyby, AdGuardHome, Shadowsocks, SmartDNS, AliyunDrive WebDAV, WireGuard). That bypassed each existing PID-1 restart handler's live firewall/AP/WAN authorization if policy changed before delayed launch.
+- Added strict `notify_protected_listener <allowlisted-service>` dispatch in `rc.c`, installed its `/sbin/notify_protected_listener` symlink, and changed only those six delayed boot calls to enqueue their existing RCN restart events. PID-1 handlers recheck current policy and retain their lifecycle locks; WireGuard also rechecks its separate remote authorization. Invalid service names and extra arguments fail closed.
+- Kept AliDDNS, DDNSTO and ZeroTier direct as outbound clients, kept FRP on `notify_frp`, and preserved the top-level grant for arbitrary user startup scripts.
+- Expanded `check_firewall_autostart_gate.py` to cover the allowlist/event/handler mapping, installed symlink, protected-service routing, absence of direct listener starts, and preservation of outbound-client launchers. Existing Firewall Startup and XY-C1 workflows already watch the changed source, Makefile, autostart and checker paths.
+- Exact 5b954 WAN route #53067901112 and AI handoff #53067901141 PASS. This listener-dispatch commit requires its own exact-SHA Firewall Startup/XY-C1 results; no local cross-compile, firmware/TRX/artifact or hardware L4 result is claimed.
+
 ## 2026-12-31 — Align initial WAN MTU checker with the preflight snapshot
 
 - Exact 23c6683 WAN route #53067532660 passed the WAN/VLAN, PPP, DNS, DHCP, NAT, bridge and gateway ARP source/status checks, then failed at `check_wan_initial_mtu_status.py:151` because the checker expected `wan_ipv4_startup_snapshot_read(unit, ...)`. The implementation reads a unit-0 snapshot before global WAN side effects and parses it at the per-unit loop entry.

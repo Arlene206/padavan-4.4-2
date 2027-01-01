@@ -6988,6 +6988,40 @@ storage_tree_permissions_main(int argc, char **argv)
 
 #endif
 
+static int
+notify_protected_listener_main(int argc, char **argv)
+{
+	if (argc != 2 || argv[1] == NULL || argv[1][0] == '\0')
+		return EINVAL;
+
+#if defined(APP_ADBYBY)
+	if (strcmp(argv[1], "adbyby") == 0)
+		return notify_rc_status(RCN_RESTART_ADBYBY);
+#endif
+#if defined(APP_ADGUARDHOME)
+	if (strcmp(argv[1], "adguardhome") == 0)
+		return notify_rc_status(RCN_RESTART_ADGUARDHOME);
+#endif
+#if defined(APP_SHADOWSOCKS)
+	if (strcmp(argv[1], "shadowsocks") == 0)
+		return notify_rc_status(RCN_RESTART_SHADOWSOCKS);
+#endif
+#if defined(APP_SMARTDNS)
+	if (strcmp(argv[1], "smartdns") == 0)
+		return notify_rc_status(RCN_RESTART_SMARTDNS);
+#endif
+#if defined(APP_ALDRIVER)
+	if (strcmp(argv[1], "aldriver") == 0)
+		return notify_rc_status(RCN_RESTART_ALDRIVER);
+#endif
+#if defined(APP_WIREGUARD)
+	if (strcmp(argv[1], "wireguard") == 0)
+		return notify_rc_status(RCN_RESTART_WIREGUARD);
+#endif
+
+	return EINVAL;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -7045,7 +7079,12 @@ main(int argc, char **argv)
 		}
 	}
 
-#if defined(APP_FRP)
+/* Optional add-on boot launchers must re-enter PID 1's live policy. */
+	if (!strcmp(base, "notify_protected_listener"))
+		return rc_timezone_command_result(
+			notify_protected_listener_main(argc, argv), timezone_status);
+
+	#if defined(APP_FRP)
 	/* Queue PID1's checked FRP restart path from watchdog and boot launchers. */
 	if (!strcmp(base, "notify_frp"))
 		return rc_timezone_command_result(

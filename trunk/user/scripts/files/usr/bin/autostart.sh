@@ -241,12 +241,28 @@ run_optional_start()
 
 if autostart_nvram_enabled adbyby_enable; then
 logger -t "自动启动" "正在启动 Adbyby plus..."
-run_optional_start "Adbyby" /usr/bin/adbyby.sh start
+
+# Re-enter PID 1 so current AP/router, WAN and firewall authorization is
+# checked when delayed autostart runs, not only during init_router().
+run_optional_protected_listener_start()
+{
+	_autostart_label=$1
+	_autostart_service=$2
+	/sbin/notify_protected_listener "$_autostart_service"
+	_autostart_status=$?
+	if [ "$_autostart_status" -ne 0 ]; then
+		logger -t "自动启动" "$_autostart_label start request rejected (status=$_autostart_status)"
+	fi
+	# A failed optional listener request must not abort unrelated boot launchers.
+	return 0
+}
+
+run_optional_start "Adbyby" run_optional_protected_listener_start "Adbyby" "adbyby"
 fi
 
 if autostart_nvram_enabled adg_enable; then
 logger -t "自动启动" "正在启动 adguardhome..."
-run_optional_start "AdGuardHome" /usr/bin/adguardhome.sh start
+run_optional_start "AdGuardHome" run_optional_protected_listener_start "AdGuardHome" "adguardhome"
 fi
 
 if autostart_nvram_enabled ss_enable; then
@@ -258,7 +274,7 @@ if autostart_nvram_enabled ss_enable; then
 		case "$_autostart_ss_status" in
 			3)
 				logger -t "自动启动" "Shadowsocks 尚未运行，执行网络就绪后的启动..."
-				run_optional_start "Shadowsocks" /usr/bin/shadowsocks.sh start
+				run_optional_start "Shadowsocks" run_optional_protected_listener_start "Shadowsocks" "shadowsocks"
 				;;
 			4)
 				logger -t "自动启动" "Shadowsocks 进程状态未知 (status=4)，拒绝重复启动"
@@ -276,7 +292,7 @@ if autostart_nvram_enabled sdns_enable; then
        sed -i '/adbyby/d' "$smartdns_conf"
    fi
 logger -t "自动启动" "正在启动 SmartDNS..."
-run_optional_start "SmartDNS" /usr/bin/smartdns.sh start
+run_optional_start "SmartDNS" run_optional_protected_listener_start "SmartDNS" "smartdns"
 fi
 
 # AliDDNS must only consume a CA bundle under a trusted directory chain.
@@ -342,7 +358,7 @@ fi
 
 if autostart_nvram_enabled aliyundrive_enable; then
 logger -t "自动启动" "正在启动阿里云盘..."
-run_optional_start "AliyunDrive WebDAV" /usr/bin/aliyundrive-webdav.sh start
+run_optional_start "AliyunDrive WebDAV" run_optional_protected_listener_start "AliyunDrive WebDAV" "aldriver"
 fi
 
 if autostart_nvram_enabled zerotier_enable; then
@@ -353,7 +369,7 @@ fi
 if [ "$remote_services_boot_allowed" = "1" ]; then
 	if autostart_nvram_enabled wireguard_enable; then
 		logger -t "自动启动" "正在启动 wireguard..."
-		run_optional_start "WireGuard" /usr/bin/wireguard.sh start
+		run_optional_start "WireGuard" run_optional_protected_listener_start "WireGuard" "wireguard"
 	fi
 else
 	logger -t "自动启动" "Skipping WireGuard autostart: remote firewall/WAN authorization was not granted"
