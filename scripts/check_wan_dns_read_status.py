@@ -455,10 +455,12 @@ manual_positions = [match.start() for match in manual_matches]
 require(len(manual_positions) == 2,
         "both RAS and regular PPP paths must consume the transactional PPPoE manual-mode snapshot")
 snapshot_read = wan_start.find(
-    "wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)"
+    "wan_ipv4_startup_snapshot_read(0, &startup_snapshot)"
 )
-require(snapshot_read >= 0 and snapshot_read < min(manual_positions),
-        "PPP manual-mode values must come from the startup NVRAM transaction")
+wan_loop = wan_start.find("for (unit = 0; unit < 1; unit++)")
+require(snapshot_read >= 0 and wan_loop >= 0 and
+        snapshot_read < wan_loop < min(manual_positions),
+        "PPP manual-mode values must consume the preflight startup NVRAM transaction")
 manual_policy = re.compile(
     r'if\s*\(\s*i_pppoe\s*\)\s*nvram_status\s*=\s*'
     r'rc_wan_nvram_pppoe_manual_mode_status\s*\(\s*'

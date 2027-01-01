@@ -1,3 +1,10 @@
+## 2026-12-31 — Fix WAN startup snapshot ownership and test literals
+
+- Re-inspection of exact d237e8c source found a serious shadowing bug: start_wan_internal() had the correctly initialized function-scope startup_snapshot, but the existing WAN loop still declared a second block-local snapshot with the same name. The loop therefore parsed an uninitialized tuple instead of the mode/config snapshot acquired before WAN side effects. Removed the inner declaration; the one function-scope object now serves both the early AP-mode gate and subsequent protocol parsing.
+- Fixed four malformed '\\0' character constants in the new AP-mode/read-error policy tests; they must be the single-backslash C null character constant '\0'.
+- Updated the WAN snapshot checker to assert exactly one declaration, one pre-loop read, no per-unit reread, and parse only after the loop begins. Updated the PPPoE manual-mode checker to expect the same preflight snapshot rather than a removed per-unit read.
+- This repair is source/test/checker-only and is not yet validated by Actions. Exact-head WAN IPv4, WAN callback, WAN route and XY-C1 runs are required; local compiler is unavailable.
+
 ## 2026-12-31 — Fence WAN startup against a stale router-mode caller
 
 - The boot path caches is_ap_mode before LAN/DNSMasq startup and later enters start_wan_internal() using that earlier branch. LAN and DNSMasq now each validate wan_route_x in their own configuration transaction, but start_wan_internal() previously performed TCP sysctl, callback-link, VLAN/WISP/IPTV, NAT/resolver and route setup before it read wan_route_x at all. A concurrent router→AP change could therefore allow stale WAN startup to proceed.

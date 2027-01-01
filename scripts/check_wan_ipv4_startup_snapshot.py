@@ -69,13 +69,23 @@ assert route_read in startup_policy_compact and route_parse in startup_policy_co
 assert startup_policy_compact.index(route_read) < startup_policy_compact.index(route_parse)
 assert startup_policy_compact.index(route_parse) < startup_policy_compact.index("proto_name,candidate.proto")
 assert "test_missing_route_selector_preserves_router_default" in test
+assert "test_ap_mode_snapshot_skips_wan_only_values" in test
+assert "test_route_selector_read_failure_closes_and_clears" in test
+assert test.count("'\\\\0'") == 0
 assert "test_ipoe_auth_mode_uses_startup_transaction" in test
 assert "test_ipoe_auth_mode_failure_invalidates_startup_tuple" in test
 assert "test_missing_optional_mode_values_preserve_zero_default" in test
 assert "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in start
 assert not re.search(r'get_wan_unit_value_copy_status\s*\(\s*unit\s*,\s*"ifname"', start)
 assert not re.search(r'get_wan_unit_value_int_status\s*\(\s*unit\s*,\s*"(?:mtu|pppoe_man)"', start)
-assert start.index("wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)") < start.index("wan_ipv4_startup_protocol_parse(")
+snapshot_declaration = "struct wan_ipv4_startup_snapshot startup_snapshot;"
+snapshot_read = "wan_ipv4_startup_snapshot_read(0, &startup_snapshot)"
+wan_loop = "for (unit = 0; unit < 1; unit++)"
+assert start.count(snapshot_declaration) == 1
+assert start.count(snapshot_read) == 1
+assert "wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)" not in start
+assert start.index(snapshot_declaration) < start.index(snapshot_read) < start.index(wan_loop)
+assert start.index(wan_loop) < start.index("wan_ipv4_startup_protocol_parse(")
 assert start.index("startup_snapshot.ifname") < start.index("if (!wan_ifname_nvram[0])")
 assert "begin_transaction(context)" in policy and "end_transaction(context)" in policy
 assert "rc_wan_nvram_copy_value(" in policy and "rc_wan_nvram_parse_int_value(" in policy

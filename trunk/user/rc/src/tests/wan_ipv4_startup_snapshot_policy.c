@@ -282,7 +282,7 @@ static void test_ap_mode_snapshot_skips_wan_only_values(void)
 	fake.mtu = NULL;
 	assert(read_snapshot(&fake, &snapshot) == 0);
 	assert(snapshot.is_ap_mode == 1);
-	assert(snapshot.proto[0] == '\\0' && snapshot.ifname[0] == '\\0');
+	assert(snapshot.proto[0] == '\0' && snapshot.ifname[0] == '\0');
 	assert(fake.read_calls == 1);
 	assert(strcmp(fake.names[0], "wan_route_x") == 0);
 	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
@@ -313,7 +313,7 @@ static void test_route_selector_read_failure_closes_and_clears(void)
 	assert(read_snapshot(&fake, &snapshot) == EACCES);
 	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
 	assert(snapshot.is_ap_mode == 0);
-	assert(snapshot.proto[0] == '\\0' && snapshot.ifname[0] == '\\0');
+	assert(snapshot.proto[0] == '\0' && snapshot.ifname[0] == '\0');
 	assert(fake.read_calls == 1);
 }
 

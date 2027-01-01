@@ -4650,7 +4650,6 @@ start_wan_internal(int *remote_service_status_out)
 	for (unit = 0; unit < 1; unit++)
 	{
 		int static_address_cleanup_failed = 0;
-		struct wan_ipv4_startup_snapshot startup_snapshot;
 #if defined (USE_IPV6)
 		static_ipoe_mtu_status = 0;
 #endif
