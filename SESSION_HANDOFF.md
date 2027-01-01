@@ -1,81 +1,37 @@
-# Session Handoff — 2026-12-31
-
-## Current state
-- Repository: `Arlene206/padavan-4.4-2`
-- `main` at handoff: `e6735eb43880cc5da43c5b1a62d628d89397d38e`
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen; this session did not write to it.
-- Actions for this exact SHA: XY-C1 Firmware Validation: in_progress/pending (53077258985); HTTPD Authentication and Security Regression: completed/success (53077259025); GitHub Actions Workflow File Size Guard: completed/success (53077259047); AI handoff documentation contract: completed/success (53077259006); Wireless radio state regression: completed/failure (53077259021)
-- No local firmware build or router hardware test was run in this session. Do not report either as passed.
-
-## Completed in this session
-- Added transactional bridge wireless selector capture (radio enable + RT/WL modes from one NVRAM transaction), checked begin/read/end handling, and regression coverage: `7440723`, `bcbfe70`, `35136da`.
-- Passed the captured mode into AP startup, preserving checked legacy wrappers and no-5GHz no-op behavior: `4d8fc03`, `a670b9b`, `b24d975`, `392fafc`, `fea00ba`.
-- Passed the same captured mode into WDS startup while retaining transactional WDS apply/count reads: `6a15a89`.
-- Passed the bridge mode snapshot into AP-client startup and retained its same-transaction SSID/WISP/AP-mode reads: `eceec4d`.
-- Updated source-contract checks for changed internal signatures and snapshot wrappers: `5f1370e`, `a152e03`, `a8e11b9`, `9e96165`, `cc9a3d3`, `e6735eb`.
-
-## CI/debug notes
-- Earlier `wireless-radio-state` runs exposed stale source-contract assertions for APCLI and WDS snapshot wrappers. Those were corrected in `cc9a3d3` and `e6735eb` respectively.
-- Do not infer CI success from those fixes. Recheck the exact current SHA and follow any remaining failing job to its first failing assertion/compile step.
-- A prior CI failure from `check_modem_wan_start_status.py` was seen in an earlier run. Confirm whether this check still fails on the current head before changing unrelated code.
-
-## First task for the next session
-1. Check the Actions runs for `e6735eb43880cc5da43c5b1a62d628d89397d38e`; diagnose and fix any remaining failure in a small atomic code/test/checker commit.
-2. In particular verify the wireless source-contract suite no longer expects legacy APCLI/WDS wrapper arguments for snapshot-aware wrappers.
-3. Then inspect whether the APCLI snapshot helper has direct unit coverage for supplied-mode validation, transaction close failure, and read-error precedence; add focused regression tests if missing.
-
-## Recent implementation commit chain
-`7440723` → `bcbfe70` → `35136da` → `4d8fc03` → `a670b9b` → `b24d975` → `392fafc` → `fea00ba` → `6a15a89` → `f3516ad` → `7489fee` → `eceec4d` → `5f1370e` → `a152e03` → `a8e11b9` → `9e96165` → `cc9a3d3` → `e6735eb`
-
----
-
 # Cross-session developer handoff
 
 # Cross-session execution mandate
 
-This repository is maintained continuously across ChatGPT conversations. Recover once, then execute. Every logical change must be published as one atomic main commit, followed by exact-SHA push Actions validation. Do not stop at analysis or ask the user what to do next.
+Recover the live repository once, then execute. Every logical change is one atomic commit on `main`, followed by exact-SHA push Actions inspection. Do not stop at analysis or ask the user for another task.
 
-## Latest checkpoint — 2026-12-31
+## Latest checkpoint — 2027-01-01 10:44:55 UTC+8
 
 ## Current repository state
 
-- Main at handoff creation: `9e96165c5796dfd62e8b041855fe1c3b1edb4d5e`. Latest source commit from this session: `bf71f9018773845a9271c75fa30ba6d59c1af5b6` — `fix(wireless): reuse AP mode snapshot for RT iNIC startup`. Its direct parent was `5f1370e438519e003ff87f51680f8d9669983f81`; this session's expected-SHA non-force update succeeded.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch.
-- The RT3352 iNIC startup path previously re-read `wan_route_x` from inside `start_wifi_ap_rt_internal()` after bridge setup had already selected AP/router mode. The source fix carries the already-validated mode through `init_bridge()` and the RT AP snapshot wrapper; internal startup no longer makes a second mode read. The standalone wrapper still uses a checked read, preserving its independent API semantics.
-- Added `wireless_ap_startup_ap_mode_resolve()` policy coverage for router/AP values, read errors, non-binary mode values and null output. Updated guest-isolation structural checker to assert the bridge-to-RT mode handoff and forbid the internal re-read.
-- The earlier LAN runtime gateway generation issue is also fixed: `a406595b188446fd0d9c2732159c1a4a36f2916a` snapshots `wan_route_x`, `dhcp_enable_x` and LAN gateway metadata together. Checker-only commits `d7cfdade62f91d3b8b1b5ef034643d555b41cd56`, `761d4c6c4aa99538cfb88a5afe641e6aa29398bc`, and `26adceef65d6e5440c70768708852eff85c44964` aligned dependent source-contract checks.
-- Exact-head Actions observed for `bf71f9018773845a9271c75fa30ba6d59c1af5b6`:
-- LAN bridge and wireless settle wait regression #53076144334: success (undefined)
-- Process lifecycle inventory - bf71f9018773845a9271c75fa30ba6d59c1af5b6 #53076144827: success (undefined)
-- iNIC signal lifecycle stability regression #53076144846: success (undefined)
-- AP/router mode checked-consumer regression #53076144402: success (undefined)
-- WAN DHCP callback state stability regression #53076144685: success (undefined)
-- NVRAM transaction boundary audit #53076144904: success (undefined)
-- XY-C1 Firmware Validation #53076144494: failure (undefined)
-- Wireless radio state regression #53076144259: failure (undefined)
-- No physical-router L4 validation is claimed. Firmware L3 is only valid if Build, TRX verification and artifact upload all pass on the same source SHA.
+- Parent `main` before this checker commit: `7889ab5f66e054b55b017ab39dac9840114284e7`; this commit contains two checker fixes, the log entry and this checkpoint. Fetch live `main` on takeover to get its resulting exact SHA.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. Existing `work/*` refs are legacy inventory only: do not switch to, update or delete them. `main` is the only development branch. No PRs.
+- APCLI startup carries the already-validated RT/WL mode from `init_bridge()` through `mode_snapshot_valid/mode_snapshot`. Snapshot-aware bridge wrappers forward `(radio_on,1,mode_x,...)`; legacy public/cleanup wrappers forward `(radio_on,0,0,...)` and retain their independent checked snapshot. Remaining SSID/WISP/AutoConnect/AP-mode reads stay in the APCLI transaction and fail closed.
+- This commit updates `scripts/check_guest_lan_isolation_status.py` (normalizes the multiline RT AP call; aligns all three APCLI internal function-body locators, snapshot call, wrapper delegation and mode-snapshot validation) and `scripts/check_modem_wan_start_status.py` (same API/transaction contract and legacy/new wrapper delegation). Production C and workflow files are unchanged.
+- Bridge wireless selector capture and AP/WDS/APCLI snapshot forwarding are already implemented in the current source tree; see the root `dev_log.md` and preceding implementation/checker commits through `e6735eb`.
 
-## Active tasks
+## Validation state
 
-1. Poll the exact-`bf71f9018773845a9271c75fa30ba6d59c1af5b6` Actions still queued/in progress and inspect every failure log. In particular verify wireless radio state, iNIC lifecycle, bridge wait, DBDC crossbuild, XY-C1 firmware, WAN DHCP callback, process lifecycle and NVRAM transaction audit.
-2. Do not mark source L3 until the matching firmware run passes Build + TRX + artifact upload.
-3. Continue from the first new source-backed defect after CI. The bridge AP/router selector is now explicitly handed through to the RT3352 iNIC path; don't repeat that audit without new evidence.
+- Exact parent Wireless radio-state run #53077259021 on `e6735eb43880cc5da43c5b1a62d628d89397d38e` failed at `scripts/check_guest_lan_isolation_status.py:827`. Guest policy binaries, bridge membership test and earlier source checks printed PASS; the causal failure was the multiline RT AP wrapper assertion. This commit normalizes the assertion and updates the remaining stale APCLI checks in that checker.
+- Exact parent XY-C1 run #53077258985 failed at `scripts/check_modem_wan_start_status.py:3112` on the removed APCLI internal signature. GNU89/Werror/ASan/UBSan policy tests and prior WAN/firewall contracts printed PASS. Build XY-C1, TRX and artifact were skipped; this commit aligns the checker with the new mode-snapshot API.
+- Parent `main` `7889ab5f66e054b55b017ab39dac9840114284e7` exact push Actions for MiniUPnP M-SEARCH, UDP framing, select bounds, options parser, NFQUEUE, lease/network text, 802.1x and AI handoff were completed SUCCESS at last poll. They do not exercise the changed wireless/WAN checker blocks.
+- New checker assertions were cross-checked against current `net_wifi.c`; local Python/host execution NOT RUN (no local checkout). Exact-head push Actions for THIS COMMIT must be fetched next.
+- Firmware L3 NOT VERIFIED: no same-SHA Build + TRX verification + artifact upload pass. Physical-router L4 NOT VERIFIED.
 
-## Verification boundary
+## Active task and exact first action
 
-- Source/test/CI status must be read from the exact-head Actions above; queued or in-progress runs are not PASS.
-- No local compilation result is claimed in this handoff.
-- No physical-router L4 result is claimed.
-
-## Exact first action for the next GPT
-
-Fetch Actions for the current main SHA and for `bf71f9018773845a9271c75fa30ba6d59c1af5b6`, inspect the wireless-radio/iNIC/bridge and firmware jobs, and fix the first actual failure. Preserve concurrent main advances using expected-SHA non-force updates.
+1. Fetch live `main` and exact `push` Actions for this checker commit. Inspect Wireless radio-state and XY-C1 first-failing steps, plus any WAN/Process jobs running the same checkers.
+2. Repair the first causal mismatch without weakening the contract; continue to a fresh exact-head push run.
+3. Verify the APCLI checks pass and XY-C1 reaches firmware detection. Only claim L3 if Build, TRX verification and artifact upload all pass on one exact production-source SHA.
+4. When this slice is green, resume a distinct unfinished priority task in `REFACTOR_ROADMAP.md`; do not repeat bridge/APCLI mode snapshot review without new evidence.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional.
-
-Before context exhaustion, reconcile live main, frozen backup, exact-head Actions, validation boundary, active task and first next action. Only update if materially stale; never create a no-op SHA synchronization commit.
+Before stopping, reconcile live `main`, frozen backup, exact current-head Actions, validation boundary and first next action. Keep `dev_log.md` newest-first and rotate only at its documented threshold. Update the roadmap only for material module status/priority changes. No side branches, force push or PR.
 
 ## Completed work to avoid repeating
 

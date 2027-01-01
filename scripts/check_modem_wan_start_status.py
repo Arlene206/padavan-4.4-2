@@ -3099,6 +3099,9 @@ for token in ordered + (
 assert [apcli_snapshot.index(token) for token in ordered] == sorted(
     apcli_snapshot.index(token) for token in ordered
 )
+assert "if(mode_snapshot_valid)" in apcli_snapshot
+assert "wireless_radio_mode_x_resolve(0,mode_snapshot,&mode_value)" in apcli_snapshot
+assert "mode_snapshot_valid!=0&&mode_snapshot_valid!=1" in apcli_snapshot
 assert 'strcmp(route_mode,"IP_Bridged")==0' in tight(body(
     WIRELESS_POLICY_SOURCE,
     "wireless_apcli_start_snapshot_resolve("
@@ -3106,13 +3109,14 @@ assert 'strcmp(route_mode,"IP_Bridged")==0' in tight(body(
 assert "test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed" in WIRELESS_TEST
 
 for signature, band, need_router_mode in (
-    ("start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)", "1", "1"),
-    ("start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)", "0", "bridge_managed"),
+    ("start_wifi_apcli_wl_internal(int radio_on, int mode_snapshot_valid,", "1", "1"),
+    ("start_wifi_apcli_rt_internal(int radio_on, int mode_snapshot_valid,", "0", "bridge_managed"),
 ):
     apcli_start = tight(body(NET_WIFI_SOURCE, signature))
     snapshot_call = (
         f"wireless_apcli_start_snapshot_status({band},radio_on,{need_router_mode},"
-        "&i_mode_x,&ssid_configured,&is_wisp,&is_ap_mode,&sta_auto)"
+        "mode_snapshot_valid,mode_snapshot,&i_mode_x,&ssid_configured,"
+        "&is_wisp,&is_ap_mode,&sta_auto)"
     )
     assert snapshot_call in apcli_start
     assert "get_ap_mode_status(&is_ap_mode)" not in apcli_start
@@ -3172,17 +3176,26 @@ for signature, band, need_router_mode in (
 # Public startup entry points remain compatible; the optional LAN bridge
 # transaction consumes the separate rollback-completeness return channel.
 for public_signature, delegated_call in (
-    ("start_wifi_apcli_wl(int radio_on)", "returnstart_wifi_apcli_wl_internal(radio_on,NULL);"),
-    ("start_wifi_apcli_rt(int radio_on)", "returnstart_wifi_apcli_rt_internal(radio_on,NULL);"),
+    ("start_wifi_apcli_wl(int radio_on)", "returnstart_wifi_apcli_wl_internal(radio_on,0,0,NULL);"),
+    ("start_wifi_apcli_rt(int radio_on)", "returnstart_wifi_apcli_rt_internal(radio_on,0,0,NULL);"),
 ):
     assert delegated_call in compact_tokens(body(NET_WIFI_SOURCE, public_signature))
 for public_signature, delegated_call in (
-    ("start_wifi_apcli_wl_with_cleanup_status(int radio_on,", "returnstart_wifi_apcli_wl_internal(radio_on,cleanup_failure_status_out);"),
-    ("start_wifi_apcli_rt_with_cleanup_status(int radio_on,", "returnstart_wifi_apcli_rt_internal(radio_on,cleanup_failure_status_out);"),
+    ("start_wifi_apcli_wl_with_cleanup_status(int radio_on,", "returnstart_wifi_apcli_wl_internal(radio_on,0,0,cleanup_failure_status_out);"),
+    ("start_wifi_apcli_rt_with_cleanup_status(int radio_on,", "returnstart_wifi_apcli_rt_internal(radio_on,0,0,cleanup_failure_status_out);"),
 ):
     wrapper = compact_tokens(body(NET_WIFI_SOURCE, public_signature))
     assert "if(!cleanup_failure_status_out)return-EINVAL;" in wrapper
     assert delegated_call in wrapper
+for public_signature, delegated_call in (
+    ("start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(", "returnstart_wifi_apcli_wl_internal(radio_on,1,mode_x,cleanup_failure_status_out);"),
+    ("start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(", "returnstart_wifi_apcli_rt_internal(radio_on,1,mode_x,cleanup_failure_status_out);"),
+):
+    wrapper = compact_tokens(body(NET_WIFI_SOURCE, public_signature))
+    assert "if(!cleanup_failure_status_out)return-EINVAL;" in wrapper
+    assert "*cleanup_failure_status_out=0;" in wrapper
+    assert delegated_call in wrapper
+    assert public_signature in HEADER
 
 apcli_cleanup = tight(body(
     NET_WIFI_SOURCE,

@@ -1,3 +1,11 @@
+## 2027-01-01 10:44:55 UTC+8 — Align APCLI mode-snapshot source contracts
+
+- Base `main`: `7889ab5f66e054b55b017ab39dac9840114284e7`; resulting commit: THIS COMMIT. APCLI bridge startup forwards the RT/WL mode captured by `init_bridge()` through `mode_snapshot_valid/mode_snapshot`. The helper reuses that selector while reading remaining SSID/WISP/AutoConnect/AP-mode inputs in its NVRAM transaction; legacy wrappers still use their independent checked read path.
+- Exact parent Wireless radio-state run #53077259021 on `e6735eb43880cc5da43c5b1a62d628d89397d38e` passed guest policy binaries and earlier source contracts, then failed at `scripts/check_guest_lan_isolation_status.py:827`: a multiline RT AP wrapper call was matched without whitespace normalization. Normalized the assertion and updated the stale APCLI internal, snapshot helper and wrapper contracts.
+- Exact parent XY-C1 run #53077258985 failed before firmware detection at `scripts/check_modem_wan_start_status.py:3112`, because the checker still searched for the removed two-argument APCLI internal signature. The job log confirms Build XY-C1, TRX verification and artifact upload were skipped. Updated this checker to validate the snapshot-aware internals plus both compatibility and bridge-snapshot wrapper paths. Production C and workflows are unchanged.
+- The new source-contract tokens were compared against current `net_wifi.c` contents. Local Python/host execution NOT RUN because no local checkout is available. Current parent-head MiniUPnP/802.1x/AI exact-push runs completed SUCCESS; they did not run these two corrected source contracts.
+- Exact Actions for THIS COMMIT are PENDING until fetched. Firmware L3 NOT VERIFIED (no same-SHA Build+TRX+artifact); physical-router L4 NOT VERIFIED.
+
 ## 2026-12-31 — bridge wireless selector snapshot propagation
 
 - Captured RT/WL radio enable and mode selectors inside one checked NVRAM transaction before bridge startup mutates radio/bridge state.
