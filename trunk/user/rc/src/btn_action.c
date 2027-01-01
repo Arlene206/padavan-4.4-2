@@ -12,88 +12,69 @@
 #include <gpioutils.h>
 
 static void
-ez_action_toggle_wifi2(void)
+ez_action_queue_wifi_event(const char *action, const char *event_name)
 {
-
 	int status;
 
-	status = manual_toggle_radio_rt(-1);
-	if (status < 0)
+	status = notify_rc_status(event_name);
+	if (status != 0)
 		logmessage("gpio_btn",
-			   "2.4GHz radio toggle failed (status=%d)", status);
+			   "could not queue Wi-Fi action %s for PID 1 (status=%d)",
+			   action, status);
+}
 
+static void
+ez_action_toggle_wifi2(void)
+{
+	ez_action_queue_wifi_event("2.4GHz radio power toggle",
+				   RCN_MANUAL_WIFI_RT_POWER_TOGGLE);
 }
 
 static void
 ez_action_toggle_wifi5(void)
 {
-
 #if BOARD_HAS_5G_RADIO
-	int status;
-
-	status = manual_toggle_radio_wl(-1);
-	if (status < 0)
-		logmessage("gpio_btn",
-			   "5GHz radio toggle failed (status=%d)", status);
+	ez_action_queue_wifi_event("5GHz radio power toggle",
+				   RCN_MANUAL_WIFI_WL_POWER_TOGGLE);
 #endif
-
 }
+
 
 static void
 ez_action_change_wifi2(void)
 {
-
-	int status;
-
-	status = manual_change_radio_rt(-1);
-	if (status < 0)
-		logmessage("gpio_btn",
-			   "2.4GHz radio setting toggle failed (status=%d)", status);
-
+	ez_action_queue_wifi_event("2.4GHz radio enable toggle",
+				   RCN_MANUAL_WIFI_RT_ENABLE_TOGGLE);
 }
+
 
 static void
 ez_action_change_wifi5(void)
 {
-
 #if BOARD_HAS_5G_RADIO
-	int status;
-
-	status = manual_change_radio_wl(-1);
-	if (status < 0)
-		logmessage("gpio_btn",
-			   "5GHz radio setting toggle failed (status=%d)", status);
+	ez_action_queue_wifi_event("5GHz radio enable toggle",
+				   RCN_MANUAL_WIFI_WL_ENABLE_TOGGLE);
 #endif
-
 }
+
 
 static void
 ez_action_change_guest_wifi2(void)
 {
-
-	int status;
-
-	status = manual_change_guest_rt(-1);
-	if (status < 0)
-		logmessage("gpio_btn",
-			   "2.4GHz guest AP toggle failed (status=%d)", status);
-
+	ez_action_queue_wifi_event("2.4GHz guest AP toggle",
+				   RCN_MANUAL_WIFI_RT_GUEST_TOGGLE);
 }
+
 
 static void
 ez_action_change_guest_wifi5(void)
 {
-
 #if BOARD_HAS_5G_RADIO
-	int status;
-
-	status = manual_change_guest_wl(-1);
-	if (status < 0)
-		logmessage("gpio_btn",
-			   "5GHz guest AP toggle failed (status=%d)", status);
+	ez_action_queue_wifi_event("5GHz guest AP toggle",
+				   RCN_MANUAL_WIFI_WL_GUEST_TOGGLE);
 #endif
-
 }
+
 
 static void
 ez_action_log_failure(const char *action, int status)

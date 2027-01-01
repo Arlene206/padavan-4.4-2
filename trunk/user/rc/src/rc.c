@@ -6625,6 +6625,90 @@ handle_notifications(void)
 			action_result = rc_notify_merge_action_result(
 				action_result, rc_notify_apply_radio_control(0, 0, 0));
 		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_RT_POWER_TOGGLE))
+		{
+			action_result = rc_notify_merge_action_result(action_result, rc_manual_toggle_radio_status(0, -1));
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_RT_POWER_ON))
+		{
+			action_result = rc_notify_merge_action_result(action_result, rc_manual_toggle_radio_status(0, 1));
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_RT_POWER_OFF))
+		{
+			action_result = rc_notify_merge_action_result(action_result, rc_manual_toggle_radio_status(0, 0));
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_RT_ENABLE_TOGGLE))
+		{
+			action_result = rc_notify_merge_action_result(action_result, rc_manual_change_radio_status(0, -1));
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_RT_ENABLE_ON))
+		{
+			action_result = rc_notify_merge_action_result(action_result, rc_manual_change_radio_status(0, 1));
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_RT_ENABLE_OFF))
+		{
+			action_result = rc_notify_merge_action_result(action_result, rc_manual_change_radio_status(0, 0));
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_RT_GUEST_TOGGLE))
+		{
+			int guest_status = manual_change_guest_rt(-1);
+			action_result = rc_notify_merge_action_result(
+				action_result, guest_status < 0 ? guest_status : 0);
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_RT_GUEST_ENABLE))
+		{
+			int guest_status = manual_change_guest_rt(1);
+			action_result = rc_notify_merge_action_result(
+				action_result, guest_status < 0 ? guest_status : 0);
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_RT_GUEST_DISABLE))
+		{
+			int guest_status = manual_change_guest_rt(0);
+			action_result = rc_notify_merge_action_result(
+				action_result, guest_status < 0 ? guest_status : 0);
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_WL_POWER_TOGGLE))
+		{
+			action_result = rc_notify_merge_action_result(action_result, rc_manual_toggle_radio_status(1, -1));
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_WL_POWER_ON))
+		{
+			action_result = rc_notify_merge_action_result(action_result, rc_manual_toggle_radio_status(1, 1));
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_WL_POWER_OFF))
+		{
+			action_result = rc_notify_merge_action_result(action_result, rc_manual_toggle_radio_status(1, 0));
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_WL_ENABLE_TOGGLE))
+		{
+			action_result = rc_notify_merge_action_result(action_result, rc_manual_change_radio_status(1, -1));
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_WL_ENABLE_ON))
+		{
+			action_result = rc_notify_merge_action_result(action_result, rc_manual_change_radio_status(1, 1));
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_WL_ENABLE_OFF))
+		{
+			action_result = rc_notify_merge_action_result(action_result, rc_manual_change_radio_status(1, 0));
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_WL_GUEST_TOGGLE))
+		{
+			int guest_status = manual_change_guest_wl(-1);
+			action_result = rc_notify_merge_action_result(
+				action_result, guest_status < 0 ? guest_status : 0);
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_WL_GUEST_ENABLE))
+		{
+			int guest_status = manual_change_guest_wl(1);
+			action_result = rc_notify_merge_action_result(
+				action_result, guest_status < 0 ? guest_status : 0);
+		}
+		else if (!strcmp(entry->d_name, RCN_MANUAL_WIFI_WL_GUEST_DISABLE))
+		{
+			int guest_status = manual_change_guest_wl(0);
+			action_result = rc_notify_merge_action_result(
+				action_result, guest_status < 0 ? guest_status : 0);
+		}
 		else if (!strcmp(entry->d_name, "control_wifi_config_wl"))
 		{
 #if BOARD_HAS_5G_RADIO
@@ -7271,25 +7355,32 @@ main(int argc, char **argv)
 		ret = notify_rc_status(RCN_RESTART_FIREWALL);
 	}
 	else if (!strcmp(base, "radio2_toggle")) {
-		ret = rc_manual_toggle_radio_status(0, -1);
+		/* PID 1 serializes this transition with scheduled and restart actions. */
+		ret = notify_rc_status(RCN_MANUAL_WIFI_RT_POWER_TOGGLE);
 	}
 	else if (!strcmp(base, "radio2_toggle_on")) {
-		ret = rc_manual_toggle_radio_status(0, 1);
+		/* PID 1 serializes this transition with scheduled and restart actions. */
+		ret = notify_rc_status(RCN_MANUAL_WIFI_RT_POWER_ON);
 	}
 	else if (!strcmp(base, "radio2_toggle_off")) {
-		ret = rc_manual_toggle_radio_status(0, 0);
+		/* PID 1 serializes this transition with scheduled and restart actions. */
+		ret = notify_rc_status(RCN_MANUAL_WIFI_RT_POWER_OFF);
 	}
 	else if (!strcmp(base, "radio2_enable")) {
-		ret = rc_manual_change_radio_status(0, 1);
+		/* PID 1 serializes this transition with scheduled and restart actions. */
+		ret = notify_rc_status(RCN_MANUAL_WIFI_RT_ENABLE_ON);
 	}
 	else if (!strcmp(base, "radio2_disable")) {
-		ret = rc_manual_change_radio_status(0, 0);
+		/* PID 1 serializes this transition with scheduled and restart actions. */
+		ret = notify_rc_status(RCN_MANUAL_WIFI_RT_ENABLE_OFF);
 	}
 	else if (!strcmp(base, "radio2_guest_enable")) {
-		ret = manual_change_guest_rt(1) < 0 ? -1 : 0;
+		/* PID 1 serializes this transition with scheduled and restart actions. */
+		ret = notify_rc_status(RCN_MANUAL_WIFI_RT_GUEST_ENABLE);
 	}
 	else if (!strcmp(base, "radio2_guest_disable")) {
-		ret = manual_change_guest_rt(0) < 0 ? -1 : 0;
+		/* PID 1 serializes this transition with scheduled and restart actions. */
+		ret = notify_rc_status(RCN_MANUAL_WIFI_RT_GUEST_DISABLE);
 	}
 	else if (!strcmp(base, "radio2_eeprom_mac")) {
 		int mac_action;
@@ -7310,25 +7401,32 @@ main(int argc, char **argv)
 	}
 #if BOARD_HAS_5G_RADIO
 	else if (!strcmp(base, "radio5_toggle")) {
-		ret = rc_manual_toggle_radio_status(1, -1);
+		/* PID 1 serializes this transition with scheduled and restart actions. */
+		ret = notify_rc_status(RCN_MANUAL_WIFI_WL_POWER_TOGGLE);
 	}
 	else if (!strcmp(base, "radio5_toggle_on")) {
-		ret = rc_manual_toggle_radio_status(1, 1);
+		/* PID 1 serializes this transition with scheduled and restart actions. */
+		ret = notify_rc_status(RCN_MANUAL_WIFI_WL_POWER_ON);
 	}
 	else if (!strcmp(base, "radio5_toggle_off")) {
-		ret = rc_manual_toggle_radio_status(1, 0);
+		/* PID 1 serializes this transition with scheduled and restart actions. */
+		ret = notify_rc_status(RCN_MANUAL_WIFI_WL_POWER_OFF);
 	}
 	else if (!strcmp(base, "radio5_enable")) {
-		ret = rc_manual_change_radio_status(1, 1);
+		/* PID 1 serializes this transition with scheduled and restart actions. */
+		ret = notify_rc_status(RCN_MANUAL_WIFI_WL_ENABLE_ON);
 	}
 	else if (!strcmp(base, "radio5_disable")) {
-		ret = rc_manual_change_radio_status(1, 0);
+		/* PID 1 serializes this transition with scheduled and restart actions. */
+		ret = notify_rc_status(RCN_MANUAL_WIFI_WL_ENABLE_OFF);
 	}
 	else if (!strcmp(base, "radio5_guest_enable")) {
-		ret = manual_change_guest_wl(1) < 0 ? -1 : 0;
+		/* PID 1 serializes this transition with scheduled and restart actions. */
+		ret = notify_rc_status(RCN_MANUAL_WIFI_WL_GUEST_ENABLE);
 	}
 	else if (!strcmp(base, "radio5_guest_disable")) {
-		ret = manual_change_guest_wl(0) < 0 ? -1 : 0;
+		/* PID 1 serializes this transition with scheduled and restart actions. */
+		ret = notify_rc_status(RCN_MANUAL_WIFI_WL_GUEST_DISABLE);
 	}
 	else if (!strcmp(base, "radio5_eeprom_mac")) {
 		int mac_action;

@@ -11,12 +11,18 @@
 
 ## Active task
 
+### Serialize manual Wi-Fi/guest transitions with PID 1
+
+- `rc` applets (`radio2_*`/`radio5_*`) and the separate `gpio_btn` process previously called `manual_toggle_radio_*`, `manual_change_radio_*` and guest control functions directly. Those operations can restart a shared wireless driver or change guest bridge/isolation state while PID 1 is processing scheduled radio/guest controls or a full band restart. This created cross-process interleaving outside the serialized notification queue.
+- This change makes every manual radio power/enable/guest action enqueue a dedicated `notify_rc_status()` event. PID 1 performs the existing checked operation and merges its result into the queue's incomplete marker. GPIO actions use the same path. The wireless source-contract workflow verifies all applet aliases, GPIO mappings, event branches and result propagation.
+- Exact-head wireless-radio-state Actions are pending; local host tests are unavailable because the container cannot resolve github.com.
+
 ### Validate the networkmap coherent ARP configuration snapshot
 
 - `nmap_init()` previously fetched `lan_hwaddr`, `lan_ipaddr_t` and `lan_netmask_t` through three independent `nvram_safe_get()` calls. DHCP lease publication updates the temporary address/netmask as one NVRAM transaction, so networkmap could combine different generations; the safe getters also concealed backend/lock errors as empty values.
 - This change replaces those reads with one checked `nvram_transaction`, copies each cached value before the next read, and rejects/clears missing, oversized, read-failed or transaction-release-failed snapshots. A primary read error survives a later release failure.
 - Added a GNU89/ASan/UBSan host policy regression for transaction ordering and begin/read/missing/oversize/release errors. Updated both workflow path filters, Makefile dependency and the source contract checker.
-- Exact-head networkmap workflow #53183573661 PASS, including the GNU89 ARP snapshot policy test and source checker; workflow-size #53183573627 PASS. The AI handoff failure #53183573689 is being repaired by adding the exact mandatory-checkpoint sentence. XY-C1 #53183573710 and NVRAM audit #53183573633 remain pending. No local host test, new firmware build, or hardware validation is claimed.
+- Exact-head networkmap workflow #53183573661 PASS, including the GNU89 ARP snapshot policy test and source checker; workflow-size #53183573627 PASS. AI handoff docs #53183842368 and storage hotplug #53183842350 PASS on af76; the exact checkpoint wording and stale WINS helper assertion are repaired. Process lifecycle #53183573753, HTTPD #53183842354, 802.1X #53183842188 and six MiniUPnP workflows #53183842261/#53183842306/#53183842259/#53183842314/#53183842348/#53183842256 PASS. XY-C1 #53183842383 completed success but its firmware Build, TRX verification and artifact upload were all SKIPPED (host-only run); NVRAM audit #53183573633 PASS on b538. No current-source L3 artifact or L4 hardware validation is claimed.
 
 ## Verification boundary
 
@@ -26,9 +32,9 @@
 
 ## Exact first action for the next GPT
 
-1. Verify storage-hotplug and AI handoff workflows on THIS COMMIT; inspect their exact failure logs and confirm both PASS.
-2. Recheck XY-C1 #53183573710 and NVRAM audit #53183573633 on the networkmap source SHA; record an artifact only if Build, TRX verification and upload all pass.
-3. Continue a caller-backed P1 service-lifecycle/network-state defect outside the already closed WINS, iNIC and MAN snapshot slices. Keep the frozen backup unchanged.
+1. Check the exact wireless-radio-state Actions for THIS COMMIT, especially the enhanced `check_rc_service_alias_dispatch.py`; diagnose any FAIL from the complete job log and repair with one atomic follow-up.
+2. Confirm live `main` and the frozen backup ref before the next write; do not repeat bootstrap or completed audits.
+3. Continue a caller-backed P1 service-lifecycle/network-state defect outside the already closed WINS, iNIC, MAN and networkmap slices. Keep the frozen backup unchanged.
 
 ## Mandatory handoff checkpoint
 

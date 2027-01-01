@@ -1,3 +1,13 @@
+## 2027-01-01 — Serialize manual Wi-Fi and guest transitions through PID 1
+
+- Base SHA: `af76d0242c5a096bca6bb88f74513e59b98d2b1b`; this atomic source commit is the new `main` head.
+- Caller review found that CLI aliases for radio power/enable and guest enable, plus all six GPIO button callbacks, called the manual wireless/bridge operations directly from short-lived `rc` and `gpio_btn` processes. At the same time PID 1 handled scheduled controls and whole-band restarts. On boards where radio control delegates to `restart_wifi_rt/wl()`, shared driver teardown/reload could overlap; concurrent guest changes could interleave bridge membership and isolation operations.
+- All manual power-toggle/on/off, persisted radio-enable toggle/on/off, and guest-enable toggle/on/off requests now enqueue named notification events. PID 1 performs the existing checked functions and merges their result into the notification's failure marker. CLI and GPIO paths share the same serialized execution path; no per-process direct driver/bridge mutation remains at these entry points.
+- Expanded `check_rc_service_alias_dispatch.py` to verify all 18 event definitions/handlers, all public RC aliases, six GPIO callback mappings, no direct operation calls in those entry points, and result merging. Wireless workflow now tracks `notify_rc.h` in both push and PR filters.
+- Exact-head wireless-radio-state Actions are pending. Local test execution remains unavailable because this container cannot resolve github.com; no firmware build or hardware validation is claimed.
+- Previously validated in this session: networkmap ARP snapshot #53183573661 PASS; storage hotplug #53183842350 PASS; AI docs #53183842368 PASS; process lifecycle #53183573753 PASS; HTTPD #53183842354 PASS; 802.1X #53183842188 PASS; six MiniUPnP checks #53183842261/#53183842306/#53183842259/#53183842314/#53183842348/#53183842256 PASS. XY-C1 #53183842383 passed its job but skipped Build/TRX/artifact stages, so no L3 claim.
+- Next: validate the wireless dispatch change on its exact SHA, then continue another caller-backed P1 slice.
+
 ## 2027-01-01 — Align storage hotplug WINS source contract and restore handoff checkpoint accuracy
 
 - Base SHA: `b5386798872e624e2ff14ac6a8c625279ccd3068`; resulting commit: THIS COMMIT.

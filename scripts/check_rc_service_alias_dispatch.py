@@ -9,6 +9,8 @@ LAN = (ROOT / "trunk/user/rc/src/net_lan.c").read_text()
 STOR = (ROOT / "trunk/user/rc/src/services_stor.c").read_text()
 SERVICES_EX = (ROOT / "trunk/user/rc/src/services_ex.c").read_text()
 SERVICES = (ROOT / "trunk/user/rc/src/services.c").read_text()
+BTN = (ROOT / "trunk/user/rc/src/btn_action.c").read_text()
+NOTIFY_RC = (ROOT / "trunk/user/shared/src/notify_rc.h").read_text()
 
 
 def block_body(source: str, opening_brace: int) -> tuple[str, int]:
@@ -186,5 +188,77 @@ networkmap_dispatch, _ = body_after(
 )
 assert "restart_networkmap()" in compact(networkmap_dispatch)
 assert "rc_notify_merge_action_result" in networkmap_dispatch
+
+# Manual radio, radio-enable and guest-enable operations can restart shared
+# driver state or change bridge membership. RC applets and gpio_btn are
+# short-lived processes, so they must enqueue the transition for PID 1 rather
+# than race its scheduled-radio and full-restart notifications.
+manual_aliases = (
+    ("radio2_toggle", "RCN_MANUAL_WIFI_RT_POWER_TOGGLE"),
+    ("radio2_toggle_on", "RCN_MANUAL_WIFI_RT_POWER_ON"),
+    ("radio2_toggle_off", "RCN_MANUAL_WIFI_RT_POWER_OFF"),
+    ("radio2_enable", "RCN_MANUAL_WIFI_RT_ENABLE_ON"),
+    ("radio2_disable", "RCN_MANUAL_WIFI_RT_ENABLE_OFF"),
+    ("radio2_guest_enable", "RCN_MANUAL_WIFI_RT_GUEST_ENABLE"),
+    ("radio2_guest_disable", "RCN_MANUAL_WIFI_RT_GUEST_DISABLE"),
+    ("radio5_toggle", "RCN_MANUAL_WIFI_WL_POWER_TOGGLE"),
+    ("radio5_toggle_on", "RCN_MANUAL_WIFI_WL_POWER_ON"),
+    ("radio5_toggle_off", "RCN_MANUAL_WIFI_WL_POWER_OFF"),
+    ("radio5_enable", "RCN_MANUAL_WIFI_WL_ENABLE_ON"),
+    ("radio5_disable", "RCN_MANUAL_WIFI_WL_ENABLE_OFF"),
+    ("radio5_guest_enable", "RCN_MANUAL_WIFI_WL_GUEST_ENABLE"),
+    ("radio5_guest_disable", "RCN_MANUAL_WIFI_WL_GUEST_DISABLE"),
+)
+for alias_name, event_name in manual_aliases:
+    alias, _ = body_after(RC, f'else if (!strcmp(base, "{alias_name}"))')
+    alias_compact = compact(alias)
+    assert f"notify_rc_status({event_name})" in alias_compact
+    assert "rc_manual_toggle_radio_status(" not in alias_compact
+    assert "rc_manual_change_radio_status(" not in alias_compact
+    assert "manual_change_guest_" not in alias_compact
+    assert f'#define {event_name} ' in NOTIFY_RC
+
+manual_dispatches = (
+    ("RCN_MANUAL_WIFI_RT_POWER_TOGGLE", "rc_manual_toggle_radio_status(0, -1)"),
+    ("RCN_MANUAL_WIFI_RT_POWER_ON", "rc_manual_toggle_radio_status(0, 1)"),
+    ("RCN_MANUAL_WIFI_RT_POWER_OFF", "rc_manual_toggle_radio_status(0, 0)"),
+    ("RCN_MANUAL_WIFI_RT_ENABLE_TOGGLE", "rc_manual_change_radio_status(0, -1)"),
+    ("RCN_MANUAL_WIFI_RT_ENABLE_ON", "rc_manual_change_radio_status(0, 1)"),
+    ("RCN_MANUAL_WIFI_RT_ENABLE_OFF", "rc_manual_change_radio_status(0, 0)"),
+    ("RCN_MANUAL_WIFI_RT_GUEST_TOGGLE", "manual_change_guest_rt(-1)"),
+    ("RCN_MANUAL_WIFI_RT_GUEST_ENABLE", "manual_change_guest_rt(1)"),
+    ("RCN_MANUAL_WIFI_RT_GUEST_DISABLE", "manual_change_guest_rt(0)"),
+    ("RCN_MANUAL_WIFI_WL_POWER_TOGGLE", "rc_manual_toggle_radio_status(1, -1)"),
+    ("RCN_MANUAL_WIFI_WL_POWER_ON", "rc_manual_toggle_radio_status(1, 1)"),
+    ("RCN_MANUAL_WIFI_WL_POWER_OFF", "rc_manual_toggle_radio_status(1, 0)"),
+    ("RCN_MANUAL_WIFI_WL_ENABLE_TOGGLE", "rc_manual_change_radio_status(1, -1)"),
+    ("RCN_MANUAL_WIFI_WL_ENABLE_ON", "rc_manual_change_radio_status(1, 1)"),
+    ("RCN_MANUAL_WIFI_WL_ENABLE_OFF", "rc_manual_change_radio_status(1, 0)"),
+    ("RCN_MANUAL_WIFI_WL_GUEST_TOGGLE", "manual_change_guest_wl(-1)"),
+    ("RCN_MANUAL_WIFI_WL_GUEST_ENABLE", "manual_change_guest_wl(1)"),
+    ("RCN_MANUAL_WIFI_WL_GUEST_DISABLE", "manual_change_guest_wl(0)"),
+)
+for event_name, operation in manual_dispatches:
+    dispatch, _ = body_after(RC, f"else if (!strcmp(entry->d_name, {event_name}))")
+    dispatch_compact = compact(dispatch)
+    assert compact(operation) in dispatch_compact
+    assert "rc_notify_merge_action_result" in dispatch
+
+button_actions = (
+    ("ez_action_toggle_wifi2(void)", "RCN_MANUAL_WIFI_RT_POWER_TOGGLE"),
+    ("ez_action_toggle_wifi5(void)", "RCN_MANUAL_WIFI_WL_POWER_TOGGLE"),
+    ("ez_action_change_wifi2(void)", "RCN_MANUAL_WIFI_RT_ENABLE_TOGGLE"),
+    ("ez_action_change_wifi5(void)", "RCN_MANUAL_WIFI_WL_ENABLE_TOGGLE"),
+    ("ez_action_change_guest_wifi2(void)", "RCN_MANUAL_WIFI_RT_GUEST_TOGGLE"),
+    ("ez_action_change_guest_wifi5(void)", "RCN_MANUAL_WIFI_WL_GUEST_TOGGLE"),
+)
+queue_helper, _ = body_after(BTN, "ez_action_queue_wifi_event(const char *action, const char *event_name)")
+assert "notify_rc_status(event_name)" in queue_helper
+for function_name, event_name in button_actions:
+    button, _ = body_after(BTN, function_name)
+    assert f"ez_action_queue_wifi_event(" in button and event_name in button
+    assert "manual_toggle_radio_" not in button
+    assert "manual_change_radio_" not in button
+    assert "manual_change_guest_" not in button
 
 print("RC context-sensitive service alias PID 1 dispatch contracts: PASS")
