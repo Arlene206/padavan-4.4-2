@@ -145,8 +145,11 @@ jobs:
           )
           positions = [reader.index(token) for token in order]
           assert positions == sorted(positions)
-          assert "test_transaction_begin_failure_preserves_daemon" in restart_test
-          assert "test_transaction_end_failure_preserves_daemon" in restart_test
+          for marker in ("test_selector_skip_closes_transaction_without_daemon_restart",
+                         "test_selector_skip_reports_transaction_close_failure",
+                         "test_transaction_begin_failure_preserves_daemon",
+                         "test_transaction_end_failure_preserves_daemon"):
+              assert marker in restart_test and marker + "()" in restart_test
 
           compact_start_config_policy = "".join(start_config_policy.split())
           for key in ("wan_route_x", "wan0_proto", "wan0_ifname_t", "wan_auth_mode"):

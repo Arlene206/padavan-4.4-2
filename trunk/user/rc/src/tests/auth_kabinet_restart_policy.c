@@ -7,6 +7,7 @@
 struct fixture {
     int gateway_status;
     int password_status;
+    int gateway_validation_status;
     int begin_status;
     int end_status;
     int transaction_active;
@@ -103,6 +104,8 @@ validate_gateway(void *context, const char *gateway)
         return EINVAL;
     if (!gateway)
         return EINVAL;
+    if (fixture->gateway_validation_status != 0)
+        return fixture->gateway_validation_status;
     if (!gateway[0] || strcmp(gateway, "192.0.2.7") == 0)
         return 0;
     return EINVAL;
@@ -207,6 +210,52 @@ test_transaction_end_failure_preserves_daemon(void)
         fixture.call_count != 2 || fixture.calls[0] != 1 ||
         fixture.calls[1] != 2 || fixture.stop_calls != 0 ||
         fixture.start_calls != 0 || fixture.transaction_active ||
+        !buffers_are_clear(gateway, sizeof(gateway), password, sizeof(password)))
+        return 1;
+    return 0;
+}
+
+static int
+test_selector_skip_closes_transaction_without_daemon_restart(void)
+{
+    struct fixture fixture;
+    enum auth_kabinet_restart_stage stage;
+    char gateway[32], password[32];
+    int status;
+
+    fixture_init(&fixture);
+    fixture.gateway_validation_status = AUTH_KABINET_RESTART_SKIP_STATUS;
+    status = run_restart(&fixture, &stage, gateway, sizeof(gateway),
+                         password, sizeof(password));
+    if (status != AUTH_KABINET_RESTART_SKIP_STATUS ||
+        stage != AUTH_KABINET_RESTART_STAGE_READ_GATEWAY ||
+        fixture.begin_calls != 1 || fixture.end_calls != 1 ||
+        fixture.call_count != 1 || fixture.calls[0] != 1 ||
+        fixture.gateway_validation_calls != 1 || fixture.transaction_active ||
+        fixture.stop_calls != 0 || fixture.start_calls != 0 ||
+        !buffers_are_clear(gateway, sizeof(gateway), password, sizeof(password)))
+        return 1;
+    return 0;
+}
+
+static int
+test_selector_skip_reports_transaction_close_failure(void)
+{
+    struct fixture fixture;
+    enum auth_kabinet_restart_stage stage;
+    char gateway[32], password[32];
+    int status;
+
+    fixture_init(&fixture);
+    fixture.gateway_validation_status = AUTH_KABINET_RESTART_SKIP_STATUS;
+    fixture.end_status = EIO;
+    status = run_restart(&fixture, &stage, gateway, sizeof(gateway),
+                         password, sizeof(password));
+    if (status != EIO || stage != AUTH_KABINET_RESTART_STAGE_READ_TRANSACTION ||
+        fixture.begin_calls != 1 || fixture.end_calls != 1 ||
+        fixture.call_count != 1 || fixture.calls[0] != 1 ||
+        fixture.transaction_active || fixture.stop_calls != 0 ||
+        fixture.start_calls != 0 ||
         !buffers_are_clear(gateway, sizeof(gateway), password, sizeof(password)))
         return 1;
     return 0;
@@ -380,7 +429,9 @@ test_start_error_is_propagated(void)
 int
 main(void)
 {
-    if (test_transaction_begin_failure_preserves_daemon() != 0 ||
+    if (test_selector_skip_closes_transaction_without_daemon_restart() != 0 ||
+        test_selector_skip_reports_transaction_close_failure() != 0 ||
+        test_transaction_begin_failure_preserves_daemon() != 0 ||
         test_transaction_end_failure_preserves_daemon() != 0 ||
         test_gateway_read_error_preserves_daemon() != 0 ||
         test_invalid_gateway_preserves_daemon() != 0 ||
