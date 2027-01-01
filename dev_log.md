@@ -1,3 +1,8 @@
+## 2026-12-31 — Make the LAN mode policy dependency explicit
+
+- Follow-up build review found `net_lan.c` used `rc_ap_mode_read_status()` and the new snapshot comparison helper through transitive includes. Added the direct `ap_mode_read_policy.h` include so the dependency remains explicit and robust to unrelated header changes.
+- Reordered the header comments so the legacy fallback contract documents its own helper. The production behavior and regression contract are unchanged; exact-head Actions remain the compile gate.
+
 ## 2026-12-31 — Fence LAN startup against a stale AP/router mode selection
 
 - `rc.c` selects AP/router mode before bridge initialization and passes that Boolean into `start_lan()`. The LAN identity transaction previously captured IP/netmask and, for AP mode, domain/protocol/gateway/DNS, but not `wan_route_x`; a concurrent route-mode update could therefore make the branch choice disagree with the NVRAM generation that supplies the interface/resolver tuple.

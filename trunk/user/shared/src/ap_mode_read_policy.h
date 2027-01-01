@@ -37,6 +37,11 @@ rc_ap_mode_read_status(int api_result, int saved_errno, const char *value,
  * conservative AP value so unknown NVRAM state cannot enable router-only
  * WAN/firewall actions.
  */
+static inline int
+rc_ap_mode_read_legacy_fallback(int read_status, int is_ap_mode)
+{
+    return read_status == 0 ? is_ap_mode : 1;
+}
 
 /*
  * start_lan() receives a mode selected earlier by boot/restart setup. Verify
@@ -47,11 +52,6 @@ static inline int
 rc_ap_mode_snapshot_matches(int requested_mode, int snapshot_mode)
 {
     return (requested_mode != 0) == (snapshot_mode != 0) ? 0 : EAGAIN;
-}
-static inline int
-rc_ap_mode_read_legacy_fallback(int read_status, int is_ap_mode)
-{
-    return read_status == 0 ? is_ap_mode : 1;
 }
 
 #endif /* AP_MODE_READ_POLICY_H */

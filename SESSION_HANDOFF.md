@@ -11,7 +11,7 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 - Main parent for the LAN mode-generation fence: `c2cf0aa8c1d280c57e1437154c1b91adf659c1fe`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
 - WAN DHCP callback #53062944269, WAN route #53062944264 (75/75 steps), HTTPD Security #53062944263, AI handoff #53062944271 all PASS on exact `c2cf0aa`.
 - XY-C1 #53062944237 remains in progress on exact `c2cf0aa`; its GNU89/ASan/UBSan startup and rollback policy checks, including WAN IPv4 startup snapshot, WAN firewall result propagation and PPPoE-MWAN rollback, have passed. Build XY-C1 was running; TRX and artifact steps were pending. Do not wait idle; this session is advancing a separate LAN consistency slice.
-- New P1 LAN issue identified: `rc.c` selects AP/router mode before bridge initialization, then passes that earlier Boolean to `start_lan()`. Its identity transaction captured LAN address/netmask and AP resolver fields but not `wan_route_x`, allowing a concurrent mode change to mismatch branch selection with the tuple. The current atomic change adds the selector to the transaction and rejects drift with `EAGAIN` before `br0` address configuration.
+- New P1 LAN issue identified and fenced: `rc.c` selects AP/router mode before bridge initialization, then passes that earlier Boolean to `start_lan()`. The LAN identity transaction now captures `wan_route_x` with LAN address/netmask and AP resolver fields, rejects drift with `EAGAIN` before `br0` address configuration, and includes the AP-mode policy header explicitly.
 - PPP callback identity fencing and WAN three-key DHCP option snapshots remain in place. No local checkout/compiler execution. Firmware L3 and physical-router L4 are NOT VERIFIED.
 
 ## Active task
@@ -24,7 +24,7 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 - Exact `c2cf0aa`: WAN route #53062944264 PASS, WAN DHCP callback #53062944269 PASS, HTTPD Security #53062944263 PASS, AI handoff #53062944271 PASS.
 - Exact `c2cf0aa` XY-C1 #53062944237 was still running at the last poll. The host policy/source-contract steps through the WAN firewall and PPPoE-MWAN checks all passed; Build XY-C1 was in progress and TRX/artifact pending.
-- The LAN selector-generation repair in the current commit has not yet run on Actions. No local compilation, target Build/TRX, artifact or hardware L4 result is claimed for this repair.
+- The LAN selector-generation repair and explicit include correction have not yet completed their exact-head Actions. No local compilation, target Build/TRX, artifact or hardware L4 result is claimed for this repair.
 
 ## Exact first action for the next GPT
 

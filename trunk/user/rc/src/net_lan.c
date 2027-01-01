@@ -31,6 +31,7 @@
 #include <net/if.h>
 
 #include "rc.h"
+#include "ap_mode_read_policy.h"
 #include <nvram_linux.h>
 #include "dnsmasq_domain_policy.h"
 #include "dhcp_lease_policy.h"
