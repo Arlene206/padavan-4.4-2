@@ -145,10 +145,11 @@ require('redsocks_process_state' in start and
         start_gate_offset < start_launch_offset,
         "start must refuse duplicate launch when existing daemon stop fails")
 restart = body("func_restart()")
-require(restart.strip() == "func_start" and
+require('if [ ! -f "$REDSOCKS_CONF" ] && [ -z "$ARG2" ] && [ -z "$ARG3" ]; then' in restart and
+        restart.rstrip().endswith("func_start") and
         'if ! func_stop; then' in start and
         start.index('if ! func_stop; then') < start.index('redsocks_start_and_verify'),
-        "restart must enter the start transaction whose replacement launch is gated by a successful stop")
+        "restart must reject an unconfigured teardown and otherwise enter the stop-gated start transaction")
 require('func_save' in start and
         'if func_save; then' in start and
         'redsocks_save_status=$?' in start and
