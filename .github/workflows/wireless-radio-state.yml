@@ -2373,20 +2373,22 @@ jobs:
               # The peer authenticator is started only after peer interfaces.
               # If that start fails, both authenticators are explicitly stopped
               # and both outcomes participate in the shared rollback status.
-              peer_auth_start = "auth_start_status = " + peer_auth + ";"
+              # body is whitespace-compacted above; keep every search token
+              # compact as well so the ordering check examines the real source.
+              peer_auth_start = "auth_start_status=" + "".join(peer_auth.split()) + ";"
               peer_auth_start_pos = body.index(peer_auth_start, peer_failure)
               peer_auth_failure_pos = body.index(
-                  "if (auth_start_status != 0) {", peer_auth_start_pos
+                  "if(auth_start_status!=0){", peer_auth_start_pos
               )
-              peer_auth_cleanup = f"auth_peer_cleanup_status = stop_8021x_{peer_band}();"
+              peer_auth_cleanup = f"auth_peer_cleanup_status=stop_8021x_{peer_band}();"
               peer_auth_cleanup_pos = body.index(
                   peer_auth_cleanup, peer_auth_failure_pos
               )
               own_auth_cleanup_pos = body.index(
-                  own_auth_cleanup, peer_auth_cleanup_pos
+                  "".join(own_auth_cleanup.split()), peer_auth_cleanup_pos
               )
               peer_auth_return = body.index(
-                  "return failure_status;",
+                  "returnfailure_status;",
                   peer_auth_failure_pos,
               )
               assert (

@@ -1,3 +1,11 @@
+## 2027-01-01 11:32:00 UTC+8 — Align compacted peer-auth and restart-marker checks
+
+- Parent main `951e83270145213a521146c0edb4fafd4aa95fb6`.
+- Wireless radio-state #53082552998 reached the full policy test and early snapshot checks, then failed at inline line 1804. The restart function body had been whitespace-compacted, but the checker still passed raw spaced strings when locating peer authenticator start/failure/cleanup/return markers. Normalized all those needles and the own-auth cleanup token to the compacted representation; no production change.
+- Wireless restart-marker #53082552909 passed the GNU89 preflight regression, then failed at inline line 59 because the expected first AP start was still the old no-snapshot wrapper. Updated both radio variants to their current snapshot-aware AP startup calls.
+- HTTPD Authentication #53082552912 and workflow-size guard #53082553198 PASS on parent. AI handoff, 802.1x safety, MiniUPnP select/SSDP/NFQUEUE/network/lease/options/UDP checks also PASS on parent.
+- XY-C1 #53082552886 was still IN_PROGRESS at last query; exact DBDC and firmware build results must be reconciled. Local test execution unavailable (no local checkout/network); physical-router L4 remains NOT VERIFIED.
+
 ## 2027-01-01 11:28:00 UTC+8 — Align dependent wireless restart checkers with snapshot-aware calls
 
 - Parent `2cd80cc148f9298266e7819e3264b7b23e18496c`: duplicate typedef and read-error mock accounting fixes allowed the wireless restart policy binary to compile/run; the exact policy binary passed. New static selector-generation check also printed PASS.

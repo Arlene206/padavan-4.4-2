@@ -4,26 +4,26 @@ Continue repository work as one persistent developer. Each logical slice uses on
 
 ## Current repository state
 
-- Parent `main`: `2cd80cc148f9298266e7819e3264b7b23e18496c`; the snapshot policy binary now passes its GNU89 and sanitizer run. The exact Actions then exposed stale source-checker assertions which still searched for the old no-snapshot AP startup wrappers after production restart paths were migrated to `*_with_mode_snapshot_and_cleanup_status()`.
-- The production restart sequence itself is validated by the new static selector-generation check: one `wl_mode_x`/`rt_mode_x`/`wan_route_x` transaction occurs before stop; the primary and DBDC peer AP/WDS/AP-client sequence uses that snapshot; rollback restore uses another complete snapshot. This commit updates the three dependent checker contracts without changing production C or the regression binary.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged. Main-only development; PR #1 closed/unmerged.
+- Live `main`: `951e83270145213a521146c0edb4fafd4aa95fb6`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Main-only development; PR #1 closed/unmerged.
+- The wireless restart generation-snapshot implementation is in production `net_wifi.c`: both band selectors and AP/router mode are captured before shutdown; AP/WDS/AP-client primary/peer sequences use snapshot-aware starts; failed-stop restoration uses a checked snapshot.
+- The latest exact Wireless radio-state policy binary passed, but its broad inline source checker failed because a peer-authenticator ordering assertion searched un-compacted strings inside a whitespace-compacted restart body. The restart-marker workflow failed because its pre-start marker-order assertion still searched old AP wrappers. HTTPD Authentication passed on the same SHA. This commit fixes those two source-checker contracts only; production C and policy tests are unchanged.
+- A further potential selector-generation edge remains to inspect: `wireless_apcli_start_snapshot_status()` opens a second transaction for SSID/WISP/STA-auto after a top-level restart has passed only the saved band mode selector. Check whether those APCLI-specific selectors can still be mixed across NVRAM generations, and if so carry the entire APCLI configuration decision in the original restart snapshot.
 
 ## Active task
 
-Validate this source-checker alignment on its exact SHA. Inspect Wireless radio state, HTTPD Authentication and restart-marker/802.1X startup-failure regression first. Then inspect DBDC JCG-836PRO/JCG-Q10Pro cross-build and XY-C1 Build/TRX/artifact for the production `net_wifi.c` change. Continue independent work while workflows remain queued or in progress.
+Validate this checker-only correction on its exact SHA. Recheck Wireless radio state and restart-marker first; confirm all inline ordering checks and marker failure regression complete. Then inspect XY-C1 Build, TRX verification, artifact upload and DBDC cross-build evidence for the `net_wifi.c` production change. After those pass, address the remaining APCLI selector-generation coherence question with focused tests/source contracts if reproducible.
 
 ## Verification boundary
 
-- Parent `2cd80cc148f9298266e7819e3264b7b23e18496c`: duplicate test typedef fixed, mock now records read attempts before injected errors, and snapshot policy binary passes. Wireless radio state #53082299165 failed later in its broad inline source checker at `<stdin>:1694` because it searched for the removed old peer AP wrapper; it also had further stale DBDC AP/WDS/AP-client sequence assertions. This commit updates the peer marker and both primary/peer sequence checks.
-- Parent HTTPD Authentication #53082299236 failed in `Verify wireless restart configuration preflight` at `<stdin>:84` because it still required `start_wifi_ap_{wl|rt}(radio_on)`; now checks the snapshot-aware wrapper call.
-- Parent restart-marker #53082299205 failed in `scripts/check_wireless_auth_start_failure_cleanup.py:129` because it still searched for old DBDC peer AP wrappers. Updated to exact snapshot-aware calls. Other steps in the workflow, including preflight binary, progressed successfully.
-- Parent exact AP/router mode checked-consumer #53082299193, 802.1x safety #53082299225, MiniUPnP network/lease #53082299197, UDP framing #53082299209, NFQUEUE #53082299307, SSDP #53082299131 and select bounds #53082299173 PASS.
-- Parent DBDC cross-build #53082299119 and XY-C1 Firmware Validation #53082299179 were IN_PROGRESS. Exact production SHA includes `net_wifi.c` changes; Build, TRX verification and artifact upload must all pass on a single SHA. Process lifecycle inventory #53082299128 and Process inventory/fail-closed #53082299213 and NVRAM transaction audit #53082299124 were pending.
-- Local GNU89/ASan/Python tests NOT RUN (no local checkout/network). Exact-head Actions are the executable validation. Physical-router L4 remains NOT VERIFIED.
+- Parent `951e83270145213a521146c0edb4fafd4aa95fb6`: Wireless radio state #53082552998 FAILED at inline `<stdin>:1804` because `body` was compacted but peer-auth start/failure/cleanup/return search strings retained whitespace. The snapshot policy binary and source ordering checks before that point had passed.
+- Parent restart marker #53082552909 FAILED at inline `<stdin>:59` because the marker checker expected old `start_wifi_ap_{wl|rt}(radio_on)` calls; production restart path now uses `*_with_mode_snapshot_and_cleanup_status()`. This commit updates the expected exact start call.
+- Parent HTTPD Authentication #53082552912 PASS. Workflow file size guard #53082553198 PASS. AI handoff #53082553136, 802.1x safety #53082552983, MiniUPnP select #53082553016, SSDP #53082552996, NFQUEUE framing #53082553079, network/lease #53082553023, options #53082552957 and UDP framing #53082552916 all PASS.
+- Parent XY-C1 Firmware Validation #53082552886 was IN_PROGRESS at last query. Current production source change first landed in `1ec859dec28d31e7fd711c8ed1fdea201948114f`; exact DBDC runs from 1ec/2cd must be inspected. The current checker-only main SHA should also receive XY-C1 Build/TRX/artifact success before claiming L3 for the current tree.
+- No local checkout is available; local GNU89/ASan/UBSan/Python execution is NOT RUN. Exact GitHub Actions are the executable evidence. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and exact push Actions for THIS COMMIT. Inspect Wireless radio state, HTTPD Authentication and restart-marker/802.1X first; confirm the source checkers match the new snapshot-aware restart call graph and the full policy binary passes. Then inspect both DBDC board cross-builds and XY-C1 Build, TRX verify, artifact upload; reconcile process and NVRAM Actions. Fix the first remaining causal failure without weakening the snapshot or rollback guarantees.
+Fetch live `main`, frozen backup and push Actions for THIS COMMIT. Inspect Wireless radio state and restart-marker first; validate the compacted peer-auth ordering markers and snapshot-aware AP startup marker. Then inspect XY-C1 Build/TRX/artifact and DBDC board cross-build results. Next, resolve whether APCLI mode/SSID/WISP/STA-auto/AP-mode are all from one NVRAM transaction in restart paths; add regression coverage and production source changes only if the generation split is confirmed. Continue independent work while Actions are pending.
 
 ## Mandatory handoff checkpoint
 
