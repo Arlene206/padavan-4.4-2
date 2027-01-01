@@ -992,8 +992,9 @@ jobs:
           config_publish = start_compact.index('miniupnpd_config_publish("/etc/miniupnpd.conf"')
           assert snapshot_read < mask_validate < subnet_derive < mac_validate < config_publish
           assert "miniupnpd_lan_hwaddr_status(lan_hwaddr,lan_mac)" in start_compact
-          restart = function_body(service, "miniupnpd_restart_preflight_locked(void)")
-          restart_compact = "".join(restart.split())
+          restart_start = service.index("miniupnpd_restart_preflight_locked(void)")
+          restart_end = service.index("\n}\n", restart_start)
+          restart_compact = "".join(service[restart_start:restart_end].split())
           assert 'return miniupnpd_lan_live_identity_status("restart");' in restart_compact
           live_identity = function_body(
               service, "miniupnpd_lan_live_identity_status(const char *operation)"
