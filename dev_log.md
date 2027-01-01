@@ -1,3 +1,9 @@
+## 2027-01-01 — Refresh DNSMasq WINS state after storage-hotplug Samba start
+
+- `start_stor_apps()` called `run_samba()` directly during storage start/rollback, outside `restart_smbd()`; an ABSENT-to-RUNNING `nmbd` transition could therefore leave DNSMasq's live-process-gated local WINS DHCP option stale.
+- Added complete before/after `nmbd` process inventories. Stable, complete states skip refresh; transitions and UNKNOWN/invalid inventories conservatively re-evaluate. When WINS is enabled or its selector cannot be read, safely enqueue `RCN_RESTART_DHCPD` for PID 1. Queue failures are folded into first-error status, and both snapshots are released.
+- Added GNU89 regression coverage for stable/changed/unknown/invalid process states and combined WINS gating; Samba workflow source contract verifies ordering and cleanup. Exact SHA `ab29e773721d024976deb931d6fb294d52d1d422`: Samba share configuration stability #53133342729 PASS, including the host process-policy test; storage-hotplug #53133342677 and firmware checks were pending. No local compiler/router or L3/L4 claim.
+
 ## 2027-01-01 — 修复 handoff root 文档超限并恢复单一活跃 checkpoint
 
 - SHA `66b14a7a2e04db4ec0284f015ea0f5323e3a9cfc` 的 AI handoff contract 因 `SESSION_HANDOFF.md` 达 67,518 bytes、超过 65,536-byte hard limit 而失败。根因是 root 中累积多个重复/过期 checkpoint，不是 archive integrity 问题。

@@ -1,39 +1,30 @@
 ## 2026-12-30 — Wireless 802.1X boot rollback preserves cleanup errno through PID 1 (CLOSED — exact-source L3 PASS)
 
-- Commits `4fcff551104595d6761800b858e8c8f13cf1a4c5` and `02115b8593417f4b33e65717e7db540c8c3408d0` propagate fail-closed status/errno through `start_services_once()` and PID 1. Radio retry errno survives logging; startup stops on unconfirmed cleanup. Process lifecycle includes GNU89/ASan/UBSan regression.
-- Wireless blobs `services.c`, `rc.c`, `net_wifi.c`, `wireless_auth_start_rollback_policy.h` match at source `02115b8593417f4b33e65717e7db540c8c3408d0` and build `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710`; intervening `rc.h` was docs-only, and main `960097a495c706288330f185bc73978c44cb199e` changed no C.
-- XY-C1 #52839764074 on `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710`: Build/TRX/artifact PASS (#18278166813; SHA-256 `b8b35923f7b4a2e5b810f610b37472d845715d9dea60016a5b2ff2c7804b3f43`). DBDC #52839764308 passed both JCG boards.
-- Exact main `960097a495c706288330f185bc73978c44cb199e`: Process lifecycle #52841313267 completed PASS (158/158 job steps); all 11/11 push workflows PASS, no failed or pending runs. Wireless rollback firmware L3 VERIFIED; physical-router L4 NOT VERIFIED.
+- Source commits `4fcff551`/`02115b85` preserve cleanup errno and gate startup on confirmed rollback; exact XY-C1 #52839764074 Build/TRX/artifact and DBDC #52839764308 both-board builds PASS. L4 NOT VERIFIED.
 
 ## 2026-12-30 — PPPoE-MWAN route/rule cleanup (CLOSED — XY-C1 L3 PASS)
 
-- Fixed orphan private-table rollback and numeric IPv4 route/rule inventory; regressions cover failed rollback, recovery ordering and named `rt_tables` aliases. Commits: 0710506, 9e60b50, d0a9a45, 0c18150; checker: 03f79a3.
-- On production SHA `0c18150731cf2af3e609943fa987d40320aa8be4`, XY-C1 #52825454867 Build/TRX/artifact PASS (#18271049400; SHA-256 `bcb0e5e58c93aadab6806c2107dfe01277cc725f0356f00039b3d91f8d864624`). Checker descendant `03f79a35334cac92e7a742ba5b86addf4b9433d8` also passed XY-C1 #52825669484. L3 applies to this slice; L4 NOT VERIFIED.
+- Route/rule rollback and numeric table-alias validation closed. Production SHA `0c181507`: XY-C1 #52825454867 Build/TRX/artifact PASS; L4 NOT VERIFIED.
 
 ## 2026-12-30 — Dynamic DHCP remote-listener readiness (CLOSED — exact-source L3 PASS)
 
-- Source `3e6074e83d41649f91c2826cdaa26cf3843b9a2e` separates dynamic IPoE listener readiness from best-effort WAN diagnostics: verified DHCP launch stays eligible during first-lease wait; interface/WAN-marker/DHCP failures fail closed.
-- Added `route_status_dynamic_wan_remote_service_status()` after firewall/EAPOL prerequisites, with GNU89/Werror/ASan/UBSan regression; all 29 exact-SHA Actions PASS.
-- XY-C1 #52782236367 Build/TRX/artifact PASS on this SHA (artifact #18255161405, 13,072,494 bytes, SHA-256 `98b6f8e868178ecb08cf1ba9dc24c69d89bbefb02a31f22e40714f305cb45d17`). Wireless DBDC #52782235361 passed both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 builds. XY-C1 firmware L3 VERIFIED; physical hardware L4 NOT VERIFIED.
-- PID 1/session/reaper and shared PID-file review found no new defect. FRP stop and both backoff waits now fail closed; finish exact-SHA CI before moving to a distinct P1 service lifecycle/rollback path.
-
+- Source `3e6074e8` keeps verified DHCP eligible during first-lease wait while failing closed on missing interface/marker/DHCP identity. All 29 exact-SHA Actions and XY-C1 #52782236367 Build/TRX/artifact plus DBDC #52782235361 both-board builds PASS. L4 NOT VERIFIED.
 
 ## 2026-12-29 — Prevent WAN side effects from stale PHY samples, including SIGHUP LED refresh
 
-- Commits 3bb0fd4/caf9f0c/a0a45a6/fb7e875 gate WAN/AP callbacks and LEDs on a valid PHY sample; SIGHUP preserves validity and AP/router mode changes force a fresh sample. GNU89/Werror/ASan/UBSan regressions pass.
-- PHY `fb7e875bb4496f1ce25a3c05655c0d304ba4784b`: XY-C1 #52628349185 Build/TRX/artifact PASS (#18189144707; SHA-256 `6fca7fd0ce766acbe634af67a4a8df38bc29d006a3ddf6b5449872ae7b92924d`), DBDC #52628349283 both boards PASS. EAPoL `ca4475becc9a75be6e72e27806f7c2a02ce2708d`: XY-C1 #52711521771 Build/TRX/artifact PASS (#18225495500; SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`), DBDC #52711521851 both boards PASS. L4 NOT VERIFIED.
+- Commits `3bb0fd4`/`caf9f0c`/`a0a45a6`/`fb7e875` gate callbacks/LED updates on valid PHY state; exact XY-C1 #52628349185 and DBDC #52628349283 passed production builds. L4 NOT VERIFIED.
 
 ## 2026-12-29 — XY-C1 L3 firmware validation closed
 
-- Product tree f136062044c0036fb9c47c73511f474293c11923 (IPv6 LAN snapshot 427451dd978f811feeb4530c4e04b98cf59d290a; whole-disk restore 829844baef69806bf786dd87caf06c915cb2f96c) passed XY-C1 #52621553025 Build/TRX/artifact (#18187921158, 13,070,264 bytes, SHA-256 eda837c434607e7a1430b4c8868c971d0943319cded2b390f23572374069df6b). L3 verified for f136; L4 NOT VERIFIED.
+- Product SHA `f1360620` passed XY-C1 #52621553025 Build/TRX/artifact verification. L4 NOT VERIFIED.
 
 ## 2026-12-28 — Firmware-abort storage restore includes independently active whole-disk nodes (CLOSED — XY-C1 L3 PASS)
 
-- Product SHA 829844baef69806bf786dd87caf06c915cb2f96c restores active whole-disk nodes plus child partitions; regression covers success and first-error aggregation. Exact descendant f136 XY-C1 #52621553025 Build/TRX/artifact PASS; L4 NOT VERIFIED.
+- Product SHA `829844ba` restores active whole-disk and child nodes; descendant `f1360620` passed XY-C1 #52621553025 Build/TRX/artifact. L4 NOT VERIFIED.
 
 ## 2026-12-28 — Removable-storage rollback retry and safe-eject errno isolation (CLOSED — HOST CI PASS)
 
-- PID 1 now retries a failed synchronous storage-app rollback after releasing storage.lock; eject-all errno stages are isolated. Exact 8c065c1: 11/11 push workflows PASS and storage hotplug 66/66; XY-C1 ran host checks only. Bounded physical/targeted eject review closed.
+- PID 1 retries failed storage-app rollback after releasing `storage.lock`; eject-all errno stages are isolated. Exact host regressions passed; no hardware L4 claim.
 
 ## 2026-12-27 — LAN bridge callback status and multicast selector validation
 
@@ -687,6 +678,7 @@ Detailed pre-dashboard notes through 2026-11-25 are superseded by the consolidat
    - 2027-01-01: Firmware-update teardown/rollback now refreshes DNSMasq after stopping a previously running VLMCSD and after every abort restore attempt, preventing stale `_VLMCS._tcp` publication when daemon restoration fails; exact Process/XY-C1 validation pending.
    - 2026-12-31: First regex-based key-aware checker attempt failed to compile; replaced with compact helper/key token assertions.
    - 2026-12-31: Rollback checker now consumes DHCP policy flags from the unified NVRAM snapshot and rejects separate reads instead of requiring legacy standalone helper calls.
+   - 2027-01-01: Storage `start_stor_apps()` now compares complete `nmbd` inventory around `run_samba()` and queues PID 1 DNSMasq refresh on presence change when WINS is enabled/unknown. Samba GNU89 policy/source-contract workflow passed on `ab29e773`; storage/firmware checks were still pending.
 
 5. **P2 — Privileged storage/configuration.** FRP, paired-config, OpenVPN, ZeroTier, NFS state-table and exports publication now have alias/race guards with host regression coverage. Continue on distinct unsafe-path, partial-write, durability and rollback defects.
 
