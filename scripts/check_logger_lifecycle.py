@@ -124,7 +124,8 @@ assert '"klogd"' in stop_internal and '"syslogd"' in stop_internal
 
 for token in ("O_NOFOLLOW", "O_CLOEXEC", "st.st_nlink != 1", "(st.st_mode & 077) != 0",
               "fcntl(fd, F_SETLK, &lock)",
-              '"/var/lock/rc-logger/lifecycle.lock"'):
+              '#define LOGGER_LIFECYCLE_LOCK_DIRECTORY "/var/lock/rc-logger"',
+              '#define LOGGER_LIFECYCLE_LOCK_FILE LOGGER_LIFECYCLE_LOCK_DIRECTORY "/lifecycle.lock"'):
     assert token in lock, "logger lifecycle lock invariant missing: " + token
 
 prepare = body(lock, "logger_lifecycle_lock_prepare_directory_path(const char *parent_path,")
