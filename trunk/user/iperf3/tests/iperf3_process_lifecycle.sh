@@ -445,6 +445,22 @@ grep -Fqx 'signal:-TERM 450' "$EVENTS" || fail "serialized iperf3 stop did not s
 unset IPERF3_TEST_HOLD_LAUNCH
 echo "iperf3 start/stop operations share one cross-process lifecycle lock: PASS"
 
+# Restart must preserve the active listener when its replacement image is unavailable.
+write_server 390
+: > "$EVENTS"
+chmod 600 "$IPERF3_BIN"
+if run_action restart; then
+    action_status=0
+else
+    action_status=$?
+fi
+chmod 700 "$IPERF3_BIN"
+[ "$action_status" -eq 127 ] || fail "missing replacement image returned $action_status, expected 127"
+[ -d "$PROC_ROOT/390" ] || fail "restart removed the active server before checking the replacement image"
+[ ! -s "$EVENTS" ] || fail "restart signalled or relaunched a server with a non-executable replacement image"
+rm -rf "$PROC_ROOT/390"
+echo "iperf3 restart preserves a running server when the replacement image is unavailable: PASS"
+
 # Restart can compensate a stop error only after a fresh complete ABSENT inventory.
 IPERF3_RESTART_STATE=1
 IPERF3_RESTART_STARTS=0

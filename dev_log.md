@@ -1,3 +1,13 @@
+## 2027-01-01 — Preserve an active iperf3 server when restart binary preflight fails
+
+- Parent main: `869e4425d50aada9b3fd63d40737f8d10da2adc8`. `func_restart()` previously stopped the current server before `func_start()` discovered that `IPERF3_BIN` was missing or no longer executable. The stop succeeded, then startup returned 127, leaving the service unavailable.
+- Added `iperf3_check_start_binary()` as the shared start preflight; both direct start and restart use it. Restart now validates the replacement executable before entering the teardown path, while `func_start()` repeats the check after teardown to reject a binary that disappears later.
+- Added a process-lifecycle regression with an active verified server, temporarily removed execute permission from the replacement image, and required status 127 with the original procfs process intact and no signal/launcher event.
+- Static patch review only. This environment has no local checkout or shell runner; exact-head `iperf3-process-lifecycle.yml` is the test gate. No firmware/TRX or physical-router L4 claim.
+- Result: THIS COMMIT.
+
+---
+
 ## 2027-01-01 — Restore the rolling development log after checkpoint regression
 
 - Exact handoff checks #53114445711 on b48de3068b3aaab6878b7ab5ef06668a54159163 and #53114533059 on 6767c9111bb2c8d46fa5509b1f12b8f329ad2bd6 both failed because the root dev_log.md had been replaced by a one-entry/two-entry excerpt, despite the previous full rolling log remaining available at ancestor 9da84ad127119d2732ac0c47fd6f2ae1d9ebe368 (133,835 bytes; 109 dated records).

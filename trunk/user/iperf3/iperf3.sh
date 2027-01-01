@@ -325,11 +325,16 @@ iperf3_start_rollback() {
     return "$iperf3_rollback_primary_status"
 }
 
-func_start() {
+iperf3_check_start_binary() {
     if [ ! -x "$IPERF3_BIN" ]; then
         log_message "server binary is missing or not executable: $IPERF3_BIN"
         return 127
     fi
+    return 0
+}
+
+func_start() {
+    iperf3_check_start_binary || return $?
     if is_running; then
         return 0
     else
@@ -507,6 +512,9 @@ func_stop() {
 }
 
 func_restart() {
+    # Never tear down a running server when its replacement image is unavailable.
+    iperf3_check_start_binary || return $?
+
     if func_stop; then
         :
     else

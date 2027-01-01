@@ -1,3 +1,29 @@
+# SESSION HANDOFF — 2027-01-01 iperf3 continuation
+
+## Current repository state
+- Repository `Arlene206/padavan-4.4-2`; parent for this source slice: `869e4425d50aada9b3fd63d40737f8d10da2adc8`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and is read-only.
+- Rolling log window was restored in `869e4425d50aada9b3fd63d40737f8d10da2adc8`; root `dev_log.md` now retains 112 complete dated records. This source task adds the 113th; do not truncate or rotate before 120.
+
+## Active task
+- Found an iperf3 availability gap: `func_restart()` previously called `func_stop()` before `func_start()` checked whether `IPERF3_BIN` was executable. If the replacement binary was removed or lost execute permission, a working server was stopped and restart returned 127.
+- This atomic slice adds a shared binary preflight helper used by start and restart, and an active-server regression asserting no signal/launch when the replacement is non-executable.
+
+## Verification boundary
+- AI handoff validation #53114678740 on parent `869e442...` PASS; process inventory #53114678739 PASS. DNS Forwarder lifecycle #53114533113 on `6767c911...` PASS. XY-C1 #53114533058 on `6767c911...` was still in progress at the last poll; no later firmware evidence assumed.
+- No local checkout or shell/Python/build runner is available. The new iperf3 fixture and POSIX syntax still require exact-head Actions.
+- XY-C1 source-build L3 has only been proven on `cd71a7c5106acbd397b2eeac8cd042b703566d8a`, artifact #18390307464 (13,093,641 bytes; SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`). No physical-router L4.
+
+## Exact first action for the next GPT
+1. Check the exact-head `iperf3 process lifecycle regression` run for this commit. Inspect the first failed step/log and correct any test or source issue in a new atomic commit.
+2. Check the AI handoff documentation workflow for the same SHA, preserving the 20–119 complete root-log entry window.
+3. Poll XY-C1 #53114533058 on `6767c911...` to completion, but claim L3 only if Build, TRX verification and artifact upload all pass on that exact SHA.
+4. Continue another source-backed lifecycle/rollback issue after iperf3 closes; do not re-audit completed WireGuard, DDNSTO or DNS Forwarder work without new evidence.
+
+## Commit discipline
+One complete tree and one parent per logical task; advance `main` only with `force=false` and the freshly fetched expected SHA. Never force-push or modify the frozen backup.
+
+---
 # SESSION HANDOFF — 2027-01-01 continuation
 
 ## Current Git state
