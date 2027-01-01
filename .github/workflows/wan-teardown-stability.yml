@@ -293,8 +293,15 @@ jobs:
           assert "test_authenticators_stop_only_after_all_wan_interfaces_are_down" in teardown_test
           auth_gate_policy = function_body(wan_teardown_policy, "wan_teardown_authenticator_stop_allowed(")
           assert "return ifdown_status == 0;" in auth_gate_policy
-          eapol_start = function_body(auth_source, "start_auth_eapol(char *ifname, int unit, int eap_algo)")
+          eapol_wrapper = function_body(auth_source, "start_auth_eapol(char *ifname, int unit, int eap_algo)")
+          assert "start_auth_eapol_internal(ifname, unit, eap_algo, 0)" in eapol_wrapper
+          eapol_start = function_body(
+              auth_source,
+              "start_auth_eapol_internal(char *ifname, int unit, int eap_algo, int skip_if_unconfigured)",
+          )
           assert '"-a", SCRIPT_WPACLI_WAN' in eapol_start
+          assert "eapol_start_config_snapshot_read_with(" in eapol_start
+          assert "eapol_start_config_snapshot_select_ifname(" in eapol_start
           callback_policy = function_body(wan_teardown_policy, "wan_teardown_wpacli_callback_remove_allowed(")
           assert "return ifdown_status == 0 && eapol_stop_status == 0;" in callback_policy
           callback_remove = function_body(source, "remove_cb_links(int remove_wpacli)")
