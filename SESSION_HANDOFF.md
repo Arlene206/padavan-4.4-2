@@ -2,28 +2,26 @@
 
 ## Repository state
 - Repository: Arlene206/padavan-4.4-2
-- Product-source baseline: `b01b89e270b5072c582ea8088eeae3f392b53031` — proc stat rejects a missing PID/comm separator; preceding terminal-state/PID-reuse revalidation is at `35b0b0fc3dd5203884b102ab054f4c668dfd77cd`.
-- `main` before this workflow repair: `59830781201b740fe01a26d102d0c21181df00bf`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (immutable; not modified).
-- Startup protocol, branch inventory and legacy PR #1 state were recovered once; do not repeat without new evidence.
+- `main` parent for this source fix: `14c190708661f8911ad0f9908206d871e7f92dc1`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- Startup protocol, branch inventory and legacy PR state were recovered once; do not repeat without new evidence.
+- Parent exact-head Process inventory/lifecycle regression run #53109655534 completed SUCCESS on `14c190708661f8911ad0f9908206d871e7f92dc1`: all 158 steps passed, including GNU89/`-Werror`/ASan/UBSan scanner compile, procfs fault injection, corrected source-contract step and downstream lifecycle integration. Its AI handoff, workflow-size guard, HTTPD security, MiniUPnP and 802.1x workflows also passed.
 
-## Active Process inventory validation
-- `56f8978c4d220468d5ec3cbf87934e7697713f4a` skips irrelevant cmdline reads after stat comm mismatch; `425b4993f0e10251138f07792334fbdbbcb03596` repaired the initial source-contract expectation.
-- `35b0b0fc3dd5203884b102ab054f4c668dfd77cd` revalidates terminal Z/X/x task state through a second stat read to detect PID reuse.
-- `b01b89e270b5072c582ea8088eeae3f392b53031` requires a separator between unsigned PID and comm in proc stat, with EPROTO regression.
-- Exact Process run #53109367642 on `b01b89e...` failed at source-contract step 15 with `NameError: name 'test' is not defined`; scanner GNU89/`-Werror`/ASan/UBSan compilation and injected C execution had passed before this step.
-- First workflow correction `59830781201b740fe01a26d102d0c21181df00bf` moved the test fixture read but put the extra assertions at YAML document root. Exact push run #53109541105 failed before job creation (zero jobs; workflow was reported by its file path). This correction removes the invalid root block and places assertions inside the intended Python heredoc, checking the three terminal-state races and malformed PID/comm parser case. Product source and C tests remain unchanged.
+## BusyBox procps defect fixed
+- `procps_stat_comm_bounds()` returns `comm_start = open_paren + 1`, the first byte of the command name; the parser regression checks exact returned bytes.
+- Production `procps_scan()` incorrectly copied `comm1 + 1` into `sp->comm`, dropping the first character of every process name. The source checker enforced the incorrect offset, so parser-unit tests alone did not catch the scanner integration bug.
+- Changed the scanner to copy `comm1` unchanged. Updated `scripts/check_busybox_procps_stat.py` to require the exact parser pointer and reject the old offset. Added a complete empty-comm stat record test for PID-bound start_time parsing.
 
 ## First task next
-Fetch the new live `main` SHA and inspect its exact-`head_sha` push Actions. Require Process inventory/lifecycle GNU89/`-Werror`/ASan/UBSan scanner compile, injected C regression, source-contract step, and downstream identity/lifecycle integration to pass. Diagnose the first causal failed step from logs. Then continue a distinct P1 process/session/wait lifecycle defect; do not repeat LAN identity, MiniUPnP, or PID 1 SIGHUP reviews.
+Fetch the new live `main` SHA and inspect exact-`head_sha` Actions. Require the BusyBox procps stat parser stability workflow (GNU89/`-Werror`/ASan/UBSan tests and production source contract) and Process inventory/lifecycle regression to pass on the new SHA. Diagnose the first causal failure from its logs. Then continue an independent evidence-backed process-lifecycle or BusyBox defect; preserve the frozen backup.
 
 ## Verification boundary
-- Scanner GNU89/`-Werror`/ASan/UBSan compile and injected C test passed on `425b4993...`; source-contract step on `b01b89e...` failed due to fixture-order NameError.
-- Run #53109541105 on `598307812...` failed before job creation due malformed workflow YAML and created zero jobs.
-- This correction is statically preflighted only. No local checkout exists for Python/C tests or `scripts/check_ai_handoff_docs.py`. Fresh exact-head Actions required; no MIPS/uClibc firmware/TRX or physical-router L4 validation is claimed.
+- Static in-memory preflight passed for the exact comm-copy correction, source-contract guard and new empty-comm PID/start_time regression. No local checkout is available, so local C compilation, sanitizer execution, Python checker runs and `scripts/check_ai_handoff_docs.py` were NOT RUN.
+- Fresh exact-head Actions are required for this source change. No MIPS/uClibc firmware/TRX or physical-router L4 validation is claimed.
+- The parent Process inventory/lifecycle run #53109655534 was PASS (158/158) before this source fix and does not validate it.
 
 ## Commit discipline
-Use one complete Git tree and one parent per logical task. Advance `main` only with `force=false` and `expected_sha` equal to the fetched parent. Keep the frozen backup untouched.
+One complete Git tree and one parent per logical fix. Advance `main` only with `force=false` and `expected_sha` matching the fetched parent. Do not modify the frozen backup.
 
 # SESSION HANDOFF — continuation snapshot (2026-12-31)
 

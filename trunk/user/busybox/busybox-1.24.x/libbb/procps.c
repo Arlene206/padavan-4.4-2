@@ -627,7 +627,7 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 			*cp = '\0';
 			if (sizeof(sp->comm) < 16)
 				BUG_comm_size();
-			safe_strncpy(sp->comm, comm1 + 1, sizeof(sp->comm));
+			safe_strncpy(sp->comm, comm1, sizeof(sp->comm));
 
 #if !ENABLE_FEATURE_FAST_TOP
 			n = sscanf(cp+2,

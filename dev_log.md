@@ -1,3 +1,13 @@
+## 2027-01-01 — Fix BusyBox procps comm first-byte loss
+
+- Parent main: `14c190708661f8911ad0f9908206d871e7f92dc1`. The stat parser returns `comm_start` at the first command byte (`open_paren + 1`), and its regression checks the exact bounds/bytes. Production `procps_scan()` incorrectly passed `comm1 + 1` to `safe_strncpy`, dropping the first character from every scanned process. The source-contract checker had preserved the same wrong offset and masked the integration defect.
+- Changed the production copy to use `comm1` unchanged. Updated `scripts/check_busybox_procps_stat.py` to require that exact pointer and reject the old offset. Added an empty-comm stat record test proving PID-bound start_time parsing remains valid for the kernel's empty comm representation.
+- Static in-memory preflight PASS. No local checkout, so C/ASan/UBSan and Python checker execution were not run. Fresh exact-head BusyBox procps stat and Process inventory/lifecycle Actions required. No firmware/TRX or hardware L4 claim.
+- Parent exact-head Process inventory/lifecycle run #53109655534 passed all 158 steps; that result predates this fix.
+- Result: THIS COMMIT.
+
+---
+
 ## 2027-01-01 — Repair Process lifecycle workflow YAML and fixture assertions
 
 - Parent main: `59830781201b740fe01a26d102d0c21181df00bf`. The previous workflow-only correction `59830781201b740fe01a26d102d0c21181df00bf` put its added Python assertions at YAML document root. Exact push run #53109541105 failed before job creation (zero jobs; GitHub displayed the workflow file path). The prior run #53109367642 on `b01b89e...` confirmed the fixture-order NameError.

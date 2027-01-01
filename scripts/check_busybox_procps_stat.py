@@ -76,8 +76,9 @@ require("if (n < 0)" in read_block and
         "only vanished proc entries may be skipped; unreadable or malformed stat records must fail the scan")
 require(read_block.index("procps_stat_comm_bounds") <
         read_block.index("*cp = '\\0';") <
-        read_block.index("safe_strncpy(sp->comm, comm1 + 1"),
-        "command field must be bounded before it is copied or fields are parsed")
+        read_block.index("safe_strncpy(sp->comm, comm1, sizeof(sp->comm));") and
+        "safe_strncpy(sp->comm, comm1 + 1" not in read_block,
+        "scanner must copy the exact parser-returned comm bytes without skipping the first character")
 require("/*if (!cp" not in read_block and "/*if (comm1)" not in read_block,
         "disabled NULL checks must not return to the procps parser")
 

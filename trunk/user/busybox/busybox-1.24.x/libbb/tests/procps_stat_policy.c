@@ -73,6 +73,8 @@ test_pid_start_time_parser_binds_pid_and_generation(void)
 {
 	char normal[] =
 		"123 (daemon worker) S 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 12345 4096 1\n";
+	char empty_comm[] =
+		"125 () S 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 54321 4096 1\n";
 	char zero_start[] =
 		"123 (daemon worker) S 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 0 4096 1\n";
 	char nested[] =
@@ -91,6 +93,9 @@ test_pid_start_time_parser_binds_pid_and_generation(void)
 	CHECK(procps_stat_pid_start_time(normal, strlen(normal), 123, &start_time),
 	      "valid stat record yields its PID start_time");
 	CHECK(start_time == 12345ULL, "stat field 22 is extracted exactly");
+	CHECK(procps_stat_pid_start_time(empty_comm, strlen(empty_comm), 125, &start_time) &&
+	      start_time == 54321ULL,
+	      "empty comm remains valid while binding the complete PID start_time");
 	CHECK(procps_stat_pid_start_time(zero_start, strlen(zero_start), 123, &start_time) &&
 	      start_time == 0ULL,
 	      "generic procps scanning preserves a syntactically valid zero start_time");
