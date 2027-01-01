@@ -35,6 +35,11 @@ case "$name" in
       fi
       shift
       printf '%s\n' "-A $*" >> "$RULES_FILE"
+      if [ "${MOCK_EXIT_AFTER_FIREWALL_AT:-0}" -gt 0 ] &&
+         [ "$append_count" -eq "$MOCK_EXIT_AFTER_FIREWALL_AT" ]; then
+        rm -f "$STATE_DIR/daemon"
+        rm -rf "$PROC_ROOT/123"
+      fi
       exit 0
     fi
     if [ "$1" = "-D" ]; then
@@ -125,7 +130,7 @@ IAPPD_TEST_INVALID_PID_TRIGGERED="$tmp/invalid-pid-triggered"
 export IAPPD_TEST_READLINK_COUNT IAPPD_TEST_REUSE_TRIGGERED IAPPD_TEST_FULL_SCAN_REUSE_TRIGGERED
 export IAPPD_TEST_INVALID_STATE_TRIGGERED IAPPD_TEST_INVALID_PID_TRIGGERED
 export IAPPD_KILL_HELPER="$tmp/kill-helper"
-export MOCK_START=0 MOCK_PARTIAL_START=0 MOCK_EXIT_AFTER_LAUNCH=0 MOCK_SYSCTL=0 MOCK_IPTABLES=0 MOCK_IPTABLES_FAIL_AT=0 MOCK_IPTABLES_DELETE=0 MOCK_IPTABLES_SAVE=0 MOCK_IPTABLES_CHECK=0 MOCK_KILL=0 MOCK_REMOVE=1
+export MOCK_START=0 MOCK_PARTIAL_START=0 MOCK_EXIT_AFTER_LAUNCH=0 MOCK_SYSCTL=0 MOCK_IPTABLES=0 MOCK_IPTABLES_FAIL_AT=0 MOCK_IPTABLES_DELETE=0 MOCK_IPTABLES_SAVE=0 MOCK_IPTABLES_CHECK=0 MOCK_KILL=0 MOCK_REMOVE=1 MOCK_EXIT_AFTER_FIREWALL_AT=0
 export IAPPD_PROC_MODULES="$tmp/modules" IAPPD_PROC_INTERRUPTS="$tmp/interrupts"
 fail() { echo "$*" >&2; exit 1; }
 status_count=0
@@ -344,7 +349,7 @@ cc -std=c99 -Wall -Wextra -Werror -D_POSIX_C_SOURCE=200809L \
 capture_status() { "$@"; rc=$?; printf "%s" "$rc"; }
 mark_running() { mkdir -p "$PROC_ROOT/123"; printf '%s\n' '123 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"; ln -sf /sbin/ralinkiappd "$PROC_ROOT/123/exe"; : > "$STATE_DIR/daemon"; }
 mark_stopped() { rm -f "$STATE_DIR/daemon"; rm -rf "$PROC_ROOT/123"; }
-reset() { mark_stopped; rm -rf "$PROC_ROOT/234"; rm -f "$IAPPD_TEST_INVALID_STATE_TRIGGERED" "$IAPPD_TEST_INVALID_PID_TRIGGERED"; IAPPD_PROC_ROOT="$PROC_ROOT"; export IAPPD_PROC_ROOT; : > "$COMMAND_LOG"; : > "$DAEMON_LOG"; : > "$RULES_FILE"; MOCK_START=0 MOCK_PARTIAL_START=0 MOCK_EXIT_AFTER_LAUNCH=0 MOCK_IPTABLES=0 MOCK_IPTABLES_FAIL_AT=0 MOCK_IPTABLES_DELETE=0 MOCK_IPTABLES_SAVE=0 MOCK_IPTABLES_CHECK=0 MOCK_KILL=0 MOCK_REMOVE=1; }
+reset() { mark_stopped; rm -rf "$PROC_ROOT/234"; rm -f "$IAPPD_TEST_INVALID_STATE_TRIGGERED" "$IAPPD_TEST_INVALID_PID_TRIGGERED"; IAPPD_PROC_ROOT="$PROC_ROOT"; export IAPPD_PROC_ROOT; : > "$COMMAND_LOG"; : > "$DAEMON_LOG"; : > "$RULES_FILE"; MOCK_START=0 MOCK_PARTIAL_START=0 MOCK_EXIT_AFTER_LAUNCH=0 MOCK_IPTABLES=0 MOCK_IPTABLES_FAIL_AT=0 MOCK_IPTABLES_DELETE=0 MOCK_IPTABLES_SAVE=0 MOCK_IPTABLES_CHECK=0 MOCK_KILL=0 MOCK_REMOVE=1 MOCK_EXIT_AFTER_FIREWALL_AT=0; }
 # start/stop/restart share one lock so concurrent RC requests cannot race
 # daemon discovery, signalling, or tagged firewall publication.
 IAPPD_LIFECYCLE_LOCK_DIR="$tmp/iappd-lifecycle.lock"
@@ -561,6 +566,16 @@ rc=$(capture_status run start); status "$rc" 1
 [ ! -f "$STATE_DIR/daemon" ] || fail "readiness failure left daemon marker"
 ! grep -q "^iptables -A " "$COMMAND_LOG" || fail "published firewall after readiness failure"
 grep -q "did not remain running after launch" "$COMMAND_LOG" || fail "readiness timeout was not logged"
+
+# The daemon can exit after the initial ready probe while firewall publication
+# is still in progress. Do not report success or leave owned rules behind.
+reset; MOCK_EXIT_AFTER_FIREWALL_AT=2
+rc=$(capture_status run start); status "$rc" 1
+[ ! -f "$STATE_DIR/daemon" ] || fail "late daemon exit was reported as a successful start"
+[ ! -s "$RULES_FILE" ] || fail "late daemon exit left published firewall rules"
+[ "$(grep -c '^iptables -A ' "$COMMAND_LOG")" -eq 2 ] || fail "late-exit case did not reach both firewall publications"
+grep -q "daemon exited while firewall rules were being published" "$COMMAND_LOG" ||
+  fail "late daemon exit was not reported as a failed postcondition"
 
 # Cleanup failure must not replace the startup error being reported.
 reset; MOCK_START=53; MOCK_PARTIAL_START=1; MOCK_KILL=54

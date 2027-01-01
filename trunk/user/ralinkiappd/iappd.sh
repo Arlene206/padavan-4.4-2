@@ -497,6 +497,21 @@ start() {
     rollback_start_failure "$rc"
     return $?
   }
+
+  # Firewall setup can take long enough for the daemon to exit after its
+  # initial readiness probe. Recheck the complete executable identity before
+  # publishing a successful start result.
+  if process_state; then
+    :
+  else
+    rc=$?
+    case "$rc" in
+      1) log_iapp "daemon exited while firewall rules were being published" ;;
+      *) log_iapp "cannot verify daemon after firewall publication (status=$rc)" ;;
+    esac
+    rollback_start_failure "$rc"
+    return $?
+  fi
   return 0
 }
 
