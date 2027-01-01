@@ -52,9 +52,10 @@ def check_shadowsocks_autostart_avoids_duplicate_boot_start():
     block = source[start:end]
     status_probe = block.index('/usr/bin/shadowsocks.sh status')
     absent_case = block.index('3)')
-    start_call = block.index('/usr/bin/shadowsocks.sh start')
+    start_call = block.index('run_optional_protected_listener_start "Shadowsocks" "shadowsocks"')
     unknown_case = block.index('4)')
     assert status_probe < absent_case < start_call < unknown_case
+    assert '/usr/bin/shadowsocks.sh start' not in block
     assert 'Shadowsocks 已由路由启动阶段启动，跳过重复启动' in block
     assert 'Shadowsocks 进程状态未知 (status=4)，拒绝重复启动' in block
     for token in (
@@ -62,7 +63,9 @@ def check_shadowsocks_autostart_avoids_duplicate_boot_start():
         'SHADOWSOCKS_STATUS=3',
         'SHADOWSOCKS_STATUS=4',
         'duplicated the Shadowsocks workers already launched by RC',
-        'confirmed-absent Shadowsocks was not started',
+        'confirmed-absent Shadowsocks was not queued through PID 1',
+        'autostart bypassed PID 1 for Shadowsocks',
+        'protected-listener:shadowsocks',
         'UNKNOWN process inventory',
     ):
         assert token in test, 'missing Shadowsocks autostart regression: ' + token

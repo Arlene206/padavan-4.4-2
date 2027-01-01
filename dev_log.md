@@ -1,3 +1,11 @@
+## 2027-01-01 10:04 UTC+8 — Align Shadowsocks autostart checker with PID 1 queue
+
+- Exact SHA `7d0a143c835da805554ae4e6fd7d2101847341e7` Process inventory/lifecycle #53069984599 passed the SmartDNS static checker (step 5) and executed the updated optional-listener regression at step 87: shell syntax checks passed and `optional add-on and SmartDNS autostart regression: PASS`.
+- The same workflow then failed at step 91, `Check SCUT, vlmcsd, iperf3, mentohust, ttyd, OpenSSH and Dropbear lifecycle status propagation`, in `scripts/check_optional_app_start_status.py:55`. The checker still required the obsolete direct `/usr/bin/shadowsocks.sh start` string in autostart, but the production path now calls `run_optional_protected_listener_start "Shadowsocks" "shadowsocks"` to enqueue PID 1 dispatch. This was a stale source contract, not a service runtime failure.
+- Updated the source checker to locate the PID 1 queue call, reject direct Shadowsocks launch within that autostart block, and require the regression tokens for queue dispatch, bypass prevention and UNKNOWN inventory. The CI log showed the new shell regression passing before this checker failed.
+- Parent `7d0a143c835da805554ae4e6fd7d2101847341e7` XY-C1 run #53069984681 passed prerequisite steps 55–59 and was still executing Build XY-C1 (step 60); TRX and artifact upload had not started at last poll. This checker-only commit triggers a new exact-head Process validation; the previous build run's final result still must be captured.
+- No local test execution is claimed. No L3 or L4 claim until exact-SHA Build/TRX/artifact and physical-router checks succeed.
+
 ## 2027-01-01 09:52 UTC+8 — Fix staged AP-mode header include in WAN snapshot
 
 - XY-C1 validation #53068761827 on source SHA `2a5bfb04f9595567a542d1e4e5ddbda0d62f5f66` reached the MIPS RC build but failed compiling `net_wan.c`: `wan_ipv4_startup_snapshot_policy.h` used a relative `../../shared/src` include that is invalid after the package is copied into `trunk/build/rc`. The log confirms the shared package installed `ap_mode_read_policy.h` at `trunk/stage/include/shared`, which is already part of RC's staged compiler include path.
