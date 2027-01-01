@@ -1,3 +1,9 @@
+## 2027-01-01 — Clear MAN route snapshot before invalid-unit rejection
+
+- Follow-up to `4330ed0d907a6adb02db930ffd3e5202622f0d99`: the route snapshot helper previously rejected `unit < 0` before clearing its output, while MAN teardown's deliberate gateway-only fallback could then inspect an uninitialized gateway buffer.
+- Moved the null-output check ahead of initialization, then zeroed the full snapshot before validating the unit. Added a source-order assertion to WAN teardown Actions.
+- WAN interface teardown run #53172864405 for the preceding commit was QUEUED at the last check; this commit requires its own exact-head run.
+
 ## 2027-01-01 — Use one NVRAM generation for MAN route teardown
 
 - Base SHA: 613725aa411369ed29ac72efbbab63cb4c2fc4db.

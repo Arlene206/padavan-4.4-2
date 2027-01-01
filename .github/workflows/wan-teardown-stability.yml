@@ -120,6 +120,11 @@ jobs:
               raise AssertionError(f"unterminated function: {signature}")
 
           assert '#include "wan_teardown_policy.h"' in source
+          route_snapshot_reader = function_body(
+              source,
+              "wan_man_gateway_route_snapshot_read(",
+          )
+          assert route_snapshot_reader.index("memset(snapshot, 0, sizeof(*snapshot));") < route_snapshot_reader.index("if (unit < 0)")
           man_down = function_body(
               source,
               "man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)",

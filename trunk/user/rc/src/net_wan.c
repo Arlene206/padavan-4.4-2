@@ -900,9 +900,11 @@ wan_man_gateway_route_snapshot_read(
 	int length, status, api_result, saved_errno, end_status;
 	int modem_devnum = 0, dns_mode = 0;
 
-	if (!snapshot || unit < 0)
+	if (!snapshot)
 		return EINVAL;
 	memset(snapshot, 0, sizeof(*snapshot));
+	if (unit < 0)
+		return EINVAL;
 
 	length = snprintf(proto_name, sizeof(proto_name), "wan%d_proto", unit);
 	if (length < 0)
