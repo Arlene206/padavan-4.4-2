@@ -86,6 +86,10 @@ services_set_protected_listeners_boot_policy(int mode_read_status,
 					     int is_ap_mode,
 					     int firewall_startup_status)
 {
+	mode_read_status = firewall_startup_policy_ap_mode_selector_status(
+		mode_read_status, is_ap_mode);
+	if (mode_read_status != 0)
+		is_ap_mode = 0;
 	protected_listeners_boot_mode_read_status = mode_read_status;
 	protected_listeners_boot_is_ap_mode = is_ap_mode;
 	protected_listeners_boot_firewall_startup_status = firewall_startup_status;
@@ -138,19 +142,23 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 						    int is_ap_mode,
 						    int firewall_status)
 {
+	int checked_mode_read_status =
+		firewall_startup_policy_ap_mode_selector_status(mode_read_status,
+									 is_ap_mode);
+	int checked_is_ap_mode = checked_mode_read_status == 0 ? is_ap_mode : 0;
 	int allow_listeners =
 		firewall_startup_policy_protected_listener_runtime_refresh_allowed(
 			protected_listeners_boot_mode_read_status,
 			protected_listeners_boot_is_ap_mode,
 			protected_listeners_boot_firewall_startup_status,
-			mode_read_status, is_ap_mode, firewall_status);
+			checked_mode_read_status, checked_is_ap_mode, firewall_status);
 	int allow_remote_listeners =
 		firewall_startup_policy_remote_service_runtime_refresh_allowed(
-			vpn_server_boot_start_allowed, mode_read_status,
-			is_ap_mode, firewall_status);
+			vpn_server_boot_start_allowed, checked_mode_read_status,
+			checked_is_ap_mode, firewall_status);
 	int upnp_authorization_status =
 		miniupnpd_runtime_firewall_authorization_status(
-			upnp_boot_start_allowed, mode_read_status, is_ap_mode,
+			upnp_boot_start_allowed, checked_mode_read_status, checked_is_ap_mode,
 			firewall_status);
 	int allow_upnp = upnp_authorization_status == 0;
 	int stop_status, remote_stop_status, upnp_stop_status = 0;
@@ -275,13 +283,13 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 			   protected_listeners_boot_mode_read_status,
 			   protected_listeners_boot_is_ap_mode,
 			   protected_listeners_boot_firewall_startup_status,
-			   mode_read_status, is_ap_mode, firewall_status);
+			   checked_mode_read_status, checked_is_ap_mode, firewall_status);
 	if (!remote_runtime_start_allowed)
 		logmessage(LOGNAME,
 			   "keeping remote VPN listeners blocked after runtime firewall/mode refresh (boot allowed=%d; firewall policy allowed=%d; authorization publish status=%d; current mode status=%d AP=%d firewall=%d)",
 			   vpn_server_boot_start_allowed, allow_remote_listeners,
-			   remote_authorization_status, mode_read_status,
-			   is_ap_mode, firewall_status);
+			   remote_authorization_status, checked_mode_read_status,
+			   checked_is_ap_mode, firewall_status);
 	if (stop_status != 0)
 		logmessage(LOGNAME,
 			   "protected listener containment after runtime firewall authorization revocation failed (status=%d)",
@@ -307,7 +315,7 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 	    protected_listeners_boot_is_ap_mode) {
 		if (listener_groups_contained) {
 			protected_listeners_ap_boot_runtime_state =
-				mode_read_status == 0 && is_ap_mode ?
+				checked_mode_read_status == 0 && checked_is_ap_mode == 1 ?
 				FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED :
 				FIREWALL_STARTUP_AP_BOOT_RUNTIME_EXCEPTION_REVOKED;
 		} else {
@@ -317,7 +325,7 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 	}
 	protected_listeners_runtime_mode_state =
 		firewall_startup_policy_runtime_listener_mode_state_after_refresh(
-			mode_read_status, is_ap_mode, allow_listeners,
+			checked_mode_read_status, checked_is_ap_mode, allow_listeners,
 			listener_groups_contained);
 	if (remote_authorization_status != 0) {
 		rc_service_lifecycle_restore_errno(

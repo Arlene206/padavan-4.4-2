@@ -480,6 +480,15 @@ jobs:
               assert stop_call in protected_array
           assert "test_runtime_listener_revocation_stops_existing_listeners" in startup_test
 
+          # Reject malformed AP selector values before storing the boot snapshot.
+          boot_policy = services.split(
+              "void\\nservices_set_protected_listeners_boot_policy(int mode_read_status,", 1
+          )[1].split("\\n}", 1)[0]
+          boot_policy_compact = "".join(boot_policy.split())
+          assert "firewall_startup_policy_ap_mode_selector_status(mode_read_status,is_ap_mode)" in boot_policy_compact
+          assert "if(mode_read_status!=0)is_ap_mode=0;" in boot_policy_compact
+          assert "test_ap_mode_selector_rejects_noncanonical_values" in startup_test
+
           # Reconciliation that can stop a service group must run before any lifecycle lock.
           reconcile = services.split(
               "services_reconcile_protected_listener_boot_mode(void)", 1
@@ -496,6 +505,9 @@ jobs:
           runtime_refresh = services.split(
               "services_refresh_protected_listeners_runtime_policy(int mode_read_status,", 1
           )[1].split("\n}", 1)[0]
+          runtime_refresh_compact = "".join(runtime_refresh.split())
+          assert "firewall_startup_policy_ap_mode_selector_status(mode_read_status,is_ap_mode)" in runtime_refresh_compact
+          assert "checked_mode_read_status==0&&checked_is_ap_mode==1?" in runtime_refresh_compact
           assert "firewall_startup_policy_runtime_listener_mode_state_after_refresh(" in runtime_refresh
           assert "firewall_startup_policy_runtime_listener_mode_state_after_refresh(" in policy
           assert "test_runtime_listener_mode_recovers_after_unverified_boot_mode" in startup_test

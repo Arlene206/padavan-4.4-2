@@ -138,6 +138,17 @@ test_upnp_boot_requires_verified_wan_and_firewall_prerequisites(void)
 }
 
 static void
+test_ap_mode_selector_rejects_noncanonical_values(void)
+{
+	assert(firewall_startup_policy_ap_mode_selector_status(0, 0) == 0);
+	assert(firewall_startup_policy_ap_mode_selector_status(0, 1) == 0);
+	assert(firewall_startup_policy_ap_mode_selector_status(0, 2) == EINVAL);
+	assert(firewall_startup_policy_ap_mode_selector_status(0, -1) == EINVAL);
+	assert(firewall_startup_policy_ap_mode_selector_status(EACCES, 2) == EACCES);
+	assert(firewall_startup_policy_ap_mode_selector_status(-EIO, 0) == EIO);
+}
+
+static void
 test_protected_listeners_require_verified_router_firewall(void)
 {
 	/* Router management listeners can run while WAN is down if filtering is verified. */
@@ -740,6 +751,7 @@ main(void)
 	assert(!firewall_startup_policy_allows_wan(1, -1, 1, 0, 0, 0, 0, 0, 0));
 
 	test_upnp_boot_requires_verified_wan_and_firewall_prerequisites();
+	test_ap_mode_selector_rejects_noncanonical_values();
 	test_protected_listeners_require_verified_router_firewall();
 	test_runtime_protected_listener_start_requires_verified_firewall();
 	test_protected_listener_live_mode_gate_requires_containment();

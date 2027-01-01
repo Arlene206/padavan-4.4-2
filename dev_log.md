@@ -1,3 +1,13 @@
+## 2027-01-01 — Normalize AP selector before service boot and runtime authorization
+
+- Base SHA: `70dd6219eecd473040506b216a005e63a4d73736`; resulting commit: THIS COMMIT.
+- Firewall policy helpers reject AP selector values outside 0/1, but the `services.c` boot snapshot and AP-boot tracker still used raw C truthiness. This could leave contradictory AP-looking bookkeeping while the authorization helper denied the malformed value.
+- Added a checked selector-status helper and normalized the boot setter plus runtime refresh inputs before protected-listener, VPN and UPnP authorization decisions. Backend read errors remain errors; successful reads with selector 2/-1 become EINVAL. AP runtime-state promotion requires selector exactly 1.
+- Added GNU89 regressions for canonical 0/1, invalid 2/-1 and backend error preservation; Firewall Startup workflow now checks both integration boundaries.
+- Base SHA `70dd6219eecd473040506b216a005e63a4d73736`: Firewall Startup #53175669782 and AI handoff #53175669783 PASS; process inventory #53175669878, NVRAM audit #53175670042, HTTPD, 802.1X and completed MiniUPnP checks PASS. XY-C1 #53175669867, Wireless DBDC #53175669828 and process inventory/lifecycle #53175669812 were IN_PROGRESS.
+- Local host test NOT RUN. Exact-head Actions for THIS COMMIT pending; L4 hardware NOT VERIFIED.
+- Next: inspect exact-head Firewall Startup, docs, XY-C1, DBDC and process lifecycle, then continue P1 service-lifecycle/network-state work.
+
 ## 2027-01-01 — Normalize AP selector semantics across firewall boot and reconciliation gates
 
 - Base SHA: `983bf081f095af67c493ee7d5feb1c082a0c9b8b`; resulting commit: THIS COMMIT.

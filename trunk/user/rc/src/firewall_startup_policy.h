@@ -99,6 +99,21 @@ firewall_startup_policy_remote_service_boot_allowed(int is_ap_mode,
 }
 
 /*
+ * get_ap_mode_status() exposes a Boolean selector. A malformed internal
+ * value is an unreadable mode, not evidence for either router or AP policy.
+ */
+static inline int
+firewall_startup_policy_ap_mode_selector_status(int mode_read_status,
+						 int is_ap_mode)
+{
+	if (mode_read_status != 0)
+		return mode_read_status > 0 ? mode_read_status : EIO;
+	if (is_ap_mode != 0 && is_ap_mode != 1)
+		return EINVAL;
+	return 0;
+}
+
+/*
  * Administrative and optional service listeners can bind wildcard addresses
  * and be reached from WAN when the router INPUT policy is missing or incomplete. They may
  * still serve LAN clients when WAN is down, so only verified firewall state

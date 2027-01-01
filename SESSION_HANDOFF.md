@@ -2,35 +2,34 @@
 
 ## Current repository state
 
-- Current `main` base for this follow-up: `983bf081f095af67c493ee7d5feb1c082a0c9b8b`.
+- Current `main` base before this integration correction: `70dd6219eecd473040506b216a005e63a4d73736`.
+- Previous AP selector hardening commits: `983bf081f095af67c493ee7d5feb1c082a0c9b8b` and `70dd6219eecd473040506b216a005e63a4d73736`.
+- On `70dd6219eecd473040506b216a005e63a4d73736`, Firewall Startup Stability `#53175669782` and AI handoff `#53175669783` passed; the GNU89 firewall policy regression completed in the firewall job. Process lifecycle inventory `#53175669878`, NVRAM transaction audit `#53175670042`, HTTPD security and 802.1X passed. XY-C1 `#53175669867`, Wireless DBDC `#53175669828`, and process inventory/lifecycle regression `#53175669812` remained in progress at last poll.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve byte-for-byte and read-only.
-- Prior commit `983bf081f095af67c493ee7d5feb1c082a0c9b8b` made the runtime protected-listener authorization gate require AP selector exactly `1`; its exact-head Firewall Startup, XY-C1 and remaining push checks are still being observed.
-- No local checkout or target cross-toolchain is available. Do not claim local execution or physical-router validation.
+- No local checkout or physical router is available. Do not claim unrun local tests or L4 hardware behavior.
 
 ## Active task
 
-### Enforce canonical AP/router selectors across boot and listener-reconciliation policy
+### Normalize AP selector values at the service boot/runtime integration boundary
 
-- A follow-up audit of the same firewall policy found three related helpers still used C truthiness for AP mode:
-  - boot authorization treated every nonzero selector as AP, even with a verified router firewall; value `2` could bypass firewall prerequisites;
-  - pre-dispatch mode refresh could treat an invalid selector as already AP-contained, skipping listener containment while the live-start gate rejected the mode;
-  - AP-boot exception reconciliation could treat an invalid selector as a stable verified AP and leave the boot exception active.
-- The normal AP-mode reader is expected to produce only `0` or `1`; these are defensive policy boundary checks, not evidence that NVRAM strings currently parse to an invalid mode.
-- The policy now accepts AP only for exactly `1`, router only for exactly `0`, schedules containment for invalid current selectors, and avoids repeated AP-boot containment after the AP exception has already been revoked.
-- GNU89 regressions cover invalid positive and negative selectors across boot grants and both runtime reconciliation paths.
+- Policy helpers reject noncanonical integers, but `services.c` still passed raw selector values into the saved boot snapshot and used C truthiness when promoting the AP-boot runtime state.
+- A malformed internal selector could therefore be rejected by a policy gate while still being stored as AP-looking authorization bookkeeping. The normal AP reader is specified to return exactly 0/1; this is defense-in-depth for malformed internal values, not evidence of an NVRAM string currently producing 2.
+- Added `firewall_startup_policy_ap_mode_selector_status()`: backend errors remain errors, and a successful read with any selector other than 0/1 becomes `EINVAL`.
+- The boot setter and each runtime refresh normalize the selector before authorization of protected listeners, VPN and UPnP. AP runtime-state promotion now requires exactly `1`.
+- Added GNU89 tests for canonical 0/1, invalid 2/-1 and backend-error preservation; Firewall Startup workflow checks both service integration boundaries.
 
 ## Verification boundary
 
-- Base SHA `983bf081f095af67c493ee7d5feb1c082a0c9b8b`; the first runtime-gate hardening was committed as `983bf081f095af67c493ee7d5feb1c082a0c9b8b`.
-- At last poll on `983bf081f095af67c493ee7d5feb1c082a0c9b8b`, AI handoff `#53175426346`, AP/router checked-consumer `#53175426362`, process-inventory `#53175426308`, 802.1X `#53175426312`, and several MiniUPnP regressions had PASS. Firewall Startup `#53175426565`, XY-C1 `#53175426548`, Wireless DBDC `#53175426302`, HTTPD security `#53175426375`, NVRAM transaction audit `#53175426309`, and additional MiniUPnP M-SEARCH `#53175426282` were still pending/in progress.
-- This slice changes only `firewall_startup_policy.h` and its GNU89 regression test. The workflow compiles with `-std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined`; no local checkout exists, so local test execution is NOT RUN.
-- Exact-head push Actions for the resulting SHA are authoritative. L3 XY-C1 on the base SHA was pending at last poll; L4 hardware remains NOT VERIFIED.
+- Base SHA `70dd6219eecd473040506b216a005e63a4d73736`: Firewall Startup #53175669782 and AI handoff #53175669783 PASS. Process lifecycle inventory #53175669878, NVRAM audit #53175670042, HTTPD security, 802.1X and completed MiniUPnP checks PASS.
+- XY-C1 #53175669867, Wireless DBDC #53175669828 and process inventory/lifecycle #53175669812 were IN_PROGRESS at last observation on the base SHA.
+- This slice changes firewall policy, its GNU89 test, services integration, workflow contract and handoff/log. Local host test NOT RUN (no checkout). Exact-head Actions for the resulting SHA are authoritative.
+- L3 XY-C1 on the base SHA remained pending at last poll; L4 physical-router validation remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head Firewall Startup, XY-C1, AI handoff and all remaining push Actions for the resulting SHA. Diagnose any FAIL from the complete first failing job log.
-2. If checks pass, continue the next unfinished P1 service-lifecycle or network-state task; do not reopen mode-policy logic without new evidence.
-3. Preserve the frozen backup and handoff archives unchanged; do not claim a test/build/hardware result that was not observed.
+1. Inspect exact-head Firewall Startup, AI handoff, XY-C1, Wireless DBDC and process lifecycle Actions for the resulting SHA. Read complete job logs for any FAIL.
+2. If checks pass, continue the next unfinished P1 service-lifecycle or network-state item in `REFACTOR_ROADMAP.md`; do not reopen AP mode policy without new evidence.
+3. Preserve the frozen backup and handoff archives; do not claim local tests, target builds or hardware checks unless observed.
 
 ## Mandatory handoff checkpoint
 
