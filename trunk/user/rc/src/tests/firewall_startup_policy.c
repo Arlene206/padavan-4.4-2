@@ -312,6 +312,9 @@ test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall(void)
 	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(1, EIO, 0, 0));
 	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(1, 0, 0, EIO));
 	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(1, 0, 0, -1));
+	/* Malformed boot-grant values must never become remote authorization. */
+	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(2, 0, 0, 0));
+	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(-1, 0, 0, 0));
 }
 
 static void

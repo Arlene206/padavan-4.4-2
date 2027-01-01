@@ -485,7 +485,8 @@ firewall_startup_policy_remote_service_runtime_refresh_allowed(
 	int boot_remote_services_allowed, int current_mode_read_status,
 	int current_is_ap_mode, int current_firewall_status)
 {
-	return boot_remote_services_allowed != 0 &&
+	/* Only the canonical boot grant may authorize remote service recovery. */
+	return boot_remote_services_allowed == 1 &&
 	       current_mode_read_status == 0 &&
 	       current_is_ap_mode == 0 &&
 	       current_firewall_status == 0;

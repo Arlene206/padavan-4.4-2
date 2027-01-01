@@ -481,8 +481,11 @@ assert vpn_reapply.index(reapply_snapshot_call) < vpn_reapply.index(
 assert "int services_remote_listener_start_status(const char *service_name);" in HEADER
 assert "int services_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start);" in HEADER
 remote_policy = compact(body(POLICY, "firewall_startup_policy_remote_service_runtime_refresh_allowed("))
-for token in ("boot_remote_services_allowed!=0","current_mode_read_status==0","current_is_ap_mode==0","current_firewall_status==0"):
+for token in ("boot_remote_services_allowed==1","current_mode_read_status==0","current_is_ap_mode==0","current_firewall_status==0"):
     assert token in remote_policy
+remote_runtime_tests = (RC / "tests/firewall_startup_policy.c").read_text()
+assert "firewall_startup_policy_remote_service_runtime_refresh_allowed(2, 0, 0, 0)" in remote_runtime_tests
+assert "firewall_startup_policy_remote_service_runtime_refresh_allowed(-1, 0, 0, 0)" in remote_runtime_tests
 
 router_transition_policy = compact(
     body(POLICY, "firewall_startup_policy_router_transition_from_ap_boot_requires_revocation(")
