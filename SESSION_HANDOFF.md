@@ -2,39 +2,46 @@
 
 ## Current repository state
 
-- Active branch: `main` at `8a84f03cfefc8adae21071dc45ac6a1e77d65ca0` (latest commit: whitespace-safe RC notification source-contract checks).
+- Live branch: `main` = `f7398db78c6055d1cc57ed288ad6bf1fdf91501a` (documentation checkpoint commit); latest production-source baseline: `f5d4351592a0fb8903cb7bb8fe49bac893a9bb36`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only, unchanged.
-- Source fixes retained on main:
-  - `ab29e773`: storage hotplug compares complete `nmbd` inventory around `run_samba()` and queues PID 1 DNSMasq/DHCP option 44 refresh after presence changes when WINS is enabled/unknown. Refresh failure is part of first-error aggregation; both snapshots are released.
-  - `c7aadc0f`: if VPN runtime authorization marker publication fails during boot, clear the local `vpn_server_start_allowed` value before protected-listener preflight and before passing the flag to `autostart.sh`. The persistent boot grant remains separately governed by runtime re-authorization.
-  - `f5d43515`: Wi-Fi band-restart notification results now flow through `rc_notify_merge_action_result()`, retaining the queue marker for any nonzero failure result. Added the positive-status policy regression.
-- Checker/validation follow-ups: `1e60ba4` fixes VPN source-contract whitespace; `9bae1ca` aligns storage safe-remove audit with the ninth first-error merge and WINS refresh; `ce136004` updates the Ralink audit for the Wi-Fi dispatch contract; current `8a84f03` makes both notification contracts whitespace-safe.
-- No local checkout or MIPS toolchain/router was available. Do not claim local build or hardware L4.
+- The source baseline includes these reviewed fixes:
+  - `ab29e773`: storage hotplug compares complete `nmbd` inventory around `run_samba()`; when WINS is enabled or its selector is unreadable and nmbd presence may have changed, it queues PID 1 DNSMasq/DHCP option 44 refresh. Failure joins first-error aggregation and both snapshots are released.
+  - `c7aadc0f`: boot VPN runtime-authorization marker publication failure now revokes the local `vpn_server_start_allowed` value before protected-listener preflight and before constructing the `autostart.sh` authorization argument.
+  - `f5d43515`: 5 GHz and 2.4 GHz Wi-Fi notification branches use `rc_notify_merge_action_result()`, preserving any nonzero restart result as a queue failure.
+- Validation-only follow-ups: `1e60ba4b` corrected the VPN whitespace-sensitive source contract; `9bae1ca3` updated storage's whole-caller/first-error check; `ce136004` updated the Ralink contract; `8a84f03f` made Wi-Fi queue source contracts whitespace-safe.
+- No local checkout/toolchain/router was used. No physical-router L4 result is claimed.
 
-## Exact-SHA verification
+## Active task
 
-- `ab29e773`: Samba share configuration stability #53133342729 PASS. The first USB source-check failure was a checker count/whitespace problem; after correction, USB storage hotplug #53134986137 PASS on `9bae1ca3`.
-- `c7aadc0f` VPN autostart authorization source: its follow-up containing the same source plus the corrected compact source contract, `1e60ba4b`, passed Firewall Startup #53134687272.
-- `f5d43515` Wi-Fi notification result change: its follow-up containing the same source plus corrected whitespace-safe source checks, `8a84f03f`, passed PID 1 notification queue #53135328083.
-- Current exact head `8a84f03f`: AI handoff #53135328087 PASS; workflow file-size guard #53135328296 PASS; HTTPD authentication/security #53135328089 PASS; PID 1 notification queue #53135328083 PASS.
-- Exact source SHA `f5d43515`: NVRAM transaction audit #53134894660 PASS; Process inventory/lifecycle #53134894779 PASS; Wireless radio state #53134894725 PASS; Firewall Startup #53134894827 PASS; both DBDC builds (JCG-836PRO / BOARD_MT7615_DBDC and JCG-Q10Pro / BOARD_MT7915_DBDC) completed SUCCESS in #53134894821.
-- Still PENDING at last poll: XY-C1 Build/TRX/artifact workflow #53134894368 on `f5d43515`; its Build XY-C1 step was in progress, TRX and artifact steps pending. Do not mark L3 until all three pass on this exact production SHA.
-- XY-C1 run #53134986146 on `9bae1ca3` was host-only: Build XY-C1, TRX verification and artifact upload were skipped by the production-input detector. It is not L3 evidence.
-- No L4 router test has been performed.
+- The exact XY-C1 production build on `f5d43515` has now finished successfully, so its prior pending validation gate is closed. Continue the P1 RC/PID 1/service-lifecycle and network-state consistency review from concrete caller/callee evidence; do not repeat completed AP-listener, WINS, storage hotplug, NFS or Aria2 audits absent new evidence.
+- The current documentation tip `f7398db7` exposed one AI handoff validator failure: the live handoff lacked the literal mandatory phrase `Before context exhaustion`. Its Actions log reports this exact missing phrase; it is a handoff-contract omission, not a source/build regression. This checkpoint adds the phrase and the validator-required section headings. Verify the follow-up documentation commit on its exact SHA.
+- P1 review starting point: continue boot/shutdown service status propagation from `rc.c` call sites into `services.c`, especially the distinction between best-effort power-down logging and failures that should prevent subsequent state transitions. Require a reproducible missed status/unsafe transition before editing.
 
-## Exact first task for the next GPT
+## Verification boundary
 
-1. Poll XY-C1 run #53134894368 for SHA `f5d4351592a0fb8903cb7bb8fe49bac893a9bb36`. Confirm the Build XY-C1, TRX verification and artifact upload steps individually; read the full failed-job log if any step fails.
-2. Keep PENDING checks independent of new work. The DBDC pair on that same SHA already passed.
-3. Continue P1 RC/service-lifecycle and network-state consistency review from caller-backed evidence. Do not reopen closed NFS, Aria2, AP listener, WINS startup or storage hotplug slices absent new evidence.
+Production-source SHA `f5d4351592a0fb8903cb7bb8fe49bac893a9bb36`:
+- PASS: XY-C1 Firmware Validation #53134894368. The exact job completed SUCCESS; `Build XY-C1`, `Verify TRX output`, and artifact upload all completed SUCCESS. Artifact #18400940449, `XY-C1-firmware-f5d4351592a0fb8903cb7bb8fe49bac893a9bb36`, 13,094,625 bytes, SHA-256 `aacbb395cec79effaf83c9c0ca00533bb237daf0c1bb0c2cb0367cf8527a5174`. This closes firmware L3 for that exact production SHA.
+- PASS: both DBDC targets in #53134894821 (JCG-836PRO / BOARD_MT7615_DBDC and JCG-Q10Pro / BOARD_MT7915_DBDC).
+- PASS: NVRAM transaction audit #53134894660; Process inventory/lifecycle #53134894779; Wireless radio state #53134894725; Firewall Startup #53134894827.
+- PASS on source-containing descendants: USB storage hotplug #53134986137 on `9bae1ca3`; VPN Firewall Startup #53134687272 on `1e60ba4b`; PID 1 notification queue #53135328083 on `8a84f03f`.
+- Exact docs SHA `f7398db78c6055d1cc57ed288ad6bf1fdf91501a`: MiniUPnP NFQUEUE, SSDP header, network/lease text, UDP datagram, select descriptor and options-parser checks PASS; 802.1x event-loop/descriptor/RADIUS safety PASS; workflow size guard had passed on ancestor `8a84f03f`. AI handoff documentation #53136181754 FAILS only at the first reported check because the handoff omitted `Before context exhaustion`; job #164543427604 log confirms the literal missing phrase. This checkpoint is intended to correct it.
+- XY-C1 run #53134986146 on `9bae1ca3` was host-only with production build/TRX/artifact skipped; do not use it for L3. The later exact production SHA `f5d43515` run above is the L3 evidence.
+- No physical-router L4 test has been performed.
+
+## Exact first action for the next GPT
+
+1. Read the live main SHA after this checkpoint and inspect the AI handoff documentation workflow on that exact SHA. If it fails, read the complete job log and fix the first actual contract failure; do not assume this added phrase is the only possible issue.
+2. Continue the P1 boot/shutdown service lifecycle review from the `rc.c` to `services.c` call graph. A pending Action is not a stop condition; record its exact run/SHA and proceed with independent work.
+3. For any new defect, change source, add a focused regression and source/build contract, commit one complete tree atomically, then inspect Actions attached to that exact commit SHA.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before ending, compare the live `main`, backup ref, source baseline, exact-SHA Actions and remaining validation boundary. Keep the first next task actionable and evidence-backed.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST compare live `main`, frozen backup, the source baseline, exact-head Actions, validation boundary and the exact next action before ending. If all facts remain accurate, leave the handoff untouched.
 
 ## Continuous execution rules
 
-- Develop only on `main`. Each logical slice must use one atomic main commit: create all blobs and one complete tree, create one commit, then update the ref with expected SHA and non-forced compare-and-swap. Never create per-file half-commits, force-push, branch or PR.
-- PENDING does not block independent work. For FAIL, inspect the complete job log and fix the actual cause. Do not report tests, commits, firmware builds or hardware results that were not verified.
-- Finish a safe slice, regression, commit and exact-SHA check before context exhaustion. Do not ask the user what to do next or request repeat authorization.
-- Recover old handoff history from Git history; existing archives/indexes stay read-only. No routine snapshots.
+- Develop only on `main`. Each logical slice uses one atomic main commit: create all blobs, one complete tree, one commit, then update main with the expected parent SHA and a non-forced compare-and-swap. No per-file intermediate commits, force-pushes, branches or PRs.
+- PENDING is not a blocker for independent work. On FAIL, inspect the complete job log before changing code or a checker. Never transfer a result between different SHAs.
+- Before context exhaustion, finish a safe source/test slice, publish it atomically, inspect exact-SHA Actions and leave an accurate handoff. Do not start work that cannot be safely completed with the remaining context.
+- Do not ask the user what to do next or request repeated authorization. Do not claim tests, commits, builds, firmware artifacts or hardware checks that were not actually performed.
+- Recover old handoff history from Git history; preserve existing archives/indexes byte-for-byte and do not create routine snapshots.
