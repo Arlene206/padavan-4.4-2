@@ -206,7 +206,7 @@ ppp_wan_option_config_snapshot_read(
 
 	memset(option_values, 0, sizeof(*option_values));
 	memset(text_values, 0, sizeof(*text_values));
-		status = begin_transaction(context);
+	status = begin_transaction(context);
 	if (status != 0)
 		goto failed;
 

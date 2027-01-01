@@ -636,7 +636,7 @@ test_joint_snapshot_begin_failure_and_invalid_mode_do_not_read(void)
 
 	fake_joint_snapshot_init(&fake);
 	assert(ppp_wan_option_config_snapshot_read(
-		1, 1, 0, fake_joint_snapshot_begin, fake_joint_snapshot_read_int,
+		1, 1, 0, "eth0", fake_joint_snapshot_begin, fake_joint_snapshot_read_int,
 		fake_joint_snapshot_read_text, fake_joint_snapshot_end, &fake,
 		&option_values, &text_values) == EINVAL);
 	assert(fake.begin_calls == 0 && fake.end_calls == 0);

@@ -1,3 +1,9 @@
+## 2026-12-31 — Complete invalid-mode PPP snapshot API migration
+
+- Post-commit call-site audit found the invalid-mode regression still called `ppp_wan_option_config_snapshot_read()` without the new expected-interface argument. Updated it so all nine test calls use the current signature.
+- Added a source-checker assertion for the migrated invalid-mode invocation and corrected a policy-header indentation issue.
+- Parent source commit: `791bd2788ef655aae96954ab39bff3972019c6ea`; this follow-up's exact-SHA CI is pending.
+
 ## 2026-12-31 — Reject WAN PPP launch after protocol/interface generation changes
 
 - Physical WAN setup uses an earlier `wanN_proto/ifname` snapshot; PPP options were read later without verifying identity still matched. A GUI edit could combine new PPP settings with an already-configured old link.

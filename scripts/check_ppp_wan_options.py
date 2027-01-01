@@ -322,6 +322,8 @@ for name in ("test_pppoe_options","test_pptp_and_l2tp_options",
              "test_joint_snapshot_begin_failure_and_invalid_mode_do_not_read"):
     require(name in test, "missing PPP option regression: " + name)
 
+require('1, 1, 0, "eth0", fake_joint_snapshot_begin' in test,
+        "invalid-mode snapshot regression must supply expected interface to the current API")
 push, pr = workflow.split("  pull_request:", 1)
 for path in ("trunk/user/rc/src/ppp_wan_option_policy.h",
              "trunk/user/rc/src/tests/ppp_wan_option_policy.c",

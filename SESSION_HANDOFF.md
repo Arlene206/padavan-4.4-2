@@ -8,29 +8,29 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 ## Current repository state
 
-- Base for the PPP generation-consistency fix: `9603b8e671094bbb0f6fb957ca30c30305508cb2`. Re-fetch main before writing; use full-tree commit and expected-SHA non-force update.
+- PPP generation-consistency source commit: `791bd2788ef655aae96954ab39bff3972019c6ea`; this follow-up completes the single invalid-mode test invocation missed in the first signature migration.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- Exact 9603b DNSMasq #53059885118 PASS; AI handoff docs #53059885185 PASS; size guard #53059885176 PASS; WAN route status #53059885077 PASS.
-- XY-C1 #53059885051 host regressions PASS; Build in progress at last poll, TRX/artifact pending. No L3 claim without all three.
-- PPP race: physical WAN setup uses an earlier `wanN_proto/ifname` snapshot, but PPP option generation did not verify those identity fields in its later transaction. This slice checks both fields first inside the PPP transaction and carries expected interface from startup through the lock; mismatches return EAGAIN before option reads/session side effects.
-- No local compiler execution. Physical-router L4 NOT VERIFIED.
+- Exact 9603b DNSMasq #53059885118, AI docs #53059885185, size guard #53059885176 and WAN route #53059885077 PASS. XY-C1 #53059885051 host tests PASS; Build was still running and TRX/artifact pending.
+- PPP fix checks `wanN_proto` and `wanN_ifname` in the later PPP option transaction before reading any options, and carries the original interface through the locked launch; changes return EAGAIN before side effects.
+- Post-commit call-site audit found the invalid-mode regression still lacked the new expected-interface parameter. This follow-up updates that call, fixes one indentation issue and pins the argument in the static checker.
+- CI for this follow-up SHA is pending. No local compiler or physical-router L4 claim.
 
 ## Active task
 
-1. Inspect exact-head PPP WAN route-status / source checker Actions for this guard.
+1. Inspect exact-head WAN route status / PPP option Actions for the identity guard and invalid-mode test migration.
 2. Inspect exact-head XY-C1 Build/TRX/artifact before claiming L3.
-3. Continue P1 startup/rollback generation-consistency review.
+3. Continue P1 startup/rollback generation consistency review.
 
 ## Verification boundary
 
-- 9603b DNSMasq, AI docs, file-size guard and WAN route-status PASS.
-- XY-C1 host tests PASS; build in progress at last poll, no TRX/artifact.
-- New PPP identity guard is not yet committed or CI-verified. Physical-router L4 NOT VERIFIED.
+- 9603b DNSMasq, AI docs, file-size guard and WAN route status PASS.
+- 9603b XY-C1 host tests PASS; Build pending at last poll.
+- 791bd PPP identity change and the follow-up call-site fix await exact-SHA CI. Physical-router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main; inspect PPP route-status and source-checker Actions.
-2. Inspect exact-head XY-C1; require Build, TRX and artifact upload PASS.
+1. Fetch live main and inspect latest PPP WAN route-status Actions.
+2. Inspect exact-head XY-C1 Build, TRX and artifact upload.
 3. Resume another distinct P1 snapshot/rollback defect.
 
 ## Mandatory handoff checkpoint
