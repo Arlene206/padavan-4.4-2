@@ -1709,7 +1709,7 @@ jobs:
 
           gateway_add = body(wan, "add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_route_status)")
           assert "static int" + chr(10) + "add_man_gateway_routes(" in wan
-          gateway_snapshot_call = gateway_add.index("snapshot_status = wan_man_gateway_snapshot(")
+          gateway_snapshot_call = gateway_add.index("snapshot_status = wan_man_gateway_route_snapshot_read(unit, &snapshot);")
           gateway_snapshot_gate = gateway_add.index("if (snapshot_status != 0)", gateway_snapshot_call)
           assert gateway_snapshot_call < gateway_snapshot_gate < gateway_add.index("route_status = route_add(")
           assert "if (gateway_route_status)" in gateway_add[gateway_snapshot_gate:]
