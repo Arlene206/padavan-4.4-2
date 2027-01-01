@@ -380,21 +380,17 @@ test_nested_resource_status_requires_success_before_lease_update(void)
 }
 
 static void
-test_invalid_ia_timer_values_keep_reply_retryable(void)
+test_invalid_ia_timer_values_discard_only_that_ia(void)
 {
-	int status;
+	assert(dhcp6c_ia_timer_values_valid(0U, 0U));
+	assert(dhcp6c_ia_timer_values_valid(1800U, 0U));
+	assert(dhcp6c_ia_timer_values_valid(0U, 1U));
+	assert(dhcp6c_ia_timer_values_valid(1800U, 1800U));
+	assert(dhcp6c_ia_timer_values_valid(1800U, 3600U));
 
-	assert(dhcp6c_ia_timer_values_status(0U, 0U) == 0);
-	assert(dhcp6c_ia_timer_values_status(1800U, 0U) == 0);
-	assert(dhcp6c_ia_timer_values_status(0U, 1U) == 0);
-	assert(dhcp6c_ia_timer_values_status(1800U, 1800U) == 0);
-	assert(dhcp6c_ia_timer_values_status(1800U, 3600U) == 0);
-
-	status = dhcp6c_ia_timer_values_status(3601U, 3600U);
-	assert(status == EINVAL);
-	assert(dhcp6c_ia_retry_required(status));
-	assert(dhcp6c_ia_first_error(0, status) == EINVAL);
-	assert(dhcp6c_ia_timer_values_status(0xffffffffU, 0xfffffffeU) == EINVAL);
+	/* A nonzero T1 greater than a nonzero T2 rejects just this IA. */
+	assert(!dhcp6c_ia_timer_values_valid(3601U, 3600U));
+	assert(!dhcp6c_ia_timer_values_valid(0xffffffffU, 0xfffffffeU));
 }
 
 static void
@@ -754,7 +750,7 @@ main(void)
 	test_retryable_top_level_reply_status_keeps_transaction();
 		test_no_resource_status_rejects_IA_leases();
 	test_nested_resource_status_requires_success_before_lease_update();
-	test_invalid_ia_timer_values_keep_reply_retryable();
+	test_invalid_ia_timer_values_discard_only_that_ia();
 	test_default_ia_timer_ratios_do_not_overflow();
 	test_server_timer_values_are_preserved_when_the_other_value_is_local();
 	test_zero_preferred_lifetime_uses_valid_lifetime_for_local_timers();

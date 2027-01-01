@@ -146,14 +146,14 @@ dhcp6c_ia_event_timer_action(int is_rebind, int event_prepared,
 }
 
 /*
- * Invalid server T1/T2 values discard the IA option. Report the malformed
- * tuple so the Reply exchange remains retryable, especially while IAS_REBIND
- * has no separate IA watchdog after its event was prepared.
+ * RFC 8415 Sections 21.4 and 21.22 require discarding an IA_NA/IA_PD
+ * option when both nonzero server timers have T1 greater than T2. This
+ * rejects only that option; it is not a transient local-application error.
  */
 static inline int
-dhcp6c_ia_timer_values_status(uint32_t t1, uint32_t t2)
+dhcp6c_ia_timer_values_valid(uint32_t t1, uint32_t t2)
 {
-	return t2 != 0U && t1 > t2 ? EINVAL : 0;
+	return t2 == 0U || t1 <= t2;
 }
 
 /*

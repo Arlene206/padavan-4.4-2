@@ -185,7 +185,7 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 	struct dhcp6_listval *iav, *siav;
 
 	TAILQ_FOREACH(iav, iahead, link) {
-		int ia_error = 0, update_status, timer_status;
+		int ia_error = 0, update_status;
 		int is_renew_or_rebind, is_request, no_binding_found = 0;
 		int no_resources_available = 0;
 		int new_reply;
@@ -199,18 +199,14 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 
 		/* validate parameters */
 		/*
-		 * If a client receives an IA_NA with T1 greater than T2, and
-		 * both T1 and T2 are greater than 0, the client discards the
-		 * IA_NA option and processes the remainder of the message as
-		 * though the server had not included the invalid IA_NA option.
-		 * [RFC3315 22.4]
-		 * We apply the same rule to IA_PD as well.
+		 * RFC 8415 Sections 21.4 and 21.22 require discarding only this
+		 * IA_NA/IA_PD option when both nonzero timers have T1 > T2, then
+		 * continuing to process the remainder of the Reply. Do not turn
+		 * a malformed server IA into an interface-wide retry condition.
 		 */
-		timer_status = dhcp6c_ia_timer_values_status(
-			iav->val_ia.t1, iav->val_ia.t2);
-		if (timer_status != 0) {
-			first_error = dhcp6c_ia_first_error(first_error, timer_status);
-			bb_error_msg("discarding %s-%u with invalid T1(%u) > T2(%u); retaining Reply for retry",
+		if (!dhcp6c_ia_timer_values_valid(
+		    iav->val_ia.t1, iav->val_ia.t2)) {
+			bb_info_msg("discarding %s-%u with invalid T1(%u) > T2(%u)",
 				dhcp6optstr(iac->type), iac->iaid,
 				iav->val_ia.t1, iav->val_ia.t2);
 			continue;

@@ -1,3 +1,9 @@
+## 2026-12-31 — Discard malformed DHCPv6 IA timer tuples without stalling Reply processing
+
+- Parent main: f790147a9a5dab76a12ed44c31e70cd5270c7890. Corrected a DHCPv6 protocol handling defect in dhcp6c_ia.c: when both T1/T2 were nonzero and T1 > T2, the client discarded the IA but also added EINVAL to update_ia()'s aggregate error. client6_recvreply() then retried the whole Reply and skipped configuration-script processing, contrary to RFC 8415 Sections 21.4 and 21.22, which require discarding only the invalid IA_NA/IA_PD option and processing the rest of the message.
+- The new boolean policy helper validates the IA timer tuple; the production loop now skips only that IA without touching first_error. The GNU89 policy regression covers valid/invalid timer tuples, and the source checker asserts the malformed-IA branch neither updates first_error nor creates an IA.
+- Exact-head DHCPv6 IA publication and XY-C1 Build/TRX workflows are pending after this atomic source/test/checker/handoff/log commit. Local tests were not run because no local checkout is available; no firmware L3 or router L4 claim is made for this new source SHA.
+
 ## 2027-01-01 12:43 UTC+8 — Add exact context-exhaustion checkpoint anchor
 
 - Exact main SHA c25322cd9cd3b3c244c90fa09d365d810315e23f: AI handoff documentation run #53088495566 advanced past the mandatory-checkpoint heading/sentence and Verification boundary checks, then failed because SESSION_HANDOFF.md did not contain the exact phrase `Before context exhaustion`. Added that phrase to the mandatory checkpoint sentence; no production or test source changed.

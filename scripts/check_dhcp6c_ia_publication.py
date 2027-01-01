@@ -404,17 +404,17 @@ prefix_case = update_ia.index("case DHCP6_LISTVAL_PREFIX6:")
 address_case = update_ia.index("case DHCP6_LISTVAL_STATEFULADDR6:")
 assert "if (no_resources_available)" in update_ia[prefix_case:prefix_case + 260]
 assert "if (no_resources_available)" in update_ia[address_case:address_case + 200]
-assert "dhcp6c_ia_timer_values_status" in test
-assert "test_invalid_ia_timer_values_keep_reply_retryable" in test
-assert "test_invalid_ia_timer_values_keep_reply_retryable();" in test
-assert "timer_status = dhcp6c_ia_timer_values_status(" in update_ia
-invalid_timer = update_ia.index("if (timer_status != 0)")
-invalid_timer_status = update_ia.index(
-    "first_error = dhcp6c_ia_first_error(first_error, timer_status);",
-    invalid_timer)
-invalid_timer_skip = update_ia.index("continue;", invalid_timer_status)
-assert invalid_timer < invalid_timer_status < invalid_timer_skip
-assert "retaining Reply for retry" in update_ia
+assert "dhcp6c_ia_timer_values_valid" in test
+assert "test_invalid_ia_timer_values_discard_only_that_ia" in test
+assert "test_invalid_ia_timer_values_discard_only_that_ia();" in test
+assert "if (!dhcp6c_ia_timer_values_valid(" in update_ia
+invalid_timer = update_ia.index("if (!dhcp6c_ia_timer_values_valid(")
+invalid_timer_skip = update_ia.index("continue;", invalid_timer)
+invalid_timer_block = update_ia[invalid_timer:invalid_timer_skip]
+assert "discarding %s-%u with invalid T1(%u) > T2(%u)" in invalid_timer_block
+assert "first_error" not in invalid_timer_block
+assert "get_ia(" not in invalid_timer_block
+assert "RFC 8415 Sections 21.4 and 21.22" in update_ia
 assert "dhcp6c_ia_first_error(ia_error" in update_ia
 assert "first_error = dhcp6c_ia_first_error(first_error, ia_error);" in update_ia
 assert "if (ia_error != 0)" in update_ia
