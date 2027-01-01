@@ -14,6 +14,8 @@ busybox_config_path = ROOT / "trunk/configs/boards/busybox.config"
 busybox_mv_path = ROOT / "trunk/user/busybox/busybox-1.24.x/coreutils/mv.c"
 busybox_ln_path = ROOT / "trunk/user/busybox/busybox-1.24.x/coreutils/ln.c"
 zerotier_page_path = ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_zerotier.asp"
+dev_init_path = ROOT / "trunk/user/scripts/files/sbin/dev_init.sh"
+dev_init_test_path = ROOT / "trunk/user/scripts/tests/dev_init_boot_policy.sh"
 
 script = script_path.read_text()
 test = test_path.read_text()
@@ -26,6 +28,8 @@ busybox_config = busybox_config_path.read_text()
 busybox_mv = busybox_mv_path.read_text()
 busybox_ln = busybox_ln_path.read_text()
 zerotier_page = zerotier_page_path.read_text()
+dev_init = dev_init_path.read_text()
+dev_init_test = dev_init_test_path.read_text()
 
 
 def require(condition: bool, message: str) -> None:
@@ -1213,13 +1217,34 @@ require("CONFIG_FLOCK=y" in busybox_config and "CONFIG_STAT=y" in busybox_config
         "CONFIG_FEATURE_STAT_FORMAT=y" in busybox_config and
         "CONFIG_READLINK=y" in busybox_config,
         "the target BusyBox build must include formatted stat/hexdump/readlink and retain fail-closed lifecycle locking")
-require("ZT_LIFECYCLE_LOCK_FILE=${ZT_LIFECYCLE_LOCK_FILE:-/tmp/.zerotier.lifecycle.lock}" in script,
-        "ZeroTier must use the stable /tmp lifecycle lock path")
-require('(umask 077; set -C; : > "$zt_lock_file")' in lock_prepare and
+require("ZT_LIFECYCLE_LOCK_FILE=${ZT_LIFECYCLE_LOCK_FILE:-/var/lock/zerotier/lifecycle.lock}" in script,
+        "ZeroTier must use its PID1-provisioned private /var/lock namespace")
+require("zt_lock_parent_dir" in lock_prepare and
+        'stat -c \'%u %a\' "$zt_lock_parent_dir"' in lock_prepare and
+        '[ "$2" != 1777 ]' in lock_prepare and
+        'stat -c \'%u %a\' "$zt_lock_dir"' in lock_prepare and
+        '[ "$2" != 700 ]' in lock_prepare and
+        '(umask 077; set -C; : > "$zt_lock_file")' in lock_prepare and
         'stat -c \'%u %a %h\' "$zt_lock_file"' in lock_prepare and
-        '[ "$2" != 600 ]' in lock_prepare and '[ "$3" != 1 ]' in lock_prepare and
+        '[ "$3" != 1 ]' in lock_prepare and
         '[ -L "$zt_lock_file" ]' in lock_prepare,
-        "lock preparation must exclusively create and validate a private, single-link regular inode")
+        "lock preparation must require a sticky shared parent, private child and exclusive single-link lock inode")
+lock_parent_line = 'required_dir 1777 /var/lock || exit 1'
+lock_dir_line = 'required_dir 700 /var/lock/zerotier || exit 1'
+mdev_line = 'mdev -s || exit 1'
+require(lock_parent_line in dev_init and lock_dir_line in dev_init and mdev_line in dev_init and
+        dev_init.index(lock_parent_line) < dev_init.index(lock_dir_line) < dev_init.index(mdev_line),
+        "PID1 must reserve ZeroTier's private lifecycle lock namespace below sticky /var/lock before mdev")
+require("zerotier_lock_dir_line" in dev_init_test and
+        '"$zerotier_lock_dir_line" -lt "$mdev_scan_line"' in dev_init_test and
+        '"-p /var/lock/zerotier"' in dev_init_test and
+        '"700 /var/lock/zerotier"' in dev_init_test and
+        '"$mkdir_calls" -eq 9' in dev_init_test and
+        '"$chmod_calls" -eq 7' in dev_init_test,
+        "dev_init regression must verify ZeroTier lock-directory creation and pre-coldplug ordering")
+require("name: Check and run PID1 pre-coldplug ZeroTier lock namespace regression" in workflow and
+        'sh trunk/user/scripts/tests/dev_init_boot_policy.sh' in workflow,
+        "ZeroTier workflow must execute PID1 lock namespace regression")
 require('( : <&9 )' in lock_execute and 'flock -n 9' in lock_execute and
         'exec 9>&-' in lock_execute and 'return "$zt_action_status"' in lock_execute and
         'Timed out waiting for ZeroTier lifecycle lock' in lock_execute,
@@ -1258,6 +1283,9 @@ require('start|stop|restart)' in dispatcher and
         'zerotier_lifecycle_lock_execute "$zt_lock_file" "$zt_wait_seconds"' in lock_run,
         "all public ZeroTier start/stop/restart commands must use the shared operation-wide lock")
 for token in ("zt-lock-hardlink", "zt-lock-symlink", "zt-fd9-held",
+              "shared-dir squatting", "reject non-sticky shared parent",
+              "reject permissive private child", "reject pre-created private namespace file",
+              "reject symlinked private child",
               "ZeroTier lifecycle lock validation, concurrency or status regression",
               "ZeroTier restart selector, ordering or failure propagation regression"):
     require(token in test, f"missing ZeroTier lock/restart regression: {token}")
@@ -1294,6 +1322,8 @@ paths = [
     'scripts/check_zerotier_lifecycle.py',
     'trunk/user/zerotier/zerotier.sh',
     'trunk/user/zerotier/tests/zerotier_lifecycle.sh',
+    'trunk/user/scripts/files/sbin/dev_init.sh',
+    'trunk/user/scripts/tests/dev_init_boot_policy.sh',
     'trunk/user/zerotier/Makefile',
     'trunk/user/rc/src/services.c',
     'trunk/user/rc/src/rc.h',

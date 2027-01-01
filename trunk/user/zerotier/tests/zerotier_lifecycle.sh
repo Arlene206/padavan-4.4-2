@@ -11,9 +11,13 @@ mktemp() {
 	return 127
 }
 ZT_PROC_ROOT="$TEST_TMP/proc"
-ZT_LIFECYCLE_LOCK_FILE="$TEST_TMP/.zerotier.lifecycle.lock"
-mkdir -p "$ZT_PROC_ROOT"
-export ZT_PROC_ROOT ZT_LIFECYCLE_LOCK_FILE
+ZT_LIFECYCLE_LOCK_PARENT="$TEST_TMP/shared-lock-parent"
+ZT_LIFECYCLE_LOCK_DIR="$ZT_LIFECYCLE_LOCK_PARENT/zerotier"
+ZT_LIFECYCLE_LOCK_FILE="$ZT_LIFECYCLE_LOCK_DIR/lifecycle.lock"
+mkdir -p "$ZT_PROC_ROOT" "$ZT_LIFECYCLE_LOCK_DIR"
+chmod 1777 "$ZT_LIFECYCLE_LOCK_PARENT"
+chmod 700 "$ZT_LIFECYCLE_LOCK_DIR"
+export ZT_PROC_ROOT ZT_LIFECYCLE_LOCK_FILE ZT_LIFECYCLE_LOCK_PARENT ZT_LIFECYCLE_LOCK_DIR
 TEST_STATE="$TEST_TMP/process.state"
 TEST_NVRAM_SECRET_STATE="$TEST_TMP/nvram-secret.state"
 TEST_NVRAM_PLANET_STATE="$TEST_TMP/nvram-planet.state"
@@ -4374,6 +4378,30 @@ echo "ZeroTier bounded stop/start, readiness, firewall/static-route rollback and
 	# The parent lifecycle test replaces sleep() with a no-delay log stub. This
 	# section must use real delays or the contention loop would time out early.
 	sleep() { /bin/sleep "$@"; }
+	echo "ZeroTier lock subtest: reject non-sticky shared parent"
+	chmod 755 "$ZT_LIFECYCLE_LOCK_PARENT"
+	if zerotier_lifecycle_lock_prepare "$ZT_LIFECYCLE_LOCK_FILE"; then exit 1; fi
+	chmod 1777 "$ZT_LIFECYCLE_LOCK_PARENT"
+
+	echo "ZeroTier lock subtest: reject permissive private child"
+	chmod 755 "$ZT_LIFECYCLE_LOCK_DIR"
+	if zerotier_lifecycle_lock_prepare "$ZT_LIFECYCLE_LOCK_FILE"; then exit 1; fi
+	chmod 700 "$ZT_LIFECYCLE_LOCK_DIR"
+
+	echo "ZeroTier lock subtest: reject pre-created private namespace file"
+	mv "$ZT_LIFECYCLE_LOCK_DIR" "$TEST_TMP/zerotier-lock-dir-real"
+	printf '%s\n' squatted > "$ZT_LIFECYCLE_LOCK_DIR"
+	if zerotier_lifecycle_lock_prepare "$ZT_LIFECYCLE_LOCK_FILE"; then exit 1; fi
+	/bin/rm -f "$ZT_LIFECYCLE_LOCK_DIR"
+	mv "$TEST_TMP/zerotier-lock-dir-real" "$ZT_LIFECYCLE_LOCK_DIR"
+
+	echo "ZeroTier lock subtest: reject symlinked private child"
+	mv "$ZT_LIFECYCLE_LOCK_DIR" "$TEST_TMP/zerotier-lock-dir-real"
+	ln -s "$TEST_TMP/zerotier-lock-dir-real" "$ZT_LIFECYCLE_LOCK_DIR"
+	if zerotier_lifecycle_lock_prepare "$ZT_LIFECYCLE_LOCK_FILE"; then exit 1; fi
+	/bin/rm -f "$ZT_LIFECYCLE_LOCK_DIR"
+	mv "$TEST_TMP/zerotier-lock-dir-real" "$ZT_LIFECYCLE_LOCK_DIR"
+
 	echo "ZeroTier lock subtest: private inode creation"
 	zerotier_lifecycle_lock_prepare "$ZT_LIFECYCLE_LOCK_FILE" || exit 1
 	[ -f "$ZT_LIFECYCLE_LOCK_FILE" ] && [ ! -L "$ZT_LIFECYCLE_LOCK_FILE" ] || exit 1
@@ -4391,10 +4419,10 @@ echo "ZeroTier bounded stop/start, readiness, firewall/static-route rollback and
 	/bin/rm -f "$TEST_TMP/zt-lock-hardlink"
 	echo "ZeroTier lock subtest: reject symlink without touching target"
 	printf '%s\n' unchanged > "$TEST_TMP/zt-lock-target"
-	ln -s "$TEST_TMP/zt-lock-target" "$TEST_TMP/zt-lock-symlink"
-	if zerotier_lifecycle_lock_prepare "$TEST_TMP/zt-lock-symlink"; then exit 1; fi
+	ln -s "$TEST_TMP/zt-lock-target" "$ZT_LIFECYCLE_LOCK_DIR/zt-lock-symlink"
+	if zerotier_lifecycle_lock_prepare "$ZT_LIFECYCLE_LOCK_DIR/zt-lock-symlink"; then exit 1; fi
 	grep -Fqx unchanged "$TEST_TMP/zt-lock-target" || exit 1
-	/bin/rm -f "$TEST_TMP/zt-lock-symlink" "$TEST_TMP/zt-lock-target"
+	/bin/rm -f "$ZT_LIFECYCLE_LOCK_DIR/zt-lock-symlink" "$TEST_TMP/zt-lock-target"
 
 	echo "ZeroTier lock subtest: reject occupied descriptor 9"
 	exec 9>"$TEST_TMP/zt-fd9-held"
@@ -4447,7 +4475,7 @@ echo "ZeroTier bounded stop/start, readiness, firewall/static-route rollback and
 	[ "$zt_status" -eq 23 ] || exit 1
 	zerotier_lifecycle_lock_execute "$ZT_LIFECYCLE_LOCK_FILE" 0 true || exit 1
 ) || fail "ZeroTier lifecycle lock validation, concurrency or status regression"
-echo "ZeroTier lifecycle lock rejects unsafe inodes and serializes independent callers: PASS"
+echo "ZeroTier lifecycle lock rejects unsafe inodes, shared-dir squatting and unsafe parents, and serializes independent callers: PASS"
 
 # Restart keeps checked enable-read, config preflight, stop and launch
 # inside one lifecycle-lock scope.

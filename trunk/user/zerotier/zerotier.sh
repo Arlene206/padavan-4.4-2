@@ -12,7 +12,7 @@ PLANET="/etc/storage/planet"
 ZT_READY_TIMEOUT=30
 ZT_MAX_STATIC_ROUTES=64
 ZT_PROC_ROOT=${ZT_PROC_ROOT:-/proc}
-ZT_LIFECYCLE_LOCK_FILE=${ZT_LIFECYCLE_LOCK_FILE:-/tmp/.zerotier.lifecycle.lock}
+ZT_LIFECYCLE_LOCK_FILE=${ZT_LIFECYCLE_LOCK_FILE:-/var/lock/zerotier/lifecycle.lock}
 zt0=""
 ip_segment=""
 zt_firewall_state_checkpoint_loaded=0
@@ -2895,19 +2895,37 @@ zerotier_lifecycle_lock_prepare() {
 		*) zt_lock_dir=. ;;
 	esac
 	[ -n "$zt_lock_dir" ] || zt_lock_dir=/
-	if [ -L "$zt_lock_dir" ] || [ ! -d "$zt_lock_dir" ]; then
-		logger -t "zerotier" "ZeroTier lifecycle lock directory is unsafe"
+	case "$zt_lock_dir" in
+		*/*) zt_lock_parent_dir="${zt_lock_dir%/*}" ;;
+		*) zt_lock_parent_dir=. ;;
+	esac
+	[ -n "$zt_lock_parent_dir" ] || zt_lock_parent_dir=/
+	zt_lock_uid="$(id -u)" || return 1
+
+	# /var/lock is shared and sticky. PID 1 reserves the private child before
+	# mdev coldplug so an unprivileged process cannot squat on its pathname.
+	if [ -L "$zt_lock_parent_dir" ] || [ ! -d "$zt_lock_parent_dir" ]; then
+		logger -t "zerotier" "ZeroTier lifecycle lock parent directory is unsafe"
 		return 1
 	fi
-	zt_lock_uid="$(id -u)" || return 1
+	zt_parent_info="$(stat -c '%u %a' "$zt_lock_parent_dir")" || return 1
+	set -- $zt_parent_info
+	if [ "$#" -ne 2 ] || [ "$1" != "$zt_lock_uid" ] || [ "$2" != 1777 ]; then
+		logger -t "zerotier" "ZeroTier lifecycle lock parent must be owned and sticky mode 1777"
+		return 1
+	fi
+
+	if [ -L "$zt_lock_dir" ] || [ ! -d "$zt_lock_dir" ]; then
+		logger -t "zerotier" "ZeroTier private lifecycle lock directory is unsafe"
+		return 1
+	fi
 	zt_dir_info="$(stat -c '%u %a' "$zt_lock_dir")" || return 1
 	set -- $zt_dir_info
-	if [ "$#" -ne 2 ] || [ "$1" != "$zt_lock_uid" ]; then return 1; fi
-	zt_dir_mode=$((0$2))
-	if [ $((zt_dir_mode & 0022)) -ne 0 ] && [ $((zt_dir_mode & 01000)) -eq 0 ]; then
-		logger -t "zerotier" "ZeroTier lifecycle lock directory lacks sticky protection"
+	if [ "$#" -ne 2 ] || [ "$1" != "$zt_lock_uid" ] || [ "$2" != 700 ]; then
+		logger -t "zerotier" "ZeroTier private lifecycle lock directory owner or mode is unsafe"
 		return 1
 	fi
+
 	if [ -L "$zt_lock_file" ]; then
 		logger -t "zerotier" "ZeroTier lifecycle lock cannot be a symlink"
 		return 1

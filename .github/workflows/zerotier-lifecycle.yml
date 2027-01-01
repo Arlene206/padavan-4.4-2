@@ -7,6 +7,8 @@ on:
       - "trunk/user/busybox/busybox-1.24.x/util-linux/flock.c"
       - ".github/workflows/zerotier-lifecycle.yml"
       - "scripts/check_zerotier_lifecycle.py"
+      - "trunk/user/scripts/files/sbin/dev_init.sh"
+      - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/busybox/busybox-1.24.x/coreutils/mv.c"
       - "trunk/user/busybox/busybox-1.24.x/coreutils/ln.c"
       - "trunk/user/zerotier/zerotier.sh"
@@ -23,6 +25,8 @@ on:
       - "trunk/user/busybox/busybox-1.24.x/util-linux/flock.c"
       - ".github/workflows/zerotier-lifecycle.yml"
       - "scripts/check_zerotier_lifecycle.py"
+      - "trunk/user/scripts/files/sbin/dev_init.sh"
+      - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/busybox/busybox-1.24.x/coreutils/mv.c"
       - "trunk/user/busybox/busybox-1.24.x/coreutils/ln.c"
       - "trunk/user/zerotier/zerotier.sh"
@@ -48,6 +52,11 @@ jobs:
           sh -n trunk/user/zerotier/tests/zerotier_lifecycle.sh
       - name: Run ZeroTier bounded lifecycle regression
         run: sh trunk/user/zerotier/tests/zerotier_lifecycle.sh
+      - name: Check and run PID1 pre-coldplug ZeroTier lock namespace regression
+        run: |
+          sh -n trunk/user/scripts/files/sbin/dev_init.sh
+          sh -n trunk/user/scripts/tests/dev_init_boot_policy.sh
+          sh trunk/user/scripts/tests/dev_init_boot_policy.sh
       - name: Verify ZeroTier lifecycle and RC integration contracts
         run: python3 scripts/check_zerotier_lifecycle.py
       - name: Verify ZeroTier launch status reaches WAN-up

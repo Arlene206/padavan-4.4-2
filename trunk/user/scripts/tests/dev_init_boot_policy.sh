@@ -17,6 +17,7 @@ storage_dir_line=$(grep -nF 'required_dir 1777 /var/lock || exit 1' "$dev_init_s
 storage_lock_line=$(grep -nF 'required_lock_file /var/lock/storage.lock || exit 1' "$dev_init_source" | cut -d: -f1)
 frp_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/frp || exit 1' "$dev_init_source" | cut -d: -f1)
 wireguard_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/wireguard || exit 1' "$dev_init_source" | cut -d: -f1)
+zerotier_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/zerotier || exit 1' "$dev_init_source" | cut -d: -f1)
 mdev_scan_line=$(grep -nF 'mdev -s || exit 1' "$dev_init_source" | cut -d: -f1)
 dev_mount_line=$(grep -nF 'required_mount -t tmpfs tmpfs /dev   -o size=8K,mode=0755 || exit 1' "$dev_init_source" | cut -d: -f1)
 [ -n "$dev_mount_line" ] && [ "$dev_mount_line" -lt "$mdev_scan_line" ] || {
@@ -61,6 +62,11 @@ var_run_line=$(grep -nF 'required_dir 777 /var/run || exit 1' "$dev_init_source"
 [ "$wireguard_lock_dir_line" -lt "$mdev_scan_line" ] || {
 	echo "WireGuard private lock namespace must be provisioned before the first mdev scan" >&2
 	exit 63
+}
+[ -n "$zerotier_lock_dir_line" ] && [ "$wireguard_lock_dir_line" -lt "$zerotier_lock_dir_line" ] &&
+[ "$zerotier_lock_dir_line" -lt "$mdev_scan_line" ] || {
+	echo "ZeroTier private lock namespace must be provisioned before the first mdev scan" >&2
+	exit 67
 }
 media_mount_line=$(grep -nF 'required_mount -t tmpfs tmpfs /media -o size=8K,mode=0755 || exit 1' "$dev_init_source" | cut -d: -f1)
 media_dir_line=$(grep -nF 'required_dir 755 /media || exit 1' "$dev_init_source" | cut -d: -f1)
@@ -191,6 +197,10 @@ required_dir 700 /var/lock/wireguard
 [ "$mkdir_calls" -eq 8 ] && [ "$chmod_calls" -eq 6 ] || exit 64
 [ "$mkdir_last_args" = "-p /var/lock/wireguard" ] || exit 65
 [ "$chmod_last_args" = "700 /var/lock/wireguard" ] || exit 66
+required_dir 700 /var/lock/zerotier
+[ "$mkdir_calls" -eq 9 ] && [ "$chmod_calls" -eq 7 ] || exit 68
+[ "$mkdir_last_args" = "-p /var/lock/zerotier" ] || exit 69
+[ "$chmod_last_args" = "700 /var/lock/zerotier" ] || exit 70
 
 # Mirror the boot-created /var/lock/storage.lock using the same helper.
 required_lock_file "$tmpdir/storage.lock"
