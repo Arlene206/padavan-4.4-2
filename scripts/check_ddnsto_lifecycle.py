@@ -41,6 +41,9 @@ kill_body = function_body(script, "kill_z()")
 signal_body = function_body(script, "ddnsto_signal_validated_processes()")
 absence_body = function_body(script, "ddnsto_confirm_absent()")
 start_body = function_body(script, "start_zero()")
+prepare_start_body = function_body(script, "ddnsto_prepare_start_config()")
+clear_start_body = function_body(script, "ddnsto_clear_start_config()")
+launch_prepared_body = function_body(script, "ddnsto_launch_prepared()")
 stop_body = function_body(script, "stop_zero()")
 lock_path_body = function_body(script, "ddnsto_lifecycle_lock_path()")
 lock_prepare_body = function_body(script, "ddnsto_lifecycle_lock_prepare()")
@@ -63,15 +66,26 @@ require('DDNSTO_START_WAIT_ATTEMPTS=5' in script and
         '1) ;;' in wait_started_body and '*) return 2 ;;' in wait_started_body and
         'if ! sleep 1; then' in wait_started_body and 'return 1' in wait_started_body,
         "startup must retry only confirmed ABSENT and fail closed on UNKNOWN/wait errors")
-require('[ ! -x "$DDNSTO_BIN" ]' in start_body and
-        'ddnsto_start_id=$(nvram get_checked ddnsto_id)' in start_body and
-        '[ -z "$ddnsto_start_id" ]' in start_body and
-        'ddnsto_wait_started' in start_body and
-        'ddnsto_start_wait_status' in start_body and
-        start_body.index('[ ! -x "$DDNSTO_BIN" ]') < start_body.index('if ! kill_z; then') <
-        start_body.index('"$DDNSTO_BIN" -u "$ddnsto_start_id"') <
-        start_body.index('ddnsto_wait_started'),
-        "start must preflight executable and identity before stopping, then verify RUNNING")
+require('[ ! -x "$DDNSTO_BIN" ]' in prepare_start_body and
+        'ddnsto_start_id=$(nvram get_checked ddnsto_id)' in prepare_start_body and
+        '[ -z "$ddnsto_start_id" ]' in prepare_start_body and
+        'DDNSTO_START_CONFIG_READY=1' in prepare_start_body and
+        'return "$ddnsto_start_id_status"' in prepare_start_body and
+        'ddnsto_start_id=' in clear_start_body,
+        "DDNSTO executable and identity must be captured in a reusable preflight before teardown")
+require('ddnsto_prepare_start_config || return $?' in start_body and
+        'if ! kill_z; then' in start_body and
+        'ddnsto_clear_start_config' in start_body and
+        'ddnsto_launch_prepared' in start_body and
+        start_body.index('ddnsto_prepare_start_config || return $?') <
+        start_body.index('if ! kill_z; then') <
+        start_body.index('ddnsto_launch_prepared'),
+        "start must preflight before stopping and consume the prepared launch snapshot")
+require('[ "$DDNSTO_START_CONFIG_READY" != 1 ]' in launch_prepared_body and
+        '"$DDNSTO_BIN" -u "$ddnsto_start_id"' in launch_prepared_body and
+        'ddnsto_wait_started' in launch_prepared_body and
+        'ddnsto_clear_start_config' in launch_prepared_body,
+        "prepared DDNSTO launch must require and clear the checked identity snapshot")
 require("stat -L -c '%d:%i'" in state_body and
         'pl_process_start_time "$ddnsto_process_pid" ddnsto' in state_body and
         "ddnsto_process_snapshot" in state_body and
@@ -118,11 +132,9 @@ require('killall' not in script and
 require('return 1' in kill_body and 'ddnsto_process_state' in kill_body and
         'ddnsto_wait_status' in kill_body and 'TERM后进程状态未知' in kill_body and
         'if ! kill_z; then' in start_body and
-        start_body.index('if ! kill_z; then') < start_body.index('"$DDNSTO_BIN" -u "$ddnsto_start_id"'),
+        start_body.index('if ! kill_z; then') < start_body.index('ddnsto_launch_prepared'),
         "UNKNOWN must block TERM/KILL escalation and replacement daemon launch")
-require('if ! kill_z; then' in start_body and start_body.index('if ! kill_z; then') <
-        start_body.index('"$DDNSTO_BIN" -u "$ddnsto_start_id"'), "start must fail closed before launching a replacement")
-require('9>&- &' in start_body and 'DDNSTO_BIN="/usr/bin/ddnsto"' in script,
+require('9>&- &' in launch_prepared_body and 'DDNSTO_BIN="/usr/bin/ddnsto"' in script,
         "detached daemon launch must use the fixed ROMFS binary and close the lifecycle lock FD")
 require("return kill_z" in stop_body or "kill_z" in stop_body,
         "stop action must propagate kill_z status")
@@ -192,9 +204,11 @@ require(start_action_body.index("ddnsto_read_enable_state || return $?") <
         start_action_body.index("start_zero"),
         "start must complete enable-state preflight before daemon launch")
 require(restart_action_body.index("ddnsto_read_enable_state || return $?") <
-        restart_action_body.index("stop_zero || return $?") <
-        restart_action_body.index("start_zero"),
-        "restart must read enable state before stopping or launching a daemon")
+        restart_action_body.index("ddnsto_prepare_start_config || return $?") <
+        restart_action_body.index("if stop_zero; then") <
+        restart_action_body.index("ddnsto_launch_prepared") and
+        '[ "$ddnsto_enable_value" = "1" ] || return 0' in restart_action_body,
+        "restart must preflight replacement executable and identity before stopping, then reuse its snapshot")
 require('nvram get ddnsto_enable' not in locked_action_body,
         "unchecked enable-state command substitutions must not remain in the dispatcher")
 require('kill_z' in stop_body, "stop action must propagate kill_z status")
@@ -235,8 +249,9 @@ for marker in ("spoofed executable", "foreign UID", "unreadable executable metad
                "UNKNOWN process inventory", "UNKNOWN after TERM", "sleep failure",
                "missing DDNSTO executable", "NVRAM identity read failure",
                "NVRAM enable-state read failure", "after an NVRAM read failure",
-               "empty DDNSTO identity", "immediate-exit daemon",
-               "exactly five bounded polls", "UNKNOWN post-launch process inventory",
+               "empty DDNSTO identity", "DDNSTO restart preflight preserves running daemon on ID read failure: PASS",
+               "DDNSTO restart preflight validates binary and identity before stop: PASS",
+               "immediate-exit daemon", "exactly five bounded polls", "UNKNOWN post-launch process inventory",
                "failed startup wait primitive", "delayed but confirmed daemon",
                "private inode", "unsafe paths", "bounds lock contention",
                "inherited FD 9", "concurrent start", "TERM-END",

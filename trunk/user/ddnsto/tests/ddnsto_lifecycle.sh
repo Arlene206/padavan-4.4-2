@@ -45,6 +45,9 @@ fail() {
 
 # Import the exact production helpers without executing the installed command dispatcher.
 sed -n \
+	-e '/^ddnsto_clear_start_config() {$/,/^}/p' \\
+	-e '/^ddnsto_prepare_start_config() {$/,/^}/p' \\
+	-e '/^ddnsto_launch_prepared() {$/,/^}/p' \\
 	-e '/^start_zero() {$/,/^}/p' \
 	-e '/^ddnsto_confirm_absent() {$/,/^}/p' \
 	-e '/^ddnsto_process_state() {$/,/^}/p' \
@@ -68,6 +71,7 @@ ddnsto_lifecycle_lock_path() { printf '%s\n' "$LOCK_FILE"; }
 DDNSTO_BIN="$TEST_BIN/ddnsto"
 DDNSTO_LOCK_WAIT_SECONDS=5
 DDNSTO_START_WAIT_ATTEMPTS=5
+DDNSTO_START_CONFIG_READY=0
 echo 1 > "$TEST_ENABLE_FILE"
 export DDNSTO_BIN DDNSTO_LOCK_WAIT_SECONDS
 
@@ -620,6 +624,15 @@ export DDNSTO_BIN
 if run_action normal start; then fail "start accepted a missing DDNSTO executable"; fi
 [ ! -s "$TEST_LOG" ] && [ ! -s "$TEST_OPS" ] ||
 	fail "missing executable disrupted the existing daemon"
+: > "$TEST_LOG"
+: > "$TEST_OPS"
+: > "$TEST_NVRAM_LOG"
+echo running > "$TEST_STATE"
+if run_action normal restart; then fail "restart accepted a missing DDNSTO executable"; fi
+[ "$(cat "$TEST_STATE")" = running ] || fail "restart stopped the daemon before checking its executable"
+[ ! -s "$TEST_LOG" ] && [ ! -s "$TEST_OPS" ] || fail "restart signalled or launched when the executable was missing"
+grep -Fqx 'get_checked ddnsto_enable' "$TEST_NVRAM_LOG" || fail "restart did not read its enable selector"
+if grep -Fq 'get_checked ddnsto_id' "$TEST_NVRAM_LOG"; then fail "restart read identity after executable preflight failed"; fi
 DDNSTO_BIN="$saved_ddnsto_bin"
 export DDNSTO_BIN
 
@@ -637,7 +650,26 @@ fi
 	fail "start did not perform exactly one checked identity read"
 [ ! -s "$TEST_LOG" ] && [ ! -s "$TEST_OPS" ] ||
 	fail "NVRAM read failure disrupted the existing daemon"
+
+# Restart must validate the replacement identity before stopping a healthy daemon.
+: > "$TEST_LOG"
+: > "$TEST_OPS"
+: > "$TEST_NVRAM_LOG"
+: > "$TEST_SLEEP_LOG"
+echo running > "$TEST_STATE"
+if run_action normal restart; then
+	fail "restart accepted an NVRAM identity read failure"
+else
+	restart_identity_status=$?
+fi
+[ "$restart_identity_status" -eq 9 ] || fail "restart did not preserve the checked identity failure status"
+[ "$(cat "$TEST_STATE")" = running ] || fail "restart stopped the healthy daemon before validating its replacement identity"
+[ ! -s "$TEST_LOG" ] && [ ! -s "$TEST_OPS" ] || fail "restart signalled or launched after identity preflight failed"
+[ "$(grep -Fxc 'get_checked ddnsto_enable' "$TEST_NVRAM_LOG" || :)" = 1 ] || fail "restart did not read enable state exactly once"
+[ "$(grep -Fxc 'get_checked ddnsto_id' "$TEST_NVRAM_LOG" || :)" = 1 ] || fail "restart did not read identity exactly once"
+echo "DDNSTO restart preflight preserves running daemon on ID read failure: PASS"
 TEST_NVRAM_ID_FAIL=0
+
 TEST_NVRAM_ID_SET=1
 TEST_NVRAM_ID=""
 export TEST_NVRAM_ID_FAIL TEST_NVRAM_ID_SET TEST_NVRAM_ID
@@ -880,6 +912,7 @@ echo "DDNSTO start/stop operations serialize and detached daemons do not retain 
 # RC restart is one stop/start transaction; disabling DDNSTO still performs stop only.
 : > "$TEST_LOG"
 : > "$TEST_OPS"
+: > "$TEST_NVRAM_LOG"
 echo running > "$TEST_STATE"
 run_action graceful restart || fail "serialized restart failed"
 # The replacement daemon is detached; wait for its marker with a hard bound.
@@ -896,6 +929,8 @@ if [ "$restart_starts" -ne 1 ]; then
 	fail "restart did not launch exactly one replacement"
 fi
 [ "$(cat "$TEST_STATE")" = running ] || fail "restart replacement was not launched"
+[ "$(grep -Fxc 'get_checked ddnsto_enable' "$TEST_NVRAM_LOG" || :)" = 1 ] || fail "restart did not read enable state exactly once"
+[ "$(grep -Fxc 'get_checked ddnsto_id' "$TEST_NVRAM_LOG" || :)" = 1 ] || fail "restart did not reuse the single preflighted identity"
 echo 0 > "$TEST_ENABLE_FILE"
 : > "$TEST_OPS"
 run_action graceful restart || fail "disabled restart failed to stop existing daemon"
@@ -908,6 +943,7 @@ run_action normal start || fail "disabled direct start failed"
 [ ! -s "$TEST_OPS" ] || fail "disabled direct start launched DDNSTO"
 [ "$(cat "$TEST_STATE")" = stopped ] || fail "disabled direct start changed process state"
 
+echo "DDNSTO restart preflight validates binary and identity before stop: PASS"
 echo "DDNSTO restart is one serialized stop/start action and honors the disabled state: PASS"
 
 

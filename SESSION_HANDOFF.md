@@ -2,30 +2,34 @@
 
 ## Current Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main source-fix SHA: `787599137ad6eb71a0a21972486cec217ddf1ce8`; this test-fixture correction and refreshed checkpoint are an atomic child.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Startup protocol and branch inventory have already been recovered. Do not repeat them without new evidence.
-- No local checkout/test runner is available. Exact-SHA GitHub Actions are the execution gate.
+- Parent main for this DDNSTO source/test slice: `2b49aa6df1b1bd9fc0adf72cd7bb2f8475c5b0fa`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- Startup protocol and branch inventory were recovered once; do not repeat without new evidence.
+- No local checkout/test runner is available. Do not claim local shell/Python/compiler/firmware results; use exact-SHA Actions.
 
-## WireGuard restart preflight change
-- Commit `787599137ad6eb71a0a21972486cec217ddf1ce8` changes the WireGuard launcher so locked start/restart validates runtime authorization, required tools and all four checked settings before any restart teardown. It captures the four values once and reuses them when starting the replacement.
-- Added a host regression to inject failure on the final NVRAM key read while the tunnel is active; the intended assertions preserve interface, firewall, fwmark, route and packet-mark state and require zero `ip`, `wg` or `iptables` side effects.
-- Exact run #53113375320 on that SHA failed in step 4 (the lifecycle shell fixture), not in shell syntax. The fixture inherited `WG_TEST_NVRAM_FAIL_STATUS=0` from its global setup and overrode only `WG_TEST_NVRAM_FAIL_KEY`; the NVRAM stub therefore exited successfully with empty output and `required_setting` correctly returned 2, while the test expected status 1. This was a test injection error, not evidence that the active tunnel was torn down.
-- This correction explicitly sets `WG_TEST_NVRAM_FAIL_STATUS=1` for the injected final-key failure and strengthens `check_wireguard_boot_start.py` to enforce the nonzero injected status.
-- Exact run #53113375307 (AI handoff documentation) PASS; #53113375005 (WireGuard private configuration staging) PASS; #53113375003 (Process lifecycle inventory) PASS. Process inventory fail-closed #53113374997 remained in progress at the last poll. Recheck exact-head outcomes after this correction commit.
+## WireGuard preflight follow-up
+- Commit `787599137ad6eb71a0a21972486cec217ddf1ce8` moves required checked-NVRAM reads and runtime authorization before a WireGuard restart tears down the existing tunnel.
+- Its first lifecycle test failed because the injected NVRAM mock returned success with empty output (`WG_TEST_NVRAM_FAIL_STATUS=0` was inherited); follow-up commit `2b49aa6df1b1bd9fc0adf72cd7bb2f8475c5b0fa` explicitly sets failure status 1 and strengthens the checker.
+- On `2b49aa6...`, WireGuard lifecycle #53113624556 and AI handoff #53113624506 were in progress; process inventory fail-closed #53113624731 was queued; XY-C1 #53113624567 was in progress. Recheck exact run statuses after this DDNSTO commit. Earlier source SHA `787599...` run failure is superseded by the corrected follow-up, not by assumption: only the new exact-head job can close it.
 
-## Previous firmware validation boundary
-- BusyBox procps production-source SHA `cd71a7c5106acbd397b2eeac8cd042b703566d8a` has exact-source XY-C1 run #53110260280 SUCCESS, including Build, TRX verification and artifact upload.
-- Artifact #18390307464: `XY-C1-firmware-cd71a7c5106acbd397b2eeac8cd042b703566d8a`, 13,093,641 bytes, SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`.
-- This proves source-build/TRX/artifact L3 only for `cd71a7c...`; physical-router L4 has not been performed and later SHAs are not covered.
+## DDNSTO restart correction in this slice
+- Confirmed behavior defect in `trunk/user/ddnsto/ddnsto.sh`: the locked `restart` path read the enable selector, called `stop_zero`, then called `start_zero`. The latter checked `/usr/bin/ddnsto` and read `ddnsto_id` only after the old daemon had been stopped. If the executable was unavailable, or checked NVRAM returned an error/empty identity, restart left a previously healthy daemon down.
+- Refactored launch setup into `ddnsto_prepare_start_config()`, which captures and validates the executable and identity before teardown, and `ddnsto_launch_prepared()`, which consumes the same cached identity without a second read. Direct start still preflights before any existing-process stop. Restart preflights only when enabled, stops under the same lifecycle lock, clears the cached identity if stop fails, and then launches the prepared replacement. Disabled restart remains stop-only.
+- Added restart regressions for missing executable and checked identity-read failure, both asserting that the healthy daemon receives no signal and no replacement is launched. Successful restart asserts exactly one checked identity read, proving the snapshot is reused. Updated the DDNSTO source-contract checker accordingly.
+- DDNSTO workflow #531136245?? will be triggered on this source SHA; inspect exact runs before claiming tests. No local shell syntax/test or Python checker execution is available.
 
 ## First task next
-1. Fetch live `main`, then inspect WireGuard lifecycle, private-key staging and AI handoff Actions on the corrected exact SHA. Diagnose the first failed step and fix only the actual cause.
-2. The next independent P1 candidate is DDNSTO restart: `ddnsto_lifecycle_locked_action()` validates `ddnsto_enable`, stops the running daemon, and only then lets `start_zero()` check the executable and read `ddnsto_id`. The start path already preserves a running daemon on those preflight failures; extend that guarantee to restart by capturing the replacement identity before stop, reusing it afterward, and adding restart-specific regression coverage.
-3. Do not redo reviewed PID 1 wait/recovery, LAN identity, MiniUPnP, WAN snapshot or BusyBox procps work without new evidence. XY-C1 L3 remains tied only to `cd71a7c...`; no hardware L4 claim.
+1. Fetch live `main` and inspect exact-SHA `ddnsto-lifecycle`, AI handoff, process inventory and XY-C1 Actions for this commit. Diagnose the first failing step and preserve exact workflow/job IDs.
+2. Recheck the still-active WireGuard follow-up run #53113624556 and AI docs #53113624506 from parent `2b49aa6...`; later commit workflows may overlap but do not transfer results across SHAs.
+3. Continue one distinct source-backed P1 service-lifecycle/rollback defect after DDNSTO is closed. Do not redo reviewed PID1 wait/recovery, LAN identity, MiniUPnP, WAN snapshot, BusyBox procps or WireGuard preflight work without new evidence.
+4. XY-C1 Build + TRX verification + artifact upload are required for each new source SHA before claiming firmware L3. Physical-router L4 has not been performed.
+
+## Firmware evidence boundary
+- Exact-source XY-C1 Build/TRX/artifact L3 is verified only for `cd71a7c5106acbd397b2eeac8cd042b703566d8a`, artifact #18390307464, 13,093,641 bytes, SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`.
+- Do not transfer L3 evidence to later source commits; no physical-router L4 claim.
 
 ## Commit discipline
-Use one complete Git tree and one parent for each logical task. Advance `main` only with `force=false` and `expected_sha` equal to the fetched parent. Keep the frozen backup untouched. Pending Actions do not block independent tasks. Preserve this checkpoint before context exhaustion.
+One complete Git tree and one parent per logical task. Advance `main` only with `force=false` and `expected_sha` equal to the fetched parent. Never modify the frozen backup. Pending Actions do not block independent work.
 
 ---
 

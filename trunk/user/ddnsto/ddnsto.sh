@@ -5,10 +5,16 @@ DDNSTO_PROCESS_LIFECYCLE_LIB="/usr/lib/process_lifecycle.sh"
 DDNSTO_PROC_ROOT="/proc"
 DDNSTO_LOCK_WAIT_SECONDS=10
 DDNSTO_START_WAIT_ATTEMPTS=5
+DDNSTO_START_CONFIG_READY=0
 
-start_zero() {
-	logger -t "DDNSTO" "正在启动DDNSTO"
-	# Validate launch prerequisites before disrupting a currently working instance.
+ddnsto_clear_start_config() {
+	ddnsto_start_id=
+	DDNSTO_START_CONFIG_READY=0
+}
+
+# Capture every launch prerequisite before stopping any existing daemon.
+ddnsto_prepare_start_config() {
+	ddnsto_clear_start_config
 	if [ ! -x "$DDNSTO_BIN" ]; then
 		logger -t "DDNSTO" "DDNSTO可执行文件缺失或不可执行，取消启动"
 		return 1
@@ -22,16 +28,25 @@ start_zero() {
 	fi
 	if [ -z "$ddnsto_start_id" ]; then
 		logger -t "DDNSTO" "DDNSTO身份标识为空，取消启动"
+		ddnsto_clear_start_config
 		return 1
 	fi
-	if ! kill_z; then
-		logger -t "DDNSTO" "停止旧进程失败，取消启动"
-		return 1
+	DDNSTO_START_CONFIG_READY=1
+	return 0
+}
+
+# The prepared identity is consumed once. The caller decides when any old
+# process may be stopped; this routine performs only the replacement launch.
+ddnsto_launch_prepared() {
+	if [ "$DDNSTO_START_CONFIG_READY" != 1 ]; then
+		logger -t "DDNSTO" "DDNSTO启动缺少完整的预检配置，拒绝启动"
+		return 22
 	fi
 	# The daemon must not inherit the short-lived lifecycle lock descriptor.
 	"$DDNSTO_BIN" -u "$ddnsto_start_id" >/dev/null 2>&1 9>&- &
 	# A successful shell fork is not proof that the daemon remained alive.
 	if ddnsto_wait_started; then
+		ddnsto_clear_start_config
 		return 0
 	else
 		ddnsto_start_wait_status=$?
@@ -44,9 +59,20 @@ start_zero() {
 			logger -t "DDNSTO" "启动后无法确认DDNSTO进程状态"
 			;;
 	esac
+	ddnsto_clear_start_config
 	return 1
 }
 
+start_zero() {
+	logger -t "DDNSTO" "正在启动DDNSTO"
+	ddnsto_prepare_start_config || return $?
+	if ! kill_z; then
+		logger -t "DDNSTO" "停止旧进程失败，取消启动"
+		ddnsto_clear_start_config
+		return 1
+	fi
+	ddnsto_launch_prepared
+}
 # Procfs recheck: 0=candidate appeared (revalidate), 1=confirmed ABSENT, 2=UNKNOWN.
 # A failed or malformed pidof result must never authorize a new daemon launch.
 ddnsto_confirm_absent() {
@@ -548,11 +574,20 @@ ddnsto_lifecycle_locked_action() {
 			stop_zero
 			;;
 		restart)
+			ddnsto_clear_start_config
 			ddnsto_read_enable_state || return $?
-			stop_zero || return $?
 			if [ "$ddnsto_enable_value" = "1" ]; then
-				start_zero
+				ddnsto_prepare_start_config || return $?
 			fi
+			if stop_zero; then
+				:
+			else
+				ddnsto_restart_stop_status=$?
+				ddnsto_clear_start_config
+				return "$ddnsto_restart_stop_status"
+			fi
+			[ "$ddnsto_enable_value" = "1" ] || return 0
+			ddnsto_launch_prepared
 			;;
 		*)
 			return 2

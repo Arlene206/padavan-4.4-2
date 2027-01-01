@@ -1,3 +1,13 @@
+## 2027-01-01 — Preserve a running DDNSTO daemon on restart preflight failure
+
+- Parent main: `2b49aa6df1b1bd9fc0adf72cd7bb2f8475c5b0fa`. The locked `restart` dispatch read `ddnsto_enable`, stopped the daemon, then called `start_zero()`; only after teardown did `start_zero()` check the installed executable and fetch `ddnsto_id`. An unavailable binary, failed checked NVRAM read, or empty replacement identity therefore left a healthy existing daemon stopped.
+- Split the start transaction into `ddnsto_prepare_start_config()` and `ddnsto_launch_prepared()`. The preflight validates the executable and captures the checked identity; restart now completes it before `stop_zero()`, reuses the single captured identity after the stop, and clears it if teardown fails. Direct start retains its prerequisite-before-stop ordering; disabled restart remains stop-only.
+- Added host-fixture cases for restart with a missing executable and a failing identity read, asserting the old daemon remains running with no signals or launch. Successful restart now asserts one checked identity read. Updated `scripts/check_ddnsto_lifecycle.py` to enforce preflight → stop → prepared launch and test markers.
+- No local checkout, shell runner or Python checker was available; exact `ddnsto-lifecycle` Actions are required. No firmware/TRX or hardware L4 claim for this SHA.
+- Result: THIS COMMIT.
+
+---
+
 ## 2027-01-01 — Correct WireGuard restart failure injection status
 
 - Parent main: `787599137ad6eb71a0a21972486cec217ddf1ce8`; exact WireGuard lifecycle run #53113375320 failed at its shell fixture, after POSIX syntax checks passed.
