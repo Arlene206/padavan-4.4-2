@@ -123,8 +123,8 @@ require(
     "WAN/IPTV renew overlap helper uses one validated transactional LAN subnet snapshot",
 )
 for renew_name, callback_name, expected_call in (
-    ("udhcpc_renew", "WAN", "return udhcpc_bound(wan_ifname, 1);"),
-    ("udhcpc_viptv_renew", "IPTV", "return udhcpc_viptv_bound(man_ifname, 1);"),
+    ("udhcpc_renew", "WAN", "returnudhcpc_bound(wan_ifname,1);"),
+    ("udhcpc_viptv_renew", "IPTV", "returnudhcpc_viptv_bound(man_ifname,1);"),
 ):
     renew_body = function_region(renew_name)
     renew_compact = "".join(renew_body.split())
