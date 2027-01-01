@@ -39,6 +39,7 @@ struct fake_service {
 	unsigned int pidfile_replace_after_validations;
 	unsigned int pidfile_unknown_after_validations;
 	int pidfile_replacement_published;
+	unsigned int publish_unexpected_after_validations;
 	unsigned int sleeps;
 	struct process_identity identity;
 	struct process_identity pidfile_replacement_identity;
@@ -56,7 +57,6 @@ struct fake_context {
 	unsigned int total_sleeps;
 	unsigned int scans;
 	unsigned int validations;
-	unsigned int publish_unexpected_after_validations;
 	unsigned int scans_before_first_signal;
 	int sleep_status;
 	int sleep_error;
