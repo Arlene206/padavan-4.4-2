@@ -141,21 +141,18 @@ assert all("returnresult_status;" in "".join(restart.split()) for restart in (wl
 
 handler = c_function(rc, "handle_notifications(void)")
 assert "int action_result = 0;" in handler
+handler_compact = "".join(handler.split())
 for event_name, restart_call in (
     ("RCN_RESTART_WIFI5", "restart_wifi_wl(0, 1)"),
     ("RCN_RESTART_WIFI2", "restart_wifi_rt(0, 1)"),
 ):
-    branch_start = handler.index(
-        "else if (!strcmp(entry->d_name, " + event_name + "))"
-    )
-    branch_end = handler.index("\n\t\telse if", branch_start + 1)
-    branch_compact = "".join(handler[branch_start:branch_end].split())
     expected_dispatch = (
+        "elseif(!strcmp(entry->d_name," + event_name + ")){"
         "action_result=rc_notify_merge_action_result(action_result," +
-        restart_call.replace(" ", "") + ");"
+        restart_call.replace(" ", "") + ");}"
     )
-    assert expected_dispatch in branch_compact
-    assert "<0" not in branch_compact
+    assert expected_dispatch in handler_compact
+    assert "if(" + restart_call.replace(" ", "") + "<0)" not in handler_compact
 assert "if (gen_ralink_config_2g(0) < 0)" in handler
 assert "if (gen_ralink_config_5g(0) < 0)" in handler
 assert "if (action_result < 0)" in handler
