@@ -1,3 +1,11 @@
+## 2027-01-01 — Make WAN DNS mode selection transactional
+
+- Confirmed that `get_wan_dns_static_status()` read WAN modem ownership, protocol and DNS selectors in separate operations. A WAN transition could mix the old wired/modem classification with a newer protocol or DNS setting.
+- Production commit `539f8b473c79980d35666f814065aa0bc33681e4` adds `wan_dns_static_snapshot_policy.h`, reads the required selector tuple under one NVRAM transaction, and replaces the old split-read caller. USB builds include `wan%d_modem_dev` and `modem_dnsa`; non-USB builds retain the smaller wired tuple.
+- Added deterministic host tests for transaction generation changes, wired/static/modem branches, NVRAM begin/read/end errors, unknown protocol, malformed DNS integer and device-number overflow. The dedicated regression #53150781940 passed in both default and `USE_USB_SUPPORT` GNU89 ASan/UBSan builds on checker follow-up SHA `4dd9abf...` (product source is identical to `539f8b4...`).
+- Updated stale workflow/source contracts in `4dd9abf...`, `995d497...`, and `b3c3d6d...`; USB modem identity workflow #53150912202 passed after its checker update. WAN route operation status #53151196355 and HTTPD security #53151196301 were IN_PROGRESS on the current relevant SHAs at last poll. XY-C1 #53150575324 remained IN_PROGRESS on exact production-source SHA `539f8b4...`; no L3 or hardware result is claimed.
+- Reviewed `get_wan_ifname()` as a candidate next network snapshot issue, but did not alter it without a deterministic proof of wrong-interface behavior. Next step: poll exact-SHA Actions, then reproduce this candidate before any source change.
+
 ## 2027-01-01 — Bind firmware-update EAPOL rollback to the modem identity snapshot
 
 - Confirmed a torn-generation race in `start_auth_eapol_if_configured()`: it read `wan0_modem_dev` independently from the later EAPOL route/protocol/interface/auth/credential snapshot. A WAN switch between the reads could classify the old generation as wired, then start EAPOL on the new USB modem interface.
