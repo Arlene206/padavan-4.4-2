@@ -699,8 +699,10 @@ wan_dhcp_renew_state_snapshot(const char *prefix, int include_lease_options,
 
 
 static int
-wan_static_ipv4_snapshot(int unit, const char *wan_addr_suffix,
+wan_static_ipv4_snapshot(int unit,
+			 const char *wan_addr_suffix,
 			 const char *wan_mask_suffix,
+			 const char *expected_proto, const char *expected_ifname,
 			 char *wan_addr, size_t wan_addr_size,
 			 char *wan_mask, size_t wan_mask_size,
 			 char *lan_addr, size_t lan_addr_size,
@@ -708,14 +710,19 @@ wan_static_ipv4_snapshot(int unit, const char *wan_addr_suffix,
 			 int *man_mtu)
 {
 	struct nvram_transaction transaction;
-	struct rc_wan_nvram_snapshot_field fields[5];
+	struct rc_wan_nvram_snapshot_field fields[7];
 	char wan_addr_key[64], wan_mask_key[64];
+	char wan_proto_key[64], wan_ifname_key[64];
+	char wan_proto_text[WAN_IPV4_STARTUP_PROTO_SIZE];
+	char wan_ifname_text[WAN_IPV4_STARTUP_IFNAME_SIZE];
 	char man_mtu_key[64], man_mtu_text[16];
-	unsigned int field_count = 4, i;
+	unsigned int field_count = 6, i;
 	int length, status;
 
-	if (!wan_addr_suffix || !wan_addr_suffix[0] ||
+	if (unit < 0 || !wan_addr_suffix || !wan_addr_suffix[0] ||
 	    !wan_mask_suffix || !wan_mask_suffix[0] ||
+	    !expected_proto || !expected_proto[0] ||
+	    !expected_ifname || !expected_ifname[0] ||
 	    !wan_addr || !wan_addr_size || !wan_mask || !wan_mask_size ||
 	    !lan_addr || !lan_addr_size || !lan_mask || !lan_mask_size)
 		return EINVAL;
@@ -739,6 +746,16 @@ wan_static_ipv4_snapshot(int unit, const char *wan_addr_suffix,
 		return errno ? errno : EIO;
 	if ((size_t)length >= sizeof(wan_mask_key))
 		return ENAMETOOLONG;
+	length = snprintf(wan_proto_key, sizeof(wan_proto_key), "wan%d_proto", unit);
+	if (length < 0)
+		return errno ? errno : EIO;
+	if ((size_t)length >= sizeof(wan_proto_key))
+		return ENAMETOOLONG;
+	length = snprintf(wan_ifname_key, sizeof(wan_ifname_key), "wan%d_ifname", unit);
+	if (length < 0)
+		return errno ? errno : EIO;
+	if ((size_t)length >= sizeof(wan_ifname_key))
+		return ENAMETOOLONG;
 
 	fields[0].param_name = wan_addr_key;
 	fields[0].destination = wan_addr;
@@ -752,6 +769,12 @@ wan_static_ipv4_snapshot(int unit, const char *wan_addr_suffix,
 	fields[3].param_name = "lan_netmask";
 	fields[3].destination = lan_mask;
 	fields[3].destination_size = lan_mask_size;
+	fields[4].param_name = wan_proto_key;
+	fields[4].destination = wan_proto_text;
+	fields[4].destination_size = sizeof(wan_proto_text);
+	fields[5].param_name = wan_ifname_key;
+	fields[5].destination = wan_ifname_text;
+	fields[5].destination_size = sizeof(wan_ifname_text);
 
 	if (man_mtu) {
 		length = snprintf(man_mtu_key, sizeof(man_mtu_key),
@@ -760,19 +783,23 @@ wan_static_ipv4_snapshot(int unit, const char *wan_addr_suffix,
 			return errno ? errno : EIO;
 		if ((size_t)length >= sizeof(man_mtu_key))
 			return ENAMETOOLONG;
-		fields[4].param_name = man_mtu_key;
-		fields[4].destination = man_mtu_text;
-		fields[4].destination_size = sizeof(man_mtu_text);
-		field_count = 5;
+		fields[6].param_name = man_mtu_key;
+		fields[6].destination = man_mtu_text;
+		fields[6].destination_size = sizeof(man_mtu_text);
+		field_count = 7;
 	}
 
 	status = rc_wan_nvram_copy_snapshot(
 		fields, field_count, wan_nvram_transaction_begin_callback,
 		wan_nvram_transaction_get_callback,
 		wan_nvram_transaction_end_callback, &transaction);
+	if (status == 0)
+		status = wan_ipv4_startup_identity_matches(
+			expected_proto, expected_ifname,
+			wan_proto_text, wan_ifname_text);
 	if (status == 0 && man_mtu)
 		status = rc_wan_nvram_parse_snapshot_int_field(
-			fields, field_count, 4, man_mtu);
+			fields, field_count, 6, man_mtu);
 	if (status != 0) {
 		for (i = 0; i < field_count; ++i)
 			fields[i].destination[0] = '\0';
@@ -4008,7 +4035,8 @@ wan_apcli_wait_status_if_needed(char *ifname)
 static int man_up_internal(char *, int, int, int *);
 
 static int
-launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
+launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,
+	    const struct wan_ipv4_startup_snapshot *startup_snapshot)
 {
 	int launch_status = 0;
 	int launch_failure_errno = 0;
@@ -4022,8 +4050,15 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 	char man_addr_storage[16], man_mask_storage[16], lan_addr[16], lan_mask[16];
 	char *man_addr = man_addr_storage, *man_mask = man_mask_storage;
 
+	if (!startup_snapshot || !startup_snapshot->proto[0] ||
+	    !startup_snapshot->ifname[0]) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
 	snapshot_status = wan_static_ipv4_snapshot(
 		unit, "man_ipaddr", "man_netmask",
+		startup_snapshot->proto, startup_snapshot->ifname,
 		man_addr_storage, sizeof(man_addr_storage),
 		man_mask_storage, sizeof(man_mask_storage),
 		lan_addr, sizeof(lan_addr), lan_mask, sizeof(lan_mask),
@@ -4893,13 +4928,13 @@ start_wan_internal(int *remote_service_status_out)
 					wanx_status = 0;
 					if (!i_pppoe || i_pppoe_man == 1) {
 						errno = 0;
-						wanx_status = launch_wanx(wan_ifname, unit, 0, 0);
+						wanx_status = launch_wanx(wan_ifname, unit, 0, 0, &startup_snapshot);
 						wan_start_failure_errno = rc_service_start_first_negative_errno(
 							wan_start_status, wan_start_failure_errno,
 							wanx_status, errno);
 					} else if (i_pppoe && i_pppoe_man == 2) {
 						errno = 0;
-						wanx_status = launch_wanx(wan_ifname, unit, 0, 1);
+						wanx_status = launch_wanx(wan_ifname, unit, 0, 1, &startup_snapshot);
 						wan_start_failure_errno = rc_service_start_first_negative_errno(
 							wan_start_status, wan_start_failure_errno,
 							wanx_status, errno);
@@ -5042,13 +5077,13 @@ start_wan_internal(int *remote_service_status_out)
 			wanx_status = 0;
 			if (!i_pppoe || i_pppoe_man == 1) {
 				errno = 0;
-				wanx_status = launch_wanx(wan_ifname, unit, !i_pppoe, 0);
+				wanx_status = launch_wanx(wan_ifname, unit, !i_pppoe, 0, &startup_snapshot);
 				wan_start_failure_errno = rc_service_start_first_negative_errno(
 					wan_start_status, wan_start_failure_errno,
 					wanx_status, errno);
 			} else if (i_pppoe && i_pppoe_man == 2) {
 				errno = 0;
-				wanx_status = launch_wanx(wan_ifname, unit, 0, 1);
+				wanx_status = launch_wanx(wan_ifname, unit, 0, 1, &startup_snapshot);
 				wan_start_failure_errno = rc_service_start_first_negative_errno(
 					wan_start_status, wan_start_failure_errno,
 					wanx_status, errno);
@@ -5202,6 +5237,7 @@ start_wan_internal(int *remote_service_status_out)
 
 				snapshot_status = wan_static_ipv4_snapshot(
 					unit, "ipaddr", "netmask",
+					startup_snapshot.proto, startup_snapshot.ifname,
 					wan_addr, sizeof(wan_addr), wan_mask, sizeof(wan_mask),
 					lan_addr, sizeof(lan_addr), lan_mask, sizeof(lan_mask), NULL);
 				if (snapshot_status != 0) {

@@ -145,6 +145,23 @@ wan_ipv4_startup_snapshot_read_with(
 }
 
 static inline int
+wan_ipv4_startup_identity_matches(
+	const char *expected_proto, const char *expected_ifname,
+	const char *observed_proto, const char *observed_ifname)
+{
+	if (!expected_proto || !expected_proto[0] ||
+	    !expected_ifname || !expected_ifname[0] ||
+	    !observed_proto || !observed_ifname)
+		return EINVAL;
+	if (!observed_proto[0] || !observed_ifname[0] ||
+	    strcmp(expected_proto, observed_proto) != 0 ||
+	    strcmp(expected_ifname, observed_ifname) != 0)
+		return EAGAIN;
+	return 0;
+}
+
+
+static inline int
 wan_ipv4_startup_protocol_parse(
 	const char *proto_text,
 	int pppoe_proto, int pptp_proto, int l2tp_proto,

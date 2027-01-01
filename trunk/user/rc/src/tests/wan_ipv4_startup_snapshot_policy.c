@@ -364,6 +364,35 @@ static void test_ap_mode_read_policy_and_snapshot_matching(void)
 	assert(rc_ap_mode_snapshot_matches(0, 1) == EAGAIN);
 }
 
+static void test_startup_identity_matches_same_generation(void)
+{
+	assert(wan_ipv4_startup_identity_matches(
+		"static", "eth2", "static", "eth2") == 0);
+}
+
+static void test_startup_identity_rejects_changed_protocol_or_interface(void)
+{
+	assert(wan_ipv4_startup_identity_matches(
+		"static", "eth2", "dhcp", "eth2") == EAGAIN);
+	assert(wan_ipv4_startup_identity_matches(
+		"static", "eth2", "static", "eth3") == EAGAIN);
+	assert(wan_ipv4_startup_identity_matches(
+		"static", "eth2", "", "eth2") == EAGAIN);
+	assert(wan_ipv4_startup_identity_matches(
+		"static", "eth2", "static", "") == EAGAIN);
+}
+
+static void test_startup_identity_rejects_invalid_arguments(void)
+{
+	assert(wan_ipv4_startup_identity_matches(NULL, "eth2", "static", "eth2") == EINVAL);
+	assert(wan_ipv4_startup_identity_matches("", "eth2", "static", "eth2") == EINVAL);
+	assert(wan_ipv4_startup_identity_matches("static", NULL, "static", "eth2") == EINVAL);
+	assert(wan_ipv4_startup_identity_matches("static", "", "static", "eth2") == EINVAL);
+	assert(wan_ipv4_startup_identity_matches("static", "eth2", NULL, "eth2") == EINVAL);
+	assert(wan_ipv4_startup_identity_matches("static", "eth2", "static", NULL) == EINVAL);
+}
+
+
 int main(void)
 {
 	test_startup_tuple_uses_one_transaction();
@@ -382,6 +411,9 @@ int main(void)
 	test_route_selector_read_failure_closes_and_clears();
 	test_ap_mode_read_policy_and_snapshot_matching();
 	test_protocol_parser_rejects_unknown_values();
+	test_startup_identity_matches_same_generation();
+	test_startup_identity_rejects_changed_protocol_or_interface();
+	test_startup_identity_rejects_invalid_arguments();
 	puts("WAN IPv4 startup snapshot policy: PASS");
 	return 0;
 }
