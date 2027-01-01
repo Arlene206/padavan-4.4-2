@@ -1131,14 +1131,14 @@ assert "test_startup_cleanup_status_is_independent_of_primary_failure() ||" in (
 # Public APIs remain source-compatible; the LAN bridge uses the explicit
 # cleanup-result wrappers so an incomplete APCLI rollback blocks bridge start.
 for public_signature, delegation in (
-    ("start_wifi_apcli_wl(int radio_on)", "start_wifi_apcli_wl_internal(radio_on,0,0,NULL)"),
-    ("start_wifi_apcli_rt(int radio_on)", "start_wifi_apcli_rt_internal(radio_on,0,0,NULL)"),
+    ("start_wifi_apcli_wl(int radio_on)", "start_wifi_apcli_wl_internal(radio_on,0,0,NULL,NULL)"),
+    ("start_wifi_apcli_rt(int radio_on)", "start_wifi_apcli_rt_internal(radio_on,0,0,NULL,NULL)"),
 ):
     wrapper = function_body(wifi, public_signature)
     assert delegation in "".join(wrapper.split())
 for public_signature, delegation in (
-    ("start_wifi_apcli_wl_with_cleanup_status(int radio_on,", "start_wifi_apcli_wl_internal(radio_on,0,0,cleanup_failure_status_out)"),
-    ("start_wifi_apcli_rt_with_cleanup_status(int radio_on,", "start_wifi_apcli_rt_internal(radio_on,0,0,cleanup_failure_status_out)"),
+    ("start_wifi_apcli_wl_with_cleanup_status(int radio_on,", "start_wifi_apcli_wl_internal(radio_on,0,0,NULL,cleanup_failure_status_out)"),
+    ("start_wifi_apcli_rt_with_cleanup_status(int radio_on,", "start_wifi_apcli_rt_internal(radio_on,0,0,NULL,cleanup_failure_status_out)"),
 ):
     wrapper = function_body(wifi, public_signature)
     wrapper_compact = "".join(wrapper.split())
@@ -1146,8 +1146,8 @@ for public_signature, delegation in (
     assert delegation in wrapper_compact
 # Snapshot-aware bridge wrappers forward init_bridge's checked mode selector.
 for public_signature, delegation in (
-    ("start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(", "start_wifi_apcli_wl_internal(radio_on,1,mode_x,cleanup_failure_status_out)"),
-    ("start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(", "start_wifi_apcli_rt_internal(radio_on,1,mode_x,cleanup_failure_status_out)"),
+    ("start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(", "start_wifi_apcli_wl_internal(radio_on,1,mode_x,NULL,cleanup_failure_status_out)"),
+    ("start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(", "start_wifi_apcli_rt_internal(radio_on,1,mode_x,NULL,cleanup_failure_status_out)"),
 ):
     wrapper = function_body(wifi, public_signature)
     wrapper_compact = "".join(wrapper.split())
