@@ -134,8 +134,46 @@ def main() -> None:
             "wg_lifecycle_locked_action" in launcher and
             "wg_lifecycle_lock_run \"$1\"" in launcher,
             "WireGuard mutating actions must share the lifecycle lock")
-    require("stop_wg || return $?" in launcher,
-            "WireGuard restart must abort startup when teardown fails")
+    prepare_settings = region(
+        launcher,
+        "wg_prepare_start_settings()",
+        "\nwg_clear_start_settings()",
+    )
+    start_prepared = region(
+        launcher,
+        "wg_start_prepared()",
+        "\nremove_firewall_rules()",
+    )
+    start_body = region(
+        launcher,
+        "start_wg()",
+        "\nwg_start_prepared()",
+    )
+    require(
+        "require_commands nvram ip wg iptables chmod rm mkdir rmdir grep" in prepare_settings and
+        "required_setting wireguard_localip" in prepare_settings and
+        "required_setting wireguard_localkey" in prepare_settings and
+        "required_setting wireguard_peerkey" in prepare_settings and
+        "required_setting wireguard_peerip" in prepare_settings and
+        prepare_settings.index("required_setting wireguard_localip") <
+        prepare_settings.index("required_setting wireguard_peerip") <
+        prepare_settings.index("WG_START_SETTINGS_READY=1") and
+        "required_setting wireguard_" not in start_body,
+        "WireGuard must capture every required setting once, before destructive restart teardown",
+    )
+    require(
+        '[ "$WG_START_SETTINGS_READY" -ne 1 ]' in start_body and
+        "if start_wg; then" in start_prepared and
+        "wg_clear_start_settings" in start_prepared and
+        "return \"$prepared_start_status\"" in start_prepared,
+        "WireGuard start must consume a preflighted snapshot and clear secret settings after use",
+    )
+    require(
+        "WG_TEST_NVRAM_FAIL_KEY=wireguard_peerip" in wireguard_test and
+        "failed replacement-config preflight removed the working interface" in wireguard_test and
+        "failed replacement-config preflight performed a tunnel teardown" in wireguard_test,
+        "WireGuard lifecycle regression must preserve the active tunnel when replacement config is unavailable",
+    )
     runtime_publisher = region(
         source,
         "static int\nservices_publish_vpn_server_runtime_authorization(int allow)",
@@ -189,17 +227,22 @@ def main() -> None:
     )
     require(
         "wg_runtime_authorization_check || return $?" in start_locked_action and
+        "wg_prepare_start_settings || return $?" in start_locked_action and
         start_locked_action.index("wg_runtime_authorization_check || return $?") <
-        start_locked_action.index("start_wg"),
-        "WireGuard start must revalidate authorization before launch under the lifecycle lock",
+        start_locked_action.index("wg_prepare_start_settings || return $?") <
+        start_locked_action.index("wg_start_prepared"),
+        "WireGuard start must authorize and preflight its settings before launch under the lifecycle lock",
     )
     require(
-        "stop_wg || return $?" in restart_locked_action and
         "wg_runtime_authorization_check || return $?" in restart_locked_action and
-        restart_locked_action.index("stop_wg || return $?") <
+        "wg_prepare_start_settings || return $?" in restart_locked_action and
+        "if stop_wg; then" in restart_locked_action and
+        "wg_clear_start_settings" in restart_locked_action and
         restart_locked_action.index("wg_runtime_authorization_check || return $?") <
-        restart_locked_action.index("start_wg"),
-        "WireGuard restart must complete teardown before revalidating authorization and launching",
+        restart_locked_action.index("wg_prepare_start_settings || return $?") <
+        restart_locked_action.index("if stop_wg; then") <
+        restart_locked_action.index("wg_start_prepared"),
+        "WireGuard restart must authorize and validate replacement config before teardown, then reuse the captured settings",
     )
     require(
         "WG_TEST_RUNTIME_AUTH_FILE" in wireguard_test and

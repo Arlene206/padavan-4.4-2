@@ -1,3 +1,13 @@
+## 2027-01-01 — Preserve an active WireGuard tunnel when restart preflight fails
+
+- Parent main: `cb2a7784cedff896b2058d0749088fda25b23eb2`. The locked WireGuard restart path previously ran `stop_wg` before runtime authorization and before reading all required replacement settings. A transient checked-NVRAM/utility failure could remove the working tunnel and then prevent its replacement from starting.
+- The shell lifecycle path now checks authorization and all required commands, captures the four required NVRAM settings once under the lifecycle lock, and reuses that snapshot after a successful stop. Start and restart both use the same preflighted configuration; secret-bearing shell variables are cleared after the attempted start or failed teardown.
+- Added an end-to-end shell fixture that injects failure at `wireguard_peerip` while the current interface is up, then verifies the interface, firewall, fwmark, route and packet-mark rules remain and that no `ip`, `wg` or `iptables` side effect occurs. Updated the WireGuard boot/lifecycle source checker to enforce the order and snapshot reuse.
+- Static source/fixture construction review only; no local checkout, `sh -n`, shell test or Python checker execution is available. Exact-head WireGuard lifecycle and AI handoff Actions are required after commit. No firmware/TRX or physical-router L4 claim for this new SHA.
+- Result: THIS COMMIT.
+
+---
+
 ## 2027-01-01 — Record BusyBox procps fix and exact-head validation checkpoint
 
 - Product-source SHA: `cd71a7c5106acbd397b2eeac8cd042b703566d8a`; handoff/log update parent: `cd71a7c5106acbd397b2eeac8cd042b703566d8a`. The scanner now copies `procps_stat_comm_bounds()`'s exact first-command-byte pointer; the Python source contract rejects the former `comm1 + 1` off-by-one and the C parser suite now includes a valid empty-comm PID/start-time fixture.

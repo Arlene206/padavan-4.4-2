@@ -16,6 +16,7 @@ WG_ROUTE_MARK_START=51820
 WG_ROUTE_MARK_END=59999
 WG_ROUTE_PREF_BASE=10000
 WG_ROUTE_STATE_OWNED=0
+WG_START_SETTINGS_READY=0
 WG_SRC_VALID_MARK_PATH=/proc/sys/net/ipv4/conf/all/src_valid_mark
 
 log()
@@ -115,14 +116,23 @@ wg_lifecycle_locked_action()
 	case "$1" in
 		start)
 			wg_runtime_authorization_check || return $?
-			start_wg
+			wg_prepare_start_settings || return $?
+			wg_start_prepared
 			;;
 		stop) stop_wg ;;
 		restart)
-			# Do not start again if teardown could not be completed.
-			stop_wg || return $?
+			# Authorization and replacement configuration are prerequisites:
+			# preserve the active tunnel if either cannot be verified.
 			wg_runtime_authorization_check || return $?
-			start_wg
+			wg_prepare_start_settings || return $?
+			if stop_wg; then
+				:
+			else
+				wg_restart_stop_status=$?
+				wg_clear_start_settings
+				return "$wg_restart_stop_status"
+			fi
+			wg_start_prepared
 			;;
 		*) return 2 ;;
 	esac
@@ -214,6 +224,42 @@ required_setting()
 			;;
 	esac
 	printf '%s\n' "$setting_value"
+}
+
+# Preflight every command and capture one complete replacement configuration
+# while the lifecycle lock is held. Restart must not stop a working tunnel
+# before discovering that NVRAM or a required utility is unavailable.
+wg_prepare_start_settings()
+{
+	local prepared_localip prepared_privatekey prepared_peerkey prepared_peerip
+
+	WG_START_SETTINGS_READY=0
+	localip=
+	privatekey=
+	peerkey=
+	peerip=
+	require_commands nvram ip wg iptables chmod rm mkdir rmdir grep || return $?
+
+	if prepared_localip=$(required_setting wireguard_localip); then :; else return $?; fi
+	if prepared_privatekey=$(required_setting wireguard_localkey); then :; else return $?; fi
+	if prepared_peerkey=$(required_setting wireguard_peerkey); then :; else return $?; fi
+	if prepared_peerip=$(required_setting wireguard_peerip); then :; else return $?; fi
+
+	localip=$prepared_localip
+	privatekey=$prepared_privatekey
+	peerkey=$prepared_peerkey
+	peerip=$prepared_peerip
+	WG_START_SETTINGS_READY=1
+	return 0
+}
+
+wg_clear_start_settings()
+{
+	localip=
+	privatekey=
+	peerkey=
+	peerip=
+	WG_START_SETTINGS_READY=0
 }
 
 create_private_key_file()
@@ -899,47 +945,16 @@ fail_start()
 
 start_wg()
 {
-	localip=
-	privatekey=
-	peerkey=
-	peerip=
+	if [ "$WG_START_SETTINGS_READY" -ne 1 ]; then
+		log "WireGuard startup refused without a complete configuration preflight"
+		return 22
+	fi
 	start_status=0
 	interface_status=0
 	firewall_status=0
 	WG_INTERFACE_CREATED=0
 	WG_FIREWALL_ADDED=0
 	WG_ROUTE_STATE_OWNED=0
-
-	require_commands nvram ip wg iptables chmod rm mkdir rmdir || return $?
-
-	if localip=$(required_setting wireguard_localip); then
-		:
-	else
-		start_status=$?
-		fail_start "$start_status" "invalid local interface address"
-		return $?
-	fi
-	if privatekey=$(required_setting wireguard_localkey); then
-		:
-	else
-		start_status=$?
-		fail_start "$start_status" "private key is unavailable"
-		return $?
-	fi
-	if peerkey=$(required_setting wireguard_peerkey); then
-		:
-	else
-		start_status=$?
-		fail_start "$start_status" "peer public key is unavailable"
-		return $?
-	fi
-	if peerip=$(required_setting wireguard_peerip); then
-		:
-	else
-		start_status=$?
-		fail_start "$start_status" "peer endpoint is unavailable"
-		return $?
-	fi
 
 	# Use exclusive private-directory creation; this firmware omits mktemp.
 	if create_private_key_file; then
@@ -1072,6 +1087,19 @@ start_wg()
 		fail_start "$start_status" "cannot install full-tunnel policy routes"
 		return $?
 	fi
+}
+
+wg_start_prepared()
+{
+	local prepared_start_status
+
+	if start_wg; then
+		prepared_start_status=0
+	else
+		prepared_start_status=$?
+	fi
+	wg_clear_start_settings
+	return "$prepared_start_status"
 }
 
 remove_firewall_rules()

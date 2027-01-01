@@ -1,46 +1,39 @@
 # SESSION HANDOFF — 2027-01-01 continuation
 
-## Repository state
-- Repository: Arlene206/padavan-4.4-2
-- Product-source commit: `cd71a7c5106acbd397b2eeac8cd042b703566d8a` — BusyBox procps scanner comm first-byte correction.
-- `main` parent for this handoff checkpoint: `cd71a7c5106acbd397b2eeac8cd042b703566d8a`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- Startup protocol, branch inventory and old PR state were recovered once. Do not repeat the startup audit without new evidence.
-- No local checkout/test runner is present in this environment. Do not claim local build/test results. Remote exact-head Actions are the verification source.
+## Current Git state
+- Repository: `Arlene206/padavan-4.4-2`.
+- Atomic source slice parent: `cb2a7784cedff896b2058d0749088fda25b23eb2`; this handoff and dev-log update are included in the same resulting commit.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only, unchanged.
+- Startup protocol and branch inventory were recovered once. Do not repeat that audit without new evidence.
+- Main at the parent SHA had eight exact-head push Actions, all completed SUCCESS: MiniUPnP network/lease #53110823407, NFQUEUE/SSDP #53110823286, options parser #53110823314, AI handoff #53110823329, M-SEARCH header #53110823283, UDP framing #53110823342, 802.1x #53110823254, and select-fd bounds #53110823333.
+- No local checkout/test runner is available in this environment. Do not claim local shell, Python, GNU89, ASan/UBSan or firmware builds. Use exact-SHA GitHub Actions.
 
-## Source fix completed
-- `procps_stat_comm_bounds()` returns `comm_start = open_paren + 1`, the first byte of the process command name. Its parser test validates the exact pointer and bytes.
-- The production `procps_scan()` caller incorrectly copied `comm1 + 1` into `sp->comm`, silently dropping the first character from every `/proc/PID/stat` comm value. This broke exact process-name matching across BusyBox consumers including `find_pid_by_name()`, `pgrep/pkill` helpers and name-based `killall` paths. The source checker had reinforced the same wrong offset.
-- Commit `cd71a7c5106acbd397b2eeac8cd042b703566d8a` changes the scanner copy to use `comm1` unchanged, tightens `scripts/check_busybox_procps_stat.py` to require that pointer and reject `comm1 + 1`, and adds an empty-comm stat/start-time parser fixture. No other production source changed in this slice.
-- A focused follow-up audit of the BusyBox process-name caller graph and PID 1 recovery-shell synchronous wait/event loop found no second reproducible defect. Do not reopen those reviewed paths without new evidence.
+## Previous firmware validation boundary
+- BusyBox procps production-source SHA `cd71a7c5106acbd397b2eeac8cd042b703566d8a` has exact-source XY-C1 run #53110260280 SUCCESS, including Build, TRX verification and artifact upload.
+- Artifact #18390307464: `XY-C1-firmware-cd71a7c5106acbd397b2eeac8cd042b703566d8a`, 13,093,641 bytes, SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`.
+- That is source-build/TRX/artifact L3 evidence for `cd71a7c...` only. Physical-router L4 has not been performed. Do not transfer the result to later source SHAs.
 
-## Exact-head Actions on product-source SHA cd71a7c5106acbd397b2eeac8cd042b703566d8a
-PASS:
-- BusyBox procps stat parser stability regression #53110260323 — 48/48 job steps.
-- Process lifecycle inventory #53110260282 — 5/5.
-- Process inventory and lifecycle fail-closed regression #53110260356 — 158/158.
-- USB storage hotplug stability regression #53110260275 — 70/70.
-- NVRAM transaction boundary audit #53110260285 — 25/25.
-- AI handoff documentation contract #53110260278.
-- HTTPD authentication/security #53110260293.
-- 802.1x event-loop/descriptor/RADIUS #53110260373.
-- MiniUPnP NFQUEUE packet framing #53110260381, network/lease text input #53110260358, select descriptor bounds #53110260299, SSDP header bounds #53110260313, UDP datagram framing #53110260322, and options parser whitespace/pointer safety #53110260316.
-PENDING, no failure observed:
-- XY-C1 Firmware Validation #53110260280 is on this exact `head_sha`; 59/66 steps have passed, and step 60 “Build XY-C1” is still running. TRX verification (step 61) and artifact upload (step 62) are pending. Do not claim firmware L3 until Build, TRX and artifact upload all PASS on this product-source SHA. No physical-router L4 claim.
+## Source fix in this slice
+- Found a service-availability defect in `trunk/user/wireguard/wireguard.sh`: the serialized `restart` path called `stop_wg` before checking runtime authorization and before `start_wg` attempted its four required checked NVRAM reads. A transient NVRAM/utility failure could therefore destroy a working tunnel even though the replacement could not be configured.
+- The locked start/restart path now verifies the runtime authorization marker, checks all commands required for the stop/start transaction, and snapshots `wireguard_localip`, `wireguard_localkey`, `wireguard_peerkey`, and `wireguard_peerip` before any restart teardown. The validated snapshot is reused by `start_wg`, avoiding a second read after the old tunnel has been removed. Failure to stop clears the in-memory settings and still blocks replacement startup.
+- Added a lifecycle regression that injects failure on the final required NVRAM read while a tunnel is active, and asserts that interface, firewall, fwmark, route and packet-mark state remain intact with no `ip`, `wg` or `iptables` side effect.
+- Updated `scripts/check_wireguard_boot_start.py` to enforce authorization → config preflight → stop → reuse ordering, single-snapshot consumption, clearing of cached key material, and the preservation regression.
+
+## Exact-SHA verification state
+- The atomic commit created from parent `cb2a7784cedff896b2058d0749088fda25b23eb2` changes `wireguard.sh`, `wireguard_lifecycle.sh`, `check_wireguard_boot_start.py`, this handoff and `dev_log.md`.
+- WireGuard lifecycle Actions and AI handoff documentation Actions for the resulting main SHA must be checked after the commit. No test or CI result for this new slice is claimed until those exact-head runs finish.
+- No local checkout means the shell regression, `sh -n`, source checker and GNU89/ASan/UBSan jobs have not been executed locally.
 
 ## First task next
-1. Fetch the live `main` SHA and exact-head push Actions. This handoff-only checkpoint may create a docs successor commit; firmware evidence above is specifically for the unchanged product-source SHA `cd71a7c5106acbd397b2eeac8cd042b703566d8a`.
-2. Continue/poll XY-C1 run #53110260280. If Build/TRX/artifact all pass, record exact artifact metadata and claim only source-build L3. If any step fails, inspect the first failed step/job log and fix only the actual cause.
-3. Once XY-C1 is closed, resume the next distinct P1 item in the roadmap (RC/PID1 startup-result propagation or service lifecycle/rollback), but require new source-backed evidence; do not repeat LAN identity, MiniUPnP, WAN snapshot, PID1 SIGHUP or the just-reviewed recovery-shell wait paths.
-
-## Verification boundary
-- Static preflight for the procps pointer correction, source-checker guard and empty-comm parser regression passed before commit.
-- Exact-head BusyBox procps regression, Process inventory/lifecycle, USB storage hotplug and NVRAM audit all PASS as listed above.
-- No local GNU89/ASan/UBSan build, Python checker or documentation validator was executed in this runtime. Exact Actions evidence is remote.
-- XY-C1 Build/TRX/artifact still PENDING on the exact product-source SHA. Firmware L3 and hardware L4 are NOT YET VERIFIED.
+1. Fetch live `main` and inspect exact push Actions for the resulting commit. Prioritize WireGuard lifecycle/key-staging and AI handoff documentation.
+2. For any FAIL, inspect the first failed step and job log, determine whether it is a real regression or stale checker expectation, then fix and retest in a new atomic commit.
+3. After the WireGuard slice is closed, continue another source-backed P1 service lifecycle/rollback defect. Do not redo reviewed PID 1 wait/recovery, LAN identity, MiniUPnP, WAN snapshot or BusyBox procps paths without new evidence.
+4. XY-C1 L3 is verified only for `cd71a7c...`; the new WireGuard commit has no firmware/TRX or hardware L4 evidence unless a matching target run is completed.
 
 ## Commit discipline
-One complete Git tree and one parent per logical task. Update `main` only with `force=false` and `expected_sha` equal to the fetched parent. Keep the frozen backup untouched. Preserve the repository's mandatory end-of-session checkpoint and cross-session handoff instructions below.
+One complete Git tree and one parent per logical task. Advance `main` only with `force=false` and `expected_sha` equal to the fetched parent. Keep the frozen backup untouched. Pending Actions do not block independent tasks. Preserve this checkpoint before context exhaustion.
+
+---
 
 # SESSION HANDOFF — continuation snapshot (2026-12-31)
 

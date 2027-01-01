@@ -553,6 +553,24 @@ assert_status 0 "$status"
 [ "$(cat "$WG_TEST_FIREWALL")" -eq 1 ] || fail "restart left duplicate NAT rules"
 assert_packet_mark_rules
 
+# Restart preflights the complete replacement config before touching the
+# currently working tunnel, and reuses the captured values after teardown.
+: > "$WG_TEST_EVENTS"
+: > "$WG_TEST_NVRAM_LOG"
+if WG_TEST_NVRAM_FAIL_KEY=wireguard_peerip /bin/sh "$script" restart; then status=0; else status=$?; fi
+assert_status 1 "$status"
+grep -Fqx 'wireguard_peerip' "$WG_TEST_NVRAM_LOG" || fail "restart did not reach the final required setting preflight"
+[ -f "$WG_TEST_INTERFACE" ] || fail "failed replacement-config preflight removed the working interface"
+[ -f "$WG_TEST_FIREWALL" ] || fail "failed replacement-config preflight removed the working NAT rule"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "failed replacement-config preflight changed the fwmark"
+[ -f "$WG_TEST_ROUTE_TABLE" ] || fail "failed replacement-config preflight removed the route"
+[ -f "$WG_TEST_ROUTE_RULE" ] || fail "failed replacement-config preflight removed the fwmark rule"
+[ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "failed replacement-config preflight removed the suppress rule"
+assert_packet_mark_rules
+if grep -Eq '^(ip|wg|iptables) ' "$WG_TEST_EVENTS"; then
+	fail "failed replacement-config preflight performed a tunnel teardown or configuration side effect"
+fi
+
 # A different rule reusing our preference must not be deleted by
 # priority-only cleanup; preserve the interface and retry after the conflict is gone.
 printf '10000: from all lookup 1234\n' > "$WG_TEST_FOREIGN_RULE"
