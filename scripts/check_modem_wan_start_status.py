@@ -3176,20 +3176,20 @@ for signature, band, need_router_mode in (
 # Public startup entry points remain compatible; the optional LAN bridge
 # transaction consumes the separate rollback-completeness return channel.
 for public_signature, delegated_call in (
-    ("start_wifi_apcli_wl(int radio_on)", "returnstart_wifi_apcli_wl_internal(radio_on,0,0,NULL);"),
-    ("start_wifi_apcli_rt(int radio_on)", "returnstart_wifi_apcli_rt_internal(radio_on,0,0,NULL);"),
+    ("start_wifi_apcli_wl(int radio_on)", "returnstart_wifi_apcli_wl_internal(radio_on,0,0,NULL,NULL);"),
+    ("start_wifi_apcli_rt(int radio_on)", "returnstart_wifi_apcli_rt_internal(radio_on,0,0,NULL,NULL);"),
 ):
     assert delegated_call in compact_tokens(body(NET_WIFI_SOURCE, public_signature))
 for public_signature, delegated_call in (
-    ("start_wifi_apcli_wl_with_cleanup_status(int radio_on,", "returnstart_wifi_apcli_wl_internal(radio_on,0,0,cleanup_failure_status_out);"),
-    ("start_wifi_apcli_rt_with_cleanup_status(int radio_on,", "returnstart_wifi_apcli_rt_internal(radio_on,0,0,cleanup_failure_status_out);"),
+    ("start_wifi_apcli_wl_with_cleanup_status(int radio_on,", "returnstart_wifi_apcli_wl_internal(radio_on,0,0,NULL,cleanup_failure_status_out);"),
+    ("start_wifi_apcli_rt_with_cleanup_status(int radio_on,", "returnstart_wifi_apcli_rt_internal(radio_on,0,0,NULL,cleanup_failure_status_out);"),
 ):
     wrapper = compact_tokens(body(NET_WIFI_SOURCE, public_signature))
     assert "if(!cleanup_failure_status_out)return-EINVAL;" in wrapper
     assert delegated_call in wrapper
 for public_signature, delegated_call in (
-    ("start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(", "returnstart_wifi_apcli_wl_internal(radio_on,1,mode_x,cleanup_failure_status_out);"),
-    ("start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(", "returnstart_wifi_apcli_rt_internal(radio_on,1,mode_x,cleanup_failure_status_out);"),
+    ("start_wifi_apcli_wl_with_mode_snapshot_and_cleanup_status(", "returnstart_wifi_apcli_wl_internal(radio_on,1,mode_x,NULL,cleanup_failure_status_out);"),
+    ("start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(", "returnstart_wifi_apcli_rt_internal(radio_on,1,mode_x,NULL,cleanup_failure_status_out);"),
 ):
     wrapper = compact_tokens(body(NET_WIFI_SOURCE, public_signature))
     assert "if(!cleanup_failure_status_out)return-EINVAL;" in wrapper
