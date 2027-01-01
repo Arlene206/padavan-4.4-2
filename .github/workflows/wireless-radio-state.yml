@@ -235,6 +235,8 @@ jobs:
                   "bridge_managed,mode_snapshot_valid,mode_snapshot,&i_mode_x,"
               ) in compact
           snapshot = function_body(source, "wireless_apcli_start_snapshot_status(")
+          assert "wireless_restart_apcli_start_snapshot_copy(" in body(source, "start_wifi_apcli_wl_internal(int radio_on, int mode_snapshot_valid,")
+          assert "wireless_restart_apcli_start_snapshot_copy(" in body(source, "start_wifi_apcli_rt_internal(int radio_on, int mode_snapshot_valid,")
           assert "wireless_radio_mode_x_resolve(" in snapshot
           assert "0, mode_snapshot, &mode_value" in snapshot
           assert "if (mode_snapshot_valid)" in snapshot
@@ -244,7 +246,7 @@ jobs:
               "start_wifi_apcli_rt_with_mode_snapshot_and_cleanup_status(",
           ):
               body = function_body(source, signature)
-              assert "1, mode_x, cleanup_failure_status_out" in body
+              assert "1, mode_x, NULL, cleanup_failure_status_out" in body
           print("Bridge AP-client startup reuses the captured mode snapshot: PASS")
 
           # Guest activation must read the radio-enable flag and mode selector
@@ -495,7 +497,7 @@ jobs:
               return "".join(text.split())
 
           snapshot = compact(body(
-              source, "wireless_restart_start_snapshot_status(\\n\\tint wl_radio_on,"
+              source, "wireless_restart_start_snapshot_status("
           ))
           assert "wireless_restart_start_snapshot_read(" in snapshot
           assert "wireless_restart_start_snapshot_read_mode" in source
