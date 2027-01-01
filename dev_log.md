@@ -1,3 +1,9 @@
+## 2026-12-31 — Update WAN callback workflow for LAN mode-generation snapshot
+
+- Exact 6ac21ce WAN DHCP callback #53064559020 compiled and passed the DHCP and LAN runtime/deconfig policy binaries, then failed the embedded workflow source assertion because it still expected lan_domain at identity_fields[2]. The production LAN snapshot now stores wan_route_x at index 2 and lan_domain at index 3.
+- Updated the embedded assertion and strengthened it to require the selector field, router/AP counts, and selector parse/compare to occur after the transaction snapshot but before br0 address configuration. The workflow watches net_lan.c and its own YAML, so this correction will trigger a fresh exact-head run.
+- Exact 6ac21ce HTTPD Security #53064559014 PASS and AI handoff #53064559025 PASS. XY-C1 #53064559039 is still running; no TRX/artifact result yet. The production SHA 8678ecf has DNSMasq lifecycle, AP-mode, handoff and process-inventory PASS; its XY-C1 build remains in progress at last poll.
+
 ## 2026-12-31 — Complete LAN deconfig checker index migration
 
 - Exact-head e005fcde WAN DHCP callback #53064089104 passed the LAN DHCP runtime/deconfig policy binary, then failed the source checker at line 1482 because its remaining AP protocol field marker still expected identity_fields[3]. The LAN mode fence correctly inserted wan_route_x at index 2, so lan_proto_x is index 4.
