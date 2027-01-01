@@ -863,7 +863,7 @@ for diagnostic, restore, ret in (
 
 
 manual_wrapper = function_body(
-    lan, "int\nlan_up_manual(char *lan_ifname, char *lan_dname)\n{"
+    lan, "lan_up_manual(char *lan_ifname, char *lan_dname)"
 )
 for diagnostic, restore, returned in (
     ("refusing unsafe manual LAN resolver domain",
@@ -876,8 +876,12 @@ for diagnostic, restore, returned in (
     return_at = manual_wrapper.index(returned, restore_at)
     assert log_at < restore_at < return_at
 
+manual_resolver_definition = lan.rindex(
+    "static int\nlan_up_manual_with_snapshot("
+)
 manual_resolver = function_body(
-    lan, "static int\nlan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,\n\t\t\t    char *gateway_ip, char *dns1_ip, char *dns2_ip)\n{"
+    lan[manual_resolver_definition:],
+    "lan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,"
 )
 for diagnostic, restore, returned in (
     ("refusing unsafe manual LAN resolver domain",
