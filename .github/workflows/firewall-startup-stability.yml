@@ -449,6 +449,22 @@ jobs:
           )[1].split("\n}", 1)[0]
           assert "if(storage_optware_revoke_contained)" in storage_retry
 
+          pending_optware = services.split(
+              "services_pending_optware_revoke_status(void)", 1
+          )[1].split("\n}", 1)[0]
+          assert "firewall_startup_policy_collect_status_probe_failures(" in pending_optware
+          assert "services_probe_rwfs_optware_firewall_revoke" in pending_optware
+          assert "services_probe_storage_optware_firewall_revoke" in pending_optware
+          assert "sizeof(probes) / sizeof(probes[0])" in pending_optware
+          assert "if (status != 0)" not in pending_optware
+          for marker in (
+              "test_independent_status_probes_all_run_and_preserve_first_failure",
+              "test_independent_status_probes_normalize_errno_statuses",
+              "test_independent_status_probes_restore_errno_on_success",
+              "test_independent_status_probes_reject_invalid_input_and_continue",
+          ):
+              assert marker in startup_test
+
           runtime_refresh = services.split(
               "services_refresh_protected_listeners_runtime_policy(", 1
           )[1].split("\n}", 1)[0]

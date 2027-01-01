@@ -726,6 +726,138 @@ test_router_boot_listener_runtime_mode_reconciliation(void)
 }
 
 
+
+struct fake_status_probes {
+	int calls[3];
+	int statuses[3];
+	int operation_errno[3];
+};
+
+static int
+fake_status_probe(struct fake_status_probes *fake, int index)
+{
+	++fake->calls[index];
+	errno = fake->operation_errno[index];
+	return fake->statuses[index];
+}
+
+static int fake_status_probe_first(void *context)
+{
+	return fake_status_probe((struct fake_status_probes *)context, 0);
+}
+
+static int fake_status_probe_second(void *context)
+{
+	return fake_status_probe((struct fake_status_probes *)context, 1);
+}
+
+static int fake_status_probe_third(void *context)
+{
+	return fake_status_probe((struct fake_status_probes *)context, 2);
+}
+
+static void
+test_independent_status_probes_all_run_and_preserve_first_failure(void)
+{
+	const firewall_startup_policy_status_probe_fn probes[] = {
+		fake_status_probe_first,
+		fake_status_probe_second,
+		fake_status_probe_third
+	};
+	struct fake_status_probes fake = {
+		{ 0, 0, 0 },
+		{ -1, -1, 0 },
+		{ EACCES, EBUSY, EINTR }
+	};
+	struct firewall_startup_policy_status_probe_result result;
+	int status;
+
+	errno = EDOM;
+	status = firewall_startup_policy_collect_status_probe_failures(
+		probes, sizeof(probes) / sizeof(probes[0]), &fake, &result);
+
+	assert(status == -1);
+	assert(result.status == -1);
+	assert(result.saved_errno == EACCES);
+	assert(errno == EACCES);
+	assert(fake.calls[0] == 1);
+	assert(fake.calls[1] == 1);
+	assert(fake.calls[2] == 1);
+}
+
+static void
+test_independent_status_probes_normalize_errno_statuses(void)
+{
+	const firewall_startup_policy_status_probe_fn probes[] = {
+		fake_status_probe_first,
+		fake_status_probe_second
+	};
+	struct fake_status_probes fake = {
+		{ 0, 0, 0 },
+		{ -ENODEV, EBUSY, 0 },
+		{ EACCES, EBUSY, 0 }
+	};
+	struct firewall_startup_policy_status_probe_result result;
+
+	errno = 0;
+	assert(firewall_startup_policy_collect_status_probe_failures(
+		probes, sizeof(probes) / sizeof(probes[0]), &fake, &result) ==
+	       -ENODEV);
+	assert(result.status == -ENODEV);
+	assert(result.saved_errno == ENODEV);
+	assert(errno == ENODEV);
+	assert(fake.calls[0] == 1);
+	assert(fake.calls[1] == 1);
+}
+
+static void
+test_independent_status_probes_restore_errno_on_success(void)
+{
+	const firewall_startup_policy_status_probe_fn probes[] = {
+		fake_status_probe_first,
+		fake_status_probe_second
+	};
+	struct fake_status_probes fake = {
+		{ 0, 0, 0 },
+		{ 0, 0, 0 },
+		{ EACCES, EBUSY, 0 }
+	};
+	struct firewall_startup_policy_status_probe_result result;
+
+	errno = EDOM;
+	assert(firewall_startup_policy_collect_status_probe_failures(
+		probes, sizeof(probes) / sizeof(probes[0]), &fake, &result) == 0);
+	assert(result.status == 0);
+	assert(result.saved_errno == 0);
+	assert(errno == EDOM);
+	assert(fake.calls[0] == 1);
+	assert(fake.calls[1] == 1);
+}
+
+static void
+test_independent_status_probes_reject_invalid_input_and_continue(void)
+{
+	const firewall_startup_policy_status_probe_fn probes[] = {
+		NULL,
+		fake_status_probe_first
+	};
+	struct fake_status_probes fake = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } };
+	struct firewall_startup_policy_status_probe_result result;
+
+	errno = 0;
+	assert(firewall_startup_policy_collect_status_probe_failures(
+		probes, sizeof(probes) / sizeof(probes[0]), &fake, &result) == EINVAL);
+	assert(result.status == EINVAL);
+	assert(result.saved_errno == EINVAL);
+	assert(errno == EINVAL);
+	assert(fake.calls[0] == 1);
+
+	assert(firewall_startup_policy_collect_status_probe_failures(
+		NULL, 1, &fake, &result) == EINVAL);
+	assert(firewall_startup_policy_collect_status_probe_failures(
+		probes, 2, NULL, NULL) == EINVAL);
+}
+
 int
 main(void)
 {
@@ -779,5 +911,9 @@ main(void)
 	test_firewall_restore_errno_is_captured_independently();
 	test_switch_wan_readiness_is_always_required();
 	test_disabled_ipv6_requires_verified_global_disable();
+	test_independent_status_probes_all_run_and_preserve_first_failure();
+	test_independent_status_probes_normalize_errno_statuses();
+	test_independent_status_probes_restore_errno_on_success();
+	test_independent_status_probes_reject_invalid_input_and_continue();
 	return 0;
 }

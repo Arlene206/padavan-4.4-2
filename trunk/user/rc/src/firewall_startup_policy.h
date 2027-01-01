@@ -2,6 +2,7 @@
 #define PADAVAN_FIREWALL_STARTUP_POLICY_H
 
 #include <errno.h>
+#include <limits.h>
 #include <stddef.h>
 
 /*
@@ -531,6 +532,71 @@ firewall_startup_policy_vpn_autostart_allowed(int boot_allowed,
                                               int authorization_status)
 {
 	return boot_allowed == 1 && authorization_status == 0;
+}
+
+/*
+ * Read-only containment probes are independent state machines. Always run
+ * every probe so one incomplete backend cannot hide another backend's state,
+ * while preserving the first failure and the errno captured at that probe.
+ */
+typedef int (*firewall_startup_policy_status_probe_fn)(void *context);
+
+struct firewall_startup_policy_status_probe_result {
+	int status;
+	int saved_errno;
+};
+
+static inline int
+firewall_startup_policy_collect_status_probe_failures(
+	const firewall_startup_policy_status_probe_fn *probes,
+	size_t probe_count, void *context,
+	struct firewall_startup_policy_status_probe_result *result)
+{
+	size_t i;
+	int incoming_errno = errno;
+	int first_status = 0;
+	int first_errno = 0;
+
+	if (!result || (probe_count != 0 && !probes)) {
+		if (result) {
+			result->status = EINVAL;
+			result->saved_errno = EINVAL;
+		}
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	for (i = 0; i < probe_count; i++) {
+		int status;
+		int operation_errno;
+
+		if (probes[i]) {
+			errno = 0;
+			status = probes[i](context);
+			operation_errno = errno;
+		} else {
+			status = EINVAL;
+			operation_errno = EINVAL;
+		}
+
+		if (status != 0 && first_status == 0) {
+			first_status = status;
+			if (status > 0)
+				first_errno = status;
+			else if (status == INT_MIN)
+				first_errno = EIO;
+			else if (status < -1)
+				first_errno = -status;
+			else
+				first_errno = operation_errno > 0 ?
+					operation_errno : EIO;
+		}
+	}
+
+	result->status = first_status;
+	result->saved_errno = first_status != 0 ? first_errno : 0;
+	errno = first_status != 0 ? first_errno : incoming_errno;
+	return first_status;
 }
 
 #endif

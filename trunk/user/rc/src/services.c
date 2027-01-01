@@ -115,26 +115,45 @@ services_set_protected_listeners_boot_policy(int mode_read_status,
 static int services_stop_protected_listeners_on_revoke(int allow_listeners);
 static int services_stop_remote_listeners_on_revoke(int allow_remote_listeners);
 
+
+#if defined(USE_NAND_FLASH)
+static int
+services_probe_rwfs_optware_firewall_revoke(void *context)
+{
+	(void)context;
+	return rwfs_optware_firewall_revoke_status();
+}
+#endif
+
+#if defined(USE_STORAGE)
+static int
+services_probe_storage_optware_firewall_revoke(void *context)
+{
+	(void)context;
+	return storage_optware_firewall_revoke_status();
+}
+#endif
+
 static int
 services_pending_optware_revoke_status(void)
 {
 #if defined(USE_NAND_FLASH) || defined(USE_STORAGE)
-	int status;
-#endif
-	int incoming_errno = errno;
-
+	const firewall_startup_policy_status_probe_fn probes[] = {
 #if defined(USE_NAND_FLASH)
-	status = rwfs_optware_firewall_revoke_status();
-	if (status != 0)
-		return status;
+		services_probe_rwfs_optware_firewall_revoke,
 #endif
 #if defined(USE_STORAGE)
-	status = storage_optware_firewall_revoke_status();
-	if (status != 0)
-		return status;
+		services_probe_storage_optware_firewall_revoke,
 #endif
-	errno = incoming_errno;
+	};
+	struct firewall_startup_policy_status_probe_result result;
+
+	(void)firewall_startup_policy_collect_status_probe_failures(
+		probes, sizeof(probes) / sizeof(probes[0]), NULL, &result);
+	return result.status;
+#else
 	return 0;
+#endif
 }
 
 int
