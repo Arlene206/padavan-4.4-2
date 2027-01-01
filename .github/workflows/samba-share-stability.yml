@@ -805,14 +805,16 @@ jobs:
           run_samba_start = start_stor_apps.index("service_status = run_samba();")
           after_nmbd_scan = start_stor_apps.index(
               'nmbd_after_presence = process_inventory_scan(')
-          presence_change_gate = start_stor_apps.index(
-              "samba_nmbd_presence_may_have_changed(")
+          nmbd_refresh_gate = start_stor_apps.index(
+              "samba_nmbd_dhcp_refresh_required(")
           wins_refresh_gate = start_stor_apps.index(
               "samba_wins_dhcp_refresh_required(")
+          start_stor_apps_compact = "".join(start_stor_apps.split())
+          assert "samba_nmbd_dhcp_refresh_required(nmbd_before_presence,nmbd_after_presence,service_status)" in start_stor_apps_compact
           queue_refresh = start_stor_apps.index(
               "notify_rc_status(RCN_RESTART_DHCPD)")
           assert before_nmbd_scan < run_samba_start < after_nmbd_scan
-          assert after_nmbd_scan < presence_change_gate < wins_refresh_gate < queue_refresh
+          assert after_nmbd_scan < nmbd_refresh_gate < wins_refresh_gate < queue_refresh
           assert "process_snapshot_release(&nmbd_before_snapshot)" in start_stor_apps
           assert "process_snapshot_release(&nmbd_after_snapshot)" in start_stor_apps
           assert "rc_first_service_start_errno(" in start_stor_apps[queue_refresh:]

@@ -1,3 +1,12 @@
+## 2027-01-01 — Align Samba lifecycle source checker with failed-start WINS reconciliation
+
+- Base SHA: `1752e307a65a8037ed255dc39df4bc23e5d88867`; resulting commit: THIS COMMIT.
+- Samba share #53183103275 passed the GNU89 config-publication and detached-daemon rollback tests, then failed at the old inline source assertion in `start_stor_apps()`. It still searched for `samba_nmbd_presence_may_have_changed()`; product code now gates the refresh via `samba_nmbd_dhcp_refresh_required(before, after, service_status)`. Updated the checker to require the new helper call and preserve after-scan -> refresh-policy -> DHCP enqueue order.
+- The new policy regression for stable ABSENT -> ABSENT with failed `run_samba()` passed in the same Samba workflow before the later inline checker failed.
+- Storage hotplug #53183103293 was running its Transmission/Aria startup status checks at last poll, with no preceding failed step.
+- No production C changes in this checker-only commit. Local host tests NOT RUN; target firmware/TRX and L4 router validation NOT VERIFIED.
+- Next: verify exact-head Samba and storage-hotplug workflows; then continue a separate P1 source issue.
+
 ## 2027-01-01 — Reconcile WINS DHCP publication after stable-absent failed Samba hotplug start
 
 - Base SHA: `5c19725601787ff070402191a5ceb427c65ef7ff`; resulting commit: THIS COMMIT.

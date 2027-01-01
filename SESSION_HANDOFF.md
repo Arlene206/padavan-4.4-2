@@ -10,26 +10,24 @@
 
 ## Active task
 
-### Reconcile stale WINS DHCP publication after a failed storage-hotplug Samba start
+### Complete the failed-hotplug WINS DHCP reconciliation checker migration
 
-- Caller trace: `start_stor_apps()` snapshots nmbd inventory, calls `run_samba()`, snapshots inventory again, and previously queued DNSMasq refresh only when the process-presence pair changed.
-- If nmbd had already crashed before the first snapshot and the subsequent `run_samba()` retry failed, both snapshots remained `PROCESS_PRESENCE_ABSENT`; the old gate skipped refresh although DNSMasq could still retain the previous local WINS DHCP option.
-- The repository's watchdog path has no nmbd recovery/refresh monitor; explicit restart notification handlers are separate from this storage-hotplug startup path.
-- Added `samba_nmbd_dhcp_refresh_required(before, after, samba_start_status)`: retain normal process transitions and also refresh after a failed Samba start with nmbd absent at both endpoints. Stable absent + successful start and stable running + unrelated failure remain no-refresh.
-- The caller still checks `wins_enable` through the existing fail-closed WINS selector policy before enqueuing DNSMasq restart, so WINS-disabled configurations do not receive an unnecessary refresh.
+- Commit `1752e307a65a8037ed255dc39df4bc23e5d88867` adds the stable-absent failed-start case to `samba_nmbd_dhcp_refresh_required()` and its GNU89 regression. The exact-head Samba policy compile/run passed, including those added cases.
+- Samba share run #53183103275 then failed in the later source-contract step because its inline checker still searched `start_stor_apps()` for the removed `samba_nmbd_presence_may_have_changed()` gate. The implementation now calls the new helper with before state, after state and `service_status`; update the checker to that contract.
+- Storage hotplug #53183103293 was still executing the Transmission/Aria startup status checks at last poll; its preceding source-contract checks had no reported failure.
 
 ## Verification boundary
 
-- Previous WINS selector-generation fix: Samba share stability #53181656332 PASS (22 steps, including GNU89 process-policy regression, inline source order and standalone checker); workflow-size #53181656429 PASS.
-- Previous checker-only descendant: AI handoff docs #53181884107 PASS, MiniUPnP NFQUEUE #53181884083 PASS, 802.1X event-loop #53181884110 PASS.
-- This commit adds the stable-absent failed-start regression and updates the storage-hotplug source contract. Exact-head Samba and storage-hotplug Actions are required for verification.
-- No local host tests (no checkout), no new target firmware/TRX artifact, and no physical-router L4 validation are claimed.
+- New product/test commit `1752e307...`: Samba share run #53183103275 passed the GNU89 Samba config publication regression, detached-daemon rollback regression and earlier source checks, then failed only because its inline source contract still expected the old nmbd presence helper. This commit updates that stale assertion.
+- Storage hotplug #53183103293 on `1752e307...` was in progress; its active step was Transmission/Aria launcher syntax and startup status propagation, with no prior failed step.
+- Previous WINS selector-generation source fix #53181656332 PASS (22 steps) and workflow-size #53181656429 PASS. Prior AI docs #53181884107, MiniUPnP #53181884083 and 802.1X event-loop #53181884110 PASS.
+- Local tests NOT RUN (no checkout). No fresh target firmware build/TRX/artifact or L4 hardware validation claimed.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact push-SHA Samba share stability and storage-hotplug workflows for the new stable-absent failed-start regression and source contracts; check AI handoff docs and workflow-size too.
-2. Recheck XY-C1 #53181237335 on product SHA `96f8484...`, storage hotplug #53181237289, and process lifecycle #53181237436. Do not claim firmware build unless Build XY-C1, TRX verification and artifact upload all pass.
-3. If the WINS hotplug fix is green, continue a distinct P1 service-lifecycle/network-state defect outside the fixed WINS, iNIC and MAN snapshot slices.
+1. Inspect Samba share stability on this checker-fix SHA; confirm the new nmbd failed-start source order assertion passes and all remaining Samba checks complete.
+2. Recheck storage hotplug #53183103293, workflow-size, AI docs and XY-C1 runs on `1752e307...`; do not claim firmware build unless Build XY-C1, TRX verification and artifact upload all pass.
+3. Continue an independent P1 network/service-lifecycle fix after this WINS source-contract slice is green; keep the frozen backup unchanged.
 
 ## Mandatory handoff checkpoint
 
