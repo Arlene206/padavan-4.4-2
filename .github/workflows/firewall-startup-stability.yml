@@ -51,6 +51,8 @@ on:
       - "trunk/user/rc/src/tests/firewall_nat_loopback_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lan_ipv4_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firewall_lan_ipv4_snapshot_policy.c"
+      - "trunk/user/rc/src/firewall_nat_dmz_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
       - "trunk/user/rc/src/firewall_module_table_policy.h"
@@ -146,6 +148,8 @@ on:
       - "trunk/user/rc/src/tests/firewall_nat_loopback_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lan_ipv4_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firewall_lan_ipv4_snapshot_policy.c"
+      - "trunk/user/rc/src/firewall_nat_dmz_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
       - "trunk/user/rc/src/firewall_module_table_policy.h"
@@ -305,6 +309,38 @@ jobs:
           assert "ip2class(lan_ip, lan_netmask, lan_net" in body
           assert 'firewall_read_string_setting_copy_status("lan_ipaddr"' not in body
           assert 'firewall_read_string_setting_copy_status("lan_netmask"' not in body
+          PY
+      - name: Compile and run firewall NAT and DMZ NVRAM snapshot regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c -o "$RUNNER_TEMP/firewall-nat-dmz-snapshot"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/firewall-nat-dmz-snapshot"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/firewall_ex.c").read_text()
+          signature = "start_firewall_ex_locked(void)"
+          start = source.index(signature)
+          brace = source.index("{", start)
+          depth = 0
+          for pos in range(brace, len(source)):
+              if source[pos] == "{":
+                  depth += 1
+              elif source[pos] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      body = source[brace + 1:pos]
+                      break
+          else:
+              raise AssertionError("unterminated firewall startup function")
+
+          assert "firewall_nat_dmz_snapshot_read(" in body
+          assert "nat_dmz_snapshot.nat_enabled" in body
+          assert "nat_dmz_snapshot.dmz_ip" in body
+          assert 'firewall_read_enabled_setting("wan_nat_x"' not in body
+          assert 'firewall_read_optional_ipv4_setting("dmz_ip"' not in body
+          assert "i_use_man, wan_proto, is_nat_enabled, dmz_ip);" in body
+          assert "i_tcp_mss, is_nat_enabled, dmz_ip);" in body
           PY
       - name: Verify inbound listeners remain closed when router firewall is unverified
         run: |
@@ -1992,6 +2028,8 @@ jobs:
               "trunk/user/rc/src/tests/firewall_nat_loopback_snapshot_policy.c",
               "trunk/user/rc/src/firewall_lan_ipv4_snapshot_policy.h",
               "trunk/user/rc/src/tests/firewall_lan_ipv4_snapshot_policy.c",
+              "trunk/user/rc/src/firewall_nat_dmz_snapshot_policy.h",
+              "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c",
               "trunk/user/rc/src/firewall_lifecycle_lock.h",
               "trunk/user/rc/src/tests/firewall_lifecycle_lock.c",
               "trunk/user/rc/src/firewall_restore_transaction.h",

@@ -1,3 +1,13 @@
+## 2027-01-01 — Snapshot firewall NAT enable and DMZ target transactionally
+
+- Base SHA: e92308b42507983e1e00344307dd43d9318aa930; successor commit SHA: THIS COMMIT (resolve exact SHA from live main).
+- Confirmed a real generation race: wan_nat_x and optional dmz_ip were separate checked reads, but both were consumed together by IPv4 NAT/filter builders.
+- Added firewall_nat_dmz_snapshot_policy.h to fetch the selector and conditional DMZ target under one NVRAM transaction. Disabled/missing NAT preserves lazy read behavior; missing/oversized DMZ stays empty; backend/read/close failures discard the whole snapshot.
+- Added deterministic same-generation, lazy-read, optional-value, read-error, begin/end-error and invalid-input tests. Wired real-header GNU89/-Werror/ASan/UBSan coverage and production call-site/path checks into Firewall Startup Stability.
+- The preceding HTTPD contract repair was on e92308b42507983e1e00344307dd43d9318aa930; HTTPD #53166795705 was pending and AI handoff #53166795768 passed on that exact SHA.
+- No target firmware build or hardware validation is claimed. Next: audit WAN/MAN interface and address/protocol tuples for proven generation races.
+
+
 ## 2027-01-02 00:34 UTC+8 — Repair HTTPD LAN snapshot source contract and handoff heading
 
 - Base SHA: cd4dd51fb5ec5e2329b0cff0880fd599a9f5f87f; resulting commit SHA: THIS COMMIT (resolve from live main after atomic push).

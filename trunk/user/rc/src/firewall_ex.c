@@ -49,6 +49,7 @@
 #include "firewall_nvram_match_policy.h"
 #include "firewall_nat_loopback_snapshot_policy.h"
 #include "firewall_lan_ipv4_snapshot_policy.h"
+#include "firewall_nat_dmz_snapshot_policy.h"
 #include "firewall_vts_lport_policy.h"
 #if defined (APP_ADBYBY)
 #include "firewall_adbyby_restore_policy.h"
@@ -5161,6 +5162,8 @@ start_firewall_ex_locked(void)
 	char lan_netmask[16] = {0};
 	struct firewall_lan_ipv4_snapshot lan_snapshot;
 	struct nvram_transaction lan_snapshot_transaction;
+	struct firewall_nat_dmz_snapshot nat_dmz_snapshot;
+	struct nvram_transaction nat_dmz_transaction;
 	char dmz_ip[16] = {0};
 	const char *opt_iptables_script = "/opt/bin/update_iptables.sh";
 	const char *int_iptables_script = SCRIPT_POST_FIREWALL;
@@ -5330,17 +5333,21 @@ start_firewall_ex_locked(void)
 		return EINVAL;
 	}
 
-	/* Snapshot NAT and its optional DMZ target once for both IPv4 rule builders,
-	 * before any interface or firewall changes. */
-	status = firewall_read_enabled_setting("wan_nat_x", &is_nat_enabled);
-	if (status != 0)
+	/* Keep the NAT gate and optional DMZ target in one NVRAM generation. */
+	status = firewall_nat_dmz_snapshot_read(
+		firewall_nvram_transaction_begin,
+		firewall_nvram_transaction_get,
+		firewall_nvram_transaction_end,
+		&nat_dmz_transaction, &nat_dmz_snapshot);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "Cannot read coherent NAT/DMZ settings for firewall rebuild (status=%d)",
+			   status);
+		errno = status;
 		return status;
-	if (is_nat_enabled) {
-		status = firewall_read_optional_ipv4_setting("dmz_ip", dmz_ip,
-						     sizeof(dmz_ip));
-		if (status != 0)
-			return status;
 	}
+	is_nat_enabled = nat_dmz_snapshot.nat_enabled;
+	memcpy(dmz_ip, nat_dmz_snapshot.dmz_ip, sizeof(dmz_ip));
 
 	/* Read optional PPPoE-MWAN detection before changing host networking. */
 	status = firewall_read_enabled_setting("pppoemwan_enable", &is_pppoemwan_enabled);
