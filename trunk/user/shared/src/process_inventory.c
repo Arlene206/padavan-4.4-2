@@ -225,7 +225,8 @@ proc_parse_stat(const char *buffer, size_t length, pid_t expected_pid,
 	pid_end = local;
 	while (pid_end < left && *pid_end >= '0' && *pid_end <= '9')
 		pid_end++;
-	if (pid_end == local) {
+	if (pid_end == local || pid_end == left) {
+		/* The PID token must be separated from comm by procfs whitespace. */
 		errno = EPROTO;
 		return -1;
 	}

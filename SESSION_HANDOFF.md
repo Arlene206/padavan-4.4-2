@@ -2,21 +2,22 @@
 
 ## Repository state
 - Repository: Arlene206/padavan-4.4-2
-- Main before this dead-state revalidation: 425b4993f0e10251138f07792334fbdbbcb03596
+- Main before this stat-parser correction: 35b0b0fc3dd5203884b102ab054f4c668dfd77cd
 - Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (unchanged).
 - Startup recovery/branch inventory completed once; do not repeat without new conflict/evidence.
 
-## Active process inventory changes
-- Commit 56f8978c4d220468d5ec3cbf87934e7697713f4a skips cmdline for nonmatching stat comms and rechecks stat generation. Its exact Actions compiled and executed the GNU89/Werror/ASan/UBSan scanner tests successfully, but the process workflow failed only at stale source-contract assertion step 15.
-- Checker fix 425b4993f0e10251138f07792334fbdbbcb03596 updates that contract from three in-function negative-identity fallbacks to one, and explicitly validates the early comm-mismatch stat-only path, second-stat generation comparison and EAGAIN handling. Exact process workflow #53109081069 is in progress at last poll; check exact SHA status.
-- This source/test commit adds another fail-closed process inventory guard: after a first stat read reports Z/X/x, a second stat read must still report terminal state or the process must have disappeared. A live second read means PID reuse and returns UNKNOWN/EAGAIN. New C tests cover PID reuse, disappearance, EACCES, and all terminal-state table cases.
-- Exact Actions for this source SHA must validate both the cmdline short-circuit and dead-state revalidation changes; no local firmware/TRX or hardware L4 result is claimed.
+## Active process scanner fixes
+- Commit 56f8978c4d220468d5ec3cbf87934e7697713f4a avoids reading cmdline for a live PID whose stat comm already disproves a service match; it does a second stat generation check. C regressions cover unrelated EOVERFLOW, PID reuse and stat recheck error.
+- Workflow checker correction 425b4993f0e10251138f07792334fbdbbcb03596 fixes the source-contract expectation from three in-function negative fallbacks to one and asserts the stat-only mismatch helper. Its exact Actions must be checked; the follow-on push may cancel its run and re-run at latest main.
+- Commit 35b0b0fc3dd5203884b102ab054f4c668dfd77cd revalidates stat after an initial Z/X/x state to prevent a zombie/dead task observation from hiding immediate PID reuse. It adds dead-to-live reuse, disappearance and EACCES regressions.
+- This commit additionally hardens proc_parse_stat(): previously a PID with no space before the opening comm parenthesis (e.g. '123(dnsmasq)') passed because the parser accepted zero bytes between digit scan and comm. It now requires at least one separator; a C regression asserts EPROTO and no cmdline reads.
+- Exact Actions for the latest source SHA must validate both revalidation changes and this parser test under GNU89/Werror/ASan/UBSan. No local compiler, firmware/TRX artifact, or physical-router L4 claim.
 
 ## First task next
-Fetch exact-SHA Actions and inspect the Process inventory and lifecycle fail-closed regression. Require GNU89/Werror/ASan/UBSan compile, C fault-injection suite, and final source integration checks to pass. Fix the first failed assertion/test from its log. Then continue independent process lifecycle review; do not repeat startup, LAN/MiniUPnP or PID1 SIGHUP analysis.
+Check exact-SHA process inventory/lifecycle Actions for this parser correction. Require scanner compilation, full injected C tests and the final integration checker to pass. Diagnose first failure from logs. Then continue another independent process scanner/lifecycle defect; do not repeat startup, LAN/MiniUPnP or PID 1 SIGHUP work.
 
 ## Commit discipline
-One complete Git tree and one parent per logical task. Advance main only with force=false and expected_sha equal to fetched parent. Keep frozen backup untouched.
+One complete Git tree and one parent per task. Fast-forward main only with force=false and expected_sha equal to the fetched parent. Keep backup frozen.
 
 # SESSION HANDOFF — continuation snapshot (2026-12-31)
 

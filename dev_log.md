@@ -1,3 +1,12 @@
+## 2027-01-01 — Reject a malformed /proc/PID/stat PID/comm boundary
+
+- Parent main: 35b0b0fc3dd5203884b102ab054f4c668dfd77cd. A targeted review of the fail-closed stat parser found it required an unsigned decimal PID but accidentally accepted a missing delimiter before the parenthesized comm: when digits ended exactly at the opening `(`, the whitespace-skipping loop did nothing and the final cursor equality check passed.
+- The kernel procfs format is `PID (comm) ...`; a missing separator is malformed input and should not be accepted as a valid task identity. The parser now rejects both an empty PID token and a PID token immediately adjacent to `(`, while still accepting valid space-delimited records.
+- Added a C regression that removes the space from a valid fake stat record (`123(dnsmasq) ...`) and verifies UNKNOWN/EPROTO, zero partial matches and no cmdline read. Existing unsigned PID and standard stat parsing tests remain unchanged.
+- This is a separate parser-hardening slice on top of the procfs cmdline fast path and terminal-state revalidation. Exact GNU89/Werror/ASan/UBSan Actions on the resulting commit are required; no local compiler or full firmware/hardware validation is claimed.
+
+---
+
 ## 2027-01-01 — Revalidate zombie/dead proc entries before declaring ABSENT
 
 - Parent main: 425b4993f0e10251138f07792334fbdbbcb03596. Found a remaining early-return race in proc_read_identity(): one /proc/PID/stat sample in state Z/X/x returned ABSENT immediately. The task may be reaped and its numeric PID reused before the scan completes, allowing a stale dead-process observation to hide a new live service.
