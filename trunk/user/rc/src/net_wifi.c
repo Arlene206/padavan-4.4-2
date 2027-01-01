@@ -48,6 +48,8 @@
 
 int wireless_nvram_get_int_status(const char *name, int *value);
 static int wireless_nvram_get_text_status(const char *name, const char **value);
+static int wireless_inic_start_config_snapshot_read(
+	struct wireless_inic_start_config_snapshot *snapshot);
 #include <gpioutils.h>
 
 #if defined (USE_MT7615_AP) || defined (USE_MT7915_AP) || defined (USE_MT76X2_AP)
@@ -3244,11 +3246,9 @@ start_wifi_ap_rt_internal(int radio_on, int mode_x, int ap_mode_snapshot,
 	int guest_status, mlme_status, bridge_status, m2u_status;
 #endif
 #if defined(USE_RT3352_MII)
-	int auth_mode_status, requires_8021x = 0;
-	const char *auth_mode = "";
-	char *inic_disable_value = NULL;
-	int nvram_api_result, nvram_saved_errno, nvram_read_status;
-	int inic_disabled = 0, inic_enabled = 0, policy_status;
+	struct wireless_inic_start_config_snapshot inic_snapshot;
+	int requires_8021x = 0;
+	int inic_enabled = 0;
 	int is_ap_mode = 0, ap_mode_status;
 #endif
 #if !defined(USE_RT3352_MII)
@@ -3267,23 +3267,21 @@ start_wifi_ap_rt_internal(int radio_on, int mode_x, int ap_mode_snapshot,
 	}
 
 
-	/* Read the iNIC gate once, before changing any radio/bridge state. */
-	errno = 0;
-	nvram_api_result = nvram_get_checked("inic_disable", &inic_disable_value);
-	nvram_saved_errno = errno;
-	nvram_read_status = rc_wan_nvram_read_int_status(
-		nvram_api_result, nvram_saved_errno, inic_disable_value,
-		0, &inic_disabled);
-	policy_status = wireless_inic_start_enabled(
-		nvram_read_status, inic_disabled, &inic_enabled);
-	if (policy_status != 0) {
-		errno = policy_status;
+	/*
+	 * The iNIC enable gate and 802.1X bridge selector form one configuration
+	 * generation. Do not combine values from separate NVRAM cache samples.
+	 */
+	operation_status = wireless_inic_start_config_snapshot_read(&inic_snapshot);
+	if (operation_status != 0) {
+		errno = operation_status;
 		logmessage(LOGNAME,
-			   "iNIC startup aborted: cannot read inic_disable (status=%d)",
-			   policy_status);
-		rc_service_lifecycle_restore_errno(policy_status);
-		return -policy_status;
+			   "iNIC startup aborted: cannot read coherent startup configuration (status=%d)",
+			   operation_status);
+		rc_service_lifecycle_restore_errno(operation_status);
+		return -operation_status;
 	}
+	inic_enabled = inic_snapshot.inic_enabled;
+	requires_8021x = inic_snapshot.requires_8021x;
 
 	/*
 	 * Snapshot the guest schedule before publishing radio state or starting
@@ -3302,22 +3300,7 @@ start_wifi_ap_rt_internal(int radio_on, int mode_x, int ap_mode_snapshot,
 		}
 	}
 
-	/*
-	 * The auth selector controls iNIC bridge membership. Read it before the
-	 * reset GPIO, PHY or radio state can be changed; UNKNOWN must not silently
-	 * publish a bridge configuration without the required 802.1X path.
-	 */
-	auth_mode_status = wireless_nvram_get_text_status("rt_auth_mode", &auth_mode);
-	auth_mode_status = wireless_auth_mode_resolve_status(
-		auth_mode_status, auth_mode, &requires_8021x);
-	if (auth_mode_status != 0) {
-		errno = auth_mode_status;
-		logmessage(LOGNAME,
-			   "iNIC startup aborted: cannot read authentication mode (status=%d)",
-			   auth_mode_status);
-		rc_service_lifecycle_restore_errno(auth_mode_status);
-		return -auth_mode_status;
-	}
+	/* Both iNIC selectors were validated in the same snapshot above. */
 #endif
 
 #if !defined(USE_RT3352_MII)
@@ -5767,6 +5750,18 @@ wireless_auth_start_config_snapshot_read(int is_5g,int include_auth_mode,
 		is_5g?"wl_auth_mode":"rt_auth_mode",include_auth_mode,
 		wireless_auth_start_snapshot_begin,wireless_apcli_snapshot_get,
 		wireless_auth_start_snapshot_end,&transaction,snapshot);
+}
+
+static int
+wireless_inic_start_config_snapshot_read(
+	struct wireless_inic_start_config_snapshot *snapshot)
+{
+	struct nvram_transaction transaction;
+
+	return wireless_inic_start_config_snapshot_read_with(
+		"inic_disable", "rt_auth_mode",
+		wireless_auth_start_snapshot_begin, wireless_apcli_snapshot_get,
+		wireless_auth_start_snapshot_end, &transaction, snapshot);
 }
 
 int is_need_8021x(char *auth_mode)

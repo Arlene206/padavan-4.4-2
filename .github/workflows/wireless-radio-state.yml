@@ -676,6 +676,8 @@ jobs:
           rc_source = (rc / "rc.c").read_text()
           workflow = Path(".github/workflows/wireless-radio-state.yml").read_text()
           notification_policy = (rc / "wireless_radio_policy.h").read_text()
+          auth_start_policy = (rc / "wireless_auth_start_snapshot_policy.h").read_text()
+          auth_start_test = (rc / "tests/wireless_auth_start_snapshot_policy.c").read_text()
           notification_test = (rc / "tests/wireless_radio_policy.c").read_text()
           guest_policy = (rc / "wireless_guest_isolation_policy.h").read_text()
           guest_test = (rc / "tests/wireless_guest_isolation_policy.c").read_text()
@@ -745,15 +747,24 @@ jobs:
               guest_error_pos = start_wifi_ap_rt.index("if (operation_status != 0)", guest_read_pos)
               guest_log_pos = start_wifi_ap_rt.index("cannot verify guest AP schedule", guest_error_pos)
               guest_return_pos = start_wifi_ap_rt.index("return -operation_status;", guest_log_pos)
+              inic_snapshot_read = "operation_status = wireless_inic_start_config_snapshot_read(&inic_snapshot);"
+              inic_snapshot_error = "if (operation_status != 0)"
+              inic_snapshot_read_pos = start_wifi_ap_rt.index(inic_snapshot_read)
+              inic_snapshot_error_pos = start_wifi_ap_rt.index(inic_snapshot_error, inic_snapshot_read_pos)
+              inic_snapshot_return_pos = start_wifi_ap_rt.index("return -operation_status;", inic_snapshot_error_pos)
               inic_start_call = "operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x, cleanup_failure_status_out);"
-              auth_read = 'wireless_nvram_get_text_status("rt_auth_mode", &auth_mode)'
-              auth_resolve = "wireless_auth_mode_resolve_status("
-              auth_error = "if (auth_mode_status != 0)"
-              auth_error_pos = start_wifi_ap_rt.index(auth_error)
-              auth_return_pos = start_wifi_ap_rt.index("return -auth_mode_status;", auth_error_pos)
-              assert auth_read in start_wifi_ap_rt
-              assert auth_resolve in start_wifi_ap_rt
-              assert auth_error_pos < auth_return_pos < start_wifi_ap_rt.index(inic_start_call)
+              assert inic_snapshot_error_pos < inic_snapshot_return_pos < start_wifi_ap_rt.index(inic_guest_read)
+              assert inic_snapshot_read_pos < inic_snapshot_error_pos < inic_snapshot_return_pos
+              assert inic_snapshot_return_pos < start_wifi_ap_rt.index(inic_start_call)
+              assert "inic_enabled = inic_snapshot.inic_enabled;" in start_wifi_ap_rt
+              assert "requires_8021x = inic_snapshot.requires_8021x;" in start_wifi_ap_rt
+              assert 'nvram_get_checked("inic_disable"' not in start_wifi_ap_rt
+              assert 'wireless_nvram_get_text_status("rt_auth_mode"' not in start_wifi_ap_rt
+              inic_snapshot_policy_compact = "".join(auth_start_policy.split())
+              assert "rc_wan_nvram_copy_snapshot(fields,2,begin_transaction,get_value,end_transaction,context)" in inic_snapshot_policy_compact
+              assert "wireless_radio_nvram_int_status(1,0,inic_disable_text,0,&disabled_value)" in inic_snapshot_policy_compact
+              assert "wireless_auth_mode_resolve_status(0,auth_mode,&candidate.requires_8021x)" in inic_snapshot_policy_compact
+              assert "test_inic_gate_and_auth_mode_share_one_transaction" in auth_start_test
               source_compact = "".join(source.split())
               assert "operation_status=wireless_bridge_membership_record(&all_started,ifname_inic,requires_8021x);" in source_compact
               inic_start_pos = start_wifi_ap_rt.index(inic_start_call)

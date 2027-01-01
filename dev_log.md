@@ -1,3 +1,13 @@
+## 2027-01-01 — Snapshot iNIC enable and 802.1X selectors atomically
+
+- Base SHA: `34478229aa3de49de3256d36a249bb770f5a8364`; resulting commit: THIS COMMIT.
+- RT3352 iNIC startup read `inic_disable` and later `rt_auth_mode` outside one NVRAM transaction. A concurrent configuration apply could mix generations for selectors that jointly govern iNIC activation and bridge/802.1X membership.
+- Added a two-key checked snapshot via `rc_wan_nvram_copy_snapshot()`, parsing the disable selector and resolving auth mode only after the transaction closes successfully. `start_wifi_ap_rt_internal()` now consumes the tuple before guest schedule, radio or bridge changes.
+- Added fake-transaction cases for one begin/end around both keys, read order, legacy missing-key defaults, auth read failure, malformed disable value, begin failure and close failure. Updated the wireless workflow source contract to require the shared snapshot and reject independent old reads.
+- Base SHA `34478229aa3de49de3256d36a249bb770f5a8364`: all 11 push Actions PASS (Detect-internet #53178493683 and AI docs #53178493712 included). Local host tests NOT RUN; new exact-head Actions PENDING.
+- Firmware target build and L4 physical router validation NOT VERIFIED.
+- Next: inspect exact-head Wireless radio state and AI handoff Actions, then continue the next P1 lifecycle/network-state item.
+
 ## 2027-01-02 — Repair detect_internet workflow block indentation
 
 - Base SHA: `f784d518dcbd187dcfd39c9a6df396ce5e4dde11`; resulting commit: THIS COMMIT.
