@@ -1,3 +1,10 @@
+## 2027-01-02 — Align process lifecycle integration checker with idempotent LAN DHCP stop policy
+
+- Exact Process lifecycle run #53217545587 on source commit `29fa5776f9c063621415fa7a5af7683100bca671` failed only because `scripts/check_process_lifecycle_integration.py` still required the pre-refactor raw `signal_errno` capture and literal grace-wait constant. Production code now accepts a missing/exited interface-scoped client as an idempotent stop, fails closed on unknown identity, checks deconfig grace status and preserves the primary errno before no-force termination.
+- Updated the integration source contract to assert the current helper policy and complete stop ordering. This is checker-only; no firmware C source changed. Exact-head Process lifecycle validation is triggered by THIS COMMIT and must be inspected on its own main SHA.
+
+---
+
 ## 2027-01-02 — Gate GPIO daemon readiness and repair process-lifecycle CI contract
 
 - GPIO startup source/test sequence `a23897ed73cf9e9e9c6a7d379d1e8e3693be36bd` through `80a5a07b9b1e01ea58bdaed528941ed7222e7d80` serializes daemon ownership, bounds UNKNOWN/EAGAIN-only preflight retries and publishes readiness only after subscriber setup plus event-state initialization.

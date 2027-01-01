@@ -3204,10 +3204,16 @@ lan_release = lan_compact_stop.index(
     'signal_services_with_pidfiles_argv2(pidfiles,"udhcpc",IFNAME_BR,SIGUSR2)'
 )
 lan_signal_errno_capture = lan_compact_stop.index(
-    "signal_errno=errno>0?errno:EIO;"
+    "signal_errno=signal_status==0?0:(errno>0?errno:EIO);"
+)
+lan_wait_required = lan_compact_stop.index(
+    "if(!udhcpc_stop_release_wait_required(signal_status))", lan_signal_errno_capture
+)
+lan_missing_status = lan_compact_stop.index(
+    "udhcpc_stop_release_status(signal_status,signal_errno,0)", lan_wait_required
 )
 lan_signal_log = lan_compact_stop.index(
-    "refusingLANDHCPstop:interface-scopedPIDidentityisunknown(errno=%d)", lan_signal_errno_capture
+    "refusingLANDHCPstop:interface-scopedPIDidentityisunknown(errno=%d)", lan_missing_status
 )
 lan_signal_restore = lan_compact_stop.index(
     "rc_service_lifecycle_restore_errno(signal_errno);", lan_signal_log
@@ -3216,16 +3222,31 @@ lan_signal_return = lan_compact_stop.index("return-1;", lan_signal_restore)
 assert (
     lan_compact_stop.index('signal_status=signal_services_with_pidfiles_argv2(pidfiles,"udhcpc",IFNAME_BR,SIGUSR2)')
     < lan_signal_errno_capture
+    < lan_wait_required
+    < lan_missing_status
     < lan_signal_log
     < lan_signal_restore
     < lan_signal_return
 )
-assert "signal_errno != ENOENT && signal_errno != ESRCH" not in lan_dhcp_stop
-lan_release_wait = lan_compact_stop.index("service_wait_microseconds(300000U)")
+assert "signal_errno!=ENOENT&&signal_errno!=ESRCH" not in lan_compact_stop
+lan_release_wait = lan_compact_stop.index(
+    "service_wait_microseconds(UDHCPC_STOP_DECONFIG_GRACE_US)"
+)
+lan_wait_failure = lan_compact_stop.index("if(wait_status!=0)", lan_release_wait)
+lan_wait_errno = lan_compact_stop.index("wait_status=errno>0?errno:EIO;", lan_wait_failure)
+lan_release_status = lan_compact_stop.index(
+    "udhcpc_stop_release_status(signal_status,signal_errno,wait_status)", lan_wait_errno
+)
+lan_wait_log = lan_compact_stop.index(
+    "refusingLANDHCPstop:deconfiggracewaitfailed(status=%d)", lan_release_status
+)
+lan_wait_errno_restore = lan_compact_stop.index("errno=release_status;", lan_wait_log)
+lan_wait_return = lan_compact_stop.index("returnrelease_status;", lan_wait_errno_restore)
 lan_noforce_stop = lan_compact_stop.index(
     'kill_services_with_pidfiles_argv2(NULL,pidfiles,"udhcpc",IFNAME_BR,0,30,0)'
 )
-assert lan_release < lan_release_wait < lan_noforce_stop
+assert lan_signal_return < lan_release_wait < lan_wait_failure < lan_wait_errno < lan_release_status < lan_wait_log < lan_wait_errno_restore < lan_wait_return < lan_noforce_stop
+assert "service_wait_microseconds(300000U)" not in lan_compact_stop
 assert "if (wait_status != 0)" in lan_dhcp_stop
 assert "refusing LAN DHCP stop: deconfig grace wait failed" in lan_dhcp_stop
 assert "usleep(300000)" not in lan_dhcp_stop
