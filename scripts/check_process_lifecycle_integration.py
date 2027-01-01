@@ -6847,16 +6847,24 @@ for signature in (
     "get_wan_ip4(int only_broadband_wan)",
 ):
     function = c_function_body(wan_source, signature)
-    assert "get_ap_mode_status(&is_ap_mode)" in function, signature
+    function_compact = "".join(function.split())
     assert "get_ap_mode()" not in function, signature
     if signature == "get_wan_ip4(int only_broadband_wan)":
-        # A failed mode lookup must not masquerade as AP mode / no WAN address.
+        # Route mode and WAN identity now share one transaction generation.
+        assert "get_ap_mode_status(&is_ap_mode)" not in function, signature
+        assert "wan_nvram_transaction_begin_callback(&transaction)" in function_compact
+        assert 'wan_nvram_transaction_get_callback(&transaction,"wan_route_x",&route_mode_value)' in function_compact
+        assert "rc_ap_mode_read_status(api_result,saved_errno,route_mode_value,&is_ap_mode)" in function_compact
+        assert "wan_nvram_transaction_end_callback(&transaction)" in function_compact
         assert "if (status != 0)" in function, signature
-        status_failure = function.index("if (status != 0)")
-        status_errno = function.index("errno = status;", status_failure)
-        assert status_failure < status_errno
+        status_errno = function_compact.index("errno=status;")
+        status_return = function_compact.index("returnINADDR_ANY;")
+        assert status_errno < status_return
+        assert function_compact.index("wan_nvram_transaction_end_callback(&transaction)") < function_compact.index("returnget_interface_addr4(ifname);")
         assert "return INADDR_ANY;" in function, signature
-    elif signature == "full_restart_wan_with_start_status(int *remote_service_status_out)":
+    else:
+        assert "get_ap_mode_status(&is_ap_mode)" in function, signature
+    if signature == "full_restart_wan_with_start_status(int *remote_service_status_out)":
         function_compact = "".join(function.split())
         assert "if(remote_service_status_out)*remote_service_status_out=EIO;" in function_compact
         assert "*remote_service_status_out=wan_remote_service_status;" in function_compact
