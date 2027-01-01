@@ -2725,7 +2725,9 @@ jobs:
           assert "if(is_ap_mode)" in start_lan_compact
           start_route_field_at = start_lan_compact.index(start_route_field)
           assert start_ip_field < start_mask_field < start_route_field_at < start_snapshot
-          assert start_snapshot < start_mode_read < start_mode_match < start_apply
+          start_mode_read_at = start_lan_compact.index(start_mode_read)
+          start_mode_match_at = start_lan_compact.index(start_mode_match)
+          assert start_snapshot < start_mode_read_at < start_mode_match_at < start_apply
           assert "lan_dhcp_snapshot_begin" in start_lan
           assert "lan_dhcp_snapshot_get" in start_lan
           assert "lan_dhcp_snapshot_end" in start_lan

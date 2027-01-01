@@ -1,3 +1,10 @@
+## 2026-12-31 — Align WAN startup preflight, firewall and DHCP source contracts
+
+- Exact 8c1 WAN route #53067160244 stopped at `check_wan_vlan_setup.py`: the contract still counted six `wan_start_abort_with_remote_service_status()` exits, but the unit-0 coherent snapshot read and stale AP/bridge mode guard add two early fail-closed exits. Updated the expected count to eight and asserted both guards run before global sysctl setup.
+- Exact 49b XY-C1 #53067002493 stopped at `check_wan_firewall_status.py`: it expected a per-unit snapshot read followed by parse, while production code captures unit 0 before global setup and parses the same snapshot at the unit-loop entry. Updated the checker to prove read failure/AP-mode rejection precede global side effects and parse failure precedes interface identity/setup. All preceding WAN snapshot regression steps passed; Build/TRX/upload were skipped.
+- Exact 49b WAN DHCP callback #53067002544 failed because the workflow compared integer source offsets against string markers, raising a Python TypeError. Converted the mode-read/match checks to explicit offsets.
+- No production C changes were warranted by these failures. No local compile, L3 firmware/TRX/artifact or hardware L4 result is claimed; exact successor-SHA Actions are required.
+
 ## 2026-12-31 — Restore C-aware WAN checker function extraction
 
 - Exact 3563450 WAN route #53066908260 failed in `check_wan_dns_read_status.py` at the USB-modem DNS identity source assertion. The parser rewrite immediately preceding that run did not skip a forward declaration before finding the next opening brace and compared escaped newline/backslash text incorrectly, so it extracted the wrong/truncated function body.

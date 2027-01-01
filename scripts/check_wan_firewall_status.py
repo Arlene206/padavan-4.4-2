@@ -1368,26 +1368,45 @@ require(reset_gate_at >= 0 and sysctl_setup_at > reset_gate_at and
         wan_start_code[reset_gate_at:sysctl_setup_at],
         "WAN startup must stop before global setup when reset-stage protocol validation failed")
 
-startup_read = "nvram_status = wan_ipv4_startup_snapshot_read(unit, &startup_snapshot);"
-startup_parse = "nvram_status = wan_ipv4_startup_protocol_parse("
+# Capture the complete protocol/interface selector and WAN configuration once,
+# before global startup side effects. Parse that already-captured selector at
+# the top of the per-unit loop, and fail before copying/activating any interface.
+startup_read = "nvram_status = wan_ipv4_startup_snapshot_read(0, &startup_snapshot);"
 startup_read_at = wan_start_code.find(startup_read)
-startup_parse_at = wan_start_code.find(startup_parse, startup_read_at)
+startup_read_error_at = wan_start_code.find("if (nvram_status != 0)", startup_read_at)
+startup_ap_gate_at = wan_start_code.find("if (startup_snapshot.is_ap_mode)", startup_read_error_at)
+startup_ap_abort_at = wan_start_code.find(
+    "return wan_start_abort_with_remote_service_status(",
+    startup_ap_gate_at
+)
+global_setup_at = wan_start_code.find("sysctl_status = set_tcp_syncookies(")
+unit_loop_at = wan_start_code.find("for (unit = 0; unit < 1; unit++)")
+startup_parse = "nvram_status = wan_ipv4_startup_protocol_parse("
+startup_parse_at = wan_start_code.find(startup_parse, unit_loop_at)
 startup_error_at = wan_start_code.find("if (nvram_status != 0)", startup_parse_at)
 startup_continue_at = wan_start_code.find("continue;", startup_error_at)
 startup_ifname_at = wan_start_code.find(
     "ifname_status = rc_wan_nvram_copy_text( startup_snapshot.ifname,",
     startup_error_at
 )
-require(startup_read_at >= 0 and startup_parse_at > startup_read_at and
-        startup_error_at > startup_parse_at and startup_continue_at > startup_error_at and
+require(startup_read_at >= 0 and
+        startup_read_error_at > startup_read_at and
+        startup_ap_gate_at > startup_read_error_at and
+        startup_ap_abort_at > startup_ap_gate_at and
+        global_setup_at > startup_ap_abort_at and
+        unit_loop_at > global_setup_at and
+        startup_parse_at > unit_loop_at and
+        startup_error_at > startup_parse_at and
+        startup_continue_at > startup_error_at and
         startup_ifname_at > startup_continue_at and
         "startup_snapshot.proto" in wan_start_code and
         "wan_start_status = rc_first_service_start_status( wan_start_status, nvram_status)" in
         wan_start_code[startup_error_at:startup_continue_at] and
         "cannot read coherent startup configuration" in
         wan_start_code[startup_error_at:startup_continue_at] and
+        'wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)' not in wan_start_code and
         "wan_proto = get_wan_proto(unit);" not in wan_start_code,
-        "WAN startup must reject protocol snapshot/read/parse failures before per-unit interface setup")
+        "WAN startup must validate its unit-0 preflight snapshot and parse it before per-unit interface setup")
 
 # The interface name is copied from the same coherent startup generation,
 # then validated before any interface activation. Do not restore a separate

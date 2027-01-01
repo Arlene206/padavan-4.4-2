@@ -240,8 +240,30 @@ for begin, end, label in (
     else:
         require("return wan_start_abort_with_remote_service_status(" in failure_region,
                 label + " failure must publish the WAN error marker before returning")
-require(wan_start.count("wan_start_abort_with_remote_service_status(") == 6,
-        "every pre-unit WAN startup abort must use the checked error-state publisher")
+# The coherent unit-0 snapshot adds two pre-unit fail-closed exits:
+# one for snapshot read failure and one for stale AP/bridge mode.
+snapshot_read = "nvram_status = wan_ipv4_startup_snapshot_read(0, &startup_snapshot);"
+snapshot_read_at = wan_start.index(snapshot_read)
+snapshot_error_at = wan_start.index("if (nvram_status != 0)", snapshot_read_at)
+snapshot_abort_at = wan_start.index(
+    "return wan_start_abort_with_remote_service_status(",
+    snapshot_error_at
+)
+ap_mode_gate_at = wan_start.index("if (startup_snapshot.is_ap_mode)", snapshot_abort_at)
+ap_mode_abort_at = wan_start.index(
+    "return wan_start_abort_with_remote_service_status(",
+    ap_mode_gate_at
+)
+global_setup_at = wan_start.index("sysctl_status = set_tcp_syncookies(")
+require(snapshot_read_at < snapshot_error_at < snapshot_abort_at <
+        ap_mode_gate_at < ap_mode_abort_at < global_setup_at and
+        "nvram_status, remote_service_status_out" in
+        wan_start[snapshot_abort_at:ap_mode_gate_at] and
+        "EAGAIN, remote_service_status_out" in
+        wan_start[ap_mode_abort_at:global_setup_at],
+        "WAN snapshot read failures and stale AP mode must abort before global setup")
+require(wan_start.count("wan_start_abort_with_remote_service_status(") == 8,
+        "all eight pre-unit WAN startup aborts must use the checked error-state publisher")
 wan_start_compact = " ".join(wan_start.split())
 wan_start_no_whitespace = "".join(wan_start.split())
 empty_ifname_skip = wan_start.index("if (!wan_ifname_nvram[0])")

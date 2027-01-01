@@ -8,33 +8,34 @@ This repository is maintained continuously across ChatGPT conversations. Recover
 
 ## Current repository state
 
-- Parent main SHA for this WAN source-checker parser repair: `49b5031fc066d118f90cffed2e29eccf4eecf303`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- WAN IPv4 startup uses one checked pre-loop snapshot and the AP-mode policy header has a self-contained relative include. The WAN snapshot checker was updated to match that include in `49b5031`.
-- Exact 49b5031 AI handoff #53067002504 PASS. WAN DHCP callback #53067002544 and XY-C1 #53067002493 were in progress at last poll; they are not final results yet.
-- Exact 3563450 WAN route #53066908260 failed in `check_wan_dns_read_status.py` at the USB-modem DNS identity assertion. The immediately preceding parser rewrite used `text.find("{")` after the first matching signature and mishandled escaped newline/backslash literals; it could select a forward-declaration successor or count braces in line comments/literals, returning a truncated or incorrect function body. Restored the C-aware extractor that skips prototypes via semicolon detection, ignores comments/quoted literals, and retains parser regression probes for forward declarations and escaped strings.
-- Exact 3563450 HTTPD and observed MiniUPnP/802.1x tests passed; its WAN route and AI handoff jobs failed. 3563450 AI handoff #53066908203 failed the missing mandatory-checkpoint sentence, corrected in `49b5031`; exact 49b5031 AI handoff is now PASS.
-- The root `dev_log.md` rotation to `part-100.md` was completed in `49b5031`: 100 oldest records preserved verbatim and indexed, with 21 newest/current records remaining in root.
-- No local compilation, exact-SHA L3 firmware/TRX/artifact validation, or physical-router L4 result is claimed.
+- Parent main SHA for the WAN contract repairs: `8c1e95212ff649dc93c26e1b91b9434e63246e45`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- WAN IPv4 startup reads one coherent unit-0 snapshot before WAN side effects, rejects read errors and stale AP/bridge mode immediately, then parses that same snapshot at the top of the per-unit loop before interface identity/setup.
+- Exact 8c1 WAN route #53067160244 failed `scripts/check_wan_vlan_setup.py`: its assertion still expected six pre-unit abort-helper calls, but the snapshot-read and AP-mode early exits bring the verified total to eight. This commit updates the count and verifies those early exits precede global setup.
+- Exact 49b XY-C1 #53067002493 failed `scripts/check_wan_firewall_status.py`: the checker still required a per-unit `wan_ipv4_startup_snapshot_read(unit, ...)` before parsing. The implementation reads once with unit 0 before global side effects and parses that snapshot at the beginning of the unit loop. Host tests preceding this source check, including WAN IPv4 snapshot policy/source regression, passed; firmware Build/TRX/upload were skipped.
+- Exact 49b WAN DHCP callback #53067002544 failed in embedded Python because integer offsets were compared with string variables `start_mode_read` and `start_mode_match`, raising `TypeError: '<' not supported between instances of 'int' and 'str'`. The new contract compares explicit `.index()` offsets.
+- Exact 8c1 AI handoff #53067160195 PASS; HTTPD, MiniUPnP and 802.1x workflows on that SHA also PASS.
+- No local compilation or physical-router validation is claimed. No XY-C1 L3 firmware/TRX/artifact result is claimed: its source-contract step failed first, and build/upload were skipped.
 
 ## Active task
 
-1. Validate this parser repair on its exact push SHA, primarily WAN route operation status. Inspect the first causal failure from the exact job log.
-2. Poll exact 49b5031 WAN DHCP #53067002544 and XY-C1 #53067002493; do not substitute older-SHA results.
-3. Verify XY-C1 build, TRX validation and artifact upload on one exact production SHA before any L3 claim.
-4. When current WAN source contracts are green, resume review of delayed services and custom startup scripts that can run after `init_router()` caches AP/router mode.
+1. Validate these checker/workflow corrections on their exact push SHA: WAN route, WAN DHCP callback, WAN firewall status (XY-C1) and AI handoff.
+2. Inspect first causal failures only; do not count 8c1 or 49b runs as validation of the new SHA.
+3. If XY-C1 passes host checks, verify Build, TRX and artifact upload all on the same exact SHA before any L3 claim.
+4. After these source contracts pass, continue the delayed boot-service/custom startup-script AP/router mode audit.
 
 ## Verification boundary
 
-- Exact 3563450 WAN route #53066908260: failed `get_wan_dns_static_status()` source extraction/USB modem DNS mode contract at checker line 176. No production C failure was reported by that assertion.
-- Exact 3563450 AI handoff #53066908203: failed the mandatory checkpoint sentence contract. Exact 49b5031 AI handoff #53067002504 PASS.
-- Exact 49b5031 WAN DHCP #53067002544 and XY-C1 #53067002493 were still in progress at last poll.
-- No local L2 build/test, L3 MIPS firmware/TRX/artifact verification or L4 router test claimed.
+- Exact 8c1 WAN route #53067160244 failed only at the stale six-abort count in `check_wan_vlan_setup.py`; earlier PPP, VLAN, DHCP, NAT, bridge and related regressions in that job passed.
+- Exact 49b XY-C1 #53067002493 failed at the stale snapshot placement assertion in `check_wan_firewall_status.py`; the shared AP-mode/WAN snapshot host tests passed. Build XY-C1 and TRX verification were skipped.
+- Exact 49b WAN DHCP #53067002544 failed from the checker TypeError, not a C or policy regression. The explicit source-offset comparison fixes the defect.
+- Exact 8c1 AI handoff #53067160195 PASS. Its handoff contract remains required.
+- No local L2 compile/test, L3 firmware image/TRX/artifact, or L4 hardware test claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, frozen backup and exact-head push Actions. Inspect WAN route first, then WAN DHCP and XY-C1; verify the exact same-SHA firmware build/TRX/artifact chain.
-2. If a test fails, fix the first causal source/parser assertion without weakening checked modem identity or startup snapshot invariants.
-3. Continue the delayed-service/custom startup-script AP/router mode audit after the WAN source checks pass.
+1. Fetch live `main`, frozen backup and exact-head Actions for this repair commit. Inspect WAN route, WAN DHCP, XY-C1 and AI handoff.
+2. Fix any remaining first failure without weakening the one-snapshot-before-side-effects / parse-before-interface-setup invariant.
+3. Once XY-C1 passes source checks, validate the same SHA through actual Build, TRX and artifact upload; otherwise continue independent source-checker fixes and delayed-service mode review.
 
 ## Mandatory handoff checkpoint
 
