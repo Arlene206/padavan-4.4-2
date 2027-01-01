@@ -2,30 +2,29 @@
 
 ## Current repository state
 
-- Main baseline for this atomic source slice: `8dc43279a88ecfe4a9ccc3a23cea91136dce1e47`. Resolve the resulting commit SHA from the live `main` ref; code, tests, CI contracts and this handoff update are in one commit.
+- Current main: `f69d5ffac6b36ce2f5e2fefbe12c4ae476bf1f78` introduced the five-key firewall WAN snapshot. This follow-up corrects its exact-head regression expectation and a stale workflow assertion atomically.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve byte-for-byte and read-only.
 - Continue only on `main`; no feature branch, PR or force-push.
 - No local target cross-toolchain or physical router is available. Host Actions are not target firmware or hardware validation.
 
 ## Active task
 
-### Snapshot every selector used by IPv4 firewall WAN/MAN rule selection
+### Close the five-key WAN snapshot regression gap
 
-- The preceding slice paired `wan0_ipaddr` and `wan0_proto`, but `start_firewall_ex_locked()` still independently read `wan0_ifname`, `wan0_ifname_t`, and `wan0_pppoe_man`. Those values jointly select PPPoE MAN rules and could belong to a different NVRAM generation.
-- This commit extends `firewall_wan_ipv4_snapshot_policy.h` to copy all five keys in one checked transaction. The raw PPPoE-MAN selector remains text until the PPPoE manual-interface branch is actually used, preserving legacy conditional parsing/default behavior.
-- The caller validates MAN and transport interface strings from that tuple, retains the legacy `get_wan_ifname()` fallback for an empty transport identity, and parses PPPoE-MAN through the existing checked status mapper.
-- The generation-switch regression verifies all five values remain from the held generation and covers each read failure, begin/end failures, missing values, all field bounds and malformed PPPoE-MAN text. Firewall Startup Stability, its direct Python checker and HTTPD source contract assert no split reads remain.
+- Commit `f69d5ffac6b36ce2f5e2fefbe12c4ae476bf1f78` moved the firewall snapshot from two fields to five, but `test_begin_and_end_failures_do_not_publish_partial_data()` retained the old assertion `read_calls == 2`. The five-key read correctly performs five gets before the close failure is returned; the test expectation was stale.
+- The same commit still had an old two-field function name in the top-level Firewall Startup Stability workflow contract. This follow-up updates it to the five-field test, includes all field keys, and extends begin/end failure clearing assertions to all outputs.
+- The original WAN tuple production logic itself was not the cause of the reported failure. Its C source compiled with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan before the stale assertion aborted the test process.
 
 ## Verification boundary
 
-- Baseline SHA `8dc43279a88ecfe4a9ccc3a23cea91136dce1e47` had exact `push` Actions PASS: Firewall Startup Stability #53168622578; HTTPD Authentication/Security #53168622566; AI handoff documentation #53168622584; NVRAM transaction boundary audit #53168622581. XY-C1 workflow #53168622588 completed successfully; this is not a target-build claim.
-- The five-field change in current `main` requires fresh exact-head `push` Actions validation. Verify `head_sha` for each relevant run.
-- Local host compile/test: NOT RUN. Target firmware L3 build: NOT RUN. Hardware L4 validation: NOT RUN.
+- Exact push Firewall Startup Stability run `#53170504802` on `f69d5ffac6b36ce2f5e2fefbe12c4ae476bf1f78`: FAIL, step “Compile and run firewall WAN IPv4 NVRAM snapshot regression”, assertion `fake.read_calls == 2 && fake.end_calls == 1` at test line 243. Earlier workflow contracts and prior firewall regression binaries passed; later steps were skipped.
+- Exact push HTTPD Authentication and Security run `#53170505238`, AI handoff documentation run `#53170504730`, NVRAM transaction audit run `#53170505113`, and workflow size guard run `#53170505161` were on the exact same SHA; HTTPD/NVRAM were still in progress at last query, handoff succeeded, size guard succeeded.
+- This follow-up commit requires fresh exact-head Actions. Local host test: NOT RUN outside Actions. Target firmware L3 build: NOT RUN. Hardware L4 validation: NOT RUN.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, record its exact SHA, then inspect Firewall Startup Stability, HTTPD Authentication/Security and AI handoff documentation Actions for that exact SHA. Diagnose and repair any relevant failure before declaring the slice validated.
-2. On PASS, inspect whether `wanx_ipaddr` is another independently sampled input participating in MAN firewall rule identity; confirm its producer/consumer semantics before extending the tuple. Patch only a demonstrated mixed-generation decision, then resume the highest-priority unfinished stability item in `REFACTOR_ROADMAP.md`.
+1. Fetch live `main` and inspect the exact-SHA Firewall Startup Stability, HTTPD Authentication/Security, AI handoff and NVRAM transaction Actions. Diagnose any new failure using the failed job's complete logs.
+2. After the WAN tuple slice passes, audit `wanx_ipaddr` producer/consumer semantics. It is read by firewall NAT rules as the MAN address and is already written as part of manual WAN endpoint publication; decide only after checking DHCP lease update and teardown semantics whether it belongs in the same firewall snapshot transaction.
 3. Preserve the frozen backup and completed WAN/USB fixes. No branch, PR, force-push or L3/L4 claims.
 
 ## Mandatory handoff checkpoint

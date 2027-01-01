@@ -1,3 +1,11 @@
+## 2027-01-02 — Correct five-field WAN snapshot close-failure regression
+
+- Base SHA: f69d5ffac6b36ce2f5e2fefbe12c4ae476bf1f78.
+- Exact Firewall Startup Stability push run #53170504802 exposed one stale test assertion: the WAN snapshot now reads five fields, but the end-transaction failure test still expected two successful reads. The correct behavior is five gets followed by one failed transaction close, with every output cleared.
+- Updated the close-failure read count and asserted all five buffers are cleared on begin/end failures. Updated the top-level Firewall Startup Stability source contract from the old two-field test name and policy checks to all five fields and the new malformed-selector/oversized-tuple regression cases.
+- Production snapshot code compiled in the failed Action before the assertion. No out-of-workflow local test was run. The fix requires fresh exact-head Actions.
+- Next after PASS: inspect the semantics and timing of `wanx_ipaddr` before deciding whether to fold MAN address into the same firewall NVRAM snapshot.
+
 ## 2027-01-02 — Snapshot firewall WAN/MAN rule selectors in one NVRAM generation
 
 - Base SHA: 8dc43279a88ecfe4a9ccc3a23cea91136dce1e47. The code, regression, CI contracts and handoff changes form one atomic main commit; resolve its exact SHA from the live ref.

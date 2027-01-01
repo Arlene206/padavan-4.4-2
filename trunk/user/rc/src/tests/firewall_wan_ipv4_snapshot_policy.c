@@ -235,14 +235,20 @@ test_begin_and_end_failures_do_not_publish_partial_data(void)
 	assert(fake.read_calls == 0 && fake.end_calls == 0);
 	assert(snapshot.ipaddr[0] == '\0');
 	assert(snapshot.proto[0] == '\0');
+	assert(snapshot.man_ifname[0] == '\0');
+	assert(snapshot.wan_ifname[0] == '\0');
+	assert(snapshot.pppoe_man[0] == '\0');
 
 	fake_init(&fake, 0);
 	fake.end_errno = EIO;
 	memset(&snapshot, 0x5a, sizeof(snapshot));
 	assert(read_snapshot(0, &fake, &snapshot) == EIO);
-	assert(fake.read_calls == 2 && fake.end_calls == 1);
+	assert(fake.read_calls == 5 && fake.end_calls == 1);
 	assert(snapshot.ipaddr[0] == '\0');
 	assert(snapshot.proto[0] == '\0');
+	assert(snapshot.man_ifname[0] == '\0');
+	assert(snapshot.wan_ifname[0] == '\0');
+	assert(snapshot.pppoe_man[0] == '\0');
 }
 
 static void

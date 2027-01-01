@@ -379,10 +379,17 @@ jobs:
           assert "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in body
           assert 'fields[0].param_name = ipaddr_name;' in policy
           assert 'fields[1].param_name = proto_name;' in policy
-          assert '"wan%d_ipaddr"' in policy and '"wan%d_proto"' in policy
-          assert "test_wan_ip_and_protocol_share_one_generation();" in test
+          assert 'fields[2].param_name = man_ifname_name;' in policy
+          assert 'fields[3].param_name = wan_ifname_name;' in policy
+          assert 'fields[4].param_name = pppoe_man_name;' in policy
+          assert all(key in policy for key in (
+              '"wan%d_ipaddr"', '"wan%d_proto"', '"wan%d_ifname"',
+              '"wan%d_ifname_t"', '"wan%d_pppoe_man"'
+          ))
+          assert "test_wan_firewall_tuple_shares_one_generation();" in test
           assert "test_each_read_failure_closes_and_discards_the_pair();" in test
-          assert "test_oversized_fields_fail_and_discard_the_pair();" in test
+          assert "test_oversized_fields_fail_and_discard_the_tuple();" in test
+          assert "test_invalid_pppoe_man_selector_is_rejected_when_used();" in test
           PY
       - name: Verify inbound listeners remain closed when router firewall is unverified
         run: |
