@@ -1481,16 +1481,23 @@ require("start_zcip_viptv(" in dynamic_start_callback and
         "start_udhcpc_viptv(" in dynamic_start_callback and
         "stop_udhcpc_viptv_on_interface(context->ifname)" in dynamic_stop_callback and
         '"zcip-viptv"' in dynamic_stop_callback and
-        "kill_services(services, 3, 1)" in dynamic_stop_callback and
+        "kill_services(services, 30, 0)" in dynamic_stop_callback and
         "rollback_viptv_vlan_setup(context->rollback_entry)" in dynamic_rollback_callback,
-        "dynamic IPTV cleanup must use client stop and owned VLAN rollback")
+        "dynamic IPTV cleanup must gracefully drain its client before owned VLAN rollback")
 stop_wan = body(wan, "stop_wan_locked(void)")
+zcip_stop_inventory_start = stop_wan.index("char* svcs_zcip[] = {")
+zcip_stop_inventory_end = stop_wan.index("};", zcip_stop_inventory_start)
+zcip_stop_inventory = stop_wan[zcip_stop_inventory_start:zcip_stop_inventory_end]
 wan_stop_inventory_start = stop_wan.index("char* svcs_wan[] = {")
 wan_stop_inventory_end = stop_wan.index("};", wan_stop_inventory_start)
 wan_stop_inventory = stop_wan[wan_stop_inventory_start:wan_stop_inventory_end]
-require('"zcip-viptv"' in wan_stop_inventory and '"zcip"' in wan_stop_inventory and
-        "kill_services(svcs_wan, 3, 1)" in stop_wan,
-        "full WAN teardown must stop both distinct ZeroConf process identities")
+zcip_drain = stop_wan.index("kill_services(svcs_zcip, 30, 0)")
+iptv_lock = stop_wan.index("iptv_proxy_lifecycle_lock_acquire()")
+wan_daemon_stop = stop_wan.index("kill_services(svcs_wan, 3, 1)")
+require('"zcip-viptv"' in zcip_stop_inventory and '"zcip"' in zcip_stop_inventory and
+        '"zcip-viptv"' not in wan_stop_inventory and '"zcip"' not in wan_stop_inventory and
+        zcip_drain < iptv_lock < wan_daemon_stop,
+        "full WAN teardown must drain both ZeroConf monitors before the IPTV lock and later WAN daemon stop")
 dynamic_launch = body(wan, "launch_viptv_wan(void)")
 require(dynamic_launch.index("wan_viptv_ifname_publish_or_rollback(") <
         dynamic_launch.index("wan_viptv_dynamic_start_with_rollback(") and

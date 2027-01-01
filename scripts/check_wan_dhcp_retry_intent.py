@@ -544,9 +544,9 @@ viptv_stop = function_region("wan_viptv_dynamic_stop_callback")
 viptv_stop_compact = "".join(viptv_stop.split())
 require(
     'char*services[]={"zcip-viptv",NULL};' in viptv_stop_compact and
-    'kill_services(services,3,1);' in viptv_stop_compact and
+    'kill_services(services,30,0);' in viptv_stop_compact and
     '"zcip",' not in viptv_stop_compact,
-    "IPTV rollback stops only the IPTV-specific ZeroConf process",
+    "IPTV rollback drains only the IPTV-specific ZeroConf process without force-kill",
 )
 viptv_start_at = source.index("int start_zcip_viptv(")
 viptv_start_end = source.index("\n}", viptv_start_at)

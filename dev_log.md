@@ -1,3 +1,12 @@
+## 2027-01-02 — Align WAN DHCP retry and VLAN source contracts with graceful ZeroConf stop
+
+- Base SHA: `a4a4d257c235bde09f6648b0b5da359ef8bd85bd`; resulting commit: THIS COMMIT (two host source-contract corrections and current handoff checkpoint; no production C changes).
+- Exact WAN DHCP callback #53190844236 failed at `check_wan_dhcp_retry_intent.py`: the IPTV dynamic stop callback is now required to drain `zcip-viptv` non-forcibly with `kill_services(services,30,0)`, but the checker still expected the old `(3,1)` force-kill.
+- Exact WAN route #53190844240 failed at `check_wan_vlan_setup.py`: it still expected both ZeroConf names in `svcs_wan[]`; current `stop_wan_locked()` intentionally places them in `svcs_zcip[]`, drains them before the IPTV lifecycle lock, and later stops the remaining `svcs_wan[]` inventory. WAN teardown #53190844219 already PASS on the same SHA, and its new source contract validates the new order.
+- Updated both checkers to validate bounded non-forced monitor draining, distinct process inventories, and pre-lock drain ordering. All relevant workflow path filters already include both scripts. Exact reruns are pending on THIS COMMIT.
+- Reviewed every ZeroConf stop caller; no additional stop caller was found outside the two expected adapters. WAN callback identity-to-lease generation review remains a negative finding because stop/restart drains those callbacks before WAN identity reselection; no unsupported production fix is added.
+- No local checkout/toolchain or current-source XY-C1 build is available; physical-router L4 remains NOT VERIFIED.
+
 ## 2027-01-02 — Align ZeroConf lifecycle source contracts with graceful pre-lock drain
 
 - Beijing time: 2027-01-02 03:52 (UTC+8).
