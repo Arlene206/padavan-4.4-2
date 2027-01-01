@@ -1856,7 +1856,8 @@ require("final_presence == PROCESS_PRESENCE_ABSENT" in start_firewall_policy and
         "Transmission/Aria startup firewall policy must suppress repeated RUNNING and UNKNOWN rebuilds")
 
 storage_start = body(storage, "start_stor_apps(void)")
-require(storage_start.count("rc_first_service_start_status(") == 8 and
+storage_start_compact = "".join(storage_start.split())
+require(storage_start.count("rc_first_service_start_status(") == 9 and
         all(call in storage_start for call in (
             "service_status = run_ftp_with_start_state(&ftp_run_started);",
             "service_status = run_samba();",
@@ -1867,10 +1868,27 @@ require(storage_start.count("rc_first_service_start_status(") == 8 and
             "service_status = run_aria_with_start_state(&aria_run_started);",
             "firewall_status = restart_firewall();",
             "start_status = rc_first_service_start_status(start_status, firewall_status);",
+            "samba_nmbd_presence_may_have_changed(",
+            "notify_rc_status(RCN_RESTART_DHCPD)",
         )) and
         storage_start.index("firewall_status = restart_firewall();") <
         storage_start.index("return start_status;"),
-        "all seven storage service statuses and firewall refresh result must be aggregated")
+        "all storage service statuses, WINS DHCP refresh and firewall refresh must be aggregated")
+nmbd_before = storage_start_compact.index(
+    'nmbd_before_presence=process_inventory_scan("nmbd"')
+samba_start = storage_start_compact.index("service_status=run_samba();", nmbd_before)
+nmbd_after = storage_start_compact.index(
+    'nmbd_after_presence=process_inventory_scan("nmbd"', samba_start)
+wins_change = storage_start_compact.index(
+    "samba_nmbd_presence_may_have_changed(", nmbd_after)
+wins_refresh = storage_start_compact.index(
+    "wins_refresh_status=notify_rc_status(RCN_RESTART_DHCPD);", wins_change)
+wins_aggregate = storage_start_compact.index(
+    "start_status=rc_first_service_start_status(", wins_refresh)
+assert nmbd_before < samba_start < nmbd_after < wins_change < wins_refresh < wins_aggregate
+assert "start_status,wins_refresh_status);" in storage_start_compact[wins_aggregate:]
+assert "process_snapshot_release(&nmbd_before_snapshot);" in storage_start_compact
+assert "process_snapshot_release(&nmbd_after_snapshot);" in storage_start_compact
 
 require("PROCESS_PRESENCE_UNKNOWN" in daemon_wait_policy and
         "return -1;" in daemon_wait_policy and "EIO" in daemon_wait_policy,
