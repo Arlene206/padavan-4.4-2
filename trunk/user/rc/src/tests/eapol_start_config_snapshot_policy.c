@@ -16,6 +16,8 @@ static int fake_begin(void *o)
  struct fake_nvram *f=o;++f->begin_calls;
  if(f->begin_errno){errno=f->begin_errno;return -1;}
  if(f->active){errno=EBUSY;return -1;}
+ f->read_calls=0;
+ memset(f->names,0,sizeof(f->names));
  f->transaction=f->current;f->active=1;return 0;
 }
 static int fake_get(void *o,const char *name,char **value)
@@ -42,7 +44,7 @@ static void init_fake(struct fake_nvram *f)
 {
  memset(f,0,sizeof(*f));f->fail_read_at=-1;
  set_config(&f->current,"IP_Routed","dhcp","eth2","4","old-user","old-password");
- set_config(&f->pending,"IP_Routed","pppoe","ppp0","6","new-user","new-password");
+ set_config(&f->pending,"IP_Bridged","pppoe","ppp0","6","new-user","new-password");
 }
 static int read_snapshot(struct fake_nvram *f,struct eapol_start_config_snapshot *s)
 {return eapol_start_config_snapshot_read_with(0,fake_begin,fake_get,fake_end,f,s);}
@@ -53,7 +55,8 @@ static void test_all_inputs_are_one_generation(void)
  assert(!strcmp(f.names[0],"wan_route_x")&&!strcmp(f.names[1],"wan0_proto"));
  assert(!strcmp(f.names[2],"wan0_ifname")&&!strcmp(f.names[3],"wan0_auth_mode"));
  assert(!strcmp(f.names[4],"wan0_auth_user")&&!strcmp(f.names[5],"wan0_auth_pass"));
- assert(!strcmp(f.current.proto,"pppoe")&&!strcmp(f.current.ifname,"ppp0"));
+ assert(!strcmp(f.current.route,"IP_Bridged")&&!strcmp(f.current.proto,"pppoe")&&!strcmp(f.current.ifname,"ppp0"));
+ assert(!strcmp(s.route_mode,"IP_Routed")&&s.is_ap_mode==0);
  assert(!strcmp(s.proto,"dhcp")&&!strcmp(s.ifname,"eth2")&&!strcmp(s.auth_user,"old-user"));
  assert(!strcmp(s.auth_pass,"old-password")&&s.auth_mode==4);
  assert(eapol_start_config_snapshot_validate(&s,"eth2")==0);

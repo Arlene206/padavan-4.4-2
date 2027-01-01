@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/lanauth-nvram-snapshot.yml"
       - "trunk/user/rc/src/auth.c"
+      - "trunk/user/rc/src/eapol_start_config_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/eapol_start_config_snapshot_policy.c"
       - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
@@ -24,6 +26,8 @@ on:
     paths:
       - ".github/workflows/lanauth-nvram-snapshot.yml"
       - "trunk/user/rc/src/auth.c"
+      - "trunk/user/rc/src/eapol_start_config_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/eapol_start_config_snapshot_policy.c"
       - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/shared/src/nvram_transaction_lock.h"
@@ -153,17 +157,28 @@ jobs:
           assert "return ret;" not in lan_auth_start[lan_auth_failure_gate:lan_auth_failure_return]
           assert "test_eval_child_exit_status_is_not_errno" in service_status_test
 
-          assert "auth_eapol_read_config_snapshot(" in auth
-          assert "rc_wan_nvram_copy_snapshot(" in auth
+          config_snapshot_policy = (rc / "eapol_start_config_snapshot_policy.h").read_text()
+          config_snapshot_test = (rc / "tests/eapol_start_config_snapshot_policy.c").read_text()
+          assert "auth_eapol_read_config_snapshot(" not in auth
+          assert '#include "eapol_start_config_snapshot_policy.h"' in auth
+          assert "eapol_start_config_snapshot_read_with(" in auth
           assert "auth_eapol_nvram_transaction_begin" in auth
           assert "auth_eapol_nvram_transaction_end" in auth
-          assert "wan%d_auth_mode" in auth
-          assert "wan%d_auth_user" in auth
-          assert "wan%d_auth_pass" in auth
-          assert "configured_mode < 2 || configured_mode > 7" in auth
           eapol = body(auth, "start_auth_eapol(char *ifname, int unit, int eap_algo)")
-          assert eapol.index("auth_eapol_read_config_snapshot(") < eapol.index("stop_auth_eapol()")
+          assert eapol.index("eapol_start_config_snapshot_read_with(") < eapol.index("stop_auth_eapol()")
+          assert "eapol_start_config_snapshot_validate(&config_snapshot, ifname)" in eapol
           assert "get_wan_unit_value_copy_status(" not in eapol
+          for key in ("wan%d_proto", "wan%d_ifname", "wan%d_auth_mode",
+                      "wan%d_auth_user", "wan%d_auth_pass"):
+              assert key in config_snapshot_policy
+          assert 'fields[0].param_name = "wan_route_x"' in config_snapshot_policy
+          assert "rc_wan_nvram_copy_snapshot(fields,6" in config_snapshot_policy
+          for marker in ("test_all_inputs_are_one_generation",
+                         "test_stale_protocol_interface_and_disabled_mode",
+                         "test_ap_mode_is_rejected",
+                         "test_read_failure_closes_and_clears",
+                         "test_close_failure_clears_snapshot"):
+              assert marker in config_snapshot_test
 
           assert "rc_wan_nvram_stage_param_group(" in net_wan
           assert "set_wan_unit_credential_params_status(" in net_wan

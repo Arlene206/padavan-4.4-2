@@ -508,7 +508,7 @@ int start_auth_eapol(char *ifname, int unit, int eap_algo)
     }
 #endif
 
-    /* All three fields above were copied under one NVRAM transaction. */
+    /* WAN identity, EAP mode and credentials were copied under one NVRAM transaction. */
 
     /*
      * Generate and sync a complete private file before stopping the current
