@@ -4,37 +4,35 @@
 
 This repository is maintained continuously across ChatGPT conversations. Recover once, then execute. Every logical change must be published as one atomic main commit, followed by exact-SHA push Actions validation. Do not stop at analysis or ask the user what to do next.
 
-## Latest checkpoint — 2026-12-31
+## Latest checkpoint — 2027-01-01
 
 ## Current repository state
 
-- Current main before this handoff checkpoint: `2a5bfb04f9595567a542d1e4e5ddbda0d62f5f66`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- WAN startup preflight checks remain aligned with the unit-0 transaction snapshot. Exact parent 5b954 WAN route operation status and AI handoff checks passed.
-- Delayed autostart no longer launches Adbyby, AdGuardHome, Shadowsocks, SmartDNS, AliyunDrive WebDAV or WireGuard shell scripts directly. The allowlisted `notify_protected_listener` command queues the existing PID-1 restart events; those restart handlers recheck live firewall/AP/WAN authorization and lifecycle locks. WireGuard retains its independent remote authorization check.
-- Follow-up source review found and corrected the shell helper scope before the first optional-service condition. The protected launcher function is now defined unconditionally at top level, before the Adbyby NVRAM gate, and each of the six service call sites invokes it as a standalone line. The static checker enforces both properties.
-- Exact parent `c9cdbcd` Firewall Startup workflow #53068549962 passed. The c9cdb XY-C1 job and several other workflows had been queued/in progress at the previous poll; this checkpoint does not claim their final outcomes.
-- Exact successor `2a5bfb04` workflows were triggered by the helper-scope correction, including Firewall Startup and XY-C1. Their final conclusions and job logs must be polled; no build, TRX or artifact completion is claimed here.
-- No local shell execution, C cross-compile, target firmware/TRX/artifact validation or physical-router L4 test is claimed.
+- Latest pre-fix main checkpoint: `2d21ea4712befd3cb0d59985574a02466d767420` (handoff-only checkpoint commit; exact AI handoff documentation workflow #53069163528 PASS). Product-source baseline: `2a5bfb04f9595567a542d1e4e5ddbda0d62f5f66`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- Delayed protected listeners dispatch through PID 1 using `notify_protected_listener`; the helper is unconditional top-level in `autostart.sh`, and all six launch calls are standalone. This audit is complete; do not repeat it.
+- Exact source-SHA Firewall Startup #53068761808 PASS. Exact Process inventory/lifecycle #53068761971 FAILED at step 87 because its optional-start fixture still expected a direct AdGuardHome launch. The first causal error was `AdGuardHome start was not attempted`; production authorization code was not implicated.
+- Exact source-SHA XY-C1 #53068761827 was IN_PROGRESS in cross-build job 164331070496 at last inspection. Do not claim L3 until Build XY-C1, TRX verification and artifact upload all pass on one exact SHA.
+- Legacy PR #1 is already closed/unmerged. Its 17 commits are not in current main ancestry, but its touched AliDDNS/CA/HMAC paths have since evolved on main with session-helper support, bounded HMAC I/O, transactional CA-store publication and expanded source contracts/regression workflows. Do not overwrite current main with old patches; finish any remaining semantic parity spot-check read-only.
 
 ## Active task
 
-1. Fetch exact-`push` Actions for current main `2a5bfb04`; inspect Firewall Startup and XY-C1 first, then RC notification queue, AP-mode consumer, Process inventory, WAN and other exact-head workflows.
-2. Read the first causal failure/log for any FAIL. Confirm the protected helper is available independent of feature toggles and each direct launcher has been removed.
-3. For XY-C1, verify Build, TRX validation and artifact upload on the same exact SHA before any L3 claim.
-4. After the autostart authorization path is green, continue checking other delayed boot launchers for direct service-script calls that bypass PID-1 lifecycle authorization.
+1. Update `trunk/user/scripts/tests/autostart_optional_start_status.sh` for the PID 1 `notify_protected_listener` interface. This atomic change adds a queue stub, asserts AdGuardHome/SmartDNS/ABSENT Shadowsocks queue behavior, rejects direct protected-listener launches, checks nonzero notification diagnostics, and preserves independent DDNSTO/FRP startup and NVRAM fail-closed behavior.
+2. Verify this commit's exact-head Process inventory/lifecycle and Firewall Startup Actions. If Process fails again, inspect the first failed step/log; do not weaken the authorization contract.
+3. Recheck XY-C1 on this commit; inspect Build, TRX and artifact-upload steps on the same SHA before any L3 claim.
+4. Once this regression is green, continue the roadmap's P1 service-lifecycle/rollback review and inspect other delayed boot launchers without reopening the completed six-listener dispatch change.
 
 ## Verification boundary
 
-- Exact 5b954 WAN route operation status and AI handoff workflows passed.
-- Exact c9cdb Firewall Startup #53068549962 passed, including the protected-listener static gate check and firewall policy/lifecycle regression steps.
-- Exact 2a5bfb04 Firewall Startup/XY-C1 and other triggered workflows are not recorded as PASS/FAIL in this checkpoint; poll their exact head SHA and current job status.
-- No local L2 shell/C test, L3 firmware/TRX/artifact chain or L4 physical-router verification claimed.
+- Parent source SHA `2a5bfb04f9595567a542d1e4e5ddbda0d62f5f66`: Firewall Startup #53068761808 PASS; Process inventory/lifecycle #53068761971 FAIL at stale fixture step 87; XY-C1 #53068761827 IN_PROGRESS (job 164331070496).
+- Documentation-only parent checkpoint `2d21ea4712befd3cb0d59985574a02466d767420`: AI handoff documentation workflow #53069163528 PASS.
+- This commit's exact-head Actions remain PENDING until fetched. Local shell syntax and test execution are NOT RUN because no local checkout/runtime is available.
+- No local C compile, MIPS firmware/TRX/artifact validation or physical-router L4 test is claimed.
 
 ## Exact first action for the next GPT
 
-1. Read live main, backup branch and all exact-head Actions for `2a5bfb04f9595567a542d1e4e5ddbda0d62f5f66`.
-2. Inspect Firewall Startup and XY-C1 first. Follow the same SHA through Build, TRX and artifact steps; inspect the other triggered workflows without waiting on pending ones.
-3. Fix the first new regression atomically, preserving the allowlisted PID-1 dispatch and unconditional shell-helper scope.
+1. Fetch live main and exact-head push runs for this commit. Inspect Process inventory/lifecycle first; confirm step 87 executes and passes, or repair its first causal failure.
+2. Check exact-head XY-C1 and follow the firmware job through Build, TRX and artifact upload; retain the L3 boundary unless all stages pass.
+3. Continue the roadmap's next P1 service-lifecycle/rollback item and inspect other delayed launch paths without repeating the completed listener authorization audit.
 
 ## Mandatory handoff checkpoint
 

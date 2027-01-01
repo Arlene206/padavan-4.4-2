@@ -1,3 +1,10 @@
+## 2027-01-01 09:26 UTC+8 — Align delayed listener regression with PID 1 dispatch
+
+- Exact-main Process inventory/lifecycle workflow #53068761971 failed at step 87, `Verify optional add-on boot startup status propagation`. The first causal error was `AdGuardHome start was not attempted`: the fixture still expected a direct shell launcher after delayed protected-listener startup had correctly moved to PID 1's `notify_protected_listener` queue. Production authorization code was not implicated.
+- Updated `trunk/user/scripts/tests/autostart_optional_start_status.sh` with an allowlisted PID 1 notifier stub. The regression now requires AdGuardHome, ABSENT Shadowsocks and SmartDNS to queue through PID 1, verifies nonzero notification status is logged, rejects direct protected-listener starts, and preserves independent DDNSTO/FRP startup and NVRAM fail-closed checks.
+- Base main SHA: `2d21ea4712befd3cb0d59985574a02466d767420`. Exact parent Actions: Firewall Startup #53068761808 PASS; Process inventory/lifecycle #53068761971 FAIL at the stale fixture; XY-C1 #53068761827 IN_PROGRESS. This commit's exact-SHA push checks are PENDING until Actions reports them.
+- Local shell syntax/test execution is NOT RUN (no local checkout/runtime available). No C cross-compile, MIPS build, TRX/artifact or physical-router L4 result is claimed. The exact-head Actions run must execute shell syntax and this regression before this slice is considered host-verified.
+
 ## 2026-12-31 — Move protected-listener autostart helper to unconditional scope
 
 - Post-commit source review found the new `run_optional_protected_listener_start()` definition had been inserted inside the `adbyby_enable` branch. If Adbyby was disabled, later enabled protected listeners could call an undefined shell function. Moved the helper next to the generic top-level launcher before all feature-specific NVRAM gates.

@@ -16,6 +16,7 @@ mkdir -p "$TMP_DIR/bin" "$TMP_DIR/storage" "$TMP_DIR/ssl/certs"
 sed \
 	-e "s|/etc/storage|$TMP_DIR/storage|g" \
 	-e "s|/usr/bin|$TMP_DIR/bin|g" \
+	-e "s|/sbin/notify_protected_listener|$TMP_DIR/bin/notify_protected_listener|g" \
 	-e "s|/sbin/notify_frp|$TMP_DIR/bin/notify_frp|g" \
 	-e "s|/etc/ssl|$TMP_DIR/ssl|g" \
 	-e "s|/tmp/dnsmasq.dom|$TMP_DIR/dnsmasq.dom|g" \
@@ -75,6 +76,21 @@ cat > "$TMP_DIR/bin/notify_frp" <<'STUB'
 printf 'frp-notify\n' >> "$AUTOSTART_CALLS"
 exit "${FRP_STATUS:-0}"
 STUB
+cat > "$TMP_DIR/bin/notify_protected_listener" <<'STUB'
+#!/bin/sh
+[ "$#" -eq 1 ] || exit 22
+case "$1" in
+	adbyby) status=${ADBYBY_NOTIFY_STATUS:-0} ;;
+	adguardhome) status=${ADGUARD_NOTIFY_STATUS:-0} ;;
+	shadowsocks) status=${SHADOWSOCKS_NOTIFY_STATUS:-0} ;;
+	smartdns) status=${SMARTDNS_NOTIFY_STATUS:-0} ;;
+	aldriver) status=${ALDRIVER_NOTIFY_STATUS:-0} ;;
+	wireguard) status=${WIREGUARD_NOTIFY_STATUS:-0} ;;
+	*) exit 22 ;;
+esac
+printf 'protected-listener:%s\n' "$1" >> "$AUTOSTART_CALLS"
+exit "$status"
+STUB
 cat > "$TMP_DIR/bin/shadowsocks.sh" <<'STUB'
 #!/bin/sh
 case "$1" in
@@ -117,9 +133,10 @@ exit 127
 STUB
 chmod 755 "$TMP_DIR/bin/mktemp"
 ADGUARD_STATUS=41
+ADGUARD_NOTIFY_STATUS=41
 DDNSTO_STATUS=42
 FRP_STATUS=43
-export ADGUARD_STATUS DDNSTO_STATUS FRP_STATUS
+export ADGUARD_STATUS ADGUARD_NOTIFY_STATUS DDNSTO_STATUS FRP_STATUS
 ENABLE_ALIDDNS=0
 ALIDDNS_STATUS=0
 export ENABLE_ALIDDNS ALIDDNS_STATUS
@@ -145,10 +162,13 @@ if autostart_seed_storage_script "$TMP_DIR/bin/sh_ezscript.sh" "$TMP_DIR/storage
 	fail "autostart seed helper accepted a nested dot-segment destination"
 fi
 [ ! -e "$TMP_DIR/storage/escaped.sh" ] || fail "nested path validation created an unexpected file"
-grep -Fxq 'adguardhome:start' "$AUTOSTART_CALLS" || {
-	echo "AdGuardHome start was not attempted" >&2
+grep -Fxq 'protected-listener:adguardhome' "$AUTOSTART_CALLS" || {
+	echo "AdGuardHome PID 1 start request was not attempted" >&2
 	exit 1
 }
+if grep -Fxq 'adguardhome:start' "$AUTOSTART_CALLS"; then
+	fail "AdGuardHome bypassed PID 1 and launched directly"
+fi
 grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS" || {
 	echo "DDNSTO start was not attempted after an earlier add-on failure" >&2
 	exit 1
@@ -157,8 +177,8 @@ grep -Fxq 'frp-notify' "$AUTOSTART_CALLS" || {
 	echo "FRP PID1 notification was not attempted after earlier add-on failures" >&2
 	exit 1
 }
-grep -Fq 'AdGuardHome autostart failed (status=41)' "$AUTOSTART_LOG" || {
-	echo "AdGuardHome launcher failure status was not logged" >&2
+grep -Fq 'AdGuardHome start request rejected (status=41)' "$AUTOSTART_LOG" || {
+	echo "AdGuardHome PID 1 request failure status was not logged" >&2
 	exit 1
 }
 grep -Fq 'DDNSTO autostart failed (status=42)' "$AUTOSTART_LOG" || {
@@ -172,15 +192,15 @@ grep -Fq 'FRP autostart failed (status=43)' "$AUTOSTART_LOG" || {
 
 : > "$AUTOSTART_LOG"
 : > "$AUTOSTART_CALLS"
-ADGUARD_STATUS=0
+ADGUARD_NOTIFY_STATUS=0
 DDNSTO_STATUS=0
 FRP_STATUS=0
-export ADGUARD_STATUS DDNSTO_STATUS FRP_STATUS
+export ADGUARD_STATUS ADGUARD_NOTIFY_STATUS DDNSTO_STATUS FRP_STATUS
 sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || {
 	echo "autostart failed when optional launchers succeeded" >&2
 	exit 1
 }
-if grep -Eq 'AdGuardHome autostart failed|DDNSTO autostart failed|FRP autostart failed' "$AUTOSTART_LOG"; then
+if grep -Eq 'AdGuardHome start request rejected|DDNSTO autostart failed|FRP autostart failed' "$AUTOSTART_LOG"; then
 	echo "successful launcher emitted a false failure diagnostic" >&2
 	exit 1
 fi
@@ -206,7 +226,10 @@ SHADOWSOCKS_STATUS=3
 export SHADOWSOCKS_STATUS
 sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || fail "autostart aborted while Shadowsocks was confirmed absent"
 grep -Fxq 'shadowsocks:status' "$AUTOSTART_CALLS" || fail "absent Shadowsocks was not inspected"
-grep -Fxq 'shadowsocks:start' "$AUTOSTART_CALLS" || fail "confirmed-absent Shadowsocks was not started"
+grep -Fxq 'protected-listener:shadowsocks' "$AUTOSTART_CALLS" || fail "confirmed-absent Shadowsocks was not queued through PID 1"
+if grep -Fxq 'shadowsocks:start' "$AUTOSTART_CALLS"; then
+	fail "autostart bypassed PID 1 for Shadowsocks"
+fi
 
 # UNKNOWN is not ABSENT: an incomplete process inventory must never authorize
 # a second set of proxy workers.
@@ -235,11 +258,12 @@ cp "$TMP_DIR/storage/dnsmasq/dnsmasq.conf" "$TMP_DIR/dnsmasq.before"
 cp "$TMP_DIR/storage/smartdns_conf.ini" "$TMP_DIR/smartdns-state.before"
 ENABLE_SMARTDNS=1
 SMARTDNS_PORT=6053
-# A malformed persisted-state fixture makes the production SmartDNS Read_ini()
-# path fail closed. Autostart must report the failure but continue independent
-# add-ons; it must not bypass the resolver transaction or discard the state.
+# A malformed persisted-state fixture must remain untouched by the delayed
+# launch path. PID 1 dispatches SmartDNS asynchronously, so autostart must not
+# bypass its resolver transaction or rewrite daemon-owned state.
 SMARTDNS_STATUS=45
-export ENABLE_SMARTDNS SMARTDNS_PORT SMARTDNS_STATUS
+SMARTDNS_NOTIFY_STATUS=45
+export ENABLE_SMARTDNS SMARTDNS_PORT SMARTDNS_STATUS SMARTDNS_NOTIFY_STATUS
 sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || {
 	echo "autostart failed while dispatching the SmartDNS launcher" >&2
 	exit 1
@@ -252,12 +276,16 @@ cmp -s "$TMP_DIR/smartdns-state.before" "$TMP_DIR/storage/smartdns_conf.ini" || 
 	echo "autostart consumed malformed SmartDNS saved state" >&2
 	exit 1
 }
-grep -Fxq 'smartdns:start' "$AUTOSTART_CALLS" || {
-	echo "SmartDNS launcher was not attempted" >&2
+grep -Fxq 'protected-listener:smartdns' "$AUTOSTART_CALLS" || {
+	echo "SmartDNS PID 1 start request was not attempted" >&2
 	exit 1
 }
-grep -Fq 'SmartDNS autostart failed (status=45)' "$AUTOSTART_LOG" || {
-	echo "SmartDNS launch failure was not reported" >&2
+if grep -Fxq 'smartdns:start' "$AUTOSTART_CALLS"; then
+	echo "SmartDNS was launched directly instead of through PID 1" >&2
+	exit 1
+fi
+grep -Fq 'SmartDNS start request rejected (status=45)' "$AUTOSTART_LOG" || {
+	echo "SmartDNS PID 1 request failure was not reported" >&2
 	exit 1
 }
 grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS" || {
@@ -289,14 +317,14 @@ sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || {
 	echo "autostart failed while dispatching SmartDNS with an invalid port" >&2
 	exit 1
 }
-grep -Fxq 'smartdns:start' "$AUTOSTART_CALLS" || {
-	echo "autostart did not dispatch SmartDNS for launcher-side validation" >&2
+grep -Fxq 'protected-listener:smartdns' "$AUTOSTART_CALLS" || {
+	echo "autostart did not queue SmartDNS through PID 1" >&2
 	exit 1
 }
-grep -Fxq 'smartdns-port:6053/d' "$AUTOSTART_CALLS" || {
-	echo "autostart did not pass the configured SmartDNS port to its launcher" >&2
+if grep -Fxq 'smartdns:start' "$AUTOSTART_CALLS"; then
+	echo "autostart bypassed PID 1 while dispatching SmartDNS" >&2
 	exit 1
-}
+fi
 cmp -s "$TMP_DIR/dnsmasq.invalid-port.before" "$TMP_DIR/storage/dnsmasq/dnsmasq.conf" || {
 	echo "autostart modified DNSMasq upstreams before SmartDNS validated the port" >&2
 	exit 1
@@ -447,7 +475,8 @@ export NVRAM_FAIL_STATUS
 NVRAM_FAIL_KEY=adg_enable
 export NVRAM_FAIL_KEY
 sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || fail "autostart aborted on adg_enable read failure"
-if grep -Fxq 'adguardhome:start' "$AUTOSTART_CALLS"; then fail "AdGuardHome launched after NVRAM read failure"; fi
+if grep -Fxq 'protected-listener:adguardhome' "$AUTOSTART_CALLS"; then fail "AdGuardHome was queued after NVRAM read failure"; fi
+if grep -Fxq 'adguardhome:start' "$AUTOSTART_CALLS"; then fail "AdGuardHome launched directly after NVRAM read failure"; fi
 grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS" || fail "AdGuardHome read failure blocked DDNSTO"
 grep -Fxq 'frp-notify' "$AUTOSTART_CALLS" || fail "AdGuardHome read failure blocked FRP"
 grep -Fq 'NVRAM read failed for adg_enable (status=9)' "$AUTOSTART_LOG" || fail "AdGuardHome NVRAM failure was not logged"
@@ -458,7 +487,8 @@ NVRAM_FAIL_KEY=ddnsto_enable
 export NVRAM_FAIL_KEY
 sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || fail "autostart aborted on ddnsto_enable read failure"
 if grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS"; then fail "DDNSTO launched after NVRAM read failure"; fi
-grep -Fxq 'adguardhome:start' "$AUTOSTART_CALLS" || fail "DDNSTO read failure blocked AdGuardHome"
+grep -Fxq 'protected-listener:adguardhome' "$AUTOSTART_CALLS" || fail "DDNSTO read failure blocked AdGuardHome PID 1 dispatch"
+if grep -Fxq 'adguardhome:start' "$AUTOSTART_CALLS"; then fail "AdGuardHome bypassed PID 1 after DDNSTO read failure"; fi
 grep -Fxq 'frp-notify' "$AUTOSTART_CALLS" || fail "DDNSTO read failure blocked FRP"
 grep -Fq 'NVRAM read failed for ddnsto_enable (status=9)' "$AUTOSTART_LOG" || fail "DDNSTO NVRAM failure was not logged"
 
