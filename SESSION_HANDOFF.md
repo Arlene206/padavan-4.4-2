@@ -4,25 +4,32 @@ Continue repository work as one persistent developer. Each logical slice uses on
 
 ## Current repository state
 
-- Parent main: 20dbe5a1b92c144f2d183bbf14f1bca348a414ae. Frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
-- Wireless restart now captures both radio mode selectors, AP/router mode, scheduled radio targets and per-band APCLI selectors in one checked NVRAM transaction before stopping interfaces. Primary and DBDC peer startup consume those snapshots; stop-failure restoration takes a complete snapshot and fails closed if it cannot be read. APCLI selector-generation splitting was addressed by d1bdff146e4fed145071bbca4061e04ad849ddb4; scheduled radio targets were integrated by 11891a9598396e496bd30b7ade246ca0a44e0ea8.
-- Exact product-source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8: XY-C1 #53086714796 PASS (Build XY-C1 + TRX verification + artifact upload; artifact 18381026693, 13,092,316 bytes). DBDC #53086715121 PASS (JCG-836PRO/MT7615 and JCG-Q10Pro/MT7915 cross-build, RC/TRX verification and artifact upload). Physical-router L4 remains NOT VERIFIED.
-- Current exact-head Wireless radio-state run #53087986546 on parent d1833e21b9e4f7e2329cf6fc02a2e7c46f596624 failed in scripts/check_wireless_radio_control_error.py:1073. The checker passed a string containing literal escaped \\n\\t to locate a C function whose declaration contains real line breaks; function_body therefore raised missing function. The source has a single definition of wireless_restart_start_snapshot_status( before its call sites. This commit replaces the brittle multiline signature with the stable function-name prefix; production C is unchanged.
-- Parent push Actions: MiniUPnP UDP datagram receive framing regression #53088255564: in_progress/pending; AI handoff documentation contract #53088255576: in_progress/pending; MiniUPnP select descriptor bounds regression #53088255607: in_progress/pending; MiniUPnP options parser whitespace and pointer safety #53088255527: in_progress/pending; MiniUPnP network and lease text input safety #53088255571: in_progress/pending; MiniUPnP SSDP M-SEARCH header bounds regression #53088255569: in_progress/pending; 802.1x event-loop, descriptor and RADIUS safety #53088255586: in_progress/pending; MiniUPnP NFQUEUE SSDP packet framing regression #53088255538: in_progress/pending. New exact-head Wireless/HTTPD Actions must validate the checker correction. Local checkout/host execution is unavailable in this session; do not claim local tests. Firmware L3 is verified only for the exact source SHA above; router hardware L4 is not.
+- Live main before this handoff refresh: de4f111d972e44c03b3071b6e1ada824e7f26744. This handoff/log refresh will be one atomic child commit. Frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- Wireless restart now captures both band mode selectors, AP/router mode, scheduled radio targets and the APCLI SSID/WISP/STA-auto selectors from one checked NVRAM transaction before interfaces are stopped. Primary and DBDC peer AP/WDS/APCLI startup consume the captured values; stop-failure restoration takes a fresh complete snapshot and fails closed if it cannot be read. APCLI generation coherence is in d1bdff146e4fed145071bbca4061e04ad849ddb4; scheduled radio target capture is in 11891a9598396e496bd30b7ade246ca0a44e0ea8.
+- Production source verification: exact SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8 passed XY-C1 Build + TRX verification + artifact upload (run #53086714796; artifact #18381026693, 13,092,316 bytes) and both DBDC JCG-836PRO/MT7615 and JCG-Q10Pro/MT7915 cross-build + RC/TRX + artifact jobs (run #53086715121). Compare 11891a9..de4f111 confirms the later nine commits changed only workflow/checker/handoff/log files; net_wifi.c, restart policy and wireless restart tests are unchanged.
+- Exact push Actions for live main de4f111d972e44c03b3071b6e1ada824e7f26744: Wireless radio state #53088308859 PASS; HTTPD Authentication #53088308878 PASS; 802.1X safety #53088308881 PASS; MiniUPnP options #53088308825 PASS; network/lease #53088308860 PASS; UDP framing #53088308874 PASS; SSDP header bounds #53088308861 PASS; select bounds #53088308819 PASS; NFQUEUE framing #53088308903 PASS. AI handoff #53088308869 FAILED only because this file lacked the validator-required exact checkpoint sentence/heading; no source or test failure was reported.
+- Local checkout/host test execution is unavailable in this session; do not claim local tests. Firmware L3 is verified for the production-input SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8; physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Validate the function locator correction on the new exact main SHA. Triage the first subsequent failing source contract rather than weakening assertions.
-2. Reconcile any remaining downstream checks that consume the unified wireless restart snapshot (radio-state, restart-marker, iNIC signal, HTTPD); update only stale contracts to match the actual source boundary.
-3. Preserve the product-source verification boundary: if net_wifi.c, restart policy or target-build inputs change again, require fresh exact-SHA XY-C1 Build/TRX/artifact and both DBDC board builds.
+1. Restore the handoff validator's mandatory end-of-session accuracy checkpoint language and the required Verification boundary section in this atomic documentation correction.
+2. Check exact-head AI handoff Actions on the resulting SHA. If PASS, follow the roadmap's next P1 slice: continue RC/PID 1 startup-result propagation and implement only a newly reproducible caller-backed defect; do not reopen the now-verified wireless selector snapshot slice without new evidence.
+3. For any later production changes to net_wifi.c, wireless restart policy/tests, or target build inputs, obtain fresh exact-SHA XY-C1 Build/TRX/artifact and both DBDC board build/RC/TRX/artifact validation.
+
+## Verification boundary
+
+- Wireless radio state #53088308859 and HTTPD Authentication #53088308878 passed on exact main SHA de4f111d972e44c03b3071b6e1ada824e7f26744; the escaped-newline function locator failure is fixed. The AI handoff check #53088308869 failed only on the required checkpoint wording, which this commit restores.
+- XY-C1 L3 and both DBDC board validations apply to exact production source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8. Later compare range through de4f111 changed no production wireless source or policy test files. No L4 hardware test is claimed.
+- Local host/GNU89/ASan/UBSan execution was NOT RUN in this session because no local checkout is available. Exact GitHub Actions above are the executable evidence.
 
 ## Exact first action for the next GPT
 
-Fetch live main, immutable backup and push Actions for this commit. Inspect the new Wireless radio-state run first, then HTTPD and any other workflow triggered by the checker change. Continue with the first remaining failed contract; do not re-audit the completed XY-C1/DBDC product build unless product inputs change.
+Fetch live main, immutable backup and exact-head push Actions for the handoff-refresh commit. Confirm AI handoff documentation validation passes. Then start the roadmap P1 RC/PID 1 startup-result propagation slice by tracing a concrete caller path and finding a reproducible missed status/rollback propagation defect; test and commit the first minimal fix atomically.
 
 ## Mandatory handoff checkpoint
 
-Before context exhaustion, inspect live main, frozen backup, exact-head Actions, validation boundary and exact next action. Update this file only when those facts materially change; otherwise leave untouched and create no no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live main, the frozen backup branch, exact-head Actions, the firmware/hardware validation boundary and the precise first action before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.
+
 
 ## Completed work to avoid repeating
 

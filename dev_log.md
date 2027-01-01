@@ -1,3 +1,10 @@
+## 2027-01-01 12:40 UTC+8 — Restore mandatory end-of-session handoff checkpoint
+
+- Exact main SHA de4f111d972e44c03b3071b6e1ada824e7f26744: Wireless radio state #53088308859 PASS, HTTPD Authentication #53088308878 PASS, 802.1X #53088308881 PASS, and all seven MiniUPnP regression workflows (#53088308825, #53088308860, #53088308861, #53088308874, #53088308819, #53088308903) PASS.
+- AI handoff validation #53088308869 failed only because SESSION_HANDOFF.md omitted the exact mandatory checkpoint sentence and the Verification boundary heading. Restored the required statement/section and refreshed current main, frozen backup, exact Action results and L3/L4 evidence; historical completed-work records are retained.
+- The production wireless source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8 already passed XY-C1 Build/TRX/artifact #53086714796 and both DBDC board builds/RC/TRX/artifacts #53086715121. The nine commits from that source SHA through de4f111 changed only workflow/checker/documentation files; wireless production source and policy tests did not change.
+- This documentation-only atomic commit is intended to rerun the AI handoff validator on the exact resulting SHA. No local tests are claimed; physical-router L4 remains NOT VERIFIED. Next source task follows roadmap P1 RC/PID 1 startup-result propagation after the handoff check passes.
+
 ## 2027-01-01 12:31 UTC+8 — Fix wireless restart snapshot checker function lookup
 
 - Parent main: 20dbe5a1b92c144f2d183bbf14f1bca348a414ae. Exact Wireless radio-state runs #53087986546 and #53087891245 failed at scripts/check_wireless_radio_control_error.py:1073: the checker searched for literal escaped \\n\\t characters inside the C signature instead of matching its actual definition. Changed the locator to the stable wireless_restart_start_snapshot_status( prefix; production C and policy tests are unchanged.
