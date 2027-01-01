@@ -1,3 +1,9 @@
+## 2026-12-31 — Update WAN DHCP workflow contract for atomic option snapshot
+
+- Exact-head WAN DHCP workflow #53061224282 for `2f6b6208a6840f3db0cadae48ef1e30ee7927187` failed at its embedded source-contract step, not at compilation: the workflow still asserted the former two scalar hostname/VCI reads and two error gates. The new three-key transaction intentionally removes those getters and has one snapshot error gate.
+- Updated the workflow contract to require generated `wanN_hostname`/`wanN_vci` keys, one `rc_wan_udhcpc_option_snapshot_read_with()` call, no independent hostname/VCI or dynamic-route getters, correct option-use ordering, and the success/missing/read-failure/close-failure regression matrix. Exact-head rerun is required.
+- The separate `scripts/check_wan_dhcp_retry_intent.py` now has the same transactional option invariant. No local compile/test result is claimed.
+
 ## 2026-12-31 — Assert both identity fields are read before PPP generation mismatch rejection
 
 - Exact 83a WAN route #53061150319 passed compilation but failed the new protocol mismatch regression: the test expected one text read, while the snapshot intentionally reads both protocol and interface before comparing the identity pair. Updated the assertion from one to two text reads, preserving zero integer option reads.

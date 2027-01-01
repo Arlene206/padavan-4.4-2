@@ -2455,19 +2455,33 @@ jobs:
 
           wan_dhcp_start = body(source, "start_udhcpc_wan(char *wan_ifname, int unit, int wait_lease)")
           wan_dhcp_start_compact = "".join(wan_dhcp_start.split())
-          hostname_copy = 'get_wan_unit_value_copy_status(unit,"hostname",wan_hostname,sizeof(wan_hostname))'
-          vendor_copy = 'get_wan_unit_value_copy_status(unit,"vci",wan_vci,sizeof(wan_vci))'
-          assert "charwan_hostname[256],wan_vci[256];" in wan_dhcp_start_compact
-          assert hostname_copy in wan_dhcp_start_compact
-          assert vendor_copy in wan_dhcp_start_compact
+          option_snapshot_call = (
+              'rc_wan_udhcpc_option_snapshot_read_with(hostname_key,vendor_class_key,'
+              '"dr_enable_x",&option_snapshot,wan_nvram_transaction_begin_callback,'
+              'wan_nvram_transaction_get_callback,wan_nvram_transaction_end_callback,'
+              '&option_transaction)'
+          )
+          assert "charhostname_key[32],vendor_class_key[32];" in wan_dhcp_start_compact
+          assert 'snprintf(hostname_key,sizeof(hostname_key),"wan%d_hostname",unit)' in wan_dhcp_start_compact
+          assert 'snprintf(vendor_class_key,sizeof(vendor_class_key),"wan%d_vci",unit)' in wan_dhcp_start_compact
+          assert option_snapshot_call in wan_dhcp_start_compact
+          assert "get_wan_unit_value_copy_status(" not in wan_dhcp_start_compact
+          assert "get_nvram_match_checked_status(" not in wan_dhcp_start_compact
           assert 'get_wan_unit_value(unit,"hostname")' not in wan_dhcp_start_compact
           assert 'get_wan_unit_value(unit,"vci")' not in wan_dhcp_start_compact
-          assert wan_dhcp_start_compact.count("if(option_status!=0)") == 2
-          assert wan_dhcp_start_compact.count("returnoption_status;") == 2
-          assert wan_dhcp_start_compact.index(hostname_copy) < wan_dhcp_start_compact.index(vendor_copy)
-          assert wan_dhcp_start_compact.index(vendor_copy) < wan_dhcp_start_compact.index("sanity_hostname(wan_hostname)")
-          assert wan_dhcp_start_compact.index("sanity_hostname(wan_hostname)") < wan_dhcp_start_compact.index("udhcpc_start_and_verify(")
-          assert "test_dhcp_hostname_and_vendor_class_survive_shared_cache_overwrite" in Path("trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
+          assert wan_dhcp_start_compact.count("if(option_status!=0)") == 1
+          assert wan_dhcp_start_compact.count("returnoption_status;") == 1
+          assert wan_dhcp_start_compact.index(option_snapshot_call) < wan_dhcp_start_compact.index("option_snapshot.hostname[0]") < wan_dhcp_start_compact.index("option_snapshot.vendor_class[0]")
+          assert wan_dhcp_start_compact.index("option_snapshot.vendor_class[0]") < wan_dhcp_start_compact.index("sanity_hostname(option_snapshot.hostname)")
+          assert wan_dhcp_start_compact.index("sanity_hostname(option_snapshot.hostname)") < wan_dhcp_start_compact.index("udhcpc_start_and_verify(")
+          option_policy = (rc / "wan_nvram_status_policy.h").read_text()
+          option_test = (rc / "tests/wan_nvram_status_policy.c").read_text()
+          assert "rc_wan_udhcpc_option_snapshot_read_with(" in option_policy
+          assert "test_transactional_udhcpc_start_options_snapshot" in option_test
+          assert "for (missing_at = 0; missing_at < 3; ++missing_at)" in option_test
+          assert "for (fail_at = 0; fail_at < 3; ++fail_at)" in option_test
+          assert "fake.end_error = EIO;" in option_test
+          assert "test_dhcp_hostname_and_vendor_class_survive_shared_cache_overwrite" in option_test
 
           # Physical WAN DHCP/ZeroConf client launch status must cross
           # launch_wanx() and reach each WAN protocol caller for diagnostics.
