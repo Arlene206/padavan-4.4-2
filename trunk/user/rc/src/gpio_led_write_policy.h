@@ -66,6 +66,10 @@ gpio_led_write_status(const char *led_name, int value,
 	char path[128];
 	int status, saved_errno, caller_errno;
 
+	if (!write_int) {
+		errno = EINVAL;
+		return EINVAL;
+	}
 	status = gpio_led_attribute_path_status(
 		led_name, "brightness", path, sizeof(path));
 	if (status != 0)
