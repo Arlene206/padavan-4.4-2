@@ -905,7 +905,7 @@ assert "rc_service_start_first_negative_errno(0, ENOENT, -1, EACCES) == ENOENT" 
 assert "wan_start_failure_errno, vlan_result, errno);" in wan_start
 
 # Ordinary PPP launchers use the same -1/errno contract as modem launchers.
-ppp_launch_call = "vlan_result = launch_wan_pppd(unit, wan_proto);"
+ppp_launch_call = "vlan_result = launch_wan_pppd(unit, wan_proto, wan_ifname);"
 assert ppp_launch_call in wan_start
 ppp_launch_pos = wan_start.index(ppp_launch_call)
 ppp_errno_clear = wan_start.rfind("errno = 0;", 0, ppp_launch_pos)
@@ -926,7 +926,9 @@ assert wan_start.index(
     "rc_service_lifecycle_restore_errno(wan_start_failure_errno);"
 ) < wan_start.rindex("return wan_start_status;")
 
-ppp_lock = compact(body(PPP_SOURCE, "launch_wan_pppd(int unit, int wan_proto)"))
+ppp_lock = compact(body(PPP_SOURCE, "launch_wan_pppd(int unit, int wan_proto, const char *expected_ifname)"))
+assert "if (!expected_ifname || !expected_ifname[0])" in ppp_lock
+assert "launch_wan_pppd_locked(unit, wan_proto, expected_ifname, &launch_mode)" in ppp_lock
 ppp_lock_call = ppp_lock.index("lock_fd = vpn_server_lifecycle_lock_acquire();")
 ppp_lock_failure = ppp_lock.index("if (lock_fd < 0)", ppp_lock_call)
 ppp_lock_errno = ppp_lock.index("saved_errno = errno ? errno : EIO;", ppp_lock_failure)
@@ -1066,7 +1068,7 @@ assert ppp_branch_tokens.index(pppoe_manual_mode_call) < ppp_branch_tokens.index
 ), "invalid PPPoE manual mode must be rejected before PPP underlay setup"
 for operation in (
     "vlan_result = check_upnp_wanif_changed(ppp_ifname);",
-    "vlan_result = launch_wan_pppd(unit, wan_proto);",
+    "vlan_result = launch_wan_pppd(unit, wan_proto, wan_ifname);",
     "vlan_result = wait_ppp_up(ppp_ifname, unit);",
 ):
     operation_pos = ppp_branch.index(operation)
@@ -1172,7 +1174,7 @@ wanx_capture = re.search(
 assert wanx_capture, "configured PPPoE MAN failures must reach the WAN startup result"
 assert "WAN physical interface setup incomplete" in ppp_branch[wanx_error_pos:wanx_abort_pos]
 assert "test_manual_pppoe_physical_setup_failure_is_reported_without_blocking_pppd" in WAN_TEST
-assert ppp_branch.index("vlan_result = launch_wan_pppd(unit, wan_proto);", wanx_abort_pos) > wanx_abort_pos
+assert ppp_branch.index("vlan_result = launch_wan_pppd(unit, wan_proto, wan_ifname);", wanx_abort_pos) > wanx_abort_pos
 
 ipoe_end = wan_start.index("return wan_start_status;", ipoe_branch_start)
 ipoe_branch = wan_start[ipoe_branch_start:ipoe_end]

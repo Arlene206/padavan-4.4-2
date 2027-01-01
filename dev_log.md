@@ -1,3 +1,9 @@
+## 2026-12-31 — Reconcile PPP launch interface contract and WAN snapshot checker
+
+- Exact 84f072b WAN route run #53062288971 failed in `check_wan_vlan_setup.py` because generated `snprintf()` argument checks searched raw multiline source while the implementation's call spans lines. Updated the assertions to use the whitespace-compacted function body; route-add and IPTV checked-read requirements remain unchanged.
+- Exact 84f072b HTTPD Security #53062288940 failed at an embedded assertion requiring the obsolete two-argument `launch_wan_pppd(unit, wan_proto)` call. Exact ancestor XY-C1 host regression #53061365504 failed in `check_modem_wan_start_status.py` at the same stale API expectation. The public launcher now takes `(unit, wan_proto, wan_ifname)` so it can fence PPP option publication against the expected interface generation. Updated both contracts and assert the wrapper validates and forwards `expected_ifname`.
+- Added `scripts/check_wan_vlan_setup.py` to the WAN DHCP callback workflow's push/PR path filters so the shared DHCP snapshot contract change triggers that regression. No product C source changed; exact-head Actions on this replacement SHA are required.
+
 ## 2026-12-31 — Pin WAN DHCP route-option use after the snapshot gate
 
 - Follow-up review of the new `check_wan_vlan_setup.py` contract found its route-option order check used an over-broad fallback token, which could not represent the actual `-O33/-O121/-O249` argument sequence. Replaced it with explicit ordered positions for all three options after `option_snapshot.request_dynamic_routes`.

@@ -1560,14 +1560,14 @@ option_snapshot_call = (
 )
 require(
     "char hostname_key[32], vendor_class_key[32];" in wan_dhcp_code and
-    'snprintf(hostname_key, sizeof(hostname_key), "wan%d_hostname", unit)' in wan_dhcp and
-    'snprintf(vendor_class_key, sizeof(vendor_class_key), "wan%d_vci", unit)' in wan_dhcp and
+    'snprintf(hostname_key, sizeof(hostname_key), "wan%d_hostname", unit)' in wan_dhcp_code and
+    'snprintf(vendor_class_key, sizeof(vendor_class_key), "wan%d_vci", unit)' in wan_dhcp_code and
     option_snapshot_call in wan_dhcp_code and
-    "if (option_status != 0)" in wan_dhcp and
-    "return option_status;" in wan_dhcp and
-    "if (option_snapshot.request_dynamic_routes)" in wan_dhcp and
-    'get_nvram_match_checked_status(' not in wan_dhcp and
-    'nvram_match("dr_enable_x", "1")' not in wan_dhcp,
+    "if (option_status != 0)" in wan_dhcp_code and
+    "return option_status;" in wan_dhcp_code and
+    "if (option_snapshot.request_dynamic_routes)" in wan_dhcp_code and
+    'get_nvram_match_checked_status(' not in wan_dhcp_code and
+    'nvram_match("dr_enable_x", "1")' not in wan_dhcp_code,
     "WAN DHCP must read dynamic-route intent in the transactional hostname/VCI option snapshot")
 route_option_start = wan_dhcp_code.index(
     "if (option_snapshot.request_dynamic_routes)"
