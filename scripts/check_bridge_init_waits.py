@@ -191,7 +191,7 @@ assert "start_status=rc_first_service_start_status(start_status,lan_readiness_er
 iptv_call = boot_start_compact.index("iptv_start_status=start_iptv_proxies(IFNAME_BR);")
 iptv_guard = boot_start_compact.rfind("if(lan_bound_services_start_allowed){", 0, iptv_call)
 iptv_skip = boot_start_compact.index(
-    "logmessage(LOGNAME,\"skipping AP IPTV proxy startup because LAN interface readiness is not confirmed",
+    "logmessage(LOGNAME,\"skippingAPIPTVproxystartupbecauseLANinterfacereadinessisnotconfirmed",
     iptv_call,
 )
 iptv_status = boot_start_compact.index(
