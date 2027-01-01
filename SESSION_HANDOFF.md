@@ -1,10 +1,10 @@
 # 2027-01-01 接力状态（PPPD child registry OOM）
 
-- main parent: `bc9d734d53301cdfea998fa885ca95836a082f83`; frozen backup `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- PPPD OOM fix commit on this parent changes `record_child()` to return status, count only successful list nodes, and SIGKILL/reap an untracked child on allocation failure; call sites unwind device-script accounting, run_program, and WINBIND pipes.
-- A post-write source-check review found the kill-adapter locator encoded a literal backslash-n instead of matching the source newline. This commit makes the locator newline-independent and also checks WINBIND returns NOT_AUTHENTICATED after cleanup.
-- The PPPD sanitizer unit test, source checker and process-lifecycle workflow are wired; exact Actions must be checked on this final SHA. No local compiler/toolchain/router; no firmware L3 / hardware L4 claim.
-- Next: inspect exact-SHA Process lifecycle/PPPD and other affected CI runs; fix first failing contract from logs, then continue independent defects.
+- main parent: `6962e20f4e15d203bd8f544939a93f7307758678`; frozen backup `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
+- PPPD registration OOM fix now counts only allocated child records, kills/reaps an untracked child on failure, and returns status to device_script, run_program and WINBIND. Added C injected syscall tests plus process-lifecycle workflow integration.
+- This follow-up makes the checker select the actual multi-line kill-adapter definition rather than its earlier forward declaration; WINBIND checks both full pipe cleanup and authentication failure. Exact-SHA Actions remain the acceptance gate.
+- No local compiler/toolchain/router available; no firmware L3 or hardware L4 claims.
+- Next: inspect current exact-head process/PPPD/SSH Actions and fix the first failing CI contract; then continue independent source defects.
 
 ---
 

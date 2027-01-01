@@ -74,7 +74,7 @@ try:
             "child registry OOM recovery must kill and reap the exact child with bounded waits")
     require("static int pppd_kill_kernel_call" in source and
             "return kill(child, signal_number);" in
-            body(source, "pppd_kill_kernel_call(pid_t child,"),
+            body(source, "static int" + chr(10) + "pppd_kill_kernel_call(pid_t child,"),
             "PPPD must route child termination through its production kill adapter")
     device_script = body(source, "device_script(program, in, out, dont_wait)")
     run_program = body(source, "run_program(prog, args, must_exist, done, arg, wait)")

@@ -1,3 +1,8 @@
+## 2027-01-01 — Target the PPPD kill adapter definition, not its prototype
+
+- Tightened the checker locator to include the newline between `static int` and `pppd_kill_kernel_call`, so it skips the forward declaration and parses the real function body. The WINBIND check also requires the caller to return `NOT_AUTHENTICATED` after closing its inherited pipe descriptors.
+- Runtime C and unit-test behavior is unchanged; exact-head Actions will validate the checker update.
+
 ## 2027-01-01 — Tighten PPPD child-registration source checker
 
 - Corrected a source-checker lookup that encoded a literal backslash-n while the production kill adapter signature spans an actual line break. The check now locates the unique adapter by its function signature fragment.
