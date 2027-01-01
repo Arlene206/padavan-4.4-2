@@ -1,3 +1,14 @@
+## 2027-01-02 — Repair WAN DHCP renew reconciliation after LAN subnet changes
+
+- Source/test commit `14b0a0175b55522fa0202a86c72bc09482ca67f3` fixes WAN IPv4 and IPTV unchanged-lease renewal paths that could leave an active WAN address overlapping a newly changed LAN subnet. Renew now obtains LAN IP/netmask from one checked NVRAM snapshot and forces BOUND reconciliation on overlap.
+- Source/test follow-up `b3bcc48a2e4e7bfbc5bf7d5b9d1025c318e5b63e` makes previous-address overlap tri-state. Only a valid old IP/mask proven non-overlapping may preserve a conflicting renew; invalid or missing old metadata is UNKNOWN and forces full BOUND cleanup. Added GNU89 policy coverage for UNKNOWN.
+- Checker-only commits `9348b403adf7da7d617a9eb0b9ab420c05c33d84`, `46114cee9e88b7ed0b2f0c4e75c5c3e9b7e730df`, `696a064d4f4b7421f63af77371d4dae4c55a93b7`, and `5a2fcf3fd112b4af1097bad310949099055b417e` corrected multiline whitespace, comment-sensitive matching and Python regex escaping. Earlier WAN workflow failures were checker-only; final exact-main workflow passed.
+- Exact `5a2fcf3` WAN DHCP callback state stability `#53209400072` PASS (40/40 steps) and HTTPD Authentication/Security `#53209400151` PASS. Both runs are attached to the exact current main SHA.
+- XY-C1 `#53209168880` and Wireless DBDC `#53209168867` remained IN_PROGRESS at last poll on production/test SHA `b3bcc48a2e4e7bfbc5bf7d5b9d1025c318e5b63e`; XY-C1 host checks had passed, Build was running, TRX and artifact upload were pending. L3 is NOT VERIFIED; physical-router L4 is NOT VERIFIED.
+- Audited PID 1 startup results, `start_services_once()`, `stop_services_internal()`, stop-group errno aggregation and shutdown/firmware callers; no new reproducible ignored-result defect was found. Next: `stop_misc()` partial-stop behavior and `firmware_update_restore_misc_services()` rollback.
+- No local full firmware toolchain or physical router was available.
+---
+
 ## 2027-01-02 — Close PID-file signal authority races and reject malformed firewall grants
 
 - Firewall source/test commit `c369eb9239e4b52b15346f1ece7300f423ff70e4` accepts only the canonical grant value `1` at the UPnP and VPN boot setter boundaries. Added GNU89 coverage for malformed integers and updated the remote-service source contract.
