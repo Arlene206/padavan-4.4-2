@@ -1599,6 +1599,34 @@ assert "process_pidfile_signal_recheck_errno(state,snapshot.error,pid_present)" 
 assert pidfile_signal_body_compact.count(
     "process_pidfile_signal_identity_recheck(process_name,snapshot.items[i].pid)"
 ) == 2
+
+signal_path_recheck = c_function_body(
+    pidfile_source, "process_pidfile_signal_path_absence_errno("
+)
+signal_path_recheck_compact = "".join(signal_path_recheck.split())
+assert "process_pidfile_read_identity(pidfile_path,process_name,&current_identity)" in signal_path_recheck_compact
+assert "process_pidfile_signal_missing_target_errno(state,state_errno)" in signal_path_recheck_compact
+signal_absence_rechecks = []
+search_from = 0
+for unused in range(2):
+    current_recheck = pidfile_signal_body_compact.index(
+        "process_pidfile_signal_identity_recheck(process_name,snapshot.items[i].pid)",
+        search_from,
+    )
+    current_path_recheck = pidfile_signal_body_compact.index(
+        "process_pidfile_signal_path_absence_errno(pidfile_path,process_name)",
+        current_recheck,
+    )
+    current_release = pidfile_signal_body_compact.index(
+        "process_snapshot_release(&snapshot);", current_path_recheck
+    )
+    assert current_recheck < current_path_recheck < current_release
+    signal_absence_rechecks.append(current_path_recheck)
+    search_from = current_release
+assert len(signal_absence_rechecks) == 2
+assert pidfile_signal_body_compact.count(
+    "process_pidfile_signal_path_absence_errno(pidfile_path,process_name)"
+) == 3
 assert "test_process_pidfile_signal_recheck_errno_policy" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "PROCESS_PRESENCE_UNKNOWN, ENOENT, 0) == EIO" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "PROCESS_PRESENCE_UNKNOWN, ESRCH, 0) == EIO" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
@@ -1615,17 +1643,13 @@ dispatch_recheck = pidfile_signal_body_compact.index(
     "if(pidfile_path&&result!=0&&saved_errno==ESRCH)"
 )
 dispatch_authority_read = pidfile_signal_body_compact.index(
-    "process_pidfile_read_identity(pidfile_path,process_name,&current_identity)",
+    "process_pidfile_signal_path_absence_errno(pidfile_path,process_name)",
     dispatch_recheck,
 )
-dispatch_errno_mapping = pidfile_signal_body_compact.index(
-    "process_pidfile_signal_dispatch_result_errno(result,ESRCH,state,errno)",
-    dispatch_authority_read,
-)
 dispatch_snapshot_release = pidfile_signal_body_compact.index(
-    "process_snapshot_release(&snapshot);", dispatch_errno_mapping
+    "process_snapshot_release(&snapshot);", dispatch_authority_read
 )
-assert signal_dispatch < dispatch_recheck < dispatch_authority_read < dispatch_errno_mapping < dispatch_snapshot_release
+assert signal_dispatch < dispatch_recheck < dispatch_authority_read < dispatch_snapshot_release
 assert "process_pidfile_signal_dispatch_result_errno" in pidfile_header
 assert "test_process_pidfile_signal_dispatch_result_errno" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "process_pidfile_signal_identity_target(pid, start_time, process_name, sig, process_group, path)" in " ".join(pidfile_source.split())

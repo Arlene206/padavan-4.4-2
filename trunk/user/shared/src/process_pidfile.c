@@ -1186,6 +1186,28 @@ process_pidfile_signal_identity_recheck(const char *process_name,
 }
 
 
+/*
+ * A target can vanish during procfs identity validation while a replacement
+ * daemon publishes a different PID-file generation. The identity recheck
+ * only proves the original PID absent; path-backed callers must re-read the
+ * current authority before returning ESRCH to a stop caller.
+ */
+static int
+process_pidfile_signal_path_absence_errno(const char *pidfile_path,
+                                           const char *process_name)
+{
+	struct process_identity current_identity;
+	enum process_presence state;
+	int state_errno;
+
+	if (!pidfile_path || !*pidfile_path || !process_name || !*process_name)
+		return EINVAL;
+	state = process_pidfile_read_identity(
+		pidfile_path, process_name, &current_identity);
+	state_errno = errno;
+	return process_pidfile_signal_missing_target_errno(state, state_errno);
+}
+
 static int
 process_pidfile_signal_identity_target(pid_t pid,
                                        unsigned long long start_time,
@@ -1230,10 +1252,17 @@ process_pidfile_signal_identity_target(pid_t pid,
 		}
 		state = process_identity_validate(process_name, &snapshot.items[i]);
 		if (state != PROCESS_PRESENCE_RUNNING) {
-			if (state == PROCESS_PRESENCE_ABSENT)
+			if (state == PROCESS_PRESENCE_ABSENT) {
 				(void)process_pidfile_signal_identity_recheck(
 					process_name, snapshot.items[i].pid);
-			saved_errno = errno > 0 ? errno : EIO;
+				saved_errno = errno > 0 ? errno : EIO;
+				if (pidfile_path && saved_errno == ESRCH)
+					saved_errno =
+						process_pidfile_signal_path_absence_errno(
+							pidfile_path, process_name);
+			} else {
+				saved_errno = errno > 0 ? errno : EIO;
+			}
 			process_snapshot_release(&snapshot);
 			errno = saved_errno;
 			return -1;
@@ -1271,10 +1300,17 @@ process_pidfile_signal_identity_target(pid_t pid,
 			 */
 			state = process_identity_validate(process_name, &snapshot.items[i]);
 			if (state != PROCESS_PRESENCE_RUNNING) {
-				if (state == PROCESS_PRESENCE_ABSENT)
+				if (state == PROCESS_PRESENCE_ABSENT) {
 					(void)process_pidfile_signal_identity_recheck(
 						process_name, snapshot.items[i].pid);
-				saved_errno = errno > 0 ? errno : EIO;
+					saved_errno = errno > 0 ? errno : EIO;
+					if (pidfile_path && saved_errno == ESRCH)
+						saved_errno =
+							process_pidfile_signal_path_absence_errno(
+								pidfile_path, process_name);
+				} else {
+					saved_errno = errno > 0 ? errno : EIO;
+				}
 				process_snapshot_release(&snapshot);
 				errno = saved_errno;
 				return -1;
@@ -1285,18 +1321,13 @@ process_pidfile_signal_identity_target(pid_t pid,
 			process_pidfile_signal_process_group, NULL);
 		saved_errno = errno;
 		if (pidfile_path && result != 0 && saved_errno == ESRCH) {
-			struct process_identity current_identity;
-
 			/*
 			 * The target may exit after final identity validation while a
 			 * replacement publishes a new PID file. ESRCH is not a stop
-			 * completion until the current authority is re-read and its
-			 * process identity is confirmed absent.
+			 * completion until the current authority is re-read.
 			 */
-			state = process_pidfile_read_identity(
-				pidfile_path, process_name, &current_identity);
-			saved_errno = process_pidfile_signal_dispatch_result_errno(
-				result, ESRCH, state, errno);
+			saved_errno = process_pidfile_signal_path_absence_errno(
+				pidfile_path, process_name);
 		} else {
 			saved_errno = process_pidfile_signal_dispatch_result_errno(
 				result, saved_errno, PROCESS_PRESENCE_ABSENT, 0);
