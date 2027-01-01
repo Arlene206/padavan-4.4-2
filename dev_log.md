@@ -1,3 +1,15 @@
+## 2027-01-02 — Fail closed on noncanonical firewall listener grants
+
+- Production/test commit: `c34c4f099213572e6cc0e534af429b6118840fc4`.
+- Found that the firewall listener policy used C truthiness for an authorization input: `if (start_allowed)` skipped revocation for any nonzero integer, and `start_allowed ? 0 : EACCES` treated values such as `2` or `-1` as a grant. Neighboring live-mode authorization paths already required exact `== 1`; malformed selector values must not bypass listener containment.
+- Changed the start-status and stop/containment fast path to accept only `start_allowed == 1`. Added GNU89 policy regressions for `2` and `-1`, including assertions that denied/noncanonical values still invoke every stop callback. Updated both firewall source-checker contracts.
+- Exact `c34c4f0` Firewall Startup `#53199644089` PASS, HTTPD `#53199644198` PASS, MiniUPnP lifecycle `#53199644232` PASS, AP/router `#53199644242` PASS, and Process lifecycle inventory `#53199644091` PASS.
+- Exact `c34c4f0` XY-C1 `#53199644109`, Wireless DBDC `#53199644187`, Process inventory/fail-closed `#53199644139`, and NVRAM audit `#53199644123` remained IN_PROGRESS at checkpoint. No current-source L3 or hardware L4 claim.
+- The earlier exact `1af85d9` Firewall Startup `#53199414896` and HTTPD `#53199414904` both PASS. Failed checker iterations `#53199113477` and `#53199233491` were diagnosed from logs and corrected before the green current Firewall Startup run.
+- No local checkout/toolchain/router was available; all validation claimed here is from GitHub Actions.
+
+---
+
 ## 2027-01-02 — Restore mandatory handoff checkpoint and record firewall restore errno fix
 
 - Main source parent: 39afa78ecd8b672205e4e309bebd1c89a4890ba7. Current documentation commit repairs the handoff contract and records CI state; no product source changes.
