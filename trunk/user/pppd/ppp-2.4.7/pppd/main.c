@@ -109,6 +109,7 @@
 #include "pppd_pidfile_policy.h"
 #include "pppd_pidfile_io_retry_policy.h"
 #include "pppd_wait_retry_policy.h"
+#include "pppd_child_registry_policy.h"
 #include "pppd_signal_mask_policy.h"
 
 #ifdef USE_TDB
@@ -1950,7 +1951,10 @@ device_script(program, in, out, dont_wait)
     }
 
     if (pid != 0) {
-	record_child(pid, program, NULL, NULL, 1);
+	if (record_child(pid, program, NULL, NULL, 1) != 0) {
+	    --conn_running;
+	    return -1;
+	}
 	status = 0;
 	if (!dont_wait) {
 	    if (pppd_waitpid_with_retry(pid, &status, 0,
@@ -2060,7 +2064,8 @@ run_program(prog, args, must_exist, done, arg, wait)
     if (pid != 0) {
 	if (debug)
 	    dbglog("Script %s started (pid %d)", prog, pid);
-	record_child(pid, prog, done, arg, 0);
+	if (record_child(pid, prog, done, arg, 0) != 0)
+	    return -1;
 	if (wait) {
 	    if (pppd_waitpid_with_retry(pid, &status, 0,
 					pppd_waitpid_kernel_call, NULL) != pid)
@@ -2097,11 +2102,15 @@ run_program(prog, args, must_exist, done, arg, wait)
 }
 
 
+static pid_t pppd_waitpid_kernel_call(pid_t child, int *status,
+                                      int options, void *context);
+static int pppd_kill_kernel_call(pid_t child, int signal_number, void *context);
+
 /*
  * record_child - add a child process to the list for reap_kids
  * to use.
  */
-void
+int
 record_child(pid, prog, done, arg, killable)
     int pid;
     char *prog;
@@ -2110,21 +2119,39 @@ record_child(pid, prog, done, arg, killable)
     int killable;
 {
     struct subprocess *chp;
-
-    ++n_children;
+    int allocation_errno;
 
     chp = (struct subprocess *) malloc(sizeof(struct subprocess));
     if (chp == NULL) {
-	warn("losing track of %s process", prog);
-    } else {
-	chp->pid = pid;
-	chp->prog = prog;
-	chp->done = done;
-	chp->arg = arg;
-	chp->next = children;
-	chp->killable = killable;
-	children = chp;
+	allocation_errno = errno;
+	if (allocation_errno == 0)
+	    allocation_errno = ENOMEM;
+	if (pppd_child_registry_terminate_untracked(pid,
+			pppd_kill_kernel_call, pppd_waitpid_kernel_call,
+			NULL) != 0) {
+	    int cleanup_errno = errno;
+	    if (cleanup_errno == 0)
+		cleanup_errno = EIO;
+	    errno = cleanup_errno;
+	    warn("failed to terminate untracked %s child (pid %d): %m",
+		 prog, pid);
+	}
+	errno = allocation_errno;
+	warn("losing track of %s child (pid %d); registration failed: %m",
+	     prog, pid);
+	errno = allocation_errno;
+	return -1;
     }
+
+    chp->pid = pid;
+    chp->prog = prog;
+    chp->done = done;
+    chp->arg = arg;
+    chp->next = children;
+    chp->killable = killable;
+    children = chp;
+    ++n_children;
+    return 0;
 }
 
 /*
@@ -2188,6 +2215,13 @@ pppd_waitpid_kernel_call(pid_t child, int *status, int options,
 {
     (void)context;
     return waitpid(child, status, options);
+}
+
+static int
+pppd_kill_kernel_call(pid_t child, int signal_number, void *context)
+{
+    (void)context;
+    return kill(child, signal_number);
 }
 
 /*

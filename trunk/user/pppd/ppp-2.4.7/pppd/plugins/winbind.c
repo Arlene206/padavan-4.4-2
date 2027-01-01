@@ -310,7 +310,13 @@ unsigned int run_ntlm_auth(const char *username,
 
         /* parent */
 	/* Let pppd's central SIGCHLD path reap this exact child. */
-	record_child(forkret, ntlm_auth, NULL, NULL, 0);
+	if (record_child(forkret, ntlm_auth, NULL, NULL, 0) != 0) {
+		close(child_out[0]);
+		close(child_out[1]);
+		close(child_in[0]);
+		close(child_in[1]);
+		return NOT_AUTHENTICATED;
+	}
 	close(child_out[1]);
 	close(child_in[0]);
 

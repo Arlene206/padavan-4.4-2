@@ -1,3 +1,10 @@
+## 2027-01-01 — PPPD child registry OOM no longer strands phantom children
+
+- `record_child()` incremented `n_children` before allocating its linked-list node. If malloc failed, the child was untracked but the count remained elevated; shutdown could wait for a child the reaper could never find.
+- Registration now returns status and increments only after successful insertion. On allocation failure, a new policy sends SIGKILL and waits for that exact child with bounded EINTR retries; the allocation errno is restored for logging.
+- Updated `device_script` connection accounting, `run_program` failure propagation and WINBIND's four parent pipe descriptors. Added injected kill/wait tests, source-contract checks, workflow filters and sanitizer build.
+- No local compiler is available; exact-SHA Actions are required before claiming test PASS.
+
 ## 2027-01-01 — Sync shared process-inventory checker with SSH preflight signature
 
 - Process inventory run #53124157830 on `5d4749f786c03686d11d1bd10dc5b4d1ffe49800` passed its process/runtime contracts and failed only in `scripts/check_process_lifecycle_integration.py`, which still requested the old `start_sshd_with_mode(int sshd_mode)` definition twice. Updated both source locators to the actual two-argument signature. This is a checker-only correction; no production code changed.

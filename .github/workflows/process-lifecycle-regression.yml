@@ -113,10 +113,13 @@ on:
       - "trunk/user/openssh/tests/sshd_pidfile_lifecycle.sh"
       - "trunk/user/openssh/Makefile"
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/pppd.h"
       - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_pidfile_policy.h"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_pidfile_policy.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_wait_retry_policy.h"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_child_registry_policy.h"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_wait_retry_policy.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_child_registry_policy.c"
       - "scripts/check_pppd_reap_wait.py"
       - "scripts/check_pppd_pidfile_cleanup.py"
       - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/passprompt.c"
@@ -552,10 +555,13 @@ on:
       - "trunk/user/openssh/tests/sshd_pidfile_lifecycle.sh"
       - "trunk/user/openssh/Makefile"
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/pppd.h"
       - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_pidfile_policy.h"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_pidfile_policy.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_wait_retry_policy.h"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_child_registry_policy.h"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_wait_retry_policy.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_child_registry_policy.c"
       - "scripts/check_pppd_reap_wait.py"
       - "scripts/check_pppd_pidfile_cleanup.py"
       - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/passprompt.c"
@@ -1471,6 +1477,14 @@ jobs:
           assert "CROND_CHILD_WAIT_UNKNOWN" in check
           print("BusyBox crond child completion integration: PASS")
           PY
+      - name: Compile and run PPPD untracked-child OOM cleanup regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/pppd/ppp-2.4.7/pppd \
+            trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_child_registry_policy.c \
+            -o "$RUNNER_TEMP/pppd-child-registry"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/pppd-child-registry"
       - name: Compile and run bounded PPPD SIGCHLD reaper wait regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

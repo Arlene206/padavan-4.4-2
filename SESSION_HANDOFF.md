@@ -1,9 +1,10 @@
-# 2027-01-01 接力状态（SSH / process-inventory checker 同步）
+# 2027-01-01 接力状态（PPPD child registry OOM）
 
-- main parent `3c41aa7bfe5b9e821d07efe05c00e8a4989adde7`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- SSH #53123971990 failed only because its checker still expected the previous one-argument restart call; #3c41 updates both call assertions to flag 1. C policy and host-key tests were PASS on the predecessor.
-- Process inventory #53124157830 on `5d4749f...` reached and passed WAN/VPN/daemon contracts, then failed the shared integration checker on two remaining one-argument `start_sshd_with_mode` signature lookups. This commit syncs both lookups with the new preflight parameter.
-- On `5d4749f...`, PID1 queue #53124157889 and AI docs #53124157894 PASS; MiniUPnP and 802.1x suites also PASS. Next check exact-head SSH/process/docs Actions. No firmware L3 or hardware L4 claim.
+- main parent: `07292041c91e42ef982325f616f60c21eab7d177`; frozen backup `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- SSH preflight/checker synchronization continues through this parent; #53124540449 passed on its exact predecessor. Exact 0729 Actions query returned no runs; do not infer PASS.
+- Fix: `record_child()` incremented `n_children` before malloc. On OOM, no list node existed, producing a phantom count and a possible indefinite shutdown wait. New commit returns an error, SIGKILLs/reaps the exact untracked child with bounded EINTR retries, and unwinds `device_script`, `run_program`, and WINBIND pipe/accounting state.
+- Adds injected C policy tests, source contracts, workflow path filters and sanitizer compile step. No local compiler/toolchain/router is available; no firmware L3 or hardware L4 claim.
+- Next: inspect exact-SHA PPPD/process/SSH Actions; repair the first failing CI contract from its log, then continue independent code defects.
 
 ---
 

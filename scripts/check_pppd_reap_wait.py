@@ -8,6 +8,9 @@ ROOT = Path(__file__).resolve().parents[1]
 base = ROOT / "trunk/user/pppd/ppp-2.4.7/pppd"
 source = (base / "main.c").read_text()
 policy = (base / "pppd_wait_retry_policy.h").read_text()
+child_policy = (base / "pppd_child_registry_policy.h").read_text()
+child_test = (base / "tests/pppd_child_registry_policy.c").read_text()
+pppd_header = (base / "pppd.h").read_text()
 test = (base / "tests/pppd_wait_retry_policy.c").read_text()
 winbind_source = (base / "plugins/winbind.c").read_text()
 pptp_source = (base / "plugins/pptp/pptp.c").read_text()
@@ -53,6 +56,26 @@ def require(condition: bool, message: str) -> None:
 try:
     require('#include "pppd_wait_retry_policy.h"' in source,
             "pppd main must include the tested wait retry policy")
+    require('#include "pppd_child_registry_policy.h"' in source,
+            "pppd main must include the child registry OOM recovery policy")
+    require("int record_child __P((" in pppd_header,
+            "record_child must report child registry allocation failure to callers")
+    record_child = body(source, "record_child(pid, prog, done, arg, killable)")
+    require(record_child.index("malloc(sizeof(struct subprocess))") <
+            record_child.index("++n_children") and
+            "pppd_child_registry_terminate_untracked(pid" in record_child and
+            "return -1;" in record_child and
+            "children = chp;" in record_child,
+            "record_child must count only successful allocations and terminate an untracked child on OOM")
+    require("SIGKILL" in child_policy and
+            "pppd_waitpid_with_retry(child, &status, 0" in child_policy and
+            "errno == ESRCH" in child_policy and
+            "errno == ECHILD" in child_policy,
+            "child registry OOM recovery must kill and reap the exact child with bounded waits")
+    require("static int pppd_kill_kernel_call" in source and
+            "return kill(child, signal_number);" in
+            body(source, "static int\\npppd_kill_kernel_call(pid_t child,"),
+            "PPPD must route child termination through its production kill adapter")
     device_script = body(source, "device_script(program, in, out, dont_wait)")
     run_program = body(source, "run_program(prog, args, must_exist, done, arg, wait)")
     reaper = body(source, "static int\nreap_kids()")
@@ -67,16 +90,19 @@ try:
             "device scripts must use the bounded exact-child wait wrapper")
     require("waitpid(" not in device_script,
             "device scripts must not retain a raw unbounded waitpid call")
-    require("forget_child(pid, status)" in device_script and
-            "--conn_running" in device_script,
-            "device-script child tracking and connection accounting must remain intact")
+    require("if (record_child(pid, program, NULL, NULL, 1) != 0)" in device_script and
+            "--conn_running;" in device_script and
+            "forget_child(pid, status)" in device_script,
+            "device_script must unwind connection accounting when registry allocation fails")
 
     require("pppd_waitpid_with_retry(pid, &status, 0" in run_program,
             "synchronous run_program calls must use the bounded exact-child wait wrapper")
     require("waitpid(" not in run_program,
             "run_program must not retain a raw unbounded waitpid call")
-    require("forget_child(pid, status)" in run_program,
-            "synchronous run_program must still release tracked child state")
+    require("if (record_child(pid, prog, done, arg, 0) != 0)" in run_program and
+            "return -1;" in run_program and
+            "forget_child(pid, status)" in run_program,
+            "run_program must fail after an untracked child is terminated")
 
     require(source.count("waitpid(") == 1,
             "main.c may call waitpid directly only inside its syscall adapter")
@@ -93,12 +119,15 @@ try:
             "delayed retry callback must re-arm mainline child reaping")
     require("return waitpid(child, status, options);" in adapter,
             "production adapter must call the exact system waitpid operation")
-    require("record_child(forkret, ntlm_auth, NULL, NULL, 0);" in winbind,
-            "WINBIND helper must enter pppd's central child-reaper registry")
+    require("if (record_child(forkret, ntlm_auth, NULL, NULL, 0) != 0)" in winbind,
+            "WINBIND helper must reject a child that could not enter the central registry")
     parent_path = winbind[winbind.index("/* parent */"):]
-    require(parent_path.index("record_child(forkret, ntlm_auth, NULL, NULL, 0);") <
-            parent_path.index("close(child_out[1])"),
-            "WINBIND child must be registered before parent pipe processing")
+    failed_start = parent_path.index("if (record_child(")
+    failed_end = parent_path.index("return NOT_AUTHENTICATED;", failed_start)
+    failed_registration = parent_path[failed_start:failed_end]
+    require(all("close(" + fd + ");" in failed_registration for fd in (
+                "child_out[0]", "child_out[1]", "child_in[0]", "child_in[1]")),
+            "WINBIND must close all pipe ends when child registration fails")
     require("wait(" not in winbind and "waitpid(" not in winbind,
             "WINBIND must not reap arbitrary pppd children with wait()/waitpid()")
     require('#include "../../pppd_wait_retry_policy.h"' in pptp_source,
@@ -138,6 +167,18 @@ try:
 
     require("fake.calls == PPPD_WAIT_MAX_EINTR_RETRIES + 1U" in test,
             "regression must pin the exact maximum number of waitpid calls")
+
+    for name in (
+        "test_kill_and_exact_wait_retry_eintr",
+        "test_esrch_and_echild_mean_child_is_already_gone",
+        "test_kill_failure_does_not_wait_on_a_live_child",
+        "test_wait_error_is_preserved",
+        "test_wait_eintr_budget_is_bounded",
+        "test_kill_eintr_budget_is_bounded",
+        "test_unexpected_wait_pid_is_rejected",
+        "test_invalid_arguments_are_rejected",
+    ):
+        require(name in child_test, "missing child-registry regression case: " + name)
     print("PPPD SIGCHLD bounded child-reap source contract: PASS")
 except AssertionError as exc:
     print("PPPD child-reap source contract: FAIL: " + str(exc), file=sys.stderr)
