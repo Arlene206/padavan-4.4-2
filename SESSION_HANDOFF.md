@@ -2,34 +2,33 @@
 
 ## Current repository state
 
-- Current `main` base before this integration correction: `70dd6219eecd473040506b216a005e63a4d73736`.
-- Previous AP selector hardening commits: `983bf081f095af67c493ee7d5feb1c082a0c9b8b` and `70dd6219eecd473040506b216a005e63a4d73736`.
-- On `70dd6219eecd473040506b216a005e63a4d73736`, Firewall Startup Stability `#53175669782` and AI handoff `#53175669783` passed; the GNU89 firewall policy regression completed in the firewall job. Process lifecycle inventory `#53175669878`, NVRAM transaction audit `#53175670042`, HTTPD security and 802.1X passed. XY-C1 `#53175669867`, Wireless DBDC `#53175669828`, and process inventory/lifecycle regression `#53175669812` remained in progress at last poll.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve byte-for-byte and read-only.
-- No local checkout or physical router is available. Do not claim unrun local tests or L4 hardware behavior.
+- Current `main` base before this workflow-only correction: `40f462963012c5adcab1de60bf2491b1a81b21ff`.
+- Product change `40f462963012c5adcab1de60bf2491b1a81b21ff` normalizes AP selector values at protected-listener service boot/runtime integration boundaries.
+- Exact-head AI handoff documentation run `#53176435371` PASS. AP/router mode checked-consumer `#53176435954` PASS. Workflow-size guard, HTTPD, 802.1X, WAN route and completed peer checks also PASS.
+- Firewall Startup Stability run `#53176436044` FAIL at its embedded source-contract check: the newly added boot-setter extractor used a double-escaped newline, so Python searched for literal backslash-n instead of the actual C declaration line break. The GNU89 firewall policy compile/regression step #9 had already PASSed.
+- XY-C1 `#53176435877`, Wireless DBDC `#53176435925`, and process inventory/lifecycle regression `#53176435977` were IN_PROGRESS at last poll; recheck exact-head results.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
+- No local checkout, target cross-toolchain or physical router is available.
 
 ## Active task
 
-### Normalize AP selector values at the service boot/runtime integration boundary
+### Correct the Firewall Startup source-contract newline escaping
 
-- Policy helpers reject noncanonical integers, but `services.c` still passed raw selector values into the saved boot snapshot and used C truthiness when promoting the AP-boot runtime state.
-- A malformed internal selector could therefore be rejected by a policy gate while still being stored as AP-looking authorization bookkeeping. The normal AP reader is specified to return exactly 0/1; this is defense-in-depth for malformed internal values, not evidence of an NVRAM string currently producing 2.
-- Added `firewall_startup_policy_ap_mode_selector_status()`: backend errors remain errors, and a successful read with any selector other than 0/1 becomes `EINVAL`.
-- The boot setter and each runtime refresh normalize the selector before authorization of protected listeners, VPN and UPnP. AP runtime-state promotion now requires exactly `1`.
-- Added GNU89 tests for canonical 0/1, invalid 2/-1 and backend-error preservation; Firewall Startup workflow checks both service integration boundaries.
+- Production policy/test/service code is unchanged from `40f462963012c5adcab1de60bf2491b1a81b21ff`.
+- The exact-head Firewall Startup job passed all steps through GNU89 policy regression and then failed with `IndexError: list index out of range` at the added boot-setter source extraction. The Python literal had two backslashes before `n`, causing it to search for a literal `\n` rather than a newline.
+- Correct the extractor and closing-brace split literals to use a single Python `\n` escape. Keep the selector-normalization and AP-promotion assertions intact.
 
 ## Verification boundary
 
-- Base SHA `70dd6219eecd473040506b216a005e63a4d73736`: Firewall Startup #53175669782 and AI handoff #53175669783 PASS. Process lifecycle inventory #53175669878, NVRAM audit #53175670042, HTTPD security, 802.1X and completed MiniUPnP checks PASS.
-- XY-C1 #53175669867, Wireless DBDC #53175669828 and process inventory/lifecycle #53175669812 were IN_PROGRESS at last observation on the base SHA.
-- This slice changes firewall policy, its GNU89 test, services integration, workflow contract and handoff/log. Local host test NOT RUN (no checkout). Exact-head Actions for the resulting SHA are authoritative.
-- L3 XY-C1 on the base SHA remained pending at last poll; L4 physical-router validation remains NOT VERIFIED.
+- Base `40f462963012c5adcab1de60bf2491b1a81b21ff`: AI handoff docs PASS, AP/router checked-consumer PASS, and the GNU89 firewall policy regression (step 9) PASS. Firewall Startup fails only at source-contract step 14 due to the embedded Python escape; full log confirms the error at the new boot-policy extractor.
+- This correction changes workflow expectations only, no product code. Host tests are not run locally because no checkout is available.
+- Exact-head push workflows for the resulting SHA must be inspected. L3 XY-C1 and L4 physical-router validation are separate; L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Firewall Startup, AI handoff, XY-C1, Wireless DBDC and process lifecycle Actions for the resulting SHA. Read complete job logs for any FAIL.
-2. If checks pass, continue the next unfinished P1 service-lifecycle or network-state item in `REFACTOR_ROADMAP.md`; do not reopen AP mode policy without new evidence.
-3. Preserve the frozen backup and handoff archives; do not claim local tests, target builds or hardware checks unless observed.
+1. Check exact-head Firewall Startup Stability, AI handoff, XY-C1, Wireless DBDC and process lifecycle Actions for the resulting SHA. Any failure must be traced to its first failing step and full log.
+2. If the Firewall Startup source-contract check passes, continue the next unfinished P1 lifecycle or network-state item in `REFACTOR_ROADMAP.md`.
+3. Keep `backup/pre-plugin-overhaul-2026-11-14` unchanged and do not claim local build or hardware validation.
 
 ## Mandatory handoff checkpoint
 

@@ -1,3 +1,12 @@
+## 2027-01-01 — Fix Firewall Startup workflow newline escaping
+
+- Base SHA: `40f462963012c5adcab1de60bf2491b1a81b21ff`; resulting commit: THIS COMMIT.
+- Firewall Startup run #53176436044 failed at step 14 with IndexError in the newly added boot-setter source extractor. The embedded Python used a double-escaped newline literal and therefore could not split on the C declaration's actual line break.
+- Changed the boot-setter and closing-brace split literals to single Python newline escapes. No production code changed.
+- Evidence on base SHA: firewall GNU89 startup policy compile/regression step 9 PASS; AI handoff docs #53176435371 PASS; AP/router checked-consumer #53176435954 PASS; workflow-size guard, HTTPD, 802.1X and WAN route peer runs PASS. XY-C1 #53176435877, Wireless DBDC #53176435925 and process lifecycle #53176435977 were still running at last poll.
+- Local host tests NOT RUN (no checkout). New exact-head Actions PENDING; L4 hardware NOT VERIFIED.
+- Next: inspect exact-head Firewall Startup, docs, XY-C1, DBDC and process lifecycle.
+
 ## 2027-01-01 — Normalize AP selector before service boot and runtime authorization
 
 - Base SHA: `70dd6219eecd473040506b216a005e63a4d73736`; resulting commit: THIS COMMIT.
