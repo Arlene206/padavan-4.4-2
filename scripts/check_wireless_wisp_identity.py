@@ -257,13 +257,20 @@ for public_name, internal_name, band, array_name in (
     public_body = "".join(function_body(
         source, public_name + "(int radio_on)"
     ).split())
-    assert f"return{internal_name}(radio_on,NULL);" in public_body
+    assert f"return{internal_name}(radio_on,0,0,NULL);" in public_body
     status_body = "".join(function_body(
         source,
         public_name + "_with_cleanup_status(int radio_on,",
     ).split())
     assert "if(!cleanup_failure_status_out)return-EINVAL;" in status_body
     assert "*cleanup_failure_status_out=0;" in status_body
-    assert f"return{internal_name}(radio_on,cleanup_failure_status_out);" in status_body
+    assert f"return{internal_name}(radio_on,0,0,cleanup_failure_status_out);" in status_body
+    snapshot_body = "".join(function_body(
+        source,
+        public_name + "_with_mode_snapshot_and_cleanup_status(",
+    ).split())
+    assert "if(!cleanup_failure_status_out)return-EINVAL;" in snapshot_body
+    assert "*cleanup_failure_status_out=0;" in snapshot_body
+    assert f"return{internal_name}(radio_on,1,mode_x,cleanup_failure_status_out);" in snapshot_body
 
 print("AP-client WISP identity, radio-disable WAN teardown, and coherent WDS startup snapshot contract: PASS")
