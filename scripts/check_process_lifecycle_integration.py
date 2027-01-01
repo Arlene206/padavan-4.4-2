@@ -6858,7 +6858,7 @@ for signature in (
         assert "wan_nvram_transaction_end_callback(&transaction)" in function_compact
         assert "if (status != 0)" in function, signature
         status_errno = function_compact.index("errno=status;")
-        status_return = function_compact.index("returnINADDR_ANY;")
+        status_return = function_compact.rindex("returnINADDR_ANY;")
         assert status_errno < status_return
         assert function_compact.index("wan_nvram_transaction_end_callback(&transaction)") < function_compact.index("returnget_interface_addr4(ifname);")
         assert "return INADDR_ANY;" in function, signature

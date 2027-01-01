@@ -1165,9 +1165,13 @@ jobs:
           assert "get_usb_modem_wan_status(" not in stop
 
           man_add = body(wan_network, "add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_route_status)")
-          assert "get_usb_modem_wan_status(unit, &is_modem_active)" in man_add
-          assert "status = route_status_accumulate(status, modem_status);" in man_add
-          assert "is_modem_active = 1;" in man_add
+          man_add_compact = "".join(man_add.split())
+          assert "wan_man_gateway_route_snapshot_read(unit,&snapshot)" in man_add_compact
+          assert "modem_status=snapshot.modem_status;" in man_add_compact
+          assert "is_modem_active=snapshot.is_modem_active;" in man_add_compact
+          assert "status=route_status_accumulate(status,modem_status);" in man_add_compact
+          assert "get_usb_modem_wan_status(" not in man_add
+          assert "get_wan_unit_value_int_status(" not in man_add
           assert 'route_add(man_ifname, metric, "0.0.0.0", man_gate' in man_add
 
           man_down = body(wan_network, "man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)")
