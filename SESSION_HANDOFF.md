@@ -2,47 +2,51 @@
 
 ## Current repository state
 
-- Live `main` before this checkpoint: `80a5a07b9b1e01ea58bdaed528941ed7222e7d80`.
-- Current product-source/test baseline: `80a5a07b9b1e01ea58bdaed528941ed7222e7d80`. This checkpoint changes the process-lifecycle workflow contract and canonical records only; firmware source is unchanged.
-- GPIO startup source/test sequence: `a23897ed73cf9e9e9c6a7d379d1e8e3693be36bd` (serialize singleton ownership), `447ea6039068a06772d5cc785b1ba5e5c6a17de6` and `ee67d706519977514f9ea1e3cf69e72068bce24f` (bounded transient identity retries), `b6a0e40a68181957dda067e1f2968d66fc456ff4` (reject invalid inventory state), `661ed532ecb0c908d84396a1cc0113e499320908` (gate readiness on subscriber setup), and `80a5a07b9b1e01ea58bdaed528941ed7222e7d80` (initialize event state before readiness publication). Checker/test follow-ups: `8d1db54cae9b90d7700a269f94fffe828c0ff687`, `8ecd0a673d973f5c603b3493c502e6cbe13a143f`, `2c484634d966d0d18b1315f2f751b0d67de6c90c`, and `606d887fac188c9fca006aa713d4d6548b4da2ce`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged, immutable and read-only.
-- Six historical `work/*` refs remain untouched. Three compare fully behind main with no unique commits (`firefly-os-init-contract`, `firefly-os-init-publish`, `pptpd-checker-fix`). Three contain unique historical deltas requiring focused semantic review (`firefly-os-init-pidfile`: one commit; `pptpd-pidfile-hardening`: 26 commits; `xupnpd-rollback-grace`: two commits). Do not develop on these refs or delete them.
-- Legacy PR #1 is closed/unmerged with 17 unique commits in AliDDNS files. The live roadmap still records OpenSSL `-hmac` argv exposure and CA-bootstrap validation as open; inspect the unmerged HMAC/CA changes against current main before deciding what can safely be ported directly to main.
-- No local full checkout/toolchain or physical router is available. Do not claim local full-firmware or hardware validation.
+- Live `main` before this documentation correction: `3186a4c522484db1aa5f300192a5d6ed46b3b297`.
+- Current firmware production-source/test SHA: `80a5a07b9b1e01ea58bdaed528941ed7222e7d80`. Commit `3186a4c` changes only the process-lifecycle workflow assertion and canonical records; no firmware source was changed.
+- GPIO source sequence: `a23897ed73cf9e9e9c6a7d379d1e8e3693be36bd`, `447ea6039068a06772d5cc785b1ba5e5c6a17de6`, `ee67d706519977514f9ea1e3cf69e72068bce24f`, `b6a0e40a68181957dda067e1f2968d66fc456ff4`, `661ed532ecb0c908d84396a1cc0113e499320908`, and `80a5a07b9b1e01ea58bdaed528941ed7222e7d80`; workflow/checker follow-ups include `8d1db54cae9b90d7700a269f94fffe828c0ff687`, `8ecd0a673d973f5c603b3493c502e6cbe13a143f`, `2c484634d966d0d18b1315f2f751b0d67de6c90c`, `606d887fac188c9fca006aa713d4d6548b4da2ce`, and `3186a4c522484db1aa5f300192a5d6ed46b3b297`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. All historical `work/*` refs remain untouched.
+- Historical PR #1 is closed/unmerged. Its older AliDDNS HMAC/CA changes are superseded by current main's EVP_MAC HMAC helper, stdin-only secret transport, CA bundle validation/rollback, tests and CI; no PR branch port is needed.
+- No local full firmware checkout/toolchain or physical router is available. Remote exact-SHA builds establish L3 only; physical-router L4 remains unverified.
 
 ## Completed source slice
 
 ### GPIO button daemon startup ownership and readiness
 
-- `start_gpio_btn()` treats procfs inventory as a snapshot, not a mutex: detached daemon startup uses a private singleton lock and fails closed on invalid inventory states.
-- Only UNKNOWN/EAGAIN identity races are retried; `gpio_btn_start_preflight_scan_status()` enforces the four-attempt bound and ETIMEDOUT result. Other scan errors fail closed.
-- The daemon publishes the readiness lock only after successful netlink subscriber setup and after `btn_ev` initialization, so PID 1 cannot report readiness before the event loop is prepared.
-- GPIO button startup/timing regression `#53214616744` PASS on exact `head_sha=80a5a07b9b1e01ea58bdaed528941ed7222e7d80`.
+- Detached startup uses a private singleton lock, treats procfs inventory as a snapshot, fails closed on invalid inventory and retries only UNKNOWN/EAGAIN identity races within the four-attempt bound.
+- Readiness is published only after successful netlink subscriber setup and `btn_ev` initialization.
+- GPIO startup/timing regression `#53214616744` PASS on production SHA `80a5a07`; the duplicated umbrella assertion was corrected in `3186a4c` to check the actual policy helpers in `gpio_btn_daemon_policy.h`.
+
+### Stop-group and firmware-update restoration review
+
+- Traced `stop_misc()`, `RECORD_SERVICE_STOP`, `kill_services()` and `firmware_update_restore_misc_services()`. Independent stop attempts preserve the first error; restore starts are identity-checked/idempotent and retain the primary firmware-preparation errno. No new reproducible source defect was found, so no C change was made.
+- The firmware-update source contract verifies DNSMasq refresh after VLMCSD teardown and on abort restoration. The Process lifecycle umbrella also runs firmware-update snapshot/rollback, notification propagation and VLMCSD startup-grace checks.
 
 ## Verification boundary
 
-### Exact-head Actions on product/test SHA `80a5a07b9b1e01ea58bdaed528941ed7222e7d80`
+### Exact-head Actions
 
-- GPIO button startup and press timing `#53214616744`: PASS; all policy/runtime/source-contract steps completed.
-- AP/router mode `#53214616818`, HTTPD Authentication/Security `#53214616710`, Process lifecycle inventory audit `#53214616677`, SkipDBv2 `#53214616733`, and NVRAM transaction audit `#53214616763`: PASS.
-- Process inventory/lifecycle regression `#53214616637`: FAIL in job `164791074444`, step “Verify GPIO daemon retries transient procfs identity races”. All preceding steps passed. The inline check searched for the retry predicate, retry budget and timeout assignment inside `start_gpio_btn()`, but the implementation correctly places them in `gpio_btn_start_scan_retryable_unknown()` and `gpio_btn_start_preflight_scan_status()` in `gpio_btn_daemon_policy.h`. This is a stale workflow assertion, not a demonstrated C regression. This checkpoint moves the contract to the actual helpers and adds that header to both push and pull_request filters; verify its new exact-head run.
-- XY-C1 Firmware Validation `#53214616689` and Wireless DBDC production cross-build `#53214616669`: IN_PROGRESS on the exact product/test SHA above at last check. L3 is NOT VERIFIED until XY-C1 Build/TRX/artifact and both DBDC target validations complete on the same source SHA.
-- Physical-router L4 remains NOT VERIFIED.
+- Product-source SHA `80a5a07b9b1e01ea58bdaed528941ed7222e7d80`: GPIO `#53214616744`, AP/router `#53214616818`, HTTPD `#53214616710`, Process inventory audit `#53214616677`, SkipDBv2 `#53214616733`, NVRAM audit `#53214616763`, XY-C1 `#53214616689`, and Wireless DBDC `#53214616669` all PASS.
+- XY-C1 `#53214616689`: Build XY-C1, TRX verification and artifact upload all PASS; artifact `XY-C1-firmware-80a5a07b9b1e01ea58bdaed528941ed7222e7d80`, 13,100,801 bytes.
+- Wireless DBDC `#53214616669`: JCG-Q10Pro and JCG-836PRO cross-build, TRX verification and uploads PASS; artifacts 18,556,457 and 21,688,891 bytes respectively.
+- Process inventory/lifecycle umbrella `#53214616637` failed on the old SHA because its GPIO assertion looked for retry code in the caller instead of the policy header. The corrected workflow in `3186a4c` passed as `#53215476261` on exact head `3186a4c522484db1aa5f300192a5d6ed46b3b297`; all jobs and steps completed successfully.
+- On `3186a4c`, HTTPD `#53215476588`, MiniUPnP UDP/M-SEARCH/select/NFQUEUE/input regressions `#53215476284`, `#53215476218`, `#53215476216`, `#53215476266`, `#53215476273`, workflow file-size guard `#53215476334`, and 802.1x event-loop/RADIUS `#53215476235` PASS.
+- AI handoff validator `#53215476227` failed only because this handoff omitted the exact required phrase `Before context exhaustion`. This checkpoint adds the missing rule and updates the stale GPIO/firmware evidence; the new exact-head validator run is pending.
+- L3 is verified for production source `80a5a07` only. Physical-router L4 is NOT VERIFIED.
 
 ## Active task
 
-### Continue RC/service stop and rollback lifecycle review
+### Continue DNSMasq/WINS/VLMCSD service-state consistency review
 
-- Prior review covered `init_main_loop()`, `init_router()`, `start_services_once()`, `stop_services_internal()`, `stop_services()`, `stop_services_without_usb_printer()`, `stop_services_lan_wan()`, `stop_misc()`, `RECORD_SERVICE_STOP`, and shutdown/firmware-update callers. No reproducible ignored-result defect was demonstrated.
-- Next target: trace `stop_misc()` partial-stop semantics into `firmware_update_restore_misc_services()`. Confirm rollback restores every service whose stop may have taken effect, preserves the primary preparation error, and remains idempotent when stop completion is uncertain. Do not repeat completed startup/stop-result audits.
+- Firmware-update VLMCSD DNSMasq refresh and abort-restore ordering are now covered by `scripts/check_firmware_update_notification.py`; the exact Process umbrella `#53215476261` passed its source-contract and lifecycle regression steps.
+- Next inspect runtime WINS/NMBD and VLMCSD transitions for a remaining stale DHCP option 44 or `_VLMCS._tcp` publication window, including failed start/stop and refresh error propagation. Continue only on a distinct reproducible gap; do not repeat the completed GPIO, WAN DHCP-overlap, PID-file authority or `stop_misc()` audits.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and the frozen backup ref; do not assume this checkpoint parent remains live.
-2. Inspect the exact-head Process lifecycle push run for this workflow-contract correction. Diagnose the first causal failure if it is red; if pending, continue independent work.
-3. Recheck XY-C1 `#53214616689` and Wireless DBDC `#53214616669` against `head_sha=80a5a07b9b1e01ea58bdaed528941ed7222e7d80`. Verify Build/TRX/artifact and DBDC target checks before any L3 claim.
-4. Continue from `stop_misc()` into `firmware_update_restore_misc_services()`; do not repeat WAN DHCP renewal, firewall grant, PID-file authority or GPIO startup work.
-5. Inspect PR #1's AliDDNS/HMAC/CA deltas and port only independently valid missing behavior directly to current `main` with tests.
+1. Fetch live `main` and the frozen backup ref; confirm their heads before making any change.
+2. Inspect the exact-head AI handoff validator run triggered by this checkpoint. If it fails, fix the first causal checker requirement; if pending, continue the independent WINS/VLMCSD review.
+3. Continue from `start_wins()` / `stop_wins()` and `start_vlmcsd()` / `stop_vlmcsd()` into their DNSMasq refresh callers. Verify only live process inventory can authorize local DHCP option 44 or `_VLMCS._tcp`; preserve external WINS values and primary stop/start errno.
+4. For any confirmed defect, add a focused GNU89 regression and source-order contract, then run exact-SHA Actions and the XY-C1/DBDC build gates when firmware production inputs change.
 
 ## Mandatory handoff checkpoint
 
