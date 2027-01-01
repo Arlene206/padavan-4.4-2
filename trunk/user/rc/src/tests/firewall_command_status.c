@@ -27,6 +27,21 @@ main(void)
 	assert(firewall_command_status_to_errno(-1, EACCES) == EACCES);
 	assert(firewall_command_status_to_errno(-1, 0) == EIO);
 
+	/*
+	 * system() errno is captured before diagnostic logging. The callback
+	 * result must restore that first failure even if logging changes errno.
+	 */
+	errno = EBUSY;
+	assert(firewall_command_status_callback_result(-1, EACCES) == -1);
+	assert(errno == EACCES);
+	assert(firewall_command_status_callback_result(7 << 8, EBUSY) == -1);
+	assert(errno == EIO);
+	assert(firewall_command_status_callback_result(SIGTERM, ENOSPC) == -1);
+	assert(errno == EIO);
+	errno = EDOM;
+	assert(firewall_command_status_callback_result(0, EACCES) == 0);
+	assert(errno == EDOM);
+
 	/* A writer error predates close and cleanup failures. */
 	assert(firewall_snapshot_writer_errno(0, 0, 0, 0) == 0);
 	assert(firewall_snapshot_writer_errno(7 << 8, 0, 0, 0) == EIO);

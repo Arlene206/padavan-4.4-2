@@ -42,6 +42,22 @@ firewall_command_status_to_errno(int status, int system_errno)
 	return EIO;
 }
 
+/*
+ * A restore callback must leave errno describing the command failure even
+ * after diagnostic logging, which may itself change errno.
+ */
+static int
+firewall_command_status_callback_result(int status, int command_errno)
+{
+	int error_number;
+
+	error_number = firewall_command_status_to_errno(status, command_errno);
+	if (error_number == 0)
+		return 0;
+	errno = error_number;
+	return -1;
+}
+
 /* Preserve the earliest snapshot failure: the writer precedes close/cleanup. */
 static int
 firewall_snapshot_writer_errno(int command_status, int command_errno,

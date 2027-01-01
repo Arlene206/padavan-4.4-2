@@ -308,7 +308,7 @@ firewall_restore_core_table(const char *family, const char *table,
 {
 	const firewall_restore_command_context_t *command_context;
 	char operation[128];
-	int status;
+	int status, command_errno;
 
 	command_context = (const firewall_restore_command_context_t *)context;
 	if (rollback)
@@ -318,8 +318,10 @@ firewall_restore_core_table(const char *family, const char *table,
 	else
 		snprintf(operation, sizeof(operation), "Firewall %s %s restore", family, table);
 	status = doSystem("%s-restore %s", family, path);
+	command_errno = errno;
+	/* Logging is diagnostic only; restore the original command errno below. */
 	firewall_log_command_failure(operation, status);
-	return firewall_command_status_ok(status) ? 0 : -1;
+	return firewall_command_status_callback_result(status, command_errno);
 }
 
 static int
