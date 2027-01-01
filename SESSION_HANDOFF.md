@@ -1,3 +1,34 @@
+# 2027-01-01 接力更新（FRP 可执行文件预检）
+
+> 本节优先于下方现有接力记录；源码基线和 CI 均按 exact SHA 记录，不将旧 SHA 结果转移到新 SHA。
+
+## 当前 Git 与验证状态
+
+- 本提交 parent：`d56dbb3e74a1aa1e8cbfa24e4bc385bca982e7e2`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，只读。
+- 启动协议及 main/备份分支恢复已完成一次，不重复全量审计。没有本地 repo checkout、shell/Python runner 或目标交叉工具链。
+- 近期上一接力的 Process lifecycle `#53118303942`、Process inventory `#53118579719`、Redsocks restart `#53118579802` 均 PASS（各自 exact head）。
+- ZeroTier 源码 SHA `00557127420b2cff41049c5eed223defe64af9c2` 的 ZeroTier #53122211650、Process inventory #53122211611、HTTPD #53122211676、WAN route #53122211655 均 PASS。该 SHA 的 XY-C1 #53122211635 在最后一次检查仍在 Build XY-C1，Build/TRX/artifact 未完成，不作 L3 声明。
+- 并行提交 Dropbear `d56dbb3e74a1aa1e8cbfa24e4bc385bca982e7e2`：Dropbear lifecycle #53122609600、Process inventory #53122609577 PASS；Process umbrella #53122609590 与 XY-C1 #53122609565 当时仍 IN_PROGRESS。其源码是上一 parent 的 fast-forward，不在本 FRP task 中改写。
+
+## FRP 可执行文件启动预检
+
+- `trunk/user/frp/frp.sh` 在共享 `frp_prepare_start_config()` 入口最前面检查已启用角色的 binary；只检查 `frpc_enable=1` 的 FRPC 与 `frps_enable=1` 的 FRPS。拒绝 symlink、非普通文件和不可执行文件，失败返回 127，早于配置发布、watchdog removal、旧 daemon stop。
+- `trunk/user/frp/tests/frp_lifecycle.sh` 覆盖 FRPC/FRPS 各自不可执行和 start/restart 两个入口；要求不 prepare、不 launch、不 stop、watchdog 不变，两个原 daemon 持续可验证。另测 disabled peer binary 不可执行时另一角色仍可 restart。
+- `scripts/check_frp_lifecycle.py` 约束角色筛选、文件类型/执行位、127 状态传播和回归矩阵。现有 `.github/workflows/frp-lifecycle.yml` 已监听这几个文件。
+- 本 FRP commit exact-head Actions 尚需检查；当前未执行本地 shell/Python，未构建固件，未做物理路由器 L4。
+
+## 下一轮第一项任务
+
+1. 先查询本 FRP commit 的 FRP lifecycle workflow 与 Process inventory exact-head push run；FAIL 时读取第一处失败日志并修复。
+2. 查询 Dropbear #53122609590/#53122609565 和旧 ZeroTier XY-C1 #53122211635 的最终状态；只有对应同 SHA 的 Build、TRX、artifact 均 PASS，才记录该 SHA 的 firmware L3。
+3. 然后继续下一项有源码证据的独立启动/回滚问题。不要重审本轮已完成的 FRP、Dropbear、Aria2、Redsocks、Transmission、AdGuardHome、ZeroTier、MentoHUST、ttyd 和 SCUTClient 切片。
+
+## 提交纪律
+
+每个逻辑任务使用完整 Git tree 和单个 commit；以提交前 live main SHA 为 parent，通过 `force=false`、`expected_sha` 更新 main。禁止 force push、功能分支或 PR；冻结备份绝不修改。
+
+---
+
 # 2027-01-01 接力更新（本节优先于下方历史记录）
 
 > 本节记录本轮已提交的源码与当前验证状态。下方历史接力记录完整保留；发生冲突时以本节的 SHA、Actions 结论和下一项任务为准。

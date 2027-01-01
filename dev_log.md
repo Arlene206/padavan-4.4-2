@@ -1,3 +1,15 @@
+## 2027-01-01 — Dropbear rejects unusable daemon executable before key setup
+
+- `d56dbb3e74a1aa1e8cbfa24e4bc385bca982e7e2` adds an early `-f/-x` gate before storage-directory preparation and host-key generation; a damaged executable returns 127 without mutating persistent keys.
+- Exact Dropbear lifecycle workflow `#53122609600` and process inventory `#53122609577` passed on this SHA. Process umbrella `#53122609590` and XY-C1 `#53122609565` were still in progress at the last poll; no firmware L3 or hardware L4 claim.
+
+## 2027-01-01 — FRP start/restart preflights enabled daemon executables
+
+- Found that FRP published replacement config and removed watchdog supervision/stopped healthy FRPC/FRPS processes before discovering that an enabled `/usr/bin/frpc` or `/usr/bin/frps` was missing or non-executable. A running process can remain identifiable by inode after the mode bits are damaged, while its replacement exec fails.
+- Added a shared enabled-role executable preflight ahead of config preparation for both start and restart. It rejects symlinks, non-regular files and non-executable binaries with status 127, while allowing the unused peer binary to be omitted from firmware.
+- Extended `frp_lifecycle.sh` across both roles and both start/restart entry points: unavailable binaries must preserve both old daemons, avoid prepare/launch and leave watchdog untouched; disabled peers must not block the enabled role. Updated the FRP source checker.
+- No local checkout/shell/Python runner is available. Exact-head FRP Actions are the runtime and source-contract gate; firmware build and hardware L4 are not claimed. Result: THIS COMMIT.
+
 ## 2027-01-01 — Harden managed-daemon executable preflight and post-launch liveness
 
 - 在多个独立服务中修复“替代 daemon 不可执行时先停旧进程”或“依赖发布期间 daemon 已退出仍报告启动成功”的生命周期缺陷。覆盖 IAPPD、Adbyby、MentoHUST、Redsocks、Aria2、Transmission、AdGuardHome、ZeroTier；另修正 ttyd source checker 对新 restart wrapper 的旧形态假设。

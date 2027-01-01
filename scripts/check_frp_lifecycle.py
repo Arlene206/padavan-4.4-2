@@ -191,6 +191,22 @@ require(disabled_guard in start and
         "frp_close" in start[start.index(disabled_guard):start.index("frp_prepare_start_config")],
         "a start request with both FRP roles disabled must clean up without running user code")
 prepare_start = function_body(source, "frp_prepare_start_config()")
+prepare_executables = function_body(source, "frp_preflight_enabled_executables()")
+require('frp_service_executable_path "$frp_executable_service"' in
+        function_body(source, "frp_require_service_executable()") and
+        '[ -L "$frp_executable_path" ]' in
+        function_body(source, "frp_require_service_executable()") and
+        '[ ! -f "$frp_executable_path" ]' in
+        function_body(source, "frp_require_service_executable()") and
+        '[ ! -x "$frp_executable_path" ]' in
+        function_body(source, "frp_require_service_executable()") and
+        'return 127' in function_body(source, "frp_require_service_executable()") and
+        'for frp_executable_service in frpc frps; do' in prepare_executables and
+        'frpc:1:*|frps:*:1' in prepare_executables and
+        'return "$frp_executable_status"' in prepare_executables and
+        prepare_start.index("frp_preflight_enabled_executables") <
+        prepare_start.index("frp_run_script prepare"),
+        "FRP must preflight only enabled executable binaries before config publication or teardown")
 launch_prepared = function_body(source, "frp_launch_prepared()")
 restart = function_body(source, "frp_restart ()")
 require(prepare_start.index("frp_run_script prepare") >= 0 and
@@ -217,10 +233,12 @@ require('frp_launch_status=$?' in launch_failure and
         'frp_prepare_status=$?' in prepare_start and
         '保留现有守护进程和watchdog' in prepare_start,
         "FRP launch failure must roll back partial roles and preflight failure must preserve current service")
-require("FRP launcher failure rolls back partially started roles and preserves exit status: PASS" in
-        (ROOT / "trunk/user/frp/tests/frp_lifecycle.sh").read_text() and
-        "FRP restart preflight preserves healthy daemons and watchdog on config failure: PASS" in test,
-        "FRP lifecycle regression must cover partial launch rollback and restart preflight preservation")
+require("FRP launcher failure rolls back partially started roles and preserves exit status: PASS" in test and
+        "FRP restart preflight preserves healthy daemons and watchdog on config failure: PASS" in test and
+        "FRP enabled-role executable preflight preserves live daemons and ignores disabled peers: PASS" in test and
+        'chmod 600 "$FRP_TEST_FRPC"' in test and 'chmod 600 "$FRP_TEST_FRPS"' in test and
+        'unavailable_action in start restart' in test,
+        "FRP lifecycle regression must cover partial launch rollback, restart configuration preservation, and executable preflight")
 wait_started = function_body(source, "frp_wait_started()")
 require("FRP_START_WAIT_ATTEMPTS=5" in source and
         "frp_service_running frpc" in wait_started and

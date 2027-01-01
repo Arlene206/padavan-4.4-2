@@ -530,8 +530,44 @@ frp_wait_started()
 	return 1
 }
 
+frp_require_service_executable()
+{
+	frp_executable_service="$1"
+	frp_executable_path=$(frp_service_executable_path "$frp_executable_service") || return 127
+	if [ -L "$frp_executable_path" ] || [ ! -f "$frp_executable_path" ] || [ ! -x "$frp_executable_path" ]; then
+		logger -t "frp" "$frp_executable_service executable is missing, unsafe, or not executable; preserving the running service."
+		return 127
+	fi
+	return 0
+}
+
+# Only firmware-enabled FRP roles are required; the package may omit the other
+# binary entirely. Run this before config publication or any daemon/watchdog teardown.
+frp_preflight_enabled_executables()
+{
+	for frp_executable_service in frpc frps; do
+		case "$frp_executable_service:$frpc_enable:$frps_enable" in
+			frpc:1:*|frps:*:1)
+				if frp_require_service_executable "$frp_executable_service"; then
+					:
+				else
+					frp_executable_status=$?
+					return "$frp_executable_status"
+				fi
+				;;
+		esac
+	done
+	return 0
+}
+
 frp_prepare_start_config()
 {
+	if frp_preflight_enabled_executables; then
+		:
+	else
+		frp_executable_status=$?
+		return "$frp_executable_status"
+	fi
 	if frp_run_script prepare "$frpc_enable" "$frps_enable"; then
 		return 0
 	else

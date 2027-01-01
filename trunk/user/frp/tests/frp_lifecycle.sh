@@ -423,6 +423,111 @@ frp_start || fail "server-only readiness failed"
 frp_service_running frps || fail "server-only daemon is absent"
 frp_service_running frpc && fail "disabled client was unexpectedly started"
 
+# An unavailable enabled-role executable must be rejected before config publication,
+# watchdog removal, or signalling. PID/executable identity remains verifiable even
+# when the installed inode loses execute permission.
+TEST_PREPARE_STATUS=0
+TEST_REQUIRE_OLD_PROCESSES_STOPPED=0
+TEST_NVRAM_FAIL_KEY=
+for unavailable_role in frpc frps; do
+	for unavailable_action in start restart; do
+		clear_processes
+		add_process 301 frpc /tmp/frp/myfrpc.ini
+		add_process 302 frps /tmp/frp/myfrps.ini
+		TEST_FRPC_ENABLE=1
+		TEST_FRPS_ENABLE=1
+		frpc_enable=1
+		frps_enable=1
+		case "$unavailable_role" in
+			frpc) chmod 600 "$FRP_TEST_FRPC" ;;
+			frps) chmod 600 "$FRP_TEST_FRPS" ;;
+		esac
+		PREPARE_CALLS=0
+		LAUNCH_CALLS=0
+		WATCHDOG_REMOVES=0
+		WATCHDOG_ADDS=0
+		: > "$ACTION_LOG"
+		if [ "$unavailable_action" = "restart" ]; then
+			if frp_lifecycle_locked_action restart; then
+				chmod 700 "$FRP_TEST_FRPC" "$FRP_TEST_FRPS"
+				fail "restart accepted non-executable enabled $unavailable_role"
+			else
+				unavailable_status=$?
+			fi
+		else
+			if frp_start; then
+				chmod 700 "$FRP_TEST_FRPC" "$FRP_TEST_FRPS"
+				fail "start accepted non-executable enabled $unavailable_role"
+			else
+				unavailable_status=$?
+			fi
+		fi
+		chmod 700 "$FRP_TEST_FRPC" "$FRP_TEST_FRPS"
+		[ "$unavailable_status" -eq 127 ] ||
+			fail "$unavailable_action did not preserve unavailable $unavailable_role status"
+		[ "$PREPARE_CALLS" -eq 0 ] && [ "$LAUNCH_CALLS" -eq 0 ] ||
+			fail "$unavailable_action reached config publication or launch with unavailable $unavailable_role"
+		[ "$WATCHDOG_REMOVES" -eq 0 ] && [ "$WATCHDOG_ADDS" -eq 0 ] ||
+			fail "$unavailable_action changed watchdog supervision with unavailable $unavailable_role"
+		[ -d "$FRP_PROC_ROOT/301" ] && [ -d "$FRP_PROC_ROOT/302" ] ||
+			fail "$unavailable_action stopped a healthy daemon when $unavailable_role was not executable"
+		[ ! -s "$ACTION_LOG" ] ||
+			fail "$unavailable_action performed teardown/launch actions with unavailable $unavailable_role"
+	done
+done
+
+# A disabled role may be absent from the firmware image. Its missing execute
+# permission must not block the enabled peer from starting or restarting.
+for enabled_role in frpc frps; do
+	clear_processes
+	TEST_FRPC_ENABLE=0
+	TEST_FRPS_ENABLE=0
+	frpc_enable=0
+	frps_enable=0
+	case "$enabled_role" in
+		frpc)
+			TEST_FRPC_ENABLE=1; frpc_enable=1
+			add_process 301 frpc /tmp/frp/myfrpc.ini
+			chmod 600 "$FRP_TEST_FRPS"
+			;;
+		frps)
+			TEST_FRPS_ENABLE=1; frps_enable=1
+			add_process 302 frps /tmp/frp/myfrps.ini
+			chmod 600 "$FRP_TEST_FRPC"
+			;;
+	esac
+	PREPARE_CALLS=0
+	LAUNCH_CALLS=0
+	WATCHDOG_REMOVES=0
+	WATCHDOG_ADDS=0
+	: > "$ACTION_LOG"
+	if frp_lifecycle_locked_action restart; then
+		:
+	else
+		disabled_peer_status=$?
+		chmod 700 "$FRP_TEST_FRPC" "$FRP_TEST_FRPS"
+		fail "disabled non-executable peer blocked $enabled_role restart (status=$disabled_peer_status)"
+	fi
+	chmod 700 "$FRP_TEST_FRPC" "$FRP_TEST_FRPS"
+	[ "$PREPARE_CALLS" -eq 1 ] && [ "$LAUNCH_CALLS" -eq 1 ] ||
+		fail "enabled $enabled_role did not complete exactly one prepare/launch with disabled peer unavailable"
+	[ "$WATCHDOG_REMOVES" -eq 1 ] && [ "$WATCHDOG_ADDS" -eq 1 ] ||
+		fail "enabled $enabled_role restart did not replace watchdog exactly once"
+	case "$enabled_role" in
+		frpc)
+			frp_service_running frpc || fail "FRPC did not restart when disabled FRPS binary was unavailable"
+			if frp_service_running frps; then fail "disabled FRPS was unexpectedly launched"; else disabled_state=$?; fi
+			[ "$disabled_state" -eq 1 ] || fail "disabled FRPS inventory was not confirmed absent"
+			;;
+		frps)
+			frp_service_running frps || fail "FRPS did not restart when disabled FRPC binary was unavailable"
+			if frp_service_running frpc; then fail "disabled FRPC was unexpectedly launched"; else disabled_state=$?; fi
+			[ "$disabled_state" -eq 1 ] || fail "disabled FRPC inventory was not confirmed absent"
+			;;
+	esac
+done
+echo "FRP enabled-role executable preflight preserves live daemons and ignores disabled peers: PASS"
+
 # Restart must finish config/NVRAM/filesystem preflight before watchdog or daemon teardown.
 clear_processes
 add_process 301 frpc /tmp/frp/myfrpc.ini
