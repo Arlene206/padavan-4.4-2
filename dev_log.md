@@ -1,3 +1,11 @@
+## 2027-01-01 — Align WAN DNS-read checker with coherent MAN teardown
+
+- Base SHA: 5168a6dedb345b76df9a664215c360409df78ae8.
+- Exact-head WAN teardown stability #53173248865 and AI handoff docs #53173248835 passed. WAN route operation status #53173248847 failed at `scripts/check_wan_dns_read_status.py:778`: it still required the separate protocol and `dnsenable_x` getters removed from `man_down_internal()`.
+- All earlier WAN route regression checks in that job, including PPPoE relay, checked VLAN, DHCP/static route policy and MAN cleanup policy compile/run, passed before the stale source assertion failed.
+- Replaced the obsolete checker clause with assertions for the shared route/selector snapshot, teardown-specific selector resolver, checked gateway-only fallback after required tuple failure, propagated selector errors, and absence of independent protocol/modem/DNS getters.
+- Exact-head WAN route status Actions for this correction are required.
+
 ## 2027-01-01 — Align MAN teardown source checker with unified route snapshot
 
 - WAN teardown run #53172864405 on 4330ed0d907a6adb02db930ffd3e5202622f0d99 failed at `scripts/check_wan_manual_gateway.py:298`: it still required the deleted four-field `wan_man_gateway_snapshot()` helper. Earlier in the same job, route-state, bridge rollback, bridge IPv6 and WAN teardown status checks passed; the stale helper assertion stopped the job before its C compilation step.

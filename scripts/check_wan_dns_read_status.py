@@ -775,14 +775,29 @@ require("wan_teardown_man_dns_route_options_resolve" in teardown_policy and
         "MAN coherent DNS-route resolution must retain its policy regression")
 teardown_man_routes = " ".join(body(source, "man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)").split())
 teardown_man_routes_compact = "".join(teardown_man_routes.split())
-require('get_wan_unit_value_int_status(unit,"dnsenable_x",&dns_enabled)' in teardown_man_routes_compact,
-        "MAN route teardown must use checked DNS-mode reads")
-require("is_man_dns_auto=1" in teardown_man_routes_compact and
-        "attemptingDNSrout eremoval".replace(" ", "") in teardown_man_routes_compact and
-        "wan_man_dns_route_remove_allowed(proto_status,wan_proto==IPV4_WAN_PROTO_PPPOE,is_man_dns_auto,is_modem_active)" in teardown_man_routes_compact and
-        "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto)" in teardown_man_routes_compact and
-        "status=route_status_accumulate(status,proto_status)" in teardown_man_routes_compact,
-        "MAN route teardown must use checked protocol and best-effort DNS cleanup when unknown")
+require("wan_man_gateway_route_snapshot_read(unit,&snapshot)" in teardown_man_routes_compact,
+        "MAN route teardown must consume the coherent route/selector snapshot")
+require("wan_teardown_man_dns_route_remove_options_resolve(" in teardown_man_routes_compact and
+        "snapshot.proto_status" in teardown_man_routes_compact and
+        "snapshot.modem_status" in teardown_man_routes_compact and
+        "snapshot.dns_mode_status" in teardown_man_routes_compact,
+        "MAN route teardown must resolve cleanup selectors from the snapshot")
+require('rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"wanx_gateway",snapshot.gateway,sizeof(snapshot.gateway))' in teardown_man_routes_compact and
+        "if(snapshot_status!=0)" in teardown_man_routes_compact,
+        "MAN route teardown must retain checked gateway-only fallback on tuple failure")
+for stale in (
+    "get_wan_unit_value_int_status(unit,\"dnsenable_x\",&dns_enabled)",
+    "get_wan_unit_proto_checked_status(",
+    "get_usb_modem_wan_status(",
+):
+    require(stale not in teardown_man_routes_compact,
+            "MAN route teardown retained a split-generation selector read: " + stale)
+require("wan_man_dns_route_remove_allowed(proto_status,wan_proto==IPV4_WAN_PROTO_PPPOE,is_man_dns_auto,is_modem_active)" in teardown_man_routes_compact and
+        "status=route_status_accumulate(status,proto_status)" in teardown_man_routes_compact and
+        "status=route_status_accumulate(status,dns_mode_status)" in teardown_man_routes_compact,
+        "MAN route teardown must preserve selector errors while allowing idempotent DNS cleanup")
+require("test_man_dns_route_removal_options_allow_cleanup_with_unknown_selectors" in teardown_test,
+        "MAN cleanup selector fallback must retain regression coverage")
 assert 'get_wan_unit_value_int(unit, "dnsenable_x")' not in add_man_routes
 assert 'get_wan_unit_value_int(unit, "dnsenable_x")' not in teardown_man_routes
 print("MAN DNS-route setup/teardown preserves NVRAM read errors and best-effort cleanup: PASS")
