@@ -2,6 +2,7 @@
 #define WIRELESS_GUEST_ISOLATION_POLICY_H
 
 #include <errno.h>
+#include <limits.h>
 
 typedef struct {
 	int first_status;
@@ -207,6 +208,63 @@ wireless_guest_activation_unknown_requires_rollback(int guest_on, int state_stat
 	return guest_on != 0 && state_status != 0;
 }
 
+/* Read the radio flag and mode selector from one NVRAM generation. */
+typedef struct wireless_guest_activation_snapshot_ops {
+	int (*begin)(void *context);
+	int (*read_int)(void *context, const char *name, int *value);
+	int (*end)(void *context);
+} wireless_guest_activation_snapshot_ops_t;
+
+static inline int
+wireless_guest_activation_snapshot_operation_status(int status)
+{
+	if (status == 0)
+		return 0;
+	if (status == INT_MIN)
+		return EIO;
+	return status < 0 ? -status : status;
+}
+
+static inline int
+wireless_guest_activation_snapshot_read_with(
+	const wireless_guest_activation_snapshot_ops_t *ops, void *context,
+	int is_5g, int *radio_on, int *mode_x)
+{
+	const char *radio_key, *mode_key;
+	int radio = 0, mode = 0, status, end_status;
+
+	if (radio_on)
+		*radio_on = 0;
+	if (mode_x)
+		*mode_x = 0;
+	if (!ops || !ops->begin || !ops->read_int || !ops->end ||
+	    !radio_on || !mode_x || (is_5g != 0 && is_5g != 1))
+		return EINVAL;
+
+	radio_key = is_5g ? "wl_radio_x" : "rt_radio_x";
+	mode_key = is_5g ? "wl_mode_x" : "rt_mode_x";
+	status = wireless_guest_activation_snapshot_operation_status(
+		ops->begin(context));
+	if (status != 0)
+		return status;
+	status = wireless_guest_activation_snapshot_operation_status(
+		ops->read_int(context, radio_key, &radio));
+	if (status == 0)
+		status = wireless_guest_activation_snapshot_operation_status(
+			ops->read_int(context, mode_key, &mode));
+	if (status == 0 && (mode < 0 || mode > 4))
+		status = EINVAL;
+	end_status = wireless_guest_activation_snapshot_operation_status(
+		ops->end(context));
+	if (status == 0)
+		status = end_status;
+	if (status == 0) {
+		*radio_on = radio;
+		*mode_x = mode;
+	}
+	return status;
+}
+
 /*
  * Unknown radio/mode configuration must fail closed. When activation is
  * blocked, a confirmed-down guest stays a no-op; a live or unknown guest VIF
@@ -218,7 +276,7 @@ wireless_guest_activation_policy_rollback_required(int policy_status,
 						   int guest_state_status,
 						   int guest_is_up)
 {
-	if (policy_status != 0)
+	if (policy_status != 0 || mode_x < 0 || mode_x > 4)
 		return 1;
 	if (radio_on != 0 && mode_x != 1 && mode_x != 3)
 		return 0;

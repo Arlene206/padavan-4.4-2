@@ -482,6 +482,13 @@ assert "get_interface_flags(ifname)" in checked_state
 assert "wireless_guest_isolation_link_state(interface_flags, interface_error," in checked_state
 assert "ENODEV, IFF_UP, is_up" in checked_state
 
+activation_snapshot = function_body(
+    wifi, "wireless_guest_activation_snapshot_status(int is_5g, int *radio_on")
+assert "wireless_guest_activation_snapshot_read_with(" in activation_snapshot
+assert "wireless_apcli_snapshot_int(" in activation_snapshot
+assert "nvram_transaction_begin(" in wifi
+assert "nvram_transaction_end(" in wifi
+
 for signature, main_if in (
     ("control_guest_wl(int guest_on, int manual)", "IFNAME_5G_MAIN"),
     ("control_guest_rt(int guest_on, int manual)", "IFNAME_2G_MAIN"),
@@ -498,17 +505,21 @@ for signature, main_if in (
     control_compact = "".join(control.split())
     assert "wireless_guest_activation_policy_rollback_required" in policy
     assert "test_guest_activation_policy_blocked_state_rolls_back" in regression
-    radio_key = "wl_radio_x" if "control_guest_wl" in signature else "rt_radio_x"
-    mode_key = "wl_mode_x" if "control_guest_wl" in signature else "rt_mode_x"
-    radio_read = control_compact.index(f'wireless_nvram_get_int_status("{radio_key}",&radio_on)')
-    mode_read = control_compact.index(f'wireless_nvram_get_int_status("{mode_key}",&i_mode_x)',radio_read)
-    policy_read_status = control_compact.index("activation_policy_status=radio_status;",radio_read)
-    policy_mode_status = control_compact.index("activation_policy_status=mode_status;",mode_read)
-    policy_error_gate = control_compact.index("if(wireless_guest_activation_policy_rollback_required(activation_policy_status,radio_on,i_mode_x,0,0))")
-    blocked_guest_probe = control_compact.index("wireless_guest_interface_state_checked(ifname_ap,&guest_is_up)",policy_error_gate)
-    blocked_state_gate = control_compact.index("if(wireless_guest_activation_policy_rollback_required(0,radio_on,i_mode_x,state_status,guest_is_up))",blocked_guest_probe)
-    assert radio_read < policy_read_status < mode_read < policy_mode_status < policy_error_gate
+assert "mode_x < 0 || mode_x > 4" in policy
+    band = 1 if "control_guest_wl" in signature else 0
+    snapshot_call = f"activation_policy_status=wireless_guest_activation_snapshot_status({band},&radio_on,&i_mode_x)"
+    policy_error_gate = control_compact.index(
+        "if(wireless_guest_activation_policy_rollback_required(activation_policy_status,radio_on,i_mode_x,0,0))")
+    blocked_guest_probe = control_compact.index(
+        "wireless_guest_interface_state_checked(ifname_ap,&guest_is_up)", policy_error_gate)
+    blocked_state_gate = control_compact.index(
+        "if(wireless_guest_activation_policy_rollback_required(0,radio_on,i_mode_x,state_status,guest_is_up))",
+        blocked_guest_probe)
+    assert snapshot_call in control_compact
+    assert "wireless_nvram_get_int_status(" not in control_compact
     assert policy_error_gate < blocked_guest_probe < blocked_state_gate
+    assert "test_guest_activation_radio_and_mode_share_one_snapshot" in regression
+    assert "test_guest_activation_snapshot_failures_discard_partial_state" in regression
     assert "guest AP active while radio or mode disallows AP" in control
     main_down_guard = "wireless_guest_main_ap_down_requires_rollback(main_is_up,state_status,guest_is_up)"
     guest_probe_pos = control_compact.index("wireless_guest_interface_state_checked(ifname_ap,&guest_is_up)")

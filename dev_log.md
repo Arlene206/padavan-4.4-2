@@ -1,3 +1,11 @@
+## 2027-01-01 10:28 UTC+8 — Snapshot guest radio activation selectors atomically
+
+- Reviewed `control_guest_wl()` and `control_guest_rt()`: each read its `*_radio_x` enable flag and `*_mode_x` selector with separate checked NVRAM calls. A concurrent WebUI apply could combine a radio-on value from one configuration generation with station/WISP mode from another before deciding whether guest AP activation is permitted.
+- Added a band-aware transactional guest activation snapshot. The radio flag and mode selector now share one NVRAM transaction; a failed read/close discards both outputs and preserves the first error. Mode selectors outside supported range 0–4 are rejected before guest activation. Existing nonzero radio-flag truthiness remains unchanged.
+- Added GNU89 host regression coverage for 5GHz/2.4GHz key pairing, single-generation reads, nonzero legacy radio values, first read failure, close failure, malformed mode selectors, begin failure and no partial output. Updated the guest-isolation source checker to reject independent selector reads and require the transactional path.
+- Parent main `a610aab6604820f94f5afbb61ff1a79775a284c6`: Process inventory/lifecycle #53070293671 remained IN_PROGRESS at step 91 during this review; optional-listener step 87 PASS. WAN-header XY-C1 #53069984681 on `7d0a143c835da805554ae4e6fd7d2101847341e7` remained IN_PROGRESS at Build step 60; TRX/artifact pending. This commit's exact-head Process and XY-C1 Actions are pending.
+- Local compilation and tests are NOT RUN. No MIPS/TRX/artifact or physical-router result is claimed.
+
 ## 2027-01-01 10:04 UTC+8 — Align Shadowsocks autostart checker with PID 1 queue
 
 - Exact SHA `7d0a143c835da805554ae4e6fd7d2101847341e7` Process inventory/lifecycle #53069984599 passed the SmartDNS static checker (step 5) and executed the updated optional-listener regression at step 87: shell syntax checks passed and `optional add-on and SmartDNS autostart regression: PASS`.

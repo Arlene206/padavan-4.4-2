@@ -8,36 +8,35 @@ This repository is maintained continuously across ChatGPT conversations. Recover
 
 ## Current repository state
 
-- Pre-checker-fix main: `7d0a143c835da805554ae4e6fd7d2101847341e7`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- PID 1 delayed protected-listener dispatch is in place. The fixture correction in `df12b7b` is now exercised by Process workflow #53069984599: step 5 passed; step 87 shell syntax and `autostart_optional_start_status.sh` passed.
-- Process workflow #53069984599 then FAILED at step 91 in `scripts/check_optional_app_start_status.py:55`: its Shadowsocks autostart source checker still expects direct `/usr/bin/shadowsocks.sh start`, while source intentionally calls `run_optional_protected_listener_start "Shadowsocks" "shadowsocks"` for PID 1 queue dispatch. This commit updates the stale checker contract, explicitly rejecting direct launch and requiring queue regression assertions.
-- WAN staged-header fix `7d0a143c835da805554ae4e6fd7d2101847341e7` changes the shared header include to `<ap_mode_read_policy.h>`, adds the host-test include path and strengthens source contracts. Exact XY-C1 #53069984681 passed steps 55–59 and was in Build step 60 at last poll; final Build/TRX/artifact state must be captured. Its replacement exact-head run is pending.
-- Earlier XY-C1 #53068761827 on `2a5bfb04` failed due the original invalid relative include; it is superseded by the staged-header fix and must not be cited as current-source evidence.
-- Legacy PR #1 is closed/unmerged; do not overwrite evolved main with older patches.
+- Pre-change main `a610aab6604820f94f5afbb61ff1a79775a284c6`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and untouched.
+- PID 1 delayed protected-listener dispatch and its tests/checkers are aligned. On parent `7d0a143c`, Process step 5 and optional-listener regression step 87 passed; its subsequent step 91 failure was a stale direct-Shadowsocks checker. Commit `a610aab6604820f94f5afbb61ff1a79775a284c6` updated that checker; exact Process run #53070293671 was in progress at step 91 at last poll, while other returned exact-head Actions passed.
+- WAN AP-mode include fix `7d0a143c835da805554ae4e6fd7d2101847341e7` uses the staged shared-header include and adds the host test include path. XY-C1 #53069984681 on that SHA was still in Build step 60 at last poll; TRX and artifact upload pending. It is not L3 verified unless all three exact-SHA stages pass.
+- New P1 defect: `control_guest_wl()` and `control_guest_rt()` read each band's `*_radio_x` enable flag and `*_mode_x` selector in separate NVRAM calls, permitting a concurrent WebUI update to create a mixed-generation activation decision. This commit replaces those reads with a single checked NVRAM transaction and rejects selectors outside 0–4. Host regression covers band key pairing, transaction boundaries, read/close errors and no partial output.
+- Legacy PR #1 remains closed/unmerged. Do not transplant its historic changes over evolved main.
 
 ## Active tasks
 
-1. Verify this checker commit's exact-head Process workflow. It must advance beyond step 91 and complete all relevant lifecycle checks.
-2. Capture final exact-SHA XY-C1 run #53069984681. The staged-header source commit only earns L3 if Build, TRX verification and artifact upload all pass on the same SHA; if run is cancelled by descendant push, inspect descendant exact-SHA XY instead.
-3. Continue P1 RC/PID 1 startup-result and service lifecycle/rollback review, using distinct reproducible defects; do not repeat the completed PID 1 listener dispatch or header include fix.
+1. Verify this guest-activation snapshot commit's exact-head Process and XY-C1 workflows. Inspect its host regression and source checker; repair failures without weakening the coherent-snapshot contract.
+2. Reconcile a610 Process #53070293671 and 7d XY-C1 #53069984681 Build/TRX/artifact state. If 7d XY is cancelled by descendant push, inspect this commit's exact-head XY job.
+3. Continue roadmap P1 service lifecycle and network/wireless consistency review with distinct caller-backed defects only; do not reopen completed listener dispatch or WAN header correction.
 
 ## Verification boundary
 
-- Parent `7d0a143c835da805554ae4e6fd7d2101847341e7`: Process step 5 PASS and optional-listener shell step 87 PASS; Process stopped at step 91 due only to stale direct-Shadowsocks checker locator.
-- XY-C1 #53069984681 on `7d0a143c835da805554ae4e6fd7d2101847341e7`: prerequisites 55–59 PASS; Build step 60 IN_PROGRESS at last poll; TRX/artifact pending.
-- This checker fix's Actions are PENDING. No local test, L3 TRX/artifact or physical-router L4 PASS is claimed.
+- Parent `a610aab6604820f94f5afbb61ff1a79775a284c6`: Process inventory/lifecycle #53070293671 was IN_PROGRESS at step 91 at last inspection; optional-listener regression step 87 PASS.
+- XY-C1 #53069984681 on `7d0a143c835da805554ae4e6fd7d2101847341e7`: Build step 60 IN_PROGRESS; TRX and artifact upload pending.
+- This commit's exact-head Actions are PENDING. Local compile/test not run. No MIPS/TRX/artifact/L3 or physical-router/L4 success claimed.
 
 ## Exact first action for the next GPT
 
-1. Check exact-head Actions after this commit; inspect Process inventory/lifecycle beyond step 91.
-2. Fetch final XY-C1 state for #53069984681 and the exact descendant run if cancelled. Confirm Build, TRX and artifact on one SHA.
-3. Continue P1 service lifecycle/rollback work only after reconciling the CI results.
+1. Fetch this commit's exact-head Process and XY-C1 Actions; confirm the guest activation C regression and checker pass.
+2. Fetch a610 Process #53070293671 and 7d XY-C1 #53069984681 final results; require Build, TRX and artifact upload all PASS on one exact production SHA.
+3. Continue a distinct P1 service lifecycle or wireless/network snapshot defect from the roadmap.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
 
-Before context exhaustion, reconcile live main, frozen backup, exact-head Actions, validation limits, active task and first next action. Only update if materially stale; never create a no-op SHA synchronization commit.
+Before context exhaustion, reconcile live main, frozen backup, exact-head Actions, verification boundary, active work and first next action. Only update if materially stale; never create a no-op SHA synchronization commit.
 
 ## Completed work to avoid repeating
 

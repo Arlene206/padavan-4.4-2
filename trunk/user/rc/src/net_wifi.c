@@ -1274,6 +1274,53 @@ wireless_apcli_snapshot_int(struct nvram_transaction *transaction,
 }
 
 static int
+wireless_guest_activation_snapshot_begin(void *context)
+{
+	if (!context)
+		return EINVAL;
+	errno = 0;
+	if (nvram_transaction_begin((struct nvram_transaction *)context) != 0)
+		return errno > 0 ? errno : EIO;
+	return 0;
+}
+
+static int
+wireless_guest_activation_snapshot_read_int(void *context,
+					    const char *name, int *value)
+{
+	if (!context || !name || !value)
+		return EINVAL;
+	return wireless_apcli_snapshot_int(
+		(struct nvram_transaction *)context, name, value);
+}
+
+static int
+wireless_guest_activation_snapshot_end(void *context)
+{
+	if (!context)
+		return EINVAL;
+	errno = 0;
+	if (nvram_transaction_end((struct nvram_transaction *)context) != 0)
+		return errno > 0 ? errno : EIO;
+	return 0;
+}
+
+static int
+wireless_guest_activation_snapshot_status(int is_5g, int *radio_on,
+					  int *mode_x)
+{
+	static const wireless_guest_activation_snapshot_ops_t ops = {
+		wireless_guest_activation_snapshot_begin,
+		wireless_guest_activation_snapshot_read_int,
+		wireless_guest_activation_snapshot_end
+	};
+	struct nvram_transaction transaction;
+
+	return wireless_guest_activation_snapshot_read_with(
+		&ops, &transaction, is_5g, radio_on, mode_x);
+}
+
+static int
 wireless_apcli_snapshot_text(struct nvram_transaction *transaction,
 			     const char *param_name, char *value,
 			     size_t value_size)
@@ -5847,8 +5894,8 @@ control_guest_wl(int guest_on, int manual)
 #if BOARD_HAS_5G_RADIO
 	const char *ifname_ap = IFNAME_5G_GUEST;
 	const char *bridge_ifname = IFNAME_5G_GUEST;
-	int radio_on = 0, radio_status;
-	int i_mode_x = 0, mode_status;
+	int radio_on = 0;
+	int i_mode_x = 0;
 	int operation_status, operation_errno;
 	int isolation_status;
 	int state_status;
@@ -5864,26 +5911,16 @@ control_guest_wl(int guest_on, int manual)
 	wireless_guest_isolation_status_reset(&control_status);
 #if BOARD_HAS_5G_RADIO
 	if (guest_on) {
-		radio_status = wireless_nvram_get_int_status("wl_radio_x", &radio_on);
-		activation_policy_status = radio_status;
-		if (radio_status != 0) {
-			errno = radio_status;
+		activation_policy_status = wireless_guest_activation_snapshot_status(
+			1, &radio_on, &i_mode_x);
+		if (activation_policy_status != 0) {
+			errno = activation_policy_status;
 			logmessage(LOGNAME,
-				   "5GHz guest AP activation deferred: cannot read radio enable state (status=%d)",
-				   radio_status);
+				   "5GHz guest AP activation deferred: cannot read coherent radio/mode snapshot (status=%d)",
+				   activation_policy_status);
 			wireless_guest_isolation_status_record(&control_status,
-				"read 5GHz radio state before guest activation", radio_status);
-		} else {
-			mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
-			activation_policy_status = mode_status;
-			if (mode_status != 0) {
-				errno = mode_status;
-				logmessage(LOGNAME,
-					   "5GHz guest AP activation deferred: cannot read mode_x (status=%d)",
-					   mode_status);
-				wireless_guest_isolation_status_record(&control_status,
-					"read 5GHz radio mode before guest activation", mode_status);
-			}
+				"read coherent 5GHz radio and mode before guest activation",
+				activation_policy_status);
 		}
 		if (wireless_guest_activation_policy_rollback_required(
 				activation_policy_status, radio_on, i_mode_x, 0, 0)) {
@@ -6061,26 +6098,16 @@ control_guest_rt(int guest_on, int manual)
 
 	wireless_guest_isolation_status_reset(&control_status);
 	if (guest_on) {
-		radio_status = wireless_nvram_get_int_status("rt_radio_x", &radio_on);
-		activation_policy_status = radio_status;
-		if (radio_status != 0) {
-			errno = radio_status;
+		activation_policy_status = wireless_guest_activation_snapshot_status(
+			0, &radio_on, &i_mode_x);
+		if (activation_policy_status != 0) {
+			errno = activation_policy_status;
 			logmessage(LOGNAME,
-				   "2.4GHz guest AP activation deferred: cannot read radio enable state (status=%d)",
-				   radio_status);
+				   "2.4GHz guest AP activation deferred: cannot read coherent radio/mode snapshot (status=%d)",
+				   activation_policy_status);
 			wireless_guest_isolation_status_record(&control_status,
-				"read 2.4GHz radio state before guest activation", radio_status);
-		} else {
-			mode_status = wireless_nvram_get_int_status("rt_mode_x", &i_mode_x);
-			activation_policy_status = mode_status;
-			if (mode_status != 0) {
-				errno = mode_status;
-				logmessage(LOGNAME,
-					   "2.4GHz guest AP activation deferred: cannot read mode_x (status=%d)",
-					   mode_status);
-				wireless_guest_isolation_status_record(&control_status,
-					"read 2.4GHz radio mode before guest activation", mode_status);
-			}
+				"read coherent 2.4GHz radio and mode before guest activation",
+				activation_policy_status);
 		}
 		if (wireless_guest_activation_policy_rollback_required(
 				activation_policy_status, radio_on, i_mode_x, 0, 0)) {
