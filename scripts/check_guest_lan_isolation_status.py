@@ -921,18 +921,20 @@ for signature, main_assignment, guest_assignment, main_ifname, guest_ifname in (
     assert compact_startup.count(m2u_restore) == 2
     assert compact_startup.count(m2u_result) == 2
 
-guest_commands = {
-    'radio2_guest_enable': 'ret = manual_change_guest_rt(1) < 0 ? -1 : 0;',
-    'radio2_guest_disable': 'ret = manual_change_guest_rt(0) < 0 ? -1 : 0;',
-    'radio5_guest_enable': 'ret = manual_change_guest_wl(1) < 0 ? -1 : 0;',
-    'radio5_guest_disable': 'ret = manual_change_guest_wl(0) < 0 ? -1 : 0;',
+guest_events = {
+    'radio2_guest_enable': 'RCN_MANUAL_WIFI_RT_GUEST_ENABLE',
+    'radio2_guest_disable': 'RCN_MANUAL_WIFI_RT_GUEST_DISABLE',
+    'radio5_guest_enable': 'RCN_MANUAL_WIFI_WL_GUEST_ENABLE',
+    'radio5_guest_disable': 'RCN_MANUAL_WIFI_WL_GUEST_DISABLE',
 }
-for command, status_assignment in guest_commands.items():
+for command, event_name in guest_events.items():
     branch = rc_source.index('!strcmp(base, "' + command + '")')
     next_branch = rc_source.find('\n\telse if ', branch)
     if next_branch < 0:
         next_branch = len(rc_source)
-    assert status_assignment in rc_source[branch:next_branch], command
+    command_body = rc_source[branch:next_branch]
+    assert "notify_rc_status(" + event_name + ")" in command_body, command
+    assert "manual_change_guest_" not in command_body, command
 assert "return ret;" in function_body(rc_source, "int\nmain(int argc, char **argv)")
 # AP-client radio restart must use one coherent mode/MAN/WISP snapshot and
 # propagate either the snapshot cause or the dependent WAN recovery failure.
