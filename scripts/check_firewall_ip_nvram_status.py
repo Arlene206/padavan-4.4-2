@@ -92,13 +92,9 @@ for marker in (
 ):
     assert marker in LAN_IPV4_TEST and marker + "();" in LAN_IPV4_TEST
 
-# Other IPv4 address settings retain their independent checked-copy boundary.
-for key, destination in (("wanx_ipaddr", "man_ip"),):
-    call = f'firewall_read_string_setting_copy_status(\n\t\t"{key}", {destination}, sizeof({destination}))'
-    position = startup.index(call)
-    status_gate = startup.index("if (status != 0)", position)
-    assert position < status_gate < startup.index("ipt_raw_rules();")
-    assert f'nvram_safe_get("{key}")' not in startup
+# The global MAN endpoint address belongs to the WAN identity generation.
+assert 'firewall_read_string_setting_copy_status(\n\t\t"wanx_ipaddr"' not in startup
+assert 'snprintf(man_ip, sizeof(man_ip), "%s", wan_ipv4_snapshot.man_ipaddr);' in startup
 
 wan_snapshot_call = "firewall_wan_ipv4_snapshot_read("
 wan_position = startup.index(wan_snapshot_call)
@@ -117,7 +113,8 @@ assert 'snprintf(wan_if, sizeof(wan_if), "%s", wan_ipv4_snapshot.wan_ifname);' i
 assert 'wan_ipv4_snapshot.pppoe_man, &pppoe_man' in startup
 for index, key in enumerate(("ipaddr_name", "proto_name", "man_ifname_name", "wan_ifname_name", "pppoe_man_name")):
     assert 'fields[%d].param_name = %s;' % (index, key) in WAN_IPV4_POLICY
-for key in ("wan%d_ipaddr", "wan%d_proto", "wan%d_ifname", "wan%d_ifname_t", "wan%d_pppoe_man"):
+assert 'fields[5].param_name = "wanx_ipaddr";' in WAN_IPV4_POLICY
+for key in ("wan%d_ipaddr", "wan%d_proto", "wan%d_ifname", "wan%d_ifname_t", "wan%d_pppoe_man", "wanx_ipaddr"):
     assert '"' + key + '"' in WAN_IPV4_POLICY
 for marker in ("test_wan_firewall_tuple_shares_one_generation",
                "test_each_read_failure_closes_and_discards_the_pair",
@@ -145,8 +142,8 @@ for marker in ("test_log_mode_snapshot_uses_one_value_for_all_flags",
 # before the first firewall/rp_filter side effect.
 first_network_write = startup.index("set_interface_conf_int(")
 assert lan_snapshot_position < first_network_write
-assert startup.index('"wanx_ipaddr"') < first_network_write
 assert wan_position < first_network_write
+assert 'fields[5].param_name = "wanx_ipaddr";' in WAN_IPV4_POLICY
 assert 'fields[0].param_name = "lan_ipaddr";' in LAN_IPV4_POLICY
 assert 'fields[1].param_name = "lan_netmask";' in LAN_IPV4_POLICY
 

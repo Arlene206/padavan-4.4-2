@@ -11,6 +11,7 @@
 #define FIREWALL_WAN_IPV4_KEY_SIZE 32
 struct firewall_wan_ipv4_snapshot {
 	char ipaddr[FIREWALL_WAN_IPV4_ADDRESS_SIZE];
+	char man_ipaddr[FIREWALL_WAN_IPV4_ADDRESS_SIZE];
 	char proto[FIREWALL_WAN_IPV4_PROTO_SIZE];
 	char man_ifname[FIREWALL_WAN_IPV4_INTERFACE_SIZE];
 	char wan_ifname[FIREWALL_WAN_IPV4_INTERFACE_SIZE];
@@ -18,7 +19,8 @@ struct firewall_wan_ipv4_snapshot {
 };
 /* These values jointly select IPv4 firewall WAN/MAN rules. Read them from
  * one committed NVRAM generation so a concurrent WAN transition cannot mix
- * an address, protocol, interface identity or PPPoE-MAN selector.
+ * the WAN address, MAN endpoint address, protocol, interface identity or
+ * PPPoE-MAN selector.
  *
  * Keep the selector as bounded text: legacy behavior parses it only when the
  * PPPoE manual-interface branch is active. */
@@ -32,7 +34,7 @@ firewall_wan_ipv4_snapshot_read(
 	struct firewall_wan_ipv4_snapshot *snapshot)
 {
 	struct firewall_wan_ipv4_snapshot candidate;
-	struct rc_wan_nvram_snapshot_field fields[5];
+	struct rc_wan_nvram_snapshot_field fields[6];
 	char ipaddr_name[FIREWALL_WAN_IPV4_KEY_SIZE];
 	char proto_name[FIREWALL_WAN_IPV4_KEY_SIZE];
 	char man_ifname_name[FIREWALL_WAN_IPV4_KEY_SIZE];
@@ -85,6 +87,9 @@ firewall_wan_ipv4_snapshot_read(
 	fields[4].param_name = pppoe_man_name;
 	fields[4].destination = candidate.pppoe_man;
 	fields[4].destination_size = sizeof(candidate.pppoe_man);
+	fields[5].param_name = "wanx_ipaddr";
+	fields[5].destination = candidate.man_ipaddr;
+	fields[5].destination_size = sizeof(candidate.man_ipaddr);
 	status = rc_wan_nvram_copy_snapshot(
 		fields, (unsigned int)(sizeof(fields) / sizeof(fields[0])),
 		begin_transaction, get_value, end_transaction, context);

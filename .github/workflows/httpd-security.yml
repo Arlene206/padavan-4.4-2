@@ -4947,7 +4947,7 @@ jobs:
           assert "nvram_safe_get(" not in nat_default
           assert "nvram_match(" not in nat_default
           assert "is_valid_ipv4(" not in firewall
-          firewall_main_start = firewall.index("start_firewall_ex_locked(void)")
+          firewall_main_start = firewall.index("start_firewall_ex_locked(void)\n{")
           # Interface names become bare -i/-o tokens in iptables-restore input.
           assert "firewall_interface_name_is_safe" in firewall_policy
           assert 'firewall_interface_name_is_safe("eth0\\n-A INPUT -j ACCEPT")' in firewall_test
@@ -4959,8 +4959,14 @@ jobs:
           firewall_main = firewall[firewall_main_start:firewall_main_end]
           raw_rules = firewall_main.index("ipt_raw_rules();")
           wan_tuple = firewall_main.index("firewall_wan_ipv4_snapshot_read(")
+          wan_ip_copy = firewall_main.index(
+              'snprintf(wan_ip, sizeof(wan_ip), "%s", wan_ipv4_snapshot.ipaddr);', wan_tuple
+          )
+          man_ip_copy = firewall_main.index(
+              'snprintf(man_ip, sizeof(man_ip), "%s", wan_ipv4_snapshot.man_ipaddr);', wan_ip_copy
+          )
           man_copy = firewall_main.index(
-              'snprintf(man_if, sizeof(man_if), "%s", wan_ipv4_snapshot.man_ifname);', wan_tuple
+              'snprintf(man_if, sizeof(man_if), "%s", wan_ipv4_snapshot.man_ifname);', man_ip_copy
           )
           wan_copy = firewall_main.index(
               'snprintf(wan_if, sizeof(wan_if), "%s", wan_ipv4_snapshot.wan_ifname);', man_copy
@@ -4971,7 +4977,7 @@ jobs:
           wan_validate = firewall_main.rindex(
               "if (!firewall_interface_name_is_safe(wan_if))", 0, raw_rules
           )
-          assert wan_tuple < man_copy < wan_copy < man_validate < wan_validate < raw_rules
+          assert wan_tuple < wan_ip_copy < man_ip_copy < man_copy < wan_copy < man_validate < wan_validate < raw_rules
           assert "errno = status;" in firewall_main and "return status;" in firewall_main
           assert "get_man_ifname(unit)" not in firewall_main
           assert 'get_wan_unit_value_copy_status(\n\t\tunit, "ifname"' not in firewall_main
@@ -4985,15 +4991,11 @@ jobs:
           lan_network = firewall_main.index("ip2class(lan_ip,")
           firewall_build = firewall_main.index("ipt_nat_rules(")
           assert lan_snapshot < lan_read_error < lan_guard < lan_fallback < lan_network < firewall_build
-          # The address and mask are one transaction; the separate MAN address
-          # and runtime WAN address retain their own checked-copy boundaries.
+          # LAN and the WAN/MAN endpoint tuple are copied before network side effects.
           first_network_write = firewall_main.index("set_interface_conf_int(")
           assert lan_snapshot < first_network_write
-          man_ip_copy = firewall_main.index(
-              'firewall_read_string_setting_copy_status(\n\t\t"wanx_ipaddr", man_ip, sizeof(man_ip));'
-          )
-          man_ip_error = firewall_main.index("if (status != 0)", man_ip_copy)
-          assert man_ip_copy < man_ip_error < first_network_write
+          assert wan_tuple < man_ip_copy < first_network_write
+          assert not 'firewall_read_string_setting_copy_status(\n\t\t"wanx_ipaddr"' in firewall_main
           assert 'firewall_read_string_setting_copy_status(\n\t\t"lan_ipaddr"' not in firewall_main
           assert 'firewall_read_string_setting_copy_status(\n\t\t"lan_netmask"' not in firewall_main
           lan_policy = (firewall_root / "firewall_lan_ipv4_snapshot_policy.h").read_text()
@@ -5017,6 +5019,7 @@ jobs:
           assert 'fields[2].param_name = man_ifname_name;' in wan_ipv4_policy
           assert 'fields[3].param_name = wan_ifname_name;' in wan_ipv4_policy
           assert 'fields[4].param_name = pppoe_man_name;' in wan_ipv4_policy
+          assert 'fields[5].param_name = "wanx_ipaddr";' in wan_ipv4_policy
           assert "test_wan_firewall_tuple_shares_one_generation();" in wan_ipv4_test
           assert "test_each_read_failure_closes_and_discards_the_pair();" in wan_ipv4_test
           assert "test_oversized_fields_fail_and_discard_the_tuple();" in wan_ipv4_test

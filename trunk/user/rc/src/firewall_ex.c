@@ -5227,10 +5227,6 @@ start_firewall_ex_locked(void)
 		logmessage(LOGNAME, "Invalid LAN IPv4 address for firewall; using 0.0.0.0");
 		strcpy(lan_ip, "0.0.0.0");
 	}
-	status = firewall_read_string_setting_copy_status(
-		"wanx_ipaddr", man_ip, sizeof(man_ip));
-	if (status != 0)
-		return status;
 	status = firewall_wan_ipv4_snapshot_read(
 		unit, firewall_nvram_transaction_begin,
 		firewall_nvram_transaction_get,
@@ -5244,6 +5240,7 @@ start_firewall_ex_locked(void)
 		return status;
 	}
 	snprintf(wan_ip, sizeof(wan_ip), "%s", wan_ipv4_snapshot.ipaddr);
+	snprintf(man_ip, sizeof(man_ip), "%s", wan_ipv4_snapshot.man_ipaddr);
 	snprintf(man_if, sizeof(man_if), "%s", wan_ipv4_snapshot.man_ifname);
 	snprintf(wan_if, sizeof(wan_if), "%s", wan_ipv4_snapshot.wan_ifname);
 	if (man_if[0] && !firewall_interface_name_is_safe(man_if)) {

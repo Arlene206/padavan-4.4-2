@@ -375,6 +375,8 @@ jobs:
           assert "firewall_wan_ipv4_snapshot_read(" in body
           assert "wan_ipv4_startup_protocol_parse(wan_ipv4_snapshot.proto," in body
           assert "firewall_nvram_wan_proto_status(status, wan_proto, &wan_proto);" in body
+          assert 'firewall_read_string_setting_copy_status(\n\t\t"wanx_ipaddr"' not in body
+          assert 'snprintf(man_ip, sizeof(man_ip), "%s", wan_ipv4_snapshot.man_ipaddr);' in body
           assert 'get_wan_unit_value_copy_status(\n\t\tunit, "ipaddr"' not in body
           assert "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in body
           assert 'fields[0].param_name = ipaddr_name;' in policy
@@ -382,9 +384,10 @@ jobs:
           assert 'fields[2].param_name = man_ifname_name;' in policy
           assert 'fields[3].param_name = wan_ifname_name;' in policy
           assert 'fields[4].param_name = pppoe_man_name;' in policy
+          assert 'fields[5].param_name = "wanx_ipaddr";' in policy
           assert all(key in policy for key in (
               '"wan%d_ipaddr"', '"wan%d_proto"', '"wan%d_ifname"',
-              '"wan%d_ifname_t"', '"wan%d_pppoe_man"'
+              '"wan%d_ifname_t"', '"wan%d_pppoe_man"', '"wanx_ipaddr"'
           ))
           assert "test_wan_firewall_tuple_shares_one_generation();" in test
           assert "test_each_read_failure_closes_and_discards_the_pair();" in test
@@ -2003,6 +2006,9 @@ jobs:
           assert 'fields[2].param_name = man_ifname_name;' in firewall_wan_ipv4_policy
           assert 'fields[3].param_name = wan_ifname_name;' in firewall_wan_ipv4_policy
           assert 'fields[4].param_name = pppoe_man_name;' in firewall_wan_ipv4_policy
+          assert 'fields[5].param_name = "wanx_ipaddr";' in firewall_wan_ipv4_policy
+          assert 'firewall_read_string_setting_copy_status(\n\t\t"wanx_ipaddr"' not in startup_source
+          assert 'snprintf(man_ip, sizeof(man_ip), "%s", wan_ipv4_snapshot.man_ipaddr);' in startup_source
           assert "test_wan_firewall_tuple_shares_one_generation();" in firewall_wan_ipv4_test
           assert "test_each_read_failure_closes_and_discards_the_pair();" in firewall_wan_ipv4_test
           assert "test_oversized_fields_fail_and_discard_the_tuple();" in firewall_wan_ipv4_test

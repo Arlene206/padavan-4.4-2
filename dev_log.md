@@ -1,3 +1,13 @@
+## 2027-01-02 — Include the MAN endpoint in the coherent firewall WAN snapshot
+
+- Base SHA: 7a614ee37b52fc20dad7d73fe4314df2e497eedd.
+- Audited `wanx_ipaddr` lifecycle: MAN DHCP lease publication uses the `wanx_` namespace and a transactional lease snapshot; manual endpoint setup publishes the same global endpoint; MAN teardown/reset clears it. Firewall IPv4 MAN/NAT rules consume this address as `man_ip`.
+- The standalone read could pair the MAN endpoint from one NVRAM generation with a different WAN protocol/address/interface tuple. Added `wanx_ipaddr` as the sixth checked field, removed the independent getter and copied the value from the same snapshot.
+- Extended generation consistency, nonzero unit, missing values, all six read-failure positions, begin/end failures and oversize rejection. Updated the direct checker and Firewall Startup Stability/HTTPD source contracts.
+- Corrected HTTPD's function extractor so it anchors after the forward declaration at the actual definition; the previous Python line 1008 failed with `ValueError: substring not found`. AI handoff validation #53171477033 passed after restoring the required verification-boundary section.
+- At base SHA 7a614ee37b52fc20dad7d73fe4314df2e497eedd, HTTPD #53171304645 and WAN route #53171304659 passed; WAN DHCP #53171304685 passed; XY-C1 #53171304716 remained in progress. Fresh exact-head Actions are required.
+- Local host C test outside Actions: NOT RUN. Target L3 and hardware L4: NOT RUN.
+
 ## 2027-01-02 — Restore required verification-boundary handoff section
 
 - Base SHA: 5e79cffc1d6ef13d4311fa678e03e6dd25e2a5e7.

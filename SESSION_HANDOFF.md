@@ -2,34 +2,34 @@
 
 ## Current repository state
 
-- Current main at start of this slice: `45333553e7c11e64b18e9f1b7601c912297f401e`. It corrects HTTPD's firewall tuple source-order expectation.
+- Baseline at the start of this atomic slice: `7a614ee37b52fc20dad7d73fe4314df2e497eedd`; resolve the resulting commit SHA from live `main` after this slice.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve byte-for-byte and read-only.
 - Continue only on `main`; no feature branch, PR or force-push.
-- No local target cross-toolchain or physical router is available. Host Actions are not target firmware or hardware validation.
+- No local target cross-toolchain or physical router is available. Host Actions do not establish target firmware or hardware validation.
 
 ## Active task
 
-### Update WAN/firewall lifecycle checker for transactional interface identity
+### Include the global MAN endpoint address in the firewall WAN snapshot
 
-- The five-field firewall WAN tuple production code is now checked by Firewall Startup Stability and HTTPD Authentication/Security; latest main exact SHA is `45333553e7c11e64b18e9f1b7601c912297f401e`.
-- Two additional workflows exposed an unchanged source checker that still searched for the deleted independent `wan%d_ifname` getter: WAN route operation status regression (`#53170504854`) and XY-C1 firmware validation (`#53170750067`). The failing step was `scripts/check_wan_firewall_status.py` line 261, `firewall_locked.index(firewall_man_read)`, ValueError. The compile and preceding policy steps in those jobs completed successfully.
-- This commit updates that checker to assert the transactional five-field snapshot, copies both interface names from it, validates them before network-policy side effects, and forbids the old separate getters. This is a test-contract correction, not a production behavior change.
-- On SHA `7e08d5100de87e411ea20d42cfda27a9c909479b`, Firewall Startup Stability #53170750318 passed; NVRAM transaction boundary audit #53170750181, AI handoff docs #53170750094 and workflow size guard #53170750179 passed.
-- On SHA `45333553e7c11e64b18e9f1b7601c912297f401e`, HTTPD Authentication/Security #53170924812, AI handoff docs #53170928152 and workflow size guard #53170924976 passed. The corrected checker in this commit needs fresh route/XY exact-head runs.
+- Firewall startup used `wanx_ipaddr` as `man_ip` in MAN/NAT rules, but read it separately from the five-field WAN tuple. This allowed the MAN endpoint address and WAN identity/protocol selectors to come from different NVRAM generations.
+- Audited `net_wan.c`: MAN DHCP uses the `wanx_` namespace and publishes its lease IP through the lease NVRAM transaction; manual endpoint setup publishes the same global endpoint address; teardown/reset clears it. It directly participates in firewall rule identity.
+- This slice adds `wanx_ipaddr` as field six of the checked snapshot, consumes it from that snapshot, and extends generation-switch, missing-value, read-failure, begin/end-failure and oversized-field tests. The direct checker and Firewall Startup Stability/HTTPD source contracts are updated in the same atomic tree.
+- HTTPD's previous extraction matched a forward declaration and raised `ValueError: substring not found` at Python line 1008. Its updated contract anchors on the definition followed by its opening brace.
+- The mandatory `## Verification boundary` heading was restored in commit `7a614ee37b52fc20dad7d73fe4314df2e497eedd`; exact-head AI handoff documentation run `#53171477033` passed.
 
 ## Verification boundary
 
-- Current exact main SHA: `5e79cffc1d6ef13d4311fa678e03e6dd25e2a5e7`.
-- Firewall Startup Stability #53170750318 passed on `7e08d5100de87e411ea20d42cfda27a9c909479b`; NVRAM transaction boundary audit #53170750181, AI handoff docs #53170750094 and workflow size guard #53170750179 passed on that same SHA.
-- HTTPD Authentication/Security #53170924812, AI handoff docs #53170928152 and workflow size guard #53170924976 passed on `45333553e7c11e64b18e9f1b7601c912297f401e`.
-- On `5e79cffc1d6ef13d4311fa678e03e6dd25e2a5e7`, WAN DHCP callback state stability #53171304685 passed. WAN route status #53171304659 and XY-C1 #53171304716 were pending at the last query. AI handoff documentation #53171304617 failed because this file omitted the required `## Verification boundary` heading; this commit restores that required section. Exact-head validation is still required.
-- Local tests outside Actions: NOT RUN. Target firmware L3 build: NOT RUN. Hardware L4 validation: NOT RUN.
+- Base main SHA: `7a614ee37b52fc20dad7d73fe4314df2e497eedd`.
+- On `5e79cffc1d6ef13d4311fa678e03e6dd25e2a5e7`, HTTPD Authentication/Security `#53171304645` and WAN route status `#53171304659` passed; WAN DHCP callback `#53171304685` passed. XY-C1 firmware validation `#53171304716` was still in progress at the latest query.
+- AI handoff documentation `#53171477033` passed on `7a614ee37b52fc20dad7d73fe4314df2e497eedd`. Other MiniUPnP and 802.1X regressions also passed on that exact SHA.
+- Firewall Startup Stability and NVRAM transaction audit passed on earlier relevant exact heads; inspect whether this slice triggers new runs and confirm the exact `head_sha`.
+- No local host C test was run outside Actions. Target firmware L3 build and hardware L4 validation remain NOT RUN.
 
 ## Exact first action for the next GPT
 
-1. Fetch latest main and inspect exact-head WAN route operation status, XY-C1, Firewall Startup Stability, HTTPD, NVRAM audit and handoff checks. Diagnose any failure from full job logs; the route checker fix must pass before starting another source slice.
-2. Then inspect `wanx_ipaddr` publisher/consumer lifecycle in `net_wan.c` (manual endpoint publish, DHCP renewal, and teardown/reset semantics) before deciding whether it belongs in the same firewall tuple as WAN address/protocol/interfaces/PPPoE-MAN.
-3. Preserve the frozen backup and completed WAN/USB fixes. No branch, PR, force-push or L3/L4 claims.
+1. Fetch live `main` and inspect exact-head Actions for Firewall Startup Stability, HTTPD Security, WAN route status, XY-C1 and AI handoff documentation; include NVRAM audit and workflow-size guard if triggered. Confirm each run's `head_sha`, and diagnose any FAIL from the complete job log.
+2. When this six-field slice passes, continue the next unfinished stability item in `REFACTOR_ROADMAP.md`; do not reopen the WAN/MAN tuple without a new concrete defect.
+3. Preserve the frozen backup and completed WAN/USB fixes. Do not claim an unrun target build or hardware test.
 
 ## Mandatory handoff checkpoint
 
