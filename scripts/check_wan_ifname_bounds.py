@@ -47,7 +47,7 @@ assert "get_man_ifname(unit)" not in wan_start
 wan_start = net_wan.index("get_wan_ifname(char wan_ifname[16])")
 wan_end = net_wan.index("\n}\n", wan_start)
 wan_get = net_wan[wan_start:wan_end]
-assert "wan_ifname_copy(wan_ifname, 16, ifname)" in wan_get
+assert "wan_ifname_copy(wan_ifname, 16, selected_ifname)" in wan_get
 assert "strcpy(wan_ifname" not in wan_get
 wan_get_compact = " ".join(wan_get.split())
 assert "wan_ifname_source_resolve(" in wan_get
@@ -64,6 +64,8 @@ modem_read = wan_get_compact.index("modem_key, modem_dev_text")
 modem_type_read = wan_get_compact.index('"modem_type"')
 proto_read = wan_get_compact.index('"wan0_proto"')
 transaction_end = wan_get_compact.index("wan_nvram_transaction_end_callback(&transaction)")
+selected_name_copy = wan_get_compact.index("wan_ifname_copy(wan_ifname, 16, selected_ifname)")
+assert transaction_end < selected_name_copy
 assert identity_begin < ifname_t_read < modem_read < modem_type_read < transaction_end
 assert identity_begin < ifname_t_read < modem_read < proto_read < transaction_end
 assert "if (status == 0 && is_usb_modem)" in wan_get
