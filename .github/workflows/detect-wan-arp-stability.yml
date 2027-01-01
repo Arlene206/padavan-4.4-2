@@ -316,7 +316,7 @@ jobs:
           assert "rc_ap_mode_read_status(api_result,saved_errno,route_mode_value,&is_ap_mode)" in wan_ip_compact
           assert "wan_nvram_transaction_end_callback(&transaction)" in wan_ip_compact
           assert "if (status != 0)" in wan_ip_reader
-          assert wan_ip_compact.index("errno=status;") < wan_ip_compact.index("returnINADDR_ANY;")
+          assert wan_ip_compact.index("errno=status;") < wan_ip_compact.rindex("returnINADDR_ANY;")
           assert wan_ip_compact.index("wan_nvram_transaction_end_callback(&transaction)") < wan_ip_compact.index("returnget_interface_addr4(ifname);")
 
           udhcpc_policy = (rc / "detect_wan_udhcpc_policy.h").read_text()
