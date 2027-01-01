@@ -148,11 +148,32 @@ for marker in ("if (value)", "if (!value)", "return value;"):
 start_wan = body_at_column_zero_terminator(WAN, "start_wan_internal(int *remote_service_status_out)")
 require("int unit, wan_proto, wan_mtu;" in start_wan,
         "configured WAN MTU must be available to both initial and static setup")
+# The coherent NVRAM generation is captured before global startup
+# side effects; protocol parsing then consumes that snapshot at unit-loop entry.
 snapshot_read = start_wan.index(
-    "nvram_status = wan_ipv4_startup_snapshot_read(unit, &startup_snapshot);"
+    "nvram_status = wan_ipv4_startup_snapshot_read(0, &startup_snapshot);"
 )
+snapshot_read_failure = start_wan.index(
+    "if (nvram_status != 0)", snapshot_read
+)
+snapshot_read_abort = start_wan.index(
+    "return wan_start_abort_with_remote_service_status(",
+    snapshot_read_failure
+)
+snapshot_ap_gate = start_wan.index(
+    "if (startup_snapshot.is_ap_mode)", snapshot_read_abort
+)
+snapshot_ap_abort = start_wan.index(
+    "return wan_start_abort_with_remote_service_status(",
+    snapshot_ap_gate
+)
+global_setup = start_wan.index("sysctl_status = set_tcp_syncookies(")
+unit_loop = start_wan.index("for (unit = 0; unit < 1; unit++)")
+require(snapshot_read < snapshot_read_failure < snapshot_read_abort <
+        snapshot_ap_gate < snapshot_ap_abort < global_setup < unit_loop,
+        "WAN snapshot read errors and stale AP mode must be rejected before global side effects")
 proto_parse = start_wan.index(
-    "nvram_status = wan_ipv4_startup_protocol_parse(", snapshot_read
+    "nvram_status = wan_ipv4_startup_protocol_parse(", unit_loop
 )
 read_failure = start_wan.index("if (nvram_status != 0)", proto_parse)
 read_failure_merge = start_wan.index(

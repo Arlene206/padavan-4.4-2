@@ -8,34 +8,34 @@ This repository is maintained continuously across ChatGPT conversations. Recover
 
 ## Current repository state
 
-- Parent main SHA for the WAN contract repairs: `8c1e95212ff649dc93c26e1b91b9434e63246e45`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- WAN IPv4 startup reads one coherent unit-0 snapshot before WAN side effects, rejects read errors and stale AP/bridge mode immediately, then parses that same snapshot at the top of the per-unit loop before interface identity/setup.
-- Exact 8c1 WAN route #53067160244 failed `scripts/check_wan_vlan_setup.py`: its assertion still expected six pre-unit abort-helper calls, but the snapshot-read and AP-mode early exits bring the verified total to eight. This commit updates the count and verifies those early exits precede global setup.
-- Exact 49b XY-C1 #53067002493 failed `scripts/check_wan_firewall_status.py`: the checker still required a per-unit `wan_ipv4_startup_snapshot_read(unit, ...)` before parsing. The implementation reads once with unit 0 before global side effects and parses that snapshot at the beginning of the unit loop. Host tests preceding this source check, including WAN IPv4 snapshot policy/source regression, passed; firmware Build/TRX/upload were skipped.
-- Exact 49b WAN DHCP callback #53067002544 failed in embedded Python because integer offsets were compared with string variables `start_mode_read` and `start_mode_match`, raising `TypeError: '<' not supported between instances of 'int' and 'str'`. The new contract compares explicit `.index()` offsets.
-- Exact 8c1 AI handoff #53067160195 PASS; HTTPD, MiniUPnP and 802.1x workflows on that SHA also PASS.
-- No local compilation or physical-router validation is claimed. No XY-C1 L3 firmware/TRX/artifact result is claimed: its source-contract step failed first, and build/upload were skipped.
+- Parent main SHA for this MTU checker repair: `23c6683f046f204861dff9f9f3e4ae6879c29023`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- WAN IPv4 startup reads one coherent unit-0 snapshot before global WAN side effects, rejects read errors and stale AP/bridge mode, and parses that same cached snapshot at the top of the unit loop before interface identity/setup.
+- Exact 23c6683 WAN route #53067532660 passed the earlier WAN/VLAN, PPP, DNS, DHCP, NAT, bridge and gateway ARP checks, then failed at `scripts/check_wan_initial_mtu_status.py:151`. Its contract still expected the removed per-unit `wan_ipv4_startup_snapshot_read(unit, ...)`; this commit updates it to require the unit-0 preflight read and prove read-error/AP-mode rejection precede global setup.
+- Exact 23c6683 WAN DHCP callback #53067532642 PASS; AI handoff #53067532560 PASS; HTTPD #53067532538, 802.1x #53067532525, workflow-size guard #53067532536 and the triggered MiniUPnP regression suite PASS.
+- Exact 23c6683 XY-C1 #53067532504 was still in progress at the last poll, with its cross-build job running. Its final Build/TRX/artifact status must be checked; no L3 result is claimed yet.
+- No local compiler execution or physical-router validation is claimed.
 
 ## Active task
 
-1. Validate these checker/workflow corrections on their exact push SHA: WAN route, WAN DHCP callback, WAN firewall status (XY-C1) and AI handoff.
-2. Inspect first causal failures only; do not count 8c1 or 49b runs as validation of the new SHA.
-3. If XY-C1 passes host checks, verify Build, TRX and artifact upload all on the same exact SHA before any L3 claim.
-4. After these source contracts pass, continue the delayed boot-service/custom startup-script AP/router mode audit.
+1. Validate this MTU checker repair on its exact successor SHA through WAN route Actions.
+2. Poll the exact 23c6683 XY-C1 run #53067532504 independently and inspect its Build, TRX verification and artifact upload steps on that same SHA.
+3. Inspect first causal failures only; do not use older-SHA runs as validation for the successor.
+4. Once current WAN source contracts are green, continue the delayed boot-service and custom startup-script AP/router mode review.
 
 ## Verification boundary
 
-- Exact 8c1 WAN route #53067160244 failed only at the stale six-abort count in `check_wan_vlan_setup.py`; earlier PPP, VLAN, DHCP, NAT, bridge and related regressions in that job passed.
-- Exact 49b XY-C1 #53067002493 failed at the stale snapshot placement assertion in `check_wan_firewall_status.py`; the shared AP-mode/WAN snapshot host tests passed. Build XY-C1 and TRX verification were skipped.
-- Exact 49b WAN DHCP #53067002544 failed from the checker TypeError, not a C or policy regression. The explicit source-offset comparison fixes the defect.
-- Exact 8c1 AI handoff #53067160195 PASS. Its handoff contract remains required.
-- No local L2 compile/test, L3 firmware image/TRX/artifact, or L4 hardware test claimed.
+- Exact 23c6683 WAN route #53067532660: all earlier checks passed through gateway ARP; the first failure was the stale per-unit snapshot reference in the initial MTU checker. No production C failure was reported by that assertion.
+- Exact 23c6683 WAN DHCP #53067532642 and AI handoff #53067532560 PASS.
+- Exact 23c6683 HTTPD, 802.1x, workflow-size guard and triggered MiniUPnP regressions PASS.
+- Exact 23c6683 XY-C1 #53067532504 was in progress at last poll. Build/TRX/artifact completion is not established.
+- No local L2 test/compile, L3 firmware/TRX/artifact or L4 physical-router test is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, frozen backup and exact-head Actions for this repair commit. Inspect WAN route, WAN DHCP, XY-C1 and AI handoff.
-2. Fix any remaining first failure without weakening the one-snapshot-before-side-effects / parse-before-interface-setup invariant.
-3. Once XY-C1 passes source checks, validate the same SHA through actual Build, TRX and artifact upload; otherwise continue independent source-checker fixes and delayed-service mode review.
+1. Fetch live `main`, frozen backup and exact-head Actions for this MTU checker repair. Inspect its WAN route run first.
+2. Poll XY-C1 #53067532504 and confirm the Build, TRX validation and artifact upload outcomes on its exact SHA; do not infer success from an in-progress cross-build job.
+3. Fix any remaining first-cause checker failure without weakening the preflight snapshot ordering or MTU failure-propagation assertions.
+4. Continue delayed boot-service/custom startup-script AP/router mode review after the current WAN checks pass.
 
 ## Mandatory handoff checkpoint
 

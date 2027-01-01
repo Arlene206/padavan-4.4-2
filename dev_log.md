@@ -1,3 +1,10 @@
+## 2026-12-31 — Align initial WAN MTU checker with the preflight snapshot
+
+- Exact 23c6683 WAN route #53067532660 passed the WAN/VLAN, PPP, DNS, DHCP, NAT, bridge and gateway ARP source/status checks, then failed at `check_wan_initial_mtu_status.py:151` because the checker expected `wan_ipv4_startup_snapshot_read(unit, ...)`. The implementation reads a unit-0 snapshot before global WAN side effects and parses it at the per-unit loop entry.
+- Updated the MTU contract to verify snapshot read-error and stale-AP rejection happen before global setup, then require protocol parsing from that snapshot before interface-name and MTU handling. Existing MTU failure propagation and IFUP cleanup assertions remain unchanged.
+- Exact 23c6683 WAN DHCP #53067532642 and AI handoff #53067532560 PASS; XY-C1 #53067532504 was still in progress at last poll.
+- No production C change, local compile, L3 firmware/TRX/artifact or hardware L4 result is claimed. Exact successor-SHA Actions are required.
+
 ## 2026-12-31 — Align WAN startup preflight, firewall and DHCP source contracts
 
 - Exact 8c1 WAN route #53067160244 stopped at `check_wan_vlan_setup.py`: the contract still counted six `wan_start_abort_with_remote_service_status()` exits, but the unit-0 coherent snapshot read and stale AP/bridge mode guard add two early fail-closed exits. Updated the expected count to eight and asserted both guards run before global sysctl setup.
