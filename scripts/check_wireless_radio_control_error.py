@@ -283,12 +283,12 @@ def main() -> None:
     # is passed to init_bridge() so br0 remains down.
     for signature, main_ifname, band in (
         (
-            "start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)",
+            "start_wifi_ap_wl_internal(int radio_on, int mode_x,",
             "IFNAME_5G_MAIN",
             1,
         ),
         (
-            "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+            "start_wifi_ap_rt_internal(int radio_on, int mode_x,",
             "IFNAME_2G_MAIN",
             0,
         ),
@@ -483,11 +483,11 @@ def main() -> None:
     )
     for signature, bridge_managed in (
         (
-            "start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)",
+            "start_wifi_apcli_wl_internal(int radio_on, int mode_snapshot_valid,",
             "1",
         ),
         (
-            "start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+            "start_wifi_apcli_rt_internal(int radio_on, int mode_snapshot_valid,",
             "bridge_managed",
         ),
     ):
@@ -508,8 +508,8 @@ def main() -> None:
     # WDS-only / APCLI-only radio modes also disable the AP VIF group.
     # Those two AP startup paths must not collapse teardown errno to -EIO.
     for signature in (
-        "start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)",
-        "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+        "start_wifi_ap_wl_internal(int radio_on, int mode_x,",
+        "start_wifi_ap_rt_internal(int radio_on, int mode_x,",
     ):
         ap_start = compact(function_body(source, signature))
         require(
@@ -523,8 +523,8 @@ def main() -> None:
     # When an unused APCLI must be disabled, preserve the first concrete
     # interface/bridge cleanup error instead of collapsing it to generic -EIO.
     for signature in (
-        "start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)",
-        "start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+        "start_wifi_apcli_wl_internal(int radio_on, int mode_snapshot_valid,",
+        "start_wifi_apcli_rt_internal(int radio_on, int mode_snapshot_valid,",
     ):
         apcli_start = compact(function_body(source, signature))
         cleanup_error_errno = (
@@ -610,11 +610,11 @@ def main() -> None:
     # AP bridge-add callers must retain concrete normalized operation status,
     # rather than converting it to aggregate -EIO or discarding the return.
     ap_bridge_contracts = (
-        ("start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)", "IFNAME_5G_MAIN", True),
-        ("start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)", "IFNAME_5G_GUEST", False),
-        ("start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)", "IFNAME_INIC_GUEST_VLAN", False),
-        ("start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)", "IFNAME_2G_MAIN", True),
-        ("start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)", "IFNAME_2G_GUEST", False),
+        ("start_wifi_ap_wl_internal(int radio_on, int mode_x,", "IFNAME_5G_MAIN", True),
+        ("start_wifi_ap_wl_internal(int radio_on, int mode_x,", "IFNAME_5G_GUEST", False),
+        ("start_wifi_ap_rt_internal(int radio_on, int mode_x,", "IFNAME_INIC_GUEST_VLAN", False),
+        ("start_wifi_ap_rt_internal(int radio_on, int mode_x,", "IFNAME_2G_MAIN", True),
+        ("start_wifi_ap_rt_internal(int radio_on, int mode_x,", "IFNAME_2G_GUEST", False),
     )
     for signature, ifname, needs_rollback in ap_bridge_contracts:
         ap_start = compact(function_body(source, signature))
@@ -765,14 +765,14 @@ def main() -> None:
     # may overwrite errno; each abort must restore the checked cause afterward.
     for signature, failures in (
         (
-            "start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)",
+            "start_wifi_ap_wl_internal(int radio_on, int mode_x,",
             (
                 ("mode_status", "5GHz AP startup aborted: cannot read mode_x"),
                 ("guest_status", "5GHz AP startup aborted: cannot verify guest schedule"),
             ),
         ),
         (
-            "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+            "start_wifi_ap_rt_internal(int radio_on, int mode_x,",
             (
                 ("mode_status", "2.4GHz radio startup aborted: cannot read mode_x"),
                 ("ap_mode_status", "2.4GHz iNIC startup aborted: cannot verify AP/router mode"),
@@ -845,8 +845,8 @@ def main() -> None:
     # WDS keeps the first snapshot/interface/bridge/cleanup cause in one
     # status chain, then restores errno only after the final cleanup result.
     for signature in (
-        "start_wifi_wds_wl_internal(int radio_on, int *cleanup_failure_status_out)",
-        "start_wifi_wds_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+        "start_wifi_wds_wl_internal(int radio_on, int mode_snapshot_valid,",
+        "start_wifi_wds_rt_internal(int radio_on, int mode_snapshot_valid,",
     ):
         wds_start = compact(function_body(source, signature))
         snapshot_failure = wds_start.index("if(snapshot_status!=0){")

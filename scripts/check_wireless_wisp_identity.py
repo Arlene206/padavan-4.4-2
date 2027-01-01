@@ -190,7 +190,10 @@ wds_snapshot = function_body(
 wds_snapshot_compact = "".join(wds_snapshot.split())
 wds_begin = wds_snapshot_compact.index("nvram_transaction_begin(&transaction)")
 wds_mode = wds_snapshot_compact.index(
-    "mode_status=wireless_apcli_snapshot_int(&transaction,mode_key,&mode_value)"
+    "if(!mode_snapshot_valid)mode_status=wireless_apcli_snapshot_int(&transaction,mode_key,&mode_value)"
+)
+wds_mode_snapshot = wds_snapshot_compact.index(
+    "wireless_radio_mode_x_resolve(0,mode_snapshot,&mode_value)"
 )
 wds_apply_gate = wds_snapshot_compact.index(
     "if(mode_status==0&&radio_on&&(mode_value==1||mode_value==2))"
@@ -209,6 +212,8 @@ wds_resolve = wds_snapshot_compact.index(
     "wireless_radio_wds_start_snapshot_resolve("
 )
 assert wds_begin < wds_mode < wds_apply_gate < wds_apply < wds_count_gate < wds_count < wds_end < wds_resolve
+assert wds_mode_snapshot < wds_begin
+assert "if(mode_snapshot_valid)" in wds_snapshot_compact
 assert "if(status==0&&end_status!=0)status=end_status;" in wds_snapshot_compact
 assert "mode_key=is_5g?\"wl_mode_x\":\"rt_mode_x\";" in wds_snapshot_compact
 assert "apply_key=is_5g?\"wl_wdsapply_x\":\"rt_wdsapply_x\";" in wds_snapshot_compact
@@ -219,11 +224,11 @@ for public_name, internal_name, band, array_name in (
     ("start_wifi_wds_wl", "start_wifi_wds_wl_internal", 1, "wireless_wl_wds_ifnames"),
     ("start_wifi_wds_rt", "start_wifi_wds_rt_internal", 0, "wireless_rt_wds_ifnames"),
 ):
-    signature = internal_name + "(int radio_on, int *cleanup_failure_status_out)"
+    signature = internal_name + "(int radio_on, int mode_snapshot_valid,"
     wds_start = function_body(source, signature)
     wds_start_compact = "".join(wds_start.split())
     snapshot_call = (
-        f"wireless_wds_start_snapshot_status({band},radio_on,&i_mode_x,&wds_count)"
+        f"wireless_wds_start_snapshot_status({band},radio_on,mode_snapshot_valid,mode_snapshot,&i_mode_x,&wds_count)"
     )
     assert snapshot_call in wds_start_compact
     assert "if(snapshot_status!=0)" in wds_start_compact
