@@ -109,7 +109,7 @@ require(
     "rc_wan_nvram_copy_snapshot(" in renew_overlap_helper and
     "dhcp_lease_ipv4_host_is_valid(lease_ip, lease_netmask)" in renew_overlap_helper and
     "dhcp_lease_ipv4_host_is_valid(lan_ipaddr, lan_netmask)" in renew_overlap_helper and
-    "is_same_subnet2(lease_ip, lan_ipaddr, lease_netmask, lan_netmask)" in renew_overlap_helper,
+    "is_same_subnet2(lease_ip,lan_ipaddr,lease_netmask,lan_netmask)" in renew_overlap_helper_compact,
     "WAN/IPTV renew overlap helper uses one validated transactional LAN subnet snapshot",
 )
 for renew_name, callback_name, expected_call in (
