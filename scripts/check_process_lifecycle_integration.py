@@ -4351,11 +4351,15 @@ assert "rc_wan_nvram_copy_snapshot(" in eapol_snapshot_policy
 assert "auth_eapol_nvram_transaction_begin" in auth_source
 assert "auth_eapol_nvram_transaction_end" in auth_source
 for key in ("wan%d_proto", "wan%d_ifname", "wan%d_auth_mode",
-            "wan%d_auth_user", "wan%d_auth_pass"):
+            "wan%d_auth_user", "wan%d_auth_pass", "wan%d_modem_dev"):
     assert key in eapol_snapshot_policy
 compact_eapol_snapshot_policy = "".join(eapol_snapshot_policy.split())
 assert 'fields[0].param_name="wan_route_x"' in compact_eapol_snapshot_policy
-assert "rc_wan_nvram_copy_snapshot(fields,6" in compact_eapol_snapshot_policy
+assert "field_count=6;" in compact_eapol_snapshot_policy
+assert "field_count=7;" in compact_eapol_snapshot_policy
+assert "rc_wan_nvram_copy_snapshot(fields,field_count" in compact_eapol_snapshot_policy
+assert "usb_modem_wan_parse_devnum_status(" in compact_eapol_snapshot_policy
+assert "if(snapshot->modem_devnum!=0)returnEAGAIN;" in compact_eapol_snapshot_policy
 assert "volatileunsignedchar*bytes" in compact_eapol_snapshot_policy
 assert "for(i=0;i<sizeof(*snapshot);++i)bytes[i]=0;" in compact_eapol_snapshot_policy
 assert compact_eapol_snapshot_policy.count(
@@ -4372,6 +4376,7 @@ for marker in (
     "test_read_failure_closes_and_clears",
     "test_close_failure_clears_snapshot",
     "test_snapshot_clear_wipes_full_buffer",
+    "test_modem_identity_interleaving_is_rejected",
 ):
     assert marker in eapol_snapshot_test
 

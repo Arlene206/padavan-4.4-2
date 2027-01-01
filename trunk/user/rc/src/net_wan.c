@@ -6357,28 +6357,10 @@ is_ifunit_modem_status(char *wan_ifname, int unit, int *modem_unit_id)
 int
 start_auth_eapol_if_configured(void)
 {
-#if defined (USE_USB_SUPPORT)
-	const char *failed_read = "modem identity";
-	int status, is_usb_modem = 0;
-
-	status = get_usb_modem_wan_status(0, &is_usb_modem);
-	if (status != 0) {
-		if (status <= 0)
-			status = errno > 0 ? errno : EIO;
-		errno = status;
-		logmessage(LOGNAME,
-			   "EAPOL rollback skipped: cannot verify %s (status=%d)",
-			   failed_read, status);
-		return status;
-	}
-	if (is_usb_modem)
-		return 0;
-#endif
-
 	/*
-	 * auth.c selects interface, route mode, protocol, EAP selector and
-	 * credentials from one NVRAM transaction. A preliminary interface read
-	 * could belong to another generation and suppress a valid restore.
+	 * Firmware rollback has no WAN callback arguments. auth.c selects the
+	 * route mode, protocol, interface, EAP selector, credentials and (when
+	 * USB support is enabled) modem ownership from one NVRAM transaction.
 	 */
 	return start_auth_eapol_restore(0);
 }

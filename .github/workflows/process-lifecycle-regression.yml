@@ -133,6 +133,8 @@ on:
       - "trunk/user/ralinkiappd/iappd.sh"
       - "trunk/user/ralinkiappd/tests/iappd_lifecycle.sh"
       - "trunk/user/rc/src/auth.c"
+      - "trunk/user/rc/src/eapol_start_config_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/eapol_start_config_snapshot_policy.c"
       - "trunk/user/lanauth/src/**"
       - "trunk/user/rc/src/auth_kabinet_restart_policy.h"
       - "trunk/user/rc/src/tests/auth_kabinet_restart_policy.c"
@@ -575,6 +577,8 @@ on:
       - "trunk/user/ralinkiappd/iappd.sh"
       - "trunk/user/ralinkiappd/tests/iappd_lifecycle.sh"
       - "trunk/user/rc/src/auth.c"
+      - "trunk/user/rc/src/eapol_start_config_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/eapol_start_config_snapshot_policy.c"
       - "trunk/user/lanauth/src/**"
       - "trunk/user/rc/src/auth_kabinet_restart_policy.h"
       - "trunk/user/rc/src/tests/auth_kabinet_restart_policy.c"
@@ -3238,8 +3242,11 @@ jobs:
           eapol_helper = wan.split("start_auth_eapol_if_configured(void)", 1)[1].split(
               "int\nstart_auth_kabinet_if_configured", 1
           )[0]
-          assert "get_usb_modem_wan_status(0, &is_usb_modem)" in eapol_helper
+          assert "get_usb_modem_wan_status(" not in eapol_helper
           assert "return start_auth_eapol_restore(0);" in eapol_helper
+          assert "wan%d_modem_dev" in eapol_policy
+          assert "usb_modem_wan_parse_devnum_status(" in eapol_policy
+          assert "modem_devnum!=0" in "".join(eapol_policy.split())
           for stale_read in (
               "get_wan_unit_value_copy_status(",
               "get_wan_unit_proto_checked_status(",
@@ -3259,10 +3266,12 @@ jobs:
           assert "wpa_argv[6] = ifname" in eapol_internal
           assert "cli_argv[3] = ifname" in eapol_internal
           for selector in ("wan_route_x", "wan%d_proto", "wan%d_ifname",
-                           "wan%d_auth_mode", "wan%d_auth_user", "wan%d_auth_pass"):
+                           "wan%d_auth_mode", "wan%d_auth_user", "wan%d_auth_pass",
+                           "wan%d_modem_dev"):
               assert selector in eapol_policy
           for marker in ("test_rollback_uses_interface_from_credential_snapshot",
-                         "test_normal_start_rejects_stale_caller_interface"):
+                         "test_normal_start_rejects_stale_caller_interface",
+                         "test_modem_identity_interleaving_is_rejected"):
               assert marker in eapol_test and marker + "();" in eapol_test
           kabinet_helper = wan.split("start_auth_kabinet_if_configured(void)", 1)[1].split(
               "static int\nadd_man_gateway_routes", 1

@@ -9,6 +9,7 @@ on:
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/eapol_start_config_snapshot_policy.h"
       - "trunk/user/rc/src/tests/eapol_start_config_snapshot_policy.c"
+      - "trunk/user/shared/src/usb_modem_wan_policy.h"
       - "trunk/user/rc/src/eapol_config_policy.h"
       - "trunk/user/rc/src/eapol_config_backup_policy.h"
       - "trunk/user/rc/src/rc_io_retry_policy.h"
@@ -25,6 +26,7 @@ on:
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/eapol_start_config_snapshot_policy.h"
       - "trunk/user/rc/src/tests/eapol_start_config_snapshot_policy.c"
+      - "trunk/user/shared/src/usb_modem_wan_policy.h"
       - "trunk/user/rc/src/eapol_config_policy.h"
       - "trunk/user/rc/src/eapol_config_backup_policy.h"
       - "trunk/user/rc/src/rc_io_retry_policy.h"
@@ -66,6 +68,11 @@ jobs:
             trunk/user/rc/src/tests/eapol_start_config_snapshot_policy.c \
             -o /tmp/eapol-start-config-snapshot
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/eapol-start-config-snapshot
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -DUSE_USB_SUPPORT -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/eapol_start_config_snapshot_policy.c \
+            -o /tmp/eapol-start-config-snapshot-usb
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/eapol-start-config-snapshot-usb
       - name: Verify private atomic config and launcher result propagation
         run: |
           python3 - <<'PY'
@@ -238,6 +245,7 @@ jobs:
           assert "get_wan_unit_proto_checked_status(" not in rollback_wrapper
           assert "get_wan_unit_value_int_status(" not in rollback_wrapper
           assert "get_wan_unit_value_copy_status(" not in rollback_wrapper
+          assert "get_usb_modem_wan_status(" not in rollback_wrapper
           assert "start_auth_eapol_restore(0)" in rollback_wrapper
           restore_entry = body(auth, "start_auth_eapol_restore(int unit)")
           assert "start_auth_eapol_internal(NULL, unit, 0, 1)" in restore_entry
@@ -250,14 +258,18 @@ jobs:
               body(config_snapshot_policy, "eapol_start_config_snapshot_read_with(").split())
           assert 'fields[0].param_name="wan_route_x"' in snapshot_reader
           for key in ("wan%d_proto", "wan%d_ifname", "wan%d_auth_mode",
-                      "wan%d_auth_user", "wan%d_auth_pass"):
+                      "wan%d_auth_user", "wan%d_auth_pass", "wan%d_modem_dev"):
               assert key in snapshot_reader
-          assert "rc_wan_nvram_copy_snapshot(fields,6" in snapshot_reader
+          assert "field_count=6;" in snapshot_reader
+          assert "field_count=7;" in snapshot_reader
+          assert "rc_wan_nvram_copy_snapshot(fields,field_count" in snapshot_reader
+          assert "usb_modem_wan_parse_devnum_status(" in snapshot_reader
           snapshot_validator = "".join(
               body(config_snapshot_policy, "eapol_start_config_snapshot_validate(").split())
           assert 'strcmp(snapshot->proto,"dhcp")' in snapshot_validator
           assert 'strcmp(snapshot->proto,"static")' in snapshot_validator
           assert "strcmp(configured_ifname,requested)" in snapshot_validator
+          assert "modem_devnum!=0" in snapshot_validator
           for marker in ("test_rollback_uses_interface_from_credential_snapshot",
                          "test_normal_start_rejects_stale_caller_interface",
                          "test_all_inputs_are_one_generation",
@@ -268,7 +280,8 @@ jobs:
                          "test_read_failure_closes_and_clears",
                          "test_close_failure_clears_snapshot",
                          "test_begin_failure_does_not_read",
-                         "test_snapshot_clear_wipes_full_buffer"):
+                         "test_snapshot_clear_wipes_full_buffer",
+                         "test_modem_identity_interleaving_is_rejected"):
               assert marker in config_snapshot_test and marker + "()" in config_snapshot_test
           print("EAPoL coherent WAN identity/credential snapshot contract: PASS")
           print("EAPoL credential snapshot/config confidentiality contract: PASS")

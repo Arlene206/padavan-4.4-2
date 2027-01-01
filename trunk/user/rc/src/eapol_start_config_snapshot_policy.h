@@ -6,6 +6,9 @@
 #include "wan_nvram_status_policy.h"
 #include "wan_ifname_policy.h"
 #include <ap_mode_read_policy.h>
+#if defined(USE_USB_SUPPORT)
+#include <usb_modem_wan_policy.h>
+#endif
 #define EAPOL_START_CONFIG_TEXT_SIZE 32
 #define EAPOL_START_CONFIG_IFNAME_SIZE 16
 #define EAPOL_START_CONFIG_CREDENTIAL_SIZE 2048
@@ -16,6 +19,10 @@ struct eapol_start_config_snapshot {
  char auth_mode_text[16];
  char auth_user[EAPOL_START_CONFIG_CREDENTIAL_SIZE];
  char auth_pass[EAPOL_START_CONFIG_CREDENTIAL_SIZE];
+#if defined(USE_USB_SUPPORT)
+ char modem_dev[EAPOL_START_CONFIG_TEXT_SIZE];
+ int modem_devnum;
+#endif
  int is_ap_mode;
  int auth_mode;
 };
@@ -47,15 +54,19 @@ eapol_start_config_snapshot_read_with(
  struct eapol_start_config_snapshot *snapshot)
 {
  struct eapol_start_config_snapshot candidate;
- struct rc_wan_nvram_snapshot_field fields[6];
+ struct rc_wan_nvram_snapshot_field fields[7];
  char proto_name[64], ifname_name[64], auth_mode_name[64];
  char auth_user_name[64], auth_pass_name[64];
- int length, status, configured_mode;
+#if defined(USE_USB_SUPPORT)
+ char modem_dev_name[64];
+#endif
+ int length, status, configured_mode, field_count;
  if (!snapshot) return EINVAL;
  memset(snapshot, 0, sizeof(*snapshot));
  memset(&candidate, 0, sizeof(candidate));
  if (unit < 0 || !begin_transaction || !get_value || !end_transaction)
   return EINVAL;
+ field_count = 6;
  length=snprintf(proto_name,sizeof(proto_name),"wan%d_proto",unit);
  if(length<0)return errno>0?errno:EIO;
  if((size_t)length>=sizeof(proto_name))return ENAMETOOLONG;
@@ -71,6 +82,12 @@ eapol_start_config_snapshot_read_with(
  length=snprintf(auth_pass_name,sizeof(auth_pass_name),"wan%d_auth_pass",unit);
  if(length<0)return errno>0?errno:EIO;
  if((size_t)length>=sizeof(auth_pass_name))return ENAMETOOLONG;
+#if defined(USE_USB_SUPPORT)
+ length=snprintf(modem_dev_name,sizeof(modem_dev_name),"wan%d_modem_dev",unit);
+ if(length<0)return errno>0?errno:EIO;
+ if((size_t)length>=sizeof(modem_dev_name))return ENAMETOOLONG;
+ field_count = 7;
+#endif
  fields[0].param_name="wan_route_x";
  fields[0].destination=candidate.route_mode;
  fields[0].destination_size=sizeof(candidate.route_mode);
@@ -89,7 +106,17 @@ eapol_start_config_snapshot_read_with(
  fields[5].param_name=auth_pass_name;
  fields[5].destination=candidate.auth_pass;
  fields[5].destination_size=sizeof(candidate.auth_pass);
- status=rc_wan_nvram_copy_snapshot(fields,6,begin_transaction,get_value,end_transaction,context);
+#if defined(USE_USB_SUPPORT)
+ fields[6].param_name=modem_dev_name;
+ fields[6].destination=candidate.modem_dev;
+ fields[6].destination_size=sizeof(candidate.modem_dev);
+#endif
+ status=rc_wan_nvram_copy_snapshot(fields,field_count,begin_transaction,get_value,end_transaction,context);
+ if(status==0) {
+#if defined(USE_USB_SUPPORT)
+  status=usb_modem_wan_parse_devnum_status(1,0,candidate.modem_dev,&candidate.modem_devnum);
+#endif
+ }
  if(status!=0){
   eapol_start_config_snapshot_clear(&candidate);
   return status;
@@ -112,6 +139,9 @@ eapol_start_config_snapshot_validate(
  char requested[EAPOL_START_CONFIG_IFNAME_SIZE];
  int status;
  if(!snapshot||!requested_ifname)return EINVAL;
+#if defined(USE_USB_SUPPORT)
+ if(snapshot->modem_devnum!=0)return EAGAIN;
+#endif
  if(snapshot->is_ap_mode)return EAGAIN;
  if(strcmp(snapshot->proto,"dhcp")!=0&&strcmp(snapshot->proto,"static")!=0){
   if(strcmp(snapshot->proto,"pppoe")==0||strcmp(snapshot->proto,"pptp")==0||
