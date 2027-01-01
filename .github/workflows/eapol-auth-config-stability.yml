@@ -174,8 +174,9 @@ jobs:
           previous_restore_return = start.index("return status;", previous_restore)
           launch = start.index("wpa_eapol_start_with_rollback(", publish_failure)
           assert snapshot < snapshot_validate < temp_write < backup < stop < publish
-          assert "snapshot->auth_mode <= 1" in config_snapshot_policy
-          assert "snapshot->auth_mode > 7" in config_snapshot_policy
+          compact_config_snapshot_policy = "".join(config_snapshot_policy.split())
+          assert "snapshot->auth_mode<=1" in compact_config_snapshot_policy
+          assert "snapshot->auth_mode>7" in compact_config_snapshot_policy
           assert "eap_algo = configured_eap_algo" in start
           assert "get_wan_unit_value_copy_status(" not in start
           assert publish_failure < previous_restore < previous_restore_return < launch
@@ -224,13 +225,15 @@ jobs:
           assert '#include "eapol_start_config_snapshot_policy.h"' in auth
           assert "eapol_start_config_snapshot_read_with(" in start
           assert "eapol_start_config_snapshot_validate(&config_snapshot, ifname)" in start
-          snapshot_reader = body(config_snapshot_policy, "eapol_start_config_snapshot_read_with(")
-          assert 'fields[0].param_name = "wan_route_x"' in snapshot_reader
+          snapshot_reader = "".join(
+              body(config_snapshot_policy, "eapol_start_config_snapshot_read_with(").split())
+          assert 'fields[0].param_name="wan_route_x"' in snapshot_reader
           for key in ("wan%d_proto", "wan%d_ifname", "wan%d_auth_mode",
                       "wan%d_auth_user", "wan%d_auth_pass"):
               assert key in snapshot_reader
           assert "rc_wan_nvram_copy_snapshot(fields,6" in snapshot_reader
-          snapshot_validator = body(config_snapshot_policy, "eapol_start_config_snapshot_validate(")
+          snapshot_validator = "".join(
+              body(config_snapshot_policy, "eapol_start_config_snapshot_validate(").split())
           assert 'strcmp(snapshot->proto,"dhcp")' in snapshot_validator
           assert 'strcmp(snapshot->proto,"static")' in snapshot_validator
           assert "strcmp(configured_ifname,requested)" in snapshot_validator
