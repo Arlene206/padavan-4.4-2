@@ -12,6 +12,8 @@ MODEM_NODE_POLICY_SOURCE = (RC / "modem_node_identity_policy.h").read_text()
 MODEM_NODE_FILE_SOURCE = (RC / "modem_node_file.h").read_text()
 MODEM_NODE_TEST_SOURCE = (RC / "tests/modem_node_file.c").read_text()
 WAN_SOURCE = (RC / "net_wan.c").read_text()
+AUTH_SOURCE = (RC / "auth.c").read_text()
+KABINET_START_CONFIG_POLICY_SOURCE = (RC / "auth_kabinet_start_config_policy.h").read_text()
 NET_WIFI_SOURCE = (RC / "net_wifi.c").read_text()
 WIRELESS_TEST = (RC / "tests/wireless_radio_policy.c").read_text()
 WIRELESS_POLICY_SOURCE = (RC / "wireless_radio_policy.h").read_text()
@@ -656,11 +658,18 @@ eapol_disabled_gate = compact_tokens("if (auth_mode <= 1)")
 assert eapol_rollback.index(rollback_auth_guard) < eapol_rollback.index(
     eapol_disabled_gate
 ), "firmware EAPOL rollback must reject unsupported WAN auth selectors"
-assert rollback_auth_guard in kabinet_rollback
-kabinet_mode_gate = compact_tokens("if (auth_mode != 1)")
-assert kabinet_rollback.index(rollback_auth_guard) < kabinet_rollback.index(
-    kabinet_mode_gate
-), "firmware Kabinet rollback must reject unsupported WAN auth selectors"
+kabinet_auth_validation = compact_tokens(
+    body(AUTH_SOURCE, "auth_kabinet_validate_gateway(void *context, const char *gateway)")
+)
+assert "auth_kabinet_start_config_read_with(" in kabinet_auth_validation
+assert "AUTH_KABINET_RESTART_SKIP_STATUS" in kabinet_auth_validation
+for selector in ("wan_route_x", "wan0_proto", "wan0_ifname_t", "wan_auth_mode"):
+    assert '"' + selector + '"' in KABINET_START_CONFIG_POLICY_SOURCE
+assert "get_wan_unit_proto_checked_status(" not in kabinet_rollback
+assert 'get_wan_unit_value_int_status(0, "auth_mode"' not in kabinet_rollback
+assert "return start_auth_kabinet();" in kabinet_rollback, (
+    "firmware Kabinet rollback must validate its selector with the credential transaction"
+)
 
 callback_failure_start = wan_start.index("if (create_cb_links() != 0)")
 callback_failure_end = wan_start.index("vlan_result = config_vinet_wan();", callback_failure_start)
