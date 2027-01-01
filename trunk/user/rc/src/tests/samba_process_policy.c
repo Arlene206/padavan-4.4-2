@@ -102,6 +102,29 @@ int main(void)
 	       PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_UNKNOWN) == 1);
 	assert(samba_nmbd_presence_may_have_changed(
 	       (enum process_presence)9, PROCESS_PRESENCE_RUNNING) == 1);
+	/* A failed hotplug start must reconcile a stale WINS option even when
+	 * nmbd was already absent before the attempt. */
+	assert(samba_nmbd_dhcp_refresh_required(
+	       PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, 0) == 0);
+	assert(samba_nmbd_dhcp_refresh_required(
+	       PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, -1) == 1);
+	assert(samba_nmbd_dhcp_refresh_required(
+	       PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_ABSENT, -1) == 1);
+	assert(samba_nmbd_dhcp_refresh_required(
+	       PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_RUNNING, 0) == 1);
+	assert(samba_nmbd_dhcp_refresh_required(
+	       PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_UNKNOWN, 0) == 1);
+	assert(samba_nmbd_dhcp_refresh_required(
+	       PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING, -1) == 0);
+	assert(samba_wins_dhcp_refresh_required(
+	       1, 1, samba_nmbd_dhcp_refresh_required(
+	           PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, -1)) == 1);
+	assert(samba_wins_dhcp_refresh_required(
+	       0, 1, samba_nmbd_dhcp_refresh_required(
+	           PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, -1)) == 0);
+	assert(samba_wins_dhcp_refresh_required(
+	       1, 1, samba_nmbd_dhcp_refresh_required(
+	           PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_RUNNING, 0)) == 1);
 	assert(samba_wins_dhcp_refresh_required(
 	       1, 1, samba_nmbd_presence_may_have_changed(
 	           PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_RUNNING)) == 1);

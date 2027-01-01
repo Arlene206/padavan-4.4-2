@@ -7897,14 +7897,16 @@ start_stor_apps(void)
 
 		/*
 		 * Storage hotplug starts Samba through this shared path rather than
-		 * restart_smbd(). If run_samba() creates or loses nmbd, PID 1 must
-		 * republish DNSMasq's process-gated local WINS DHCP option.
+		 * restart_smbd(). Reconcile DNSMasq when nmbd changes presence, and
+		 * also when a failed start leaves it absent at both inventory reads:
+		 * that unchanged inventory can hide a stale pre-crash WINS option.
 		 */
 		errno = 0;
 		nmbd_after_presence = process_inventory_scan(
 			"nmbd", &nmbd_after_snapshot);
-		if (samba_nmbd_presence_may_have_changed(
-			    nmbd_before_presence, nmbd_after_presence)) {
+		if (samba_nmbd_dhcp_refresh_required(
+			    nmbd_before_presence, nmbd_after_presence,
+			    service_status)) {
 			errno = 0;
 			wins_selector_status = samba_read_boolean_status(
 				"wins_enable", 1, &wins_enabled);
@@ -7923,7 +7925,7 @@ start_stor_apps(void)
 					start_status = rc_first_service_start_status(
 						start_status, wins_refresh_status);
 					logmessage("Storage",
-						   "cannot queue DNSMasq refresh after nmbd presence change (status=%d, errno=%d)",
+						   "cannot queue DNSMasq refresh after nmbd startup/presence reconciliation (status=%d, errno=%d)",
 						   wins_refresh_status, wins_refresh_errno);
 				}
 			}

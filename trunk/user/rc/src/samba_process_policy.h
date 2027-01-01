@@ -121,4 +121,20 @@ samba_nmbd_presence_may_have_changed(enum process_presence before,
 		return 0;
 	return 1;
 }
+
+/*
+ * A failed storage-hotplug Samba start can leave nmbd absent both before and
+ * after the attempt. The inventory then looks unchanged even though DNSMasq
+ * may still hold the WINS option from before nmbd crashed. Reconcile that
+ * stale publication on the failed-start/absent endpoint as well.
+ */
+static int
+samba_nmbd_dhcp_refresh_required(enum process_presence before,
+                                 enum process_presence after,
+                                 int samba_start_status)
+{
+	if (samba_nmbd_presence_may_have_changed(before, after))
+		return 1;
+	return after == PROCESS_PRESENCE_ABSENT && samba_start_status != 0;
+}
 #endif

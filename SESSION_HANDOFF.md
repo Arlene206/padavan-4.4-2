@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Live `main` base for this validation repair: `96f8484a3c6b9e946b1fd769706144b620d25b12`.
+- Live `main` base for this source fix: `5c19725601787ff070402191a5ceb427c65ef7ff`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - Current source product history includes the user-added RT3352 iNIC selector snapshot at `a3a642f2f960251a7534aff3143c3dfe121cd9d7`. Later commits `1d596203`, `e3627d64` and `d6033b46` repaired stale wireless/USB source contracts; no production C changed in those checker-only descendants.
 - Exact push Actions on `d6033b463d50db2818c6c04e4e0698633cd84ce9`: Wireless radio #53179907087 PASS, 802.1X event-loop #53179907109 PASS, AI handoff docs #53179907042 PASS, HTTPD #53179907064 PASS, six MiniUPnP regressions #53179907080/#53179907067/#53179907068/#53179907020/#53179907070/#53179907130 PASS. No exact-head XY-C1 Build/TRX/artifact is claimed for this checker-only tree.
@@ -10,25 +10,26 @@
 
 ## Active task
 
-### Complete validation of the WINS selector-generation race fix
+### Reconcile stale WINS DHCP publication after a failed storage-hotplug Samba start
 
-- Commit `96f8484a3c6b9e946b1fd769706144b620d25b12` implements a checked post-transition `wins_enable` read after the Samba/storage transition and before DNSMasq refresh. The dual-generation policy refreshes when either endpoint is enabled or either selector read is unknown/invalid; stable known 0 -> 0 remains the no-refresh path.
-- The exact-head Samba run #53181237326 compiled and ran the GNU89/ASan/UBSan Samba process-policy test successfully, including the new dual-generation cases, then failed at the inline source contract (embedded Python line 566). That contract still searched for the removed `samba_wins_dhcp_refresh_required()` call inside `restart_smbd()`; the new standalone WINS source checker was consequently skipped.
-- The exact-head AI handoff run #53181237226 failed because this file did not contain the exact governance phrase `one atomic main commit`. This repair updates both stale contracts; it does not alter product C code.
-- Storage hotplug #53181237289, workflow-size #53181237367, XY-C1 firmware #53181237335, storage-stop #53181237364 and process lifecycle #53181237436 were not terminal at the last poll; inspect their final status against their own exact SHA.
+- Caller trace: `start_stor_apps()` snapshots nmbd inventory, calls `run_samba()`, snapshots inventory again, and previously queued DNSMasq refresh only when the process-presence pair changed.
+- If nmbd had already crashed before the first snapshot and the subsequent `run_samba()` retry failed, both snapshots remained `PROCESS_PRESENCE_ABSENT`; the old gate skipped refresh although DNSMasq could still retain the previous local WINS DHCP option.
+- The repository's watchdog path has no nmbd recovery/refresh monitor; explicit restart notification handlers are separate from this storage-hotplug startup path.
+- Added `samba_nmbd_dhcp_refresh_required(before, after, samba_start_status)`: retain normal process transitions and also refresh after a failed Samba start with nmbd absent at both endpoints. Stable absent + successful start and stable running + unrelated failure remain no-refresh.
+- The caller still checks `wins_enable` through the existing fail-closed WINS selector policy before enqueuing DNSMasq restart, so WINS-disabled configurations do not receive an unnecessary refresh.
 
 ## Verification boundary
 
-- On `96f8484a3c6b9e946b1fd769706144b620d25b12`, the new Samba process-policy compile/run passed; the workflow stopped at the stale inline WINS refresh source assertion before it could run the new standalone checker.
-- AI handoff docs failed only because the atomic-commit rule lacked the exact required phrase. Both failures are addressed in this checker/handoff-only commit.
-- Storage hotplug, workflow-size, XY-C1 and other exact-head workflows were pending/in progress at the last poll. No XY-C1 build/TRX/artifact PASS is claimed.
+- Previous WINS selector-generation fix: Samba share stability #53181656332 PASS (22 steps, including GNU89 process-policy regression, inline source order and standalone checker); workflow-size #53181656429 PASS.
+- Previous checker-only descendant: AI handoff docs #53181884107 PASS, MiniUPnP NFQUEUE #53181884083 PASS, 802.1X event-loop #53181884110 PASS.
+- This commit adds the stable-absent failed-start regression and updates the storage-hotplug source contract. Exact-head Samba and storage-hotplug Actions are required for verification.
 - No local host tests (no checkout), no new target firmware/TRX artifact, and no physical-router L4 validation are claimed.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact push-SHA Samba share stability, AI handoff docs and workflow-size. Confirm the inline WINS dual-snapshot contract and the standalone `check_samba_wins_restart_refresh.py` both pass.
-2. Recheck storage hotplug #53181237289, XY-C1 #53181237335, storage-stop #53181237364, process lifecycle #53181237436 and all other runs launched on `96f8484a3c6b9e946b1fd769706144b620d25b12`. Do not claim firmware build unless Build XY-C1, TRX verification and artifact upload all pass.
-3. Once those checks are green, continue a caller-backed P1 service-lifecycle/network-state defect outside the fixed WINS generation race and previously closed iNIC/MAN snapshot slices.
+1. Inspect exact push-SHA Samba share stability and storage-hotplug workflows for the new stable-absent failed-start regression and source contracts; check AI handoff docs and workflow-size too.
+2. Recheck XY-C1 #53181237335 on product SHA `96f8484...`, storage hotplug #53181237289, and process lifecycle #53181237436. Do not claim firmware build unless Build XY-C1, TRX verification and artifact upload all pass.
+3. If the WINS hotplug fix is green, continue a distinct P1 service-lifecycle/network-state defect outside the fixed WINS, iNIC and MAN snapshot slices.
 
 ## Mandatory handoff checkpoint
 

@@ -1,3 +1,12 @@
+## 2027-01-01 — Reconcile WINS DHCP publication after stable-absent failed Samba hotplug start
+
+- Base SHA: `5c19725601787ff070402191a5ceb427c65ef7ff`; resulting commit: THIS COMMIT.
+- Caller trace found a stale-publication gap in `start_stor_apps()`: it refreshed DNSMasq only when the before/after nmbd inventory differed. If nmbd had already crashed before the pre-scan and the subsequent `run_samba()` retry failed, the inventory remained ABSENT -> ABSENT and no DHCP refresh was queued. DNSMasq's local WINS option is process-gated; `watchdog.c` has no nmbd recovery/refresh monitor, while explicit restart notification paths are separate.
+- Added `samba_nmbd_dhcp_refresh_required(before, after, samba_start_status)` to refresh on the usual presence transitions and also on failed Samba startup with nmbd absent at both endpoints. Stable absent/success and stable running/unrelated-failure remain no-refresh. The caller retains the checked WINS selector gate, preserving no-refresh when WINS is disabled and fail-closed refresh when the selector is unreadable.
+- Extended GNU89 policy regression and storage-hotplug source contract. Fresh exact-head Samba and storage-hotplug Actions are required; no local checkout/host tests, firmware artifact or L4 device validation.
+- Prior WINS selector-generation fix remains PASS on product SHA `96f8484...`: Samba run #53181656332 (22 steps) and workflow-size #53181656429. AI docs #53181884107, MiniUPnP #53181884083 and 802.1X event-loop #53181884110 PASS on its checker-only descendant.
+- Next: inspect exact-head Samba/storage/AI/size Actions for THIS COMMIT; then recheck the original XY-C1, storage-hotplug and process-lifecycle runs.
+
 ## 2027-01-01 — Restore required handoff section heading
 
 - Base SHA: `f8a9d2fd08ef059bb7e995d97972b421a7c764f8`; resulting commit: THIS COMMIT.
