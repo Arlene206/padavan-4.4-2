@@ -231,22 +231,36 @@ jobs:
           wan_daemon_gate = "kill_services(svcs_wan, 3, 1)"
           teardown = "ifdown_status = wan_teardown_ifdown_interfaces("
           failure_gate = "stop_status = wan_teardown_first_error_status("
-          modem_type_read = "modem_status = get_wan_modem_is_ndis_status(&is_ndis_modem);"
-          usbnet_gate = "if (is_usb_modem && is_ndis_modem)"
-          identity_read = "modem_status = get_usb_modem_wan_status(unit, &is_usb_modem);"
-          identity_error = "if (modem_status != 0)"
-          assert identity_read in stop and identity_error in stop
-          assert "return modem_status;" in stop
-          assert modem_type_read in stop
-          transport_read = 'ifname_status = get_wan_unit_value_copy_status(\n\t\tunit, "ifname_t"'
-          transport_select = "ifname_status = wan_teardown_select_interfaces("
-          assert transport_read in stop and transport_select in stop
-          assert "wan_ifname_copy(\n\t\t\twan_ifname_temp" in stop
+          # All stop decisions use one coherent NVRAM generation; do not
+          # re-read modem identity or transport names independently.
+          snapshot_read = "rc_wan_nvram_wan_teardown_snapshot_read_with("
+          modem_dev_parse = "usb_modem_wan_parse_devnum_status("
+          modem_type_parse = "rc_wan_nvram_legacy_int_range_status("
+          ndis_parse = "rc_wan_nvram_modem_is_ndis_status("
+          transport_select = "wan_teardown_select_interfaces("
+          assert snapshot_read in stop
+          assert "if (modem_status != 0)" in stop and "return modem_status;" in stop
+          assert modem_dev_parse in stop
+          assert modem_type_parse in stop and ndis_parse in stop
+          assert "teardown_snapshot.modem_dev" in stop
+          assert "teardown_snapshot.modem_type" in stop
+          assert "teardown_snapshot.manual_ifname" in stop
+          assert "teardown_snapshot.transport_ifname" in stop
+          assert "teardown_snapshot.viptv_ifname" in stop
+          assert "teardown_snapshot.proto" in stop
+          assert "wan_ifname_copy(man_ifname" in stop
+          assert "wan_ifname_copy(wan_ifname_temp" in stop
           assert "manual_ifname_is_current_wan" in stop
+          assert transport_select in stop
+          assert "get_usb_modem_wan_status(unit, &is_usb_modem);" not in stop
+          assert "get_wan_modem_is_ndis_status(&is_ndis_modem);" not in stop
+          assert "get_wan_unit_value_copy_status(" not in stop
           assert 'get_wan_unit_value(unit, "ifname_t")' not in stop
-          assert stop.index(identity_read) < stop.index(identity_error) < stop.index("return modem_status;")
-          assert stop.index("return modem_status;") < stop.index(modem_type_read)
-          assert stop.index(modem_type_read) < stop.index(transport_read) < stop.index(transport_select)
+          assert stop.index(snapshot_read) < stop.index("return modem_status;")
+          assert stop.index("return modem_status;") < stop.index(modem_dev_parse)
+          assert stop.index(modem_dev_parse) < stop.index(modem_type_parse)
+          assert stop.index(modem_type_parse) < stop.index(ndis_parse)
+          assert stop.index(ndis_parse) < stop.index(transport_select)
           assert stop.index(transport_select) < stop.index("pause_status = notify_pause_detect_internet();")
           assert 'nvram_get_int("modem_type")' not in stop
           assert "modem_stop_status = stop_wan_usbnet();" in stop

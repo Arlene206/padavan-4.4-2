@@ -1,14 +1,14 @@
-# 2027-01-01 接力状态（WAN IPv6 清理 / DHCP teardown 一致性）
+# 2027-01-01 接力状态（WAN teardown snapshot CI）
 
-- main 当前基线：`8f1b6fa060bdb80fc79e54b8b143ea827111e899`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
-- WAN IPv6 teardown：native 请求接口和保存的旧 native 接口均清理 `use_tempaddr`，跳过 SIT，保留 first-error。C 回归、IPv6 service-type 和 WAN6 route rollback 在 SHA `50c45159...` PASS。
-- 最近修复：Process inventory stale count 已在 `e744...` 修正；WAN DHCP workflow 内联 stale count 已在 `8f1b6fa...` 修正。SHA `8f1b6fa...`：WAN route status、USB modem identity、Firewall Startup PASS；WAN DHCP #53128162816 QUEUED；继续查 XY-C1/process exact SHA。
-- 本次源码切片：`udhcpc_deconfig()` 曾先由 `is_ifunit_man()` 读取协议决定 MAN，再在 MAN 分支二次读取 `wan_proto` 决定是否保留 PPTP/L2TP underlay。两次独立 NVRAM read 间协议变化可造成分类与地址处理不一致。改成一次 checked read，同一结果决定 MAN 分类、保留条件；失败时 fail-closed，新增 helper/测试。
-- 本地无编译器/路由器；无本地编译和设备验证声明。
+- main parent：`949083aa53b003f736643635e22fead08aa43722`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
+- 生产修复：WAN IPv6 native teardown 清理 `use_tempaddr`（`50c45159...`）；WAN DHCP deconfig 单次 checked proto sample（`949083...`），避免 MAN 分类与 PPTP/L2TP underlay 处理读取不同配置代。
+- `949083...`：WAN DHCP #53128619153、Process inventory #53128619214、IPv6 service #53128619273、WAN route #53128619208、WAN sysfs #53128619282 均 PASS；XY-C1 #53128619047 待回查。
+- WAN teardown #53128619110 仅因内联 checker 仍要求已淘汰的独立 modem/ifname NVRAM getter 而 FAIL；生产已用 transaction snapshot。本提交更新 checker，验证 snapshot 字段、typed parse、fail-closed 顺序，不改生产逻辑。
+- 无本地编译器/路由器；不声明本地构建或设备验证。
 
 ## 下一项
-1. 检查本次提交 exact-SHA WAN DHCP callback/process/XY-C1 Actions；FAIL 查看首个失败步骤。
-2. 继续独立且有源码证据的 P1 修复，补 GNU89 单测和 checker 后原子提交。
+1. 检查修正后 exact-SHA WAN teardown 与 XY-C1；失败读首个失败步骤。
+2. 继续源码缺陷并补 GNU89 回归和静态契约。
 
 ---
 

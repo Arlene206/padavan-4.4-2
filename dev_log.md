@@ -1,3 +1,8 @@
+## 2027-01-01 — Align WAN teardown workflow checker with atomic NVRAM snapshot
+
+- WAN interface teardown #53128619110 on `949083aa53b003f736643635e22fead08aa43722` failed at “Compile and verify WAN interface teardown status propagation” because its inline checker still required removed independent calls `get_usb_modem_wan_status()`, `get_wan_modem_is_ndis_status()` and `get_wan_unit_value_copy_status()`. Production `stop_wan_locked()` now reads modem device/type, management/transport names, IPTV interface and protocol with `rc_wan_nvram_wan_teardown_snapshot_read_with()` in one NVRAM transaction, validates/parses, then pauses the monitor. Three earlier policy tests passed; this was a stale source assertion.
+- Updated only the workflow checker to assert the coherent snapshot, all fields, typed parsing, fail-closed error return and interface selection before monitor pause, and to forbid legacy independent getters. No production C changed.
+- On SHA `949083...`: WAN DHCP #53128619153 PASS; Process inventory #53128619214 PASS; IPv6 service #53128619273 PASS; WAN route #53128619208 PASS; WAN sysfs #53128619282 PASS. XY-C1 #53128619047 was still in progress at last poll.
 ## 2027-01-01 — Use one checked WAN protocol sample during DHCP deconfig
 
 - `udhcpc_deconfig()` previously called `is_ifunit_man()` (which reads the checked WAN protocol) and, when classified MAN, read the same protocol again before deciding whether to preserve the PPTP/L2TP physical underlay. A concurrent protocol change between independent NVRAM reads could combine the earlier MAN classification with a later protocol value, producing inconsistent interface-address and MAN teardown behavior.
