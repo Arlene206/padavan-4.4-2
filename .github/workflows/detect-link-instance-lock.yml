@@ -4,12 +4,16 @@ on:
   push:
     paths:
       - ".github/workflows/detect-link-instance-lock.yml"
+      - "trunk/user/scripts/files/sbin/dev_init.sh"
+      - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/rc/src/detect_link.c"
       - "trunk/user/rc/src/detect_link_instance_lock_policy.h"
       - "trunk/user/rc/src/tests/detect_link_instance_lock_policy.c"
   pull_request:
     paths:
       - ".github/workflows/detect-link-instance-lock.yml"
+      - "trunk/user/scripts/files/sbin/dev_init.sh"
+      - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/rc/src/detect_link.c"
       - "trunk/user/rc/src/detect_link_instance_lock_policy.h"
       - "trunk/user/rc/src/tests/detect_link_instance_lock_policy.c"
@@ -22,6 +26,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify PID1 provisions detect_link singleton lock before mdev
+        run: |
+          sh -n trunk/user/scripts/files/sbin/dev_init.sh
+          sh -n trunk/user/scripts/tests/dev_init_boot_policy.sh
+          sh trunk/user/scripts/tests/dev_init_boot_policy.sh
       - name: Compile and run singleton lock security/concurrency regression
         run: |
           set -eu
@@ -39,9 +48,15 @@ jobs:
           policy = Path("trunk/user/rc/src/detect_link_instance_lock_policy.h").read_text(encoding="utf-8")
           test = Path("trunk/user/rc/src/tests/detect_link_instance_lock_policy.c").read_text(encoding="utf-8")
           workflow = Path(".github/workflows/detect-link-instance-lock.yml").read_text(encoding="utf-8")
+          dev_init = Path("trunk/user/scripts/files/sbin/dev_init.sh").read_text(encoding="utf-8")
+          dev_init_test = Path("trunk/user/scripts/tests/dev_init_boot_policy.sh").read_text(encoding="utf-8")
 
           assert '#include "detect_link_instance_lock_policy.h"' in source
-          assert '#define DL_LOCK_FILE\t\t"/var/run/detect_link.lock"' in source
+          assert '#define DL_LOCK_FILE\t\t"/tmp/detect_link.lock"' in source
+          assert '"/var/run/detect_link.lock"' not in source
+          provision = 'required_lock_file /tmp/detect_link.lock || exit 1'
+          assert provision in dev_init and dev_init.index(provision) < dev_init.index("mdev -s || exit 1")
+          assert 'detect_link_lock_line' in dev_init_test and 'detect_link.lock' in dev_init_test
           assert "static int dl_instance_lock_fd = -1;" in source
           daemon = source.index("if (daemon(0, 0) < 0)")
           acquire = source.index("detect_link_instance_lock_acquire(")
@@ -71,6 +86,8 @@ jobs:
               "trunk/user/rc/src/detect_link.c",
               "trunk/user/rc/src/detect_link_instance_lock_policy.h",
               "trunk/user/rc/src/tests/detect_link_instance_lock_policy.c",
+              "trunk/user/scripts/files/sbin/dev_init.sh",
+              "trunk/user/scripts/tests/dev_init_boot_policy.sh",
           )
           filters = workflow.split("jobs:", 1)[0]
           push_filters, pr_filters = filters.split("  pull_request:", 1)

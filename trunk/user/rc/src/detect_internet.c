@@ -47,7 +47,7 @@
 #define DI_MAX_HOSTS	6
 #define DI_STATUS_INIT	2
 #define DI_PID_FILE	"/var/run/detect_internet.pid"
-#define DI_LOCK_FILE	"/var/run/detect_internet.lock"
+#define DI_LOCK_FILE	"/tmp/detect_internet.lock"
 #define DI_START_READY_ATTEMPTS	8U
 
 static struct sockaddr_in    di_host_sa[DI_MAX_HOSTS];

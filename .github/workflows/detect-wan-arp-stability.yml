@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - ".github/workflows/detect-wan-arp-stability.yml"
+      - "trunk/user/scripts/files/sbin/dev_init.sh"
+      - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/rc/src/detect_wan.c"
       - "trunk/user/rc/src/detect_wan_udhcpc_policy.h"
       - "trunk/user/rc/src/tests/detect_wan_udhcpc_policy.c"
@@ -31,6 +33,8 @@ on:
   pull_request:
     paths:
       - ".github/workflows/detect-wan-arp-stability.yml"
+      - "trunk/user/scripts/files/sbin/dev_init.sh"
+      - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/rc/src/detect_wan.c"
       - "trunk/user/rc/src/detect_wan_udhcpc_policy.h"
       - "trunk/user/rc/src/tests/detect_wan_udhcpc_policy.c"
@@ -64,6 +68,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify PID1 provisions detect_wan singleton lock before mdev
+        run: |
+          sh -n trunk/user/scripts/files/sbin/dev_init.sh
+          sh -n trunk/user/scripts/tests/dev_init_boot_policy.sh
+          sh trunk/user/scripts/tests/dev_init_boot_policy.sh
       - name: Compile and run GNU89 ARP socket setup regression
         run: |
           set -eu
@@ -145,6 +154,8 @@ jobs:
 
           rc = Path("trunk/user/rc/src")
           detect = (rc / "detect_wan.c").read_text()
+          dev_init = Path("trunk/user/scripts/files/sbin/dev_init.sh").read_text()
+          dev_init_test = Path("trunk/user/scripts/tests/dev_init_boot_policy.sh").read_text()
           policy = (rc / "detect_wan_arp_socket_policy.h").read_text()
           test = (rc / "tests/detect_wan_arp_socket_policy.c").read_text()
           signal_policy = (rc / "detect_wan_signal_policy.h").read_text()
@@ -225,6 +236,9 @@ jobs:
           assert "sigaction(SIGTERM, &sa, NULL) < 0" in monitor_main
           assert '#include "detect_wan_instance_lock_policy.h"' in detect
           assert '#define DW_LOCK_FILE\t"/tmp/detect_wan.lock"' in detect
+          provision = "required_lock_file /tmp/detect_wan.lock || exit 1"
+          assert provision in dev_init and dev_init.index(provision) < dev_init.index("mdev -s || exit 1")
+          assert "detect_wan_lock_line" in dev_init_test and "detect_wan.lock" in dev_init_test
           assert "static int dw_instance_lock_fd = -1;" in detect
           monitor_main_compact = "".join(monitor_main.split())
           assert "detect_wan_instance_lock_acquire(DW_LOCK_FILE,&dw_instance_lock_fd)" in monitor_main_compact
@@ -536,6 +550,8 @@ jobs:
               "trunk/user/rc/src/tests/detect_wan_signal_policy.c",
               "trunk/user/rc/src/detect_wan_arp_socket_policy.h",
               "trunk/user/rc/src/tests/detect_wan_arp_socket_policy.c",
+              "trunk/user/scripts/files/sbin/dev_init.sh",
+              "trunk/user/scripts/tests/dev_init_boot_policy.sh",
               "trunk/user/rc/src/net_wan.c",
               "trunk/user/rc/src/services.c",
               "trunk/user/rc/src/rc.c",

@@ -227,6 +227,12 @@ watchdog_lock_provision = normalized.index(
     "required_lock_file /tmp/watchdog.lock || exit 1")
 samba_lock_provision = normalized.index(
     "required_lock_file /tmp/samba-config.lock || exit 1")
+detect_wan_lock_provision = normalized.index(
+    "required_lock_file /tmp/detect_wan.lock || exit 1")
+detect_link_lock_provision = normalized.index(
+    "required_lock_file /tmp/detect_link.lock || exit 1")
+detect_internet_lock_provision = normalized.index(
+    "required_lock_file /tmp/detect_internet.lock || exit 1")
 dev_mount = normalized.index(
     "required_mount -t tmpfs tmpfs /dev -o size=8K,mode=0755 || exit 1"
 )
@@ -245,11 +251,16 @@ assert var_mount < var_run_guard < var_lock_guard < storage_lock_provision < mde
 assert tmp_guard < dhcp_route_state_provision < watchdog_lock_provision < mdev_scan, (
     "DHCP route ownership namespace must be root-provisioned before coldplug"
 )
-assert tmp_guard < watchdog_lock_provision < samba_lock_provision < mdev_scan, (
-    "watchdog and Samba locks must be root-owned in sticky /tmp before device coldplug")
+assert (tmp_guard < watchdog_lock_provision < samba_lock_provision
+        < detect_wan_lock_provision < detect_link_lock_provision
+        < detect_internet_lock_provision < mdev_scan), (
+    "watchdog, Samba, WAN, link and Internet monitor locks must be root-owned in sticky /tmp before device coldplug")
 assert "mkdir -p -m 777 /var/lock" not in normalized
 assert "required_lock_file /var/run/samba-config.lock || exit 1" not in normalized
 assert "required_lock_file /var/run/watchdog.lock || exit 1" not in normalized
+assert "required_lock_file /var/run/detect_wan.lock || exit 1" not in normalized
+assert "required_lock_file /var/run/detect_link.lock || exit 1" not in normalized
+assert "required_lock_file /var/run/detect_internet.lock || exit 1" not in normalized
 assert "required_lock_file /var/run/.watchdog/watchdog.lock || exit 1" not in normalized
 assert "mkdir -p -m 777 /var/run" not in normalized
 

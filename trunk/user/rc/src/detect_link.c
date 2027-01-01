@@ -57,7 +57,7 @@
 #define DL_POLL_INTERVAL	2 /* every 2 seconds  */
 #define DL_START_READY_ATTEMPTS	8U
 #define DL_PID_FILE		"/var/run/detect_link.pid"
-#define DL_LOCK_FILE		"/var/run/detect_link.lock"
+#define DL_LOCK_FILE		"/tmp/detect_link.lock"
 
 static unsigned long dl_counter_total = 0;
 static unsigned long dl_counter_wan_down = 0;

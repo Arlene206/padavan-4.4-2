@@ -18,6 +18,9 @@ storage_lock_line=$(grep -nF 'required_lock_file /var/lock/storage.lock || exit 
 frp_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/frp || exit 1' "$dev_init_source" | cut -d: -f1)
 wireguard_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/wireguard || exit 1' "$dev_init_source" | cut -d: -f1)
 zerotier_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/zerotier || exit 1' "$dev_init_source" | cut -d: -f1)
+detect_wan_lock_line=$(grep -nF 'required_lock_file /tmp/detect_wan.lock || exit 1' "$dev_init_source" | cut -d: -f1)
+detect_link_lock_line=$(grep -nF 'required_lock_file /tmp/detect_link.lock || exit 1' "$dev_init_source" | cut -d: -f1)
+detect_internet_lock_line=$(grep -nF 'required_lock_file /tmp/detect_internet.lock || exit 1' "$dev_init_source" | cut -d: -f1)
 mdev_scan_line=$(grep -nF 'mdev -s || exit 1' "$dev_init_source" | cut -d: -f1)
 dev_mount_line=$(grep -nF 'required_mount -t tmpfs tmpfs /dev   -o size=8K,mode=0755 || exit 1' "$dev_init_source" | cut -d: -f1)
 [ -n "$dev_mount_line" ] && [ "$dev_mount_line" -lt "$mdev_scan_line" ] || {
@@ -67,6 +70,12 @@ var_run_line=$(grep -nF 'required_dir 777 /var/run || exit 1' "$dev_init_source"
 [ "$zerotier_lock_dir_line" -lt "$mdev_scan_line" ] || {
 	echo "ZeroTier private lock namespace must be provisioned before the first mdev scan" >&2
 	exit 67
+}
+[ -n "$detect_wan_lock_line" ] && [ "$detect_wan_lock_line" -lt "$detect_link_lock_line" ] &&
+[ "$detect_link_lock_line" -lt "$detect_internet_lock_line" ] &&
+[ "$detect_internet_lock_line" -lt "$mdev_scan_line" ] || {
+	echo "WAN/link/Internet monitor locks must be root-created in sticky /tmp before mdev" >&2
+	exit 71
 }
 media_mount_line=$(grep -nF 'required_mount -t tmpfs tmpfs /media -o size=8K,mode=0755 || exit 1' "$dev_init_source" | cut -d: -f1)
 media_dir_line=$(grep -nF 'required_dir 755 /media || exit 1' "$dev_init_source" | cut -d: -f1)
@@ -224,6 +233,12 @@ required_lock_file "$tmpdir/watchdog.lock"
 [ "$(stat -c %a "$tmpdir/watchdog.lock")" = 600 ]
 required_lock_file "$tmpdir/samba-config.lock"
 [ "$(stat -c %a "$tmpdir/samba-config.lock")" = 600 ]
+required_lock_file "$tmpdir/detect_wan.lock"
+required_lock_file "$tmpdir/detect_link.lock"
+required_lock_file "$tmpdir/detect_internet.lock"
+[ "$(stat -c %a "$tmpdir/detect_wan.lock")" = 600 ]
+[ "$(stat -c %a "$tmpdir/detect_link.lock")" = 600 ]
+[ "$(stat -c %a "$tmpdir/detect_internet.lock")" = 600 ]
 [ "$(stat -c %a "$tmpdir/fs-module.lock")" = 600 ]
 [ "$(umask)" = "$saved_umask" ]
 [ -f "$tmpdir/mountpoint.lock" ] && [ ! -L "$tmpdir/mountpoint.lock" ]

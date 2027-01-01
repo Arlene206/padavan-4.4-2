@@ -281,6 +281,11 @@ required_lock_file /tmp/watchdog.lock || exit 1
 # /var/run is non-sticky and world-writable; reserve the Samba process lock
 # in sticky /tmp before mdev can launch unprivileged hotplug workers.
 required_lock_file /tmp/samba-config.lock || exit 1
+# These monitor locks must live in sticky /tmp, not non-sticky 0777 /var/run.
+# PID1 creates their private inodes before mdev can launch unprivileged workers.
+required_lock_file /tmp/detect_wan.lock || exit 1
+required_lock_file /tmp/detect_link.lock || exit 1
+required_lock_file /tmp/detect_internet.lock || exit 1
 
 # PID 1 notification queues carry privileged service actions.
 required_dir 700 /tmp/rc_notification || exit 1
