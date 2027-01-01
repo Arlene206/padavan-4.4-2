@@ -2,7 +2,7 @@
 
 ## Current Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent for this DNS Forwarder source slice: `9da84ad127119d2732ac0c47fd6f2ae1d9ebe368`.
+- Current parent for the development-log recovery: `6767c9111bb2c8d46fa5509b1f12b8f329ad2bd6`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
 - Startup protocol/branch audit completed once; do not repeat without new evidence.
 - No local checkout/test runner is available. Exact-SHA Actions are required; do not claim local shell/Python/GNU89/ASan/UBSan/firmware results.
@@ -25,9 +25,10 @@
 - Exact b48 DNS Forwarder run #53114445598 was in progress at handoff time; poll it and this follow-up's exact-head run separately.
 
 ## First task next
-1. Inspect exact DNS Forwarder launch-path Actions for the executable-preflight follow-up; require shell lifecycle test and source checker PASS. Also poll b48 run #53114445598 and AI handoff #53114445711 without attributing their results to a different SHA.
-2. Continue with another source-backed P1 service-lifecycle/rollback defect only after DNS Forwarder is closed. Avoid repeating PID1, LAN identity, MiniUPnP, WAN snapshot, procps, WireGuard and DDNSTO audits without new evidence.
-3. XY-C1 source-build L3 remains proven only for `cd71a7c5106acbd397b2eeac8cd042b703566d8a`, artifact #18390307464 (13,093,641 bytes; SHA-256 `2badc90bffa2e247ddc055928aa05308cd36ab9d539f3caf6b45e318635622f6`). No physical-router L4 has been performed.
+1. Verify the AI handoff documentation workflow on the log-recovery commit. The exact b48 run #53114445711 and exact 6767 run #53114533059 failed because root `dev_log.md` was reduced to one/two entries; this commit restores the previous 109-entry root log plus three current records, while preserving all 101 archived shards and `docs/dev-log/INDEX.md`.
+2. DNS Forwarder source and test state: NVRAM snapshot preflight commit `b48de3068b3aaab6878b7ab5ef06668a54159163`, plus executable preflight `6767c9111bb2c8d46fa5509b1f12b8f329ad2bd6`. Exact DNS Forwarder workflow #53114445598 on b48 and #53114533113 on 6767 both PASS (shell syntax, lifecycle tests, and source checker).
+3. Poll XY-C1 run #53114533058 and other exact-head actions. No firmware L3 unless Build, TRX verification, and artifact upload all pass on one exact source SHA; no physical-router L4 has been performed.
+4. Continue another distinct source-backed P1 lifecycle/rollback defect after the handoff check passes. Avoid repeating PID1, LAN identity, MiniUPnP, WAN snapshot, procps, WireGuard, DDNSTO, or DNS Forwarder work without new evidence.
 
 ## Commit discipline
 Use one complete Git tree and one parent per logical task. Advance `main` only with `force=false` and expected SHA equal to fetched parent. Keep the frozen backup untouched. Pending Actions do not block independent work.
