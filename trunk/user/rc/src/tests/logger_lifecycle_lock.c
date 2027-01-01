@@ -149,6 +149,58 @@ test_serializes_processes_and_preserves_inode(const char *directory)
 	return 0;
 }
 
+
+static int
+test_private_lock_directory_requires_sticky_parent(const char *directory)
+{
+	char private_path[512], squatted_path[512], unsafe_parent[512];
+	char unsafe_lock_path[512];
+	struct stat st;
+
+	CHECK(chmod(directory, 01777) == 0);
+	CHECK(join_path(private_path, sizeof(private_path), directory,
+			"logger-private") == 0);
+	CHECK(logger_lifecycle_lock_prepare_directory_path(
+		      directory, private_path, geteuid()) == 0);
+	CHECK(lstat(private_path, &st) == 0);
+	CHECK(S_ISDIR(st.st_mode) && st.st_uid == geteuid());
+	CHECK((st.st_mode & 07777) == 0700);
+	/* Existing, valid private directories are safe to reuse. */
+	CHECK(logger_lifecycle_lock_prepare_directory_path(
+		      directory, private_path, geteuid()) == 0);
+
+	/* A pre-created ordinary file must never be followed or repaired. */
+	CHECK(join_path(squatted_path, sizeof(squatted_path), directory,
+			"squatted-file") == 0);
+	{
+		int fd = open(squatted_path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+		CHECK(fd >= 0);
+		CHECK(close(fd) == 0);
+	}
+	errno = 0;
+	CHECK(logger_lifecycle_lock_prepare_directory_path(
+		      directory, squatted_path, geteuid()) < 0);
+	CHECK(errno == EPERM);
+	CHECK(unlink(squatted_path) == 0);
+
+	/* A directory with permissive mode is also an unsafe lock parent. */
+	CHECK(join_path(unsafe_parent, sizeof(unsafe_parent), directory,
+			"unsafe-parent") == 0);
+	CHECK(mkdir(unsafe_parent, 0700) == 0);
+	CHECK(chmod(unsafe_parent, 0755) == 0);
+	CHECK(join_path(unsafe_lock_path, sizeof(unsafe_lock_path),
+			unsafe_parent, "lifecycle") == 0);
+	errno = 0;
+	CHECK(logger_lifecycle_lock_prepare_directory_path(
+		      unsafe_parent, unsafe_lock_path, geteuid()) < 0);
+	CHECK(errno == EPERM);
+	CHECK(rmdir(unsafe_parent) == 0);
+
+	CHECK(rmdir(private_path) == 0);
+	CHECK(chmod(directory, 0700) == 0);
+	return 0;
+}
+
 int
 main(void)
 {
@@ -161,6 +213,7 @@ main(void)
 	CHECK(test_rejects_symlink(directory) == 0);
 	CHECK(test_rejects_hard_link(directory) == 0);
 	CHECK(test_serializes_processes_and_preserves_inode(directory) == 0);
+	CHECK(test_private_lock_directory_requires_sticky_parent(directory) == 0);
 	CHECK(rmdir(directory) == 0);
 	puts("logger cross-process lifecycle serialization and lock-path integrity: PASS");
 	return 0;

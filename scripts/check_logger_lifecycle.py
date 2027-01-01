@@ -123,11 +123,24 @@ assert 'kill_services(svcs, 3, 1)' in stop_internal
 assert '"klogd"' in stop_internal and '"syslogd"' in stop_internal
 
 for token in ("O_NOFOLLOW", "O_CLOEXEC", "st.st_nlink != 1", "(st.st_mode & 077) != 0",
-              "fcntl(fd, F_SETLK, &lock)", '"/tmp/.logger.lifecycle.lock"'):
+              "fcntl(fd, F_SETLK, &lock)",
+              '"/var/lock/rc-logger/lifecycle.lock"'):
     assert token in lock, "logger lifecycle lock invariant missing: " + token
+
+prepare = body(lock, "logger_lifecycle_lock_prepare_directory_path(const char *parent_path,")
+assert "stat(parent_path, &parent_st)" in prepare
+assert "S_ISVTX" in prepare and "S_IWOTH" in prepare
+assert "mkdir(directory_path, S_IRWXU)" in prepare
+assert "lstat(directory_path, &directory_st)" in prepare
+assert "(directory_st.st_mode & 07777) != 0700" in prepare
+acquire = body(lock, "logger_lifecycle_lock_acquire(void)")
+assert "logger_lifecycle_lock_prepare_directory_path(" in acquire
+assert '"/var/lock"' in acquire and "LOGGER_LIFECYCLE_LOCK_DIRECTORY" in acquire
+
 for token in ("test_rejects_symlink", "test_rejects_hard_link",
-              "test_serializes_processes_and_preserves_inode", "errno != EBUSY",
-              "token == 'T'", "token == 'L'"):
+              "test_serializes_processes_and_preserves_inode",
+              "test_private_lock_directory_requires_sticky_parent",
+              "errno != EBUSY", "token == 'T'", "token == 'L'"):
     assert token in test, "logger lock regression missing: " + token
 
 paths = (
