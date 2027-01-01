@@ -10,6 +10,7 @@ RESTART_TEST = ROOT / "trunk/user/redsocks/tests/redsocks_restart_preflight.sh"
 WORKFLOW = ROOT / ".github/workflows/redsocks-lifecycle.yml"
 source = SOURCE.read_text()
 test = TEST.read_text()
+restart_test = RESTART_TEST.read_text()
 workflow = WORKFLOW.read_text()
 
 def require(condition, message):
@@ -167,10 +168,10 @@ require(start.index('if [ ! -f "$REDSOCKS_CONF" ]') <
         start.index(binary_gate) <
         start.index("if redsocks_process_state"),
         "replacement executable must be verified before stopping an existing daemon")
-require('BINARY_PATH="$TEST_TMP/missing/redsocks"' in RESTART_TEST and
-        'BINARY_PATH="$TEST_TMP/non-executable/redsocks"' in RESTART_TEST and
-        'missing executable stopped or relaunched the live daemon' in RESTART_TEST and
-        'non-executable binary stopped or relaunched the live daemon' in RESTART_TEST,
+require('BINARY_PATH="$TEST_TMP/missing/redsocks"' in restart_test and
+        'BINARY_PATH="$TEST_TMP/non-executable/redsocks"' in restart_test and
+        'missing executable stopped or relaunched the live daemon' in restart_test and
+        'non-executable binary stopped or relaunched the live daemon' in restart_test,
         "restart preflight regression must prove missing and non-executable binaries preserve the active daemon")
 require(start.index('if [ ! -f "$REDSOCKS_CONF" ]') <
         start.index('redsocks_ipv4_valid "$SOCKS5_IP"') <
