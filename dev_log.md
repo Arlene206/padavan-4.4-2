@@ -1,3 +1,15 @@
+## 2027-01-02 — Align MAN teardown ordering contract with route snapshot
+
+- Beijing time: 2027-01-02 01:42 (UTC+8).
+- Base SHA: `d2c5b18d26ba296439a74ffebe3d3a5bb84d920d`; resulting commit: THIS COMMIT.
+- Scope: `.github/workflows/wan-route-status.yml`, `SESSION_HANDOFF.md`, and `dev_log.md`. No product source changed.
+- Finding: the workflow's MAN teardown ordering assertion still used the removed `wan_man_gateway_snapshot(` call as its first-cleanup marker. The production code now calls `wan_man_gateway_route_snapshot_read(unit, &snapshot)` after monitor-pause status accumulation and before route cleanup. The previously failing exact-head run stopped earlier at a split-line function extractor, so this latent stale assertion was found by comparing the current workflow with the implementation rather than claiming it had already failed at runtime.
+- Fix: point the MAN ordering marker at the actual coherent route snapshot call, retaining the pause -> status accumulation -> snapshot -> cleanup ordering check. The companion commit `d2c5b18d26ba296439a74ffebe3d3a5bb84d920d` had already corrected the split-line function extractor.
+- Local host tests: NOT RUN (no local repository checkout). Exact-head push Actions for THIS COMMIT: PENDING.
+- At preparation, WAN route status run `#53174402905` on `d2c5b18d26ba296439a74ffebe3d3a5bb84d920d` remained IN_PROGRESS; AI handoff docs `#53174402790` passed. Other checks on that SHA included completed passes and pending HTTPD/XY-C1 workflows.
+- Validation boundary: L1 source/workflow inspection PASS; L2 exact-head Actions pending; L3 target build and L4 hardware validation NOT VERIFIED.
+- Next: inspect the WAN route status and AI handoff push runs for this commit, then continue the next unfinished stability item if the WAN check passes.
+
 ## 2027-01-01 — Match split-line MAN route snapshot signature in workflow
 
 - Base SHA: 866014698aa5243d91b61bdf3a8640fe9a3fb2e9.
