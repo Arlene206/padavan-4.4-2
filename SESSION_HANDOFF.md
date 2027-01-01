@@ -2,30 +2,25 @@
 
 ## Current repository state
 
-- Current main at the start of this follow-up: `7e08d5100de87e411ea20d42cfda27a9c909479b`. It corrected the five-field regression count and updated Firewall Startup Stability's top-level source assertions.
+- Current main at start of this slice: `45333553e7c11e64b18e9f1b7601c912297f401e`. It corrects HTTPD's firewall tuple source-order expectation.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve byte-for-byte and read-only.
 - Continue only on `main`; no feature branch, PR or force-push.
 - No local target cross-toolchain or physical router is available. Host Actions are not target firmware or hardware validation.
 
 ## Active task
 
-### Correct the HTTPD integration contract's statement of source order
+### Update WAN/firewall lifecycle checker for transactional interface identity
 
-- The five-field WAN selector snapshot itself was not the cause of HTTPD's failed check.
-- Exact push run `#53170505238` on commit `f69d5ffac6b36ce2f5e2fefbe12c4ae476bf1f78` failed because the workflow contract searched for the WAN-interface copy *after* the MAN-interface validation. The source intentionally copies both interface strings immediately after the coherent snapshot, then validates MAN and WAN before `ipt_raw_rules()`. The correct contract is: snapshot, MAN copy, WAN copy, MAN validation, WAN validation, rule generation.
-- Commit `7e08d5100de87e411ea20d42cfda27a9c909479b` corrected the five-field regression's stale read count (2 -> 5), added full tuple clearing assertions for begin/end failures, and updated the Firewall Startup Stability top-level Python contract from the old two-field function name and two-field keys. This new commit requires fresh exact-head validation.
-
-## Verification boundary
-
-- Firewall Startup Stability run `#53170504802` on `f69d5ffac6b36ce2f5e2fefbe12c4ae476bf1f78` failed on the stale `read_calls == 2` assertion in the close-failure test. The follow-up at `7e08d5100de87e411ea20d42cfda27a9c909479b` fixes that and the top-level workflow assertion; exact-head Actions must verify.
-- HTTPD Authentication/Security run `#53170505238` on `f69d5ffac6b36ce2f5e2fefbe12c4ae476bf1f78` failed in the firewall source contract at the reversed ordering assumption described above. This follow-up corrects the expected source order.
-- The AI handoff documentation run `#53170504730` and workflow size guard `#53170505161` passed on the earlier five-field commit. NVRAM transaction audit run `#53170505113` was not yet confirmed at the prior checkpoint; check exact SHA/status on latest main.
-- Local test outside Actions: NOT RUN. Target firmware L3 build: NOT RUN. Hardware L4 validation: NOT RUN.
+- The five-field firewall WAN tuple production code is now checked by Firewall Startup Stability and HTTPD Authentication/Security; latest main exact SHA is `45333553e7c11e64b18e9f1b7601c912297f401e`.
+- Two additional workflows exposed an unchanged source checker that still searched for the deleted independent `wan%d_ifname` getter: WAN route operation status regression (`#53170504854`) and XY-C1 firmware validation (`#53170750067`). The failing step was `scripts/check_wan_firewall_status.py` line 261, `firewall_locked.index(firewall_man_read)`, ValueError. The compile and preceding policy steps in those jobs completed successfully.
+- This commit updates that checker to assert the transactional five-field snapshot, copies both interface names from it, validates them before network-policy side effects, and forbids the old separate getters. This is a test-contract correction, not a production behavior change.
+- On SHA `7e08d5100de87e411ea20d42cfda27a9c909479b`, Firewall Startup Stability #53170750318 passed; NVRAM transaction boundary audit #53170750181, AI handoff docs #53170750094 and workflow size guard #53170750179 passed.
+- On SHA `45333553e7c11e64b18e9f1b7601c912297f401e`, HTTPD Authentication/Security #53170924812, AI handoff docs #53170928152 and workflow size guard #53170924976 passed. The corrected checker in this commit needs fresh route/XY exact-head runs.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect exact-head push runs for Firewall Startup Stability, HTTPD Authentication/Security, AI handoff documentation, NVRAM transaction boundary and workflow size guard. Confirm each run's `head_sha`. Diagnose any new failing job from full logs.
-2. Once the tuple passes, inspect the `wanx_ipaddr` producer/consumer semantics before deciding whether this global MAN address belongs in the same firewall snapshot transaction. Confirm manual endpoint publish, DHCP renewal, and teardown/fallback behavior before changing it.
+1. Fetch latest main and inspect exact-head WAN route operation status, XY-C1, Firewall Startup Stability, HTTPD, NVRAM audit and handoff checks. Diagnose any failure from full job logs; the route checker fix must pass before starting another source slice.
+2. Then inspect `wanx_ipaddr` publisher/consumer lifecycle in `net_wan.c` (manual endpoint publish, DHCP renewal, and teardown/reset semantics) before deciding whether it belongs in the same firewall tuple as WAN address/protocol/interfaces/PPPoE-MAN.
 3. Preserve the frozen backup and completed WAN/USB fixes. No branch, PR, force-push or L3/L4 claims.
 
 ## Mandatory handoff checkpoint

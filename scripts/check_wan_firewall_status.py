@@ -257,19 +257,37 @@ require("test_static_ipoe_address_cleanup_failure_blocks_eapol" in policy_test a
 require("int start_firewall_ex(void);" in header,
         "firewall rebuild API must expose its status")
 
-firewall_man_read = "status=get_wan_unit_value_copy_status(unit,\"ifname\",man_if,sizeof(man_if))"
-firewall_man_read_at = firewall_locked.index(firewall_man_read)
-firewall_man_read_error_at = firewall_locked.index("if(status!=0)", firewall_man_read_at)
-firewall_man_validate_at = firewall_locked.index("if(man_if[0]&&!firewall_interface_name_is_safe(man_if))", firewall_man_read_error_at)
+firewall_wan_snapshot_read = (
+    "status=firewall_wan_ipv4_snapshot_read(unit,"
+    "firewall_nvram_transaction_begin,firewall_nvram_transaction_get,"
+    "firewall_nvram_transaction_end,&wan_ipv4_transaction,&wan_ipv4_snapshot)"
+)
+firewall_wan_snapshot_at = firewall_locked.index(firewall_wan_snapshot_read)
+firewall_man_copy = 'snprintf(man_if,sizeof(man_if),"%s",wan_ipv4_snapshot.man_ifname)'
+firewall_wan_copy = 'snprintf(wan_if,sizeof(wan_if),"%s",wan_ipv4_snapshot.wan_ifname)'
+firewall_man_copy_at = firewall_locked.index(firewall_man_copy, firewall_wan_snapshot_at)
+firewall_wan_copy_at = firewall_locked.index(firewall_wan_copy, firewall_man_copy_at)
+firewall_man_validate_at = firewall_locked.index(
+    "if(man_if[0]&&!firewall_interface_name_is_safe(man_if))", firewall_wan_copy_at
+)
 firewall_man_validate_error_at = firewall_locked.index("returnEINVAL", firewall_man_validate_at)
-firewall_man_side_effect_at = firewall_locked.index("set_interface_conf_int(\"ipv4\",man_if,\"rp_filter\",i_rp)")
-require(firewall_man_read_at < firewall_man_read_error_at <
-        firewall_man_validate_at < firewall_man_validate_error_at <
+firewall_man_side_effect_at = firewall_locked.index(
+    'set_interface_conf_int("ipv4",man_if,"rp_filter",i_rp)'
+)
+firewall_wan_validate_at = firewall_locked.rindex(
+    "if(!firewall_interface_name_is_safe(wan_if))",
+    0, firewall_man_side_effect_at
+)
+require(firewall_wan_snapshot_at < firewall_man_copy_at <
+        firewall_wan_copy_at < firewall_man_validate_at <
+        firewall_man_validate_error_at < firewall_wan_validate_at <
         firewall_man_side_effect_at and
         "errno=status;" in firewall_locked and
         "returnstatus;" in firewall_locked and
+        'get_wan_unit_value_copy_status(unit,"ifname",man_if,sizeof(man_if))' not in firewall_locked and
+        'get_wan_unit_value_copy_status(unit,"ifname_t",wan_if,sizeof(wan_if))' not in firewall_locked and
         "get_man_ifname(unit)" not in firewall_locked,
-        "firewall rebuild must reject MAN-interface NVRAM errors before changing firewall/network policy")
+        "firewall WAN/MAN interface identity must come from one checked NVRAM snapshot before policy side effects")
 
 restore = body(wan, "restore_wan_after_ppp_start_failure(int unit, char *wan_ifname)")
 firewall_recovery = body(wan, "restore_wan_after_firewall_failure(int unit, char *wan_ifname)")

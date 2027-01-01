@@ -1,3 +1,12 @@
+## 2027-01-02 — Update WAN/firewall status checker for transactional interface identity
+
+- Base SHA: 45333553e7c11e64b18e9f1b7601c912297f401e.
+- WAN route operation status run #53170504854 failed after the route tests passed because `scripts/check_wan_firewall_status.py` still searched for `get_wan_unit_value_copy_status(unit,"ifname",man_if,...)`, removed when interface identities were moved into the checked firewall snapshot.
+- XY-C1 run #53170750067 stopped at the same route/firewall source-contract step; the firmware build stage was skipped after that static-contract failure. This is not evidence of a target firmware build failure.
+- Updated the checker to require the single `firewall_wan_ipv4_snapshot_read()` transaction, consume both interface fields from it, validate them before the `rp_filter` network-policy mutation, and reject independent `ifname`/`ifname_t` getters and the old unchecked MAN helper.
+- At prior exact heads: Firewall Startup Stability #53170750318 PASS on `7e08d510...`; HTTPD #53170924812, handoff #53170928152 and workflow-size guard #53170924976 PASS on `45333553...`; NVRAM audit #53170750181 and workflow-size guard #53170750179 PASS on `7e08d510...`. This checker change awaits fresh Actions.
+- No local route checker execution was performed outside Actions. Target firmware L3 build and hardware L4 validation remain NOT RUN.
+
 ## 2027-01-02 — Correct HTTPD's WAN tuple source-order assertion
 
 - Base SHA: 7e08d5100de87e411ea20d42cfda27a9c909479b.
