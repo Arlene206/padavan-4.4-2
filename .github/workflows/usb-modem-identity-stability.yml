@@ -1122,14 +1122,18 @@ jobs:
           assert "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,modem_key," in identity_compact
           assert "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,proto_key," in identity_compact
           assert "wan_nvram_transaction_end_callback(&transaction)" in identity_compact
-          for signature, stop_before in (
-              ("wan_up_internal_with_route_status(char *wan_ifname, int unit,", "snprintf(wan_cnt"),
-              ("udhcpc_bound(char *wan_ifname, int is_renew_mode)", "snprintf(prefix"),
+          for signature, selection, failure, return_statement, stop_before in (
+              ("wan_up_internal_with_route_status(char *wan_ifname, int unit,",
+               "modem_status = is_ifunit_modem_status(",
+               "if (modem_status != 0)", "return modem_status;", "snprintf(wan_cnt"),
+              ("udhcpc_bound(char *wan_ifname, int is_renew_mode)",
+               "identity_status = wan_modem_identity_snapshot_status(",
+               "if (identity_status != 0)", "return identity_status;", "snprintf(prefix"),
           ):
               lifecycle = body(wan_network, signature)
-              selected = lifecycle.index("modem_status = is_ifunit_modem_status(")
-              failed = lifecycle.index("if (modem_status != 0)", selected)
-              returned = lifecycle.index("return modem_status;", failed)
+              selected = lifecycle.index(selection)
+              failed = lifecycle.index(failure, selected)
+              returned = lifecycle.index(return_statement, failed)
               side_effect = lifecycle.index(stop_before)
               assert selected < failed < returned < side_effect, signature + " must abort before side effects"
           teardown = body(wan_network, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
