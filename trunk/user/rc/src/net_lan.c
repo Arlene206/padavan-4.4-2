@@ -61,6 +61,7 @@
 #include "logger_start_policy.h"
 #include "bridge_config_policy.h"
 #include "bridge_init_policy.h"
+#include "wireless_radio_policy.h"
 #include "udhcpc_script_link_policy.h"
 #include "wireless_module_load_policy.h"
 #include <gpioutils.h>
