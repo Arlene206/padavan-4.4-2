@@ -7853,7 +7853,11 @@ assert "test_pidfile_only_targets_do_not_require_process_scan" in policy_errno_t
 assert "test_new_pid_during_preflight_is_eagain" in policy_errno_test
 assert "test_changed_notification_preserves_eagain_after_snapshot_release" in policy_errno_test
 assert "test_unknown_wait_probe_preserves_validation_errno_after_snapshot_release" in policy_errno_test
-assert "test_probe_absence_confirmation_preserves_eagain_after_snapshot_release" in policy_errno_test
+probe_absence_errno_test = c_function_body(
+    policy_errno_test,
+    "test_process_replacement_after_probe_absence_validation_blocks_stop_success("
+)
+assert "context.release_errno = EBUSY;" in probe_absence_errno_test
 assert "snapshot->release_items = fake_release;" in policy_errno_test
 assert "context.release_errno = EBUSY;" in policy_errno_test
 assert "assert(errno == EAGAIN);" in policy_errno_test
