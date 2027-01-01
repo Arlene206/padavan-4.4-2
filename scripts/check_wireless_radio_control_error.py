@@ -761,21 +761,18 @@ def main() -> None:
         "bridge detach must apply optional-port ENODEV policy after -1/errno normalization",
     )
 
-    # AP startup preflight returns negative errno-style statuses. Diagnostics
-    # may overwrite errno; each abort must restore the checked cause afterward.
+    # The AP mode selectors are checked before entering the internal startup
+    # helpers. Internal AP paths only validate remaining preflight inputs.
     for signature, failures in (
         (
             "start_wifi_ap_wl_internal(int radio_on, int mode_x,",
             (
-                ("mode_status", "5GHz AP startup aborted: cannot read mode_x"),
                 ("guest_status", "5GHz AP startup aborted: cannot verify guest schedule"),
             ),
         ),
         (
             "start_wifi_ap_rt_internal(int radio_on, int mode_x,",
             (
-                ("mode_status", "2.4GHz radio startup aborted: cannot read mode_x"),
-                ("ap_mode_status", "2.4GHz iNIC startup aborted: cannot verify AP/router mode"),
                 ("policy_status", "iNIC startup aborted: cannot read inic_disable"),
                 ("operation_status", "iNIC startup aborted: cannot verify guest AP schedule"),
                 ("auth_mode_status", "iNIC startup aborted: cannot read authentication mode"),
@@ -795,6 +792,34 @@ def main() -> None:
                 log_at >= 0 and log_at < diagnostic_at < log_end < restore_at < return_at,
                 f"{signature}: {status} must restore its errno after the startup diagnostic",
             )
+
+    # Selector reads and snapshots now fail in dedicated preflight helpers,
+    # before any AP internal startup is entered. Keep errno restoration checks
+    # at those actual failure boundaries.
+    for signature, diagnostic in (
+        (
+            "wireless_ap_startup_mode_read_status(",
+            "%s startup aborted: cannot read mode_x",
+        ),
+        (
+            "wireless_ap_startup_mode_snapshot_status(",
+            "%s startup aborted: invalid mode_x snapshot",
+        ),
+        (
+            "wireless_ap_startup_ap_mode_read_status(",
+            "2.4GHz iNIC startup aborted: cannot verify AP/router mode",
+        ),
+    ):
+        preflight = compact(function_body(source, signature))
+        diagnostic_at = preflight.index("".join(diagnostic.split()))
+        log_at = preflight.rfind("logmessage(", 0, diagnostic_at)
+        log_end = preflight.index(");", diagnostic_at)
+        restore_at = preflight.index("rc_service_lifecycle_restore_errno(status);", log_end)
+        return_at = preflight.index("returnstatus;", restore_at)
+        require(
+            log_at >= 0 and log_at < diagnostic_at < log_end < restore_at < return_at,
+            f"{signature}: must restore selector failure errno after the diagnostic",
+        )
 
     # AP-client startup cleanup logs after the original preflight/driver
     # failure. Derive errno from the normalized primary result, not ambient

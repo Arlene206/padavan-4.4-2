@@ -4,30 +4,31 @@ Continue repository work as one persistent developer. Each logical slice uses on
 
 ## Current repository state
 
-- Parent `main`: `47552bbc54784db32c2c52ff53e7b603094cdddb`; this commit normalizes one AP selector assertion exposed by the corrected wireless source-contract workflow.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. Historical `work/*` refs are not development branches; `main` only. No PRs.
-- APCLI/WDS bridge startup reuses RT/WL mode selectors captured by `init_bridge()`; AP startup uses a distinct `mode_x` selector and RT AP additionally receives its AP/router-mode snapshot.
-- The prior commit `47552bbc54784db32c2c52ff53e7b603094cdddb` repaired malformed inline Python signature literals and aligned the Wireless and Process lifecycle workflow contracts with the actual AP/WDS/APCLI mode-snapshot startup wrappers. This commit corrects the compacted AP band selector literal only; production C remains unchanged.
+- Parent `main`: `32fb4eb4d61fe5bb446e54142bc234e4e4382f30`; this commit updates the wireless error-propagation checker, root development log and this checkpoint.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. Historical `work/*` refs are not development branches. `main` only; no PRs.
+- APCLI/WDS bridge startup reuses checked mode selectors captured by `init_bridge()`. AP startup takes explicit `mode_x`; RT AP additionally takes a captured AP/router-mode value. Selector read/snapshot validation occurs in dedicated preflight helpers before AP internal startup.
+- This commit updates `scripts/check_wireless_radio_control_error.py`: internal AP checks now cover remaining guest/iNIC/auth preflight errors, while mode-read, mode-snapshot and AP/router-mode read helpers are independently checked for errno restoration after diagnostics. Production C is unchanged.
 
 ## Active task
 
-Finish exact-head Wireless and Process lifecycle validation for the bridge snapshot checker updates. The latest Wireless run got past Python parsing and all earlier guest policy/source contracts; it reached one assertion whose expected text failed to account for whitespace removal inside string literals. Continue on the first new failing assertion or transition into the next unfinished priority task when these workflows pass.
+Close the wireless radio error-propagation validation slice. The latest exact-head failure came from stale test expectations inside AP internals, not a demonstrated production bug. Run the corrected checker through exact-head Actions, fix the first new failure, then resume a distinct unfinished roadmap task.
 
 ## Verification boundary
 
-- Exact parent Wireless radio state #53078305012 failed at inline checker script line 295: `public_body` is whitespace-compacted, so source literal `"5GHz AP"` becomes `"5GHzAP"`. The source itself passes the checked key/value pair; only the assertion's expected compact spelling was wrong. Corrected here.
-- Exact parent Process lifecycle #53078304955 was still in progress at the last poll (three successful steps, currently inventory/status checks); the updated bridge snapshot assertions had not yet executed.
-- Exact parent AI handoff #53078304939 PASSED. XY-C1 #53078304930 was still installing build dependencies/ccache; Build, TRX verification and artifact upload were pending.
-- Previous exact b4 WAN DHCP callback #53077748125 and WAN route status #53077748109 PASSED. No new result for this checker commit is available yet.
-- Local host/Python tests are NOT RUN (no local checkout). Firmware L3 requires Build + TRX + artifact upload to pass on the same exact production-source SHA; physical-router L4 NOT VERIFIED.
+- Exact parent Wireless run #53078449148 FAILED at `scripts/check_wireless_radio_control_error.py:788` with `ValueError: substring not found`. It searched for mode-read and AP/router-mode diagnostics inside `start_wifi_ap_*_internal()`; current source performs those operations in dedicated `wireless_ap_startup_*_status()` helpers before the internals. Corrected the checks to follow the current API and preserve errno assertions at the actual preflight helpers.
+- That run had passed the guest/AP schedule checks and 802.1X br0 readiness contract before the failing step. This commit does not change C.
+- The previously queried one text-policy job #53078449145 was SUCCESS but is not confirmation that the Process lifecycle workflow passed; enumerate exact workflow runs by name on the new head.
+- XY-C1 #53078449103 was still in dependency/ccache setup at last inspection; Build XY-C1, TRX verification and artifact upload were pending. Re-check all runs on this commit.
+- Local Python/host execution NOT RUN (no local checkout). This commit's exact-head Actions are pending.
+- Firmware L3 NOT VERIFIED until Build + TRX + artifact upload all pass on one exact production-input SHA. Physical-router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and exact-head `push` Actions. Inspect Wireless radio state and Process lifecycle first-failure logs; verify XY-C1 Build/TRX/artifact. Fix the next causal issue without weakening source or rollback semantics.
+Fetch live `main` and exact push Actions for this commit. Inspect Wireless radio control checker, the actual Process lifecycle workflow, AI handoff and XY-C1 Build/TRX/artifact state. Fix the first causal failure.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, inspect live `main`, the frozen backup, exact-head Actions, validation boundary and the exact next action. Update this file only when those facts materially change; otherwise leave it untouched and do not create a no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, inspect live `main`, the frozen backup, exact-head Actions, validation boundary and the exact next action. Update this file only when facts materially change; otherwise leave it untouched and do not create a no-op commit.
 
 ## Completed work to avoid repeating
 

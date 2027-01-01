@@ -1,3 +1,10 @@
+## 2027-01-01 10:54:08 UTC+8 — Align AP startup errno checker with captured mode API
+
+- Base `main`: `32fb4eb4d61fe5bb446e54142bc234e4e4382f30`; resulting commit: THIS COMMIT. Wireless radio state run #53078449148 failed at `scripts/check_wireless_radio_control_error.py:788`: the checker expected `mode_status` and `ap_mode_status` diagnostics inside `start_wifi_ap_*_internal()`, but the production API now reads/validates `mode_x` and RT AP/router mode in dedicated preflight helpers before those internal functions are called.
+- Updated the error-propagation checker to retain internal checks for guest schedule, iNIC enable, authentication selector, and to separately assert that the mode read, mode snapshot, and AP/router-mode read helpers restore errno after logging. This moves the stale assertions to the actual failure boundary instead of weakening selector-error coverage. Production C is unchanged.
+- The failing Wireless run had already passed the guest/AP schedule and 802.1X br0 readiness checks. The prior single text-policy job #53078449145 succeeded but was not the Process lifecycle workflow. XY-C1 #53078449103 was still in setup/ccache with Build, TRX and artifact pending; exact workflow names/IDs need a fresh query for this commit.
+- Local Python/host execution NOT RUN (no local checkout). Helper bodies were inspected from the parent SHA. Firmware L3 NOT VERIFIED; physical-router L4 NOT VERIFIED.
+
 ## 2027-01-01 10:51:32 UTC+8 — Normalize compacted AP band selector assertion
 
 - Parent `main`: `47552bbc54784db32c2c52ff53e7b603094cdddb`. Wireless radio state #53078305012 parsed and executed the repaired inline source-contract checker, then failed at script line 295. The checker normalizes function bodies with `"".join(body.split())`, which also removes the embedded space in the literal `"5GHz AP"`; the assertion incorrectly retained that space. Changed the expected compact form to `"5GHzAP","wl_mode_x"`. No production source changed.
