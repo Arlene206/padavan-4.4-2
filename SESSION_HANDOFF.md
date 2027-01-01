@@ -1,23 +1,24 @@
 # SESSION HANDOFF — 2027-01-01 continuation
 
-## Repository state
+## Verified repository state
 - Repository: Arlene206/padavan-4.4-2
-- Main before this checker correction: 0524d30951129e5f6464db1ec4e1abe7586d45dc
-- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (untouched).
-- Startup recovery/branch inventory completed once earlier; do not repeat without a new conflict or evidence.
+- Main before this procfs inventory source change: 28b8be6e7b90523f18ac5abdedcc65b2d03aa4b1
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (unchanged).
+- Startup recovery and branch inventory were completed once; do not repeat without a new conflict or evidence.
 
-## Current source and CI
-- PID 1 SIGHUP no-work event maps to SIG_IGN in commit 325592f1514e69f2a738b991b5e35d9f1334f472; PID 1 wait Actions #53107431417 passed.
-- mdev workflow contract fix ada94627dd7f60ce810fcec27c04511a0cbc2e1d had mdev #53107687655 PASS and HTTPD #53107687622 PASS. XY-C1 host-only validation run #53107687612 PASS with actual compile/TRX/artifact steps SKIPPED.
-- Main 0524d30951129e5f6464db1ec4e1abe7586d45dc updated one process-lifecycle checker stale assertion, but exact process workflow #53108096858 FAILED at the next stale assertion (line 7097), expecting direct identity snapshot/MAC/bridge operations inside miniupnpd_restart_preflight_locked(). Production delegates to miniupnpd_lan_live_identity_status("restart"), whose ordered body does readiness, transactional snapshot, MAC validation, live bridge probe, and final readiness recheck.
-- This commit changes only that stale source checker and asserts the helper delegation plus ordered helper implementation. Exact Actions for this correction SHA must confirm the final checker and whole process regression.
-- No local repository build, firmware/TRX result, or hardware L4 claim.
+## Current work
+- PID 1 SIGHUP no-work event maps to SIG_IGN in 325592f1514e69f2a738b991b5e35d9f1334f472; PID 1 wait test #53107431417 passed.
+- Workflow source contracts for mdev were aligned in ada94627dd7f60ce810fcec27c04511a0cbc2e1d; exact mdev #53107687655 and HTTPD #53107687622 passed. XY-C1 workflow #53107687612 was host-only; Build/TRX/upload steps skipped.
+- Process checker correction 0524d30951129e5f6464db1ec4e1abe7586d45dc fixed the first stale MiniUPnP firewall restart assertion. Exact process run #53108096858 then failed on a second stale assertion (line 7097) requiring restart preflight to inline the shared LAN identity steps.
+- Checker-only commit 28b8be6e7b90523f18ac5abdedcc65b2d03aa4b1 updates the restart contract to check the live-identity helper delegation plus ordered snapshot/MAC/bridge/readiness checks inside the helper. Its exact-SHA Actions must be polled; run #53108096858 predates this commit.
+- This commit adds a product improvement to process_inventory.c: nonmatching stat comms bypass cmdline and use a second stat generation check. This prevents unrelated oversized/inaccessible argv from poisoning process inventory scans, while preserving EAGAIN fail-closed handling on PID reuse and exec identity changes. C regressions exercise EOVERFLOW isolation, PID reuse, stat error propagation and existing truncated-comm argv checks.
+- No local compile, complete firmware/TRX build, or hardware L4 test is claimed.
 
 ## First task next
-Fetch exact-SHA Actions for this checker correction. Require the Process inventory and lifecycle fail-closed regression to pass all steps, especially Verify shared-library and RC integration boundaries. Then proceed with process inventory source optimization for unrelated PIDs: avoid reading arbitrarily large/inaccessible cmdline when the mandatory /proc/PID/stat comm already disproves a daemon match, while preserving a second stat generation check so PID reuse/exec cannot be misreported as absent. Add dedicated C regressions for >4095-byte cmdline errors and PID reuse. This is the next product task; do not repeat startup, LAN, MiniUPnP or SIGHUP reviews.
+Fetch exact-SHA Actions for this process-inventory commit. Require the scanner GNU89/Werror/ASan/UBSan compile and full fault-injection suite to pass, plus the final Verify shared-library and RC integration boundaries checker. Fix the first failing test/checker from its log. Then continue distinct process/service lifecycle audit; do not repeat startup, LAN/MiniUPnP or SIGHUP reviews.
 
 ## Commit discipline
-Each logical change uses one complete Git tree and one parent; update main only with force=false and expected_sha equal to fetched parent. Keep the backup untouched and update this handoff in source/test commits.
+One complete Git tree and one parent per logical task. Update main only with force=false and expected_sha equal to fetched parent. Never move the frozen backup.
 
 # SESSION HANDOFF — continuation snapshot (2026-12-31)
 

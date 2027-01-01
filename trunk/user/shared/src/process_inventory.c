@@ -426,6 +426,53 @@ proc_confirm_negative_identity(pid_t pid,
 }
 
 static enum process_presence
+proc_confirm_nonmatching_comm(pid_t pid,
+			      const struct process_identity *identity,
+			      const struct process_inventory_ops *ops,
+			      void *context, char *stat_buffer,
+			      size_t stat_capacity, size_t *stat_length,
+			      int *error)
+{
+	char path[64];
+	char state = '?';
+	struct process_identity verified_identity;
+	int path_length;
+
+	path_length = snprintf(path, sizeof(path), "/proc/%ld/stat", (long)pid);
+	if (path_length < 0 || path_length >= (int)sizeof(path)) {
+		*error = ENAMETOOLONG;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (ops->read_file(context, path, stat_buffer, stat_capacity,
+			   stat_length) != 0) {
+		*error = errno ? errno : EIO;
+		if (*error == ENOENT || *error == ESRCH) {
+			*error = 0;
+			return PROCESS_PRESENCE_ABSENT;
+		}
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (proc_parse_stat(stat_buffer, *stat_length, pid,
+			    &verified_identity, &state) != 0) {
+		*error = errno ? errno : EPROTO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (state == 'Z' || state == 'X' || state == 'x') {
+		*error = 0;
+		return PROCESS_PRESENCE_ABSENT;
+	}
+	if (verified_identity.start_time != identity->start_time ||
+	    verified_identity.comm_truncated != identity->comm_truncated ||
+	    strcmp(verified_identity.comm, identity->comm) != 0) {
+		*error = EAGAIN;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+
+	*error = 0;
+	return PROCESS_PRESENCE_ABSENT;
+}
+
+static enum process_presence
 proc_read_identity(const char *process_name, pid_t pid,
 		   struct process_identity *identity,
 		   const struct process_inventory_ops *ops, void *context,
@@ -468,6 +515,23 @@ proc_read_identity(const char *process_name, pid_t pid,
 	if (state == 'Z' || state == 'X' || state == 'x')
 		return PROCESS_PRESENCE_ABSENT;
 
+	identity->argv0_hash = 0;
+	identity->argv1_hash = 0;
+	identity->argv2_hash = 0;
+	comm_matches = identity->comm_truncated ?
+		!strncmp(identity->comm, process_name, sizeof(identity->comm) - 1) :
+		!strcmp(identity->comm, process_name);
+	if (!comm_matches) {
+		/*
+		 * argv is only supplemental identity evidence; it cannot make a
+		 * mismatched comm match this daemon. Recheck stat to detect a PID
+		 * recycle or exec that changed comm, but do not read unrelated argv.
+		 */
+		return proc_confirm_nonmatching_comm(
+			pid, identity, ops, context, stat_buffer,
+			sizeof(stat_buffer), &stat_length, error);
+	}
+
 	path_length = snprintf(path, sizeof(path), "/proc/%ld/cmdline", (long)pid);
 	if (path_length < 0 || path_length >= (int)sizeof(path)) {
 		*error = ENAMETOOLONG;
@@ -484,26 +548,15 @@ proc_read_identity(const char *process_name, pid_t pid,
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
 
-	identity->argv0_hash = 0;
-	identity->argv1_hash = 0;
-	identity->argv2_hash = 0;
-	comm_matches = identity->comm_truncated ?
-		!strncmp(identity->comm, process_name, sizeof(identity->comm) - 1) :
-		!strcmp(identity->comm, process_name);
 	if (cmdline_length == 0) {
-		/* Empty cmdline cannot establish a userspace daemon identity. */
-		if (comm_matches) {
+		/* Matching comm with no argv evidence is not a daemon identity. */
 #ifdef PROCESS_PIDFILE_TESTING
-			fprintf(stderr,
-				"proc inventory empty matching cmdline: pid=%ld name=%s comm=%s state=%c\n",
-				(long)pid, process_name, identity->comm, state);
+		fprintf(stderr,
+			"proc inventory empty matching cmdline: pid=%ld name=%s comm=%s state=%c\n",
+			(long)pid, process_name, identity->comm, state);
 #endif
-			*error = EPROTO;
-			return PROCESS_PRESENCE_UNKNOWN;
-		}
-		return proc_confirm_negative_identity(
-			pid, identity, cmdline, cmdline_length, ops, context,
-			stat_buffer, sizeof(stat_buffer), &stat_length, error);
+		*error = EPROTO;
+		return PROCESS_PRESENCE_UNKNOWN;
 	}
 	if (cmdline_length > 0) {
 		first_end = (char *)memchr(cmdline, '\0', cmdline_length);
@@ -520,19 +573,13 @@ proc_read_identity(const char *process_name, pid_t pid,
 		argv0_length = (size_t)(first_end - cmdline);
 		if (argv0_length == 0) {
 			/* A matching comm cannot replace the missing argv[0] evidence. */
-			if (comm_matches) {
 #ifdef PROCESS_PIDFILE_TESTING
-				fprintf(stderr,
-					"proc inventory empty matching argv0: pid=%ld name=%s comm=%s state=%c\n",
-					(long)pid, process_name, identity->comm, state);
+			fprintf(stderr,
+				"proc inventory empty matching argv0: pid=%ld name=%s comm=%s state=%c\n",
+				(long)pid, process_name, identity->comm, state);
 #endif
-				*error = EPROTO;
-				return PROCESS_PRESENCE_UNKNOWN;
-			}
-			return proc_confirm_negative_identity(
-				pid, identity, cmdline, cmdline_length, ops,
-				context, stat_buffer, sizeof(stat_buffer),
-				&stat_length, error);
+			*error = EPROTO;
+			return PROCESS_PRESENCE_UNKNOWN;
 		}
 		argv0 = (char *)ops->allocate(context, argv0_length + 1);
 		if (!argv0) {

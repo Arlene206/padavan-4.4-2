@@ -1,3 +1,13 @@
+## 2027-01-01 — Skip irrelevant procfs cmdline reads with stat-only PID revalidation
+
+- Parent main: 28b8be6e7b90523f18ac5abdedcc65b2d03aa4b1. The proc scanner currently reads /proc/PID/cmdline for every live process before checking stat's comm. This is unnecessary because the production match predicate requires comm to match (or, for a truncated task comm, its prefix to match) before argv0/argv1 may be used as supplemental identity evidence.
+- This ordering let an unrelated process with a huge or unreadable cmdline (for example, an argv longer than the scanner's 4095-byte payload bound, producing EOVERFLOW) make the entire process inventory UNKNOWN and block unrelated service lifecycle decisions.
+- Added proc_confirm_nonmatching_comm(): when stat comm disproves a candidate, the scanner skips cmdline entirely but reads stat a second time, requiring the same start_time, comm_truncated flag and comm. A vanished process remains ABSENT; a PID recycle/exec identity change yields EAGAIN UNKNOWN; other stat recheck errors remain UNKNOWN with their original errno. Matching or truncated-prefix candidates retain all existing cmdline parsing, multi-read exec validation and PID generation checks.
+- Added C regressions proving an unrelated EOVERFLOW cmdline does not poison an inventory containing a valid dnsmasq process, a stat-only recheck catches PID reuse, and a stat recheck permission error remains UNKNOWN. Updated prior nonmatching-comm assertions to expect zero cmdline reads; truncated-prefix negative-argv tests still exercise the original cmdline revalidation path.
+- Static in-memory source/test/workflow assertions: PASS. No local checkout is mounted; GNU89/Werror/ASan/UBSan execution is delegated to the exact-SHA process-lifecycle Actions run. No firmware/TRX or hardware L4 claim.
+
+---
+
 ## 2027-01-01 — Fix the remaining MiniUPnP restart source contract
 
 - Parent main: 0524d30951129e5f6464db1ec4e1abe7586d45dc. Exact process-lifecycle workflow run #53108096858 on this SHA passed all preceding production regressions, including proc inventory, service lifecycle, PID identity and bounded child wait. Its final Python integration checker failed at line 7097 with ValueError: substring not found.
