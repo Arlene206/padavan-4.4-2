@@ -2,37 +2,37 @@
 
 ## Current repository state
 
-- Live branch: `main` carries this handoff checkpoint; query the live ref for its exact SHA. Previous checkpoint parent: `c6c744459b95e6ae401d65279407d22e415e1280` (AI handoff validation PASS); latest production-source baseline: `f5d4351592a0fb8903cb7bb8fe49bac893a9bb36`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only, unchanged.
-- The source baseline includes these reviewed fixes:
-  - `ab29e773`: storage hotplug compares complete `nmbd` inventory around `run_samba()`; when WINS is enabled or its selector is unreadable and nmbd presence may have changed, it queues PID 1 DNSMasq/DHCP option 44 refresh. Failure joins first-error aggregation and both snapshots are released.
-  - `c7aadc0f`: boot VPN runtime-authorization marker publication failure now revokes the local `vpn_server_start_allowed` value before protected-listener preflight and before constructing the `autostart.sh` authorization argument.
-  - `f5d43515`: 5 GHz and 2.4 GHz Wi-Fi notification branches use `rc_notify_merge_action_result()`, preserving any nonzero restart result as a queue failure.
-- Validation-only follow-ups: `1e60ba4b` corrected the VPN whitespace-sensitive source contract; `9bae1ca3` updated storage's whole-caller/first-error check; `ce136004` updated the Ralink contract; `8a84f03f` made Wi-Fi queue source contracts whitespace-safe.
-- No local checkout/toolchain/router was used. No physical-router L4 result is claimed.
+- Live development branch: `main` = `74f0c7b785416cc0cb4f43777c423435b895d144`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- Latest production change: `74f0c7b7` — `fix(rc): protect singleton monitor locks from shared-dir replacement`. The complete commit moves detect_link and detect_internet singleton lock files out of non-sticky, world-writable `/var/run` and provisions all three WAN/link/Internet monitor lock inodes in sticky `/tmp` during PID 1 setup, before `mdev -s`.
+- `trunk/user/scripts/files/sbin/dev_init.sh` remains tracked executable mode `100755`.
+- The last production-source SHA with completed XY-C1 firmware build/TRX/artifact evidence is `f5d4351592a0fb8903cb7bb8fe49bac893a9bb36`. Later source changes are not covered by that L3 result. No physical-router L4 test has been performed.
+- No local checkout, cross-toolchain or router was available; validation claims below are only exact-head GitHub Actions results.
 
 ## Active task
 
-- The exact XY-C1 production build on `f5d43515` has now finished successfully, so its prior pending validation gate is closed. Continue the P1 RC/PID 1/service-lifecycle and network-state consistency review from concrete caller/callee evidence; do not repeat completed AP-listener, WINS, storage hotplug, NFS or Aria2 audits absent new evidence.
-- Previous docs tip `f7398db7` failed the AI handoff validator because it lacked the literal `Before context exhaustion`. Corrective commit `c6c7444` passed AI handoff #53136442809; checkpoint `b2d3f1d6` passed #53137010523; this checkpoint's parent `5225d51b8949d349676a6b961f89371c92ba2c9c` passed AI handoff #53137783590. All three were documentation-contract validations, not source/build regressions.
-- P1 review pass checked `init_router()`/PID 1 main loop, `start_services_once()`, `shutdown_router()`/`stop_services_internal()`, `handle_notifications()`, protected-listener runtime reconciliation, and PPP/WAN startup/teardown status paths. The suspicious return/status paths found in this pass were either explicitly aggregated or protected by per-listener fail-closed checks; no additional source defect was confirmed. Avoid repeating these exact slices without new evidence. Next inspect remaining network lifecycle callers and transitions, requiring a reproducible lost status or unsafe state transition before editing.
+- Completed this session: detect_wan's `/tmp/detect_wan.lock` was not PID1-provisioned, allowing pre-squatting before its first acquisition; detect_link and detect_internet used replaceable `/var/run/*.lock` files inside a world-writable non-sticky directory. Moved the latter two lock paths to `/tmp`, and provisioned all three root-owned 0600 lock files before coldplug. Their existing flock inode validation/concurrency semantics remain unchanged.
+- The PID1 shell regression, static boot checker, and each detector's workflow now verify the root lock is provisioned before the first mdev scan. The exact-head host Actions for all three detector regressions and PID1 boot policy passed on `74f0c7b785416cc0cb4f43777c423435b895d144`.
+- Completed review slices in earlier work included PID1 init/shutdown/notification status aggregation, service start/stop rollback, WAN/LAN/IPv6/PPP transitions, wireless 802.1X rollback, firmware-update background-service snapshot/restore, WireGuard/ZeroTier/FRP lifecycle locking, storage hotplug and Aria2. Do not repeat these audits without new evidence.
+- Next independent investigation: inspect firmware-update abort restoration through `firmware_update_restore_eapol_service()`, `start_auth_eapol_if_configured()`, and `start_auth_kabinet_if_configured()`. Determine from the real caller/callee path whether protocol, interface and auth-mode NVRAM keys can be observed across different generations. Reproduce a torn-read scenario before changing C; do not invent a race from multi-key reads alone.
 
 ## Verification boundary
 
-Production-source SHA `f5d4351592a0fb8903cb7bb8fe49bac893a9bb36`:
-- PASS: XY-C1 Firmware Validation #53134894368. The exact job completed SUCCESS; `Build XY-C1`, `Verify TRX output`, and artifact upload all completed SUCCESS. Artifact #18400940449, `XY-C1-firmware-f5d4351592a0fb8903cb7bb8fe49bac893a9bb36`, 13,094,625 bytes, SHA-256 `aacbb395cec79effaf83c9c0ca00533bb237daf0c1bb0c2cb0367cf8527a5174`. This closes firmware L3 for that exact production SHA.
-- PASS: both DBDC targets in #53134894821 (JCG-836PRO / BOARD_MT7615_DBDC and JCG-Q10Pro / BOARD_MT7915_DBDC).
-- PASS: NVRAM transaction audit #53134894660; Process inventory/lifecycle #53134894779; Wireless radio state #53134894725; Firewall Startup #53134894827.
-- PASS on source-containing descendants: USB storage hotplug #53134986137 on `9bae1ca3`; VPN Firewall Startup #53134687272 on `1e60ba4b`; PID 1 notification queue #53135328083 on `8a84f03f`.
-- Exact docs SHA `f7398db78c6055d1cc57ed288ad6bf1fdf91501a`: MiniUPnP NFQUEUE, SSDP header, network/lease text, UDP datagram, select descriptor and options-parser checks PASS; 802.1x event-loop/descriptor/RADIUS safety PASS. AI handoff #53136181754 failed because of the missing literal phrase. Corrective docs SHA `c6c744459b95e6ae401d65279407d22e415e1280` passed #53136442809; docs checkpoint SHA `b2d3f1d6c2e35243544769e9bf23ca135c5d2e8b` passed #53137010523; latest checkpoint parent `5225d51b8949d349676a6b961f89371c92ba2c9c` passed #53137783590.
-- XY-C1 run #53134986146 on `9bae1ca3` was host-only with production build/TRX/artifact skipped; do not use it for L3. The later exact production SHA `f5d43515` run above is the L3 evidence.
-- No physical-router L4 test has been performed.
+Exact production-source SHA `74f0c7b785416cc0cb4f43777c423435b895d144`:
+- PASS: detect_link singleton launch race #53141591014, including PID1 lock provisioning, GNU C security/concurrency regression and daemon/PID publication order.
+- PASS: detect_internet singleton launch race #53141591039, including PID1 lock provisioning, GNU C security/concurrency regression and production ordering.
+- PASS: WAN gateway ARP/socket stability #53141591047, including PID1 WAN lock provisioning and all detector lock, socket, NVRAM and DHCP regressions.
+- PASS: PID 1 mdev hotplug configuration security #53141590907, including `dev_init_boot_policy.sh` and static publication checks.
+- PASS: GitHub Actions Workflow File Size Guard #53141590891; AI handoff documentation contract #53141590975; WAN IPv4 connectivity status #53141590922; AP/router mode checked-consumer #53141590965; Ralink IAPP lifecycle #53141590913; detect_internet signal lifecycle #53141590904; FRP asynchronous startup #53141590894; USB modem identity #53141590898; ZeroTier lifecycle #53141590925; Process lifecycle inventory #53141590881. Every listed run reports exact `head_sha=74f0c7b785416cc0cb4f43777c423435b895d144` and `success`.
+- PENDING at last inspection: Wireless DBDC production cross-build #53141590976; AliyunDrive WebDAV lifecycle #53141590879; XY-C1 Firmware Validation #53141591140. XY-C1 had only begun dependency installation; Build XY-C1, TRX verification and artifact upload had not run. Do not claim L3 for `74f0c7b785416cc0cb4f43777c423435b895d144` unless all three pass on this exact SHA.
+- No local compilation/test, standalone firmware build, artifact checksum, or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and backup refs; verify AI handoff validation for the new checkpoint commit containing this file. Parent SHA `5225d51b` passed AI handoff #53137783590.
-2. Continue the P1 boot/shutdown service lifecycle review from the `rc.c` to `services.c` call graph. A pending Action is not a stop condition; record its exact run/SHA and proceed with independent work.
-3. For any new defect, change source, add a focused regression and source/build contract, commit one complete tree atomically, then inspect Actions attached to that exact commit SHA.
+1. Refresh live `main` and frozen backup. Poll exact-source pending runs #53141590976, #53141590879 and #53141591140; inspect logs only for failures. Do not wait on pending checks before independent work.
+2. Continue the EAPOL firmware-update rollback/NVRAM consistency investigation described in Active task. Fetch the current exact-source callers and their NVRAM transaction APIs; build a deterministic interleaving reproduction if a torn-generation read is plausible.
+3. For a confirmed defect, change production source, add a focused regression and source/build contract, test it, then publish one complete Git tree and one atomic main commit with non-forced expected-SHA update. Check Actions attached to that exact new commit.
+
 
 ## Mandatory handoff checkpoint
 

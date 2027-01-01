@@ -1,3 +1,10 @@
+## 2027-01-01 — Protect WAN/link/Internet monitor singleton lock inodes
+
+- Confirmed that detect_link and detect_internet used lock files under `/var/run`, which PID1 mounts as mode 0777 without the sticky bit; a non-root user could unlink/replace a held lock inode and split the flock namespace. detect_wan already used sticky `/tmp`, but did not reserve the path before the first monitor start, leaving it open to pre-squatting.
+- Moved detect_link and detect_internet lock paths to `/tmp`, and made PID1 create all three monitor lock inodes exclusively with umask 077 before the first `mdev -s`. Extended boot shell/static tests and the existing detector workflows to assert path, order, file permissions and source contracts.
+- Exact push SHA `74f0c7b785416cc0cb4f43777c423435b895d144`: detect_link #53141591014, detect_internet #53141591039, WAN ARP #53141591047, PID1 mdev security #53141590907, workflow-size guard #53141590891, AI handoff contract #53141590975, WAN IPv4 status #53141590922, AP/router consumers #53141590965, IAPP #53141590913, detect_internet signal #53141590904, FRP #53141590894, USB modem #53141590898, ZeroTier #53141590925 and Process lifecycle inventory #53141590881 all PASS.
+- Wireless DBDC #53141590976, AliyunDrive #53141590879 and XY-C1 Firmware Validation #53141591140 remained in progress at handoff. XY-C1 had not yet reached production build/TRX/artifact steps; no L3 claim for this SHA. No L4 or local test is claimed.
+
 ## 2027-01-01 — Gate VPN autostart and harden Wi-Fi notification result handling
 
 - VPN boot authorization: when publishing the private runtime marker fails, the local boot allow flag is now cleared before listener preflight and before the custom `autostart.sh` argument is built. This closes the path where a custom hook could receive allow=1 despite a failed authorization publication. Added policy cases for success, deny, positive/negative publication errors and invalid input. The exact follow-up SHA `1e60ba4b` (same source plus corrected whitespace-safe contract) passed Firewall Startup #53134687272.
