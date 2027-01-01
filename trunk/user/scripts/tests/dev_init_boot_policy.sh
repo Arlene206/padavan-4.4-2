@@ -15,6 +15,7 @@ eval "$policy"
 dev_init_source="$repo_root/trunk/user/scripts/files/sbin/dev_init.sh"
 storage_dir_line=$(grep -nF 'required_dir 1777 /var/lock || exit 1' "$dev_init_source" | cut -d: -f1)
 storage_lock_line=$(grep -nF 'required_lock_file /var/lock/storage.lock || exit 1' "$dev_init_source" | cut -d: -f1)
+frp_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/frp || exit 1' "$dev_init_source" | cut -d: -f1)
 mdev_scan_line=$(grep -nF 'mdev -s || exit 1' "$dev_init_source" | cut -d: -f1)
 dev_mount_line=$(grep -nF 'required_mount -t tmpfs tmpfs /dev   -o size=8K,mode=0755 || exit 1' "$dev_init_source" | cut -d: -f1)
 [ -n "$dev_mount_line" ] && [ "$dev_mount_line" -lt "$mdev_scan_line" ] || {
@@ -49,6 +50,11 @@ var_run_line=$(grep -nF 'required_dir 777 /var/run || exit 1' "$dev_init_source"
 [ "$storage_lock_line" -lt "$mdev_scan_line" ] || {
 	echo "storage lock must be provisioned before the first mdev scan" >&2
 	exit 49
+}
+[ -n "$frp_lock_dir_line" ] && [ "$storage_lock_line" -lt "$frp_lock_dir_line" ] &&
+[ "$frp_lock_dir_line" -lt "$mdev_scan_line" ] || {
+	echo "FRP private lock namespace must be provisioned before the first mdev scan" >&2
+	exit 62
 }
 media_mount_line=$(grep -nF 'required_mount -t tmpfs tmpfs /media -o size=8K,mode=0755 || exit 1' "$dev_init_source" | cut -d: -f1)
 media_dir_line=$(grep -nF 'required_dir 755 /media || exit 1' "$dev_init_source" | cut -d: -f1)
@@ -171,6 +177,10 @@ required_dir 700 /var/lock/ralinkiappd
 [ "$mkdir_calls" -eq 6 ] && [ "$chmod_calls" -eq 4 ] || exit 45
 [ "$mkdir_last_args" = "-p /var/lock/ralinkiappd" ] || exit 46
 [ "$chmod_last_args" = "700 /var/lock/ralinkiappd" ] || exit 47
+required_dir 700 /var/lock/frp
+[ "$mkdir_calls" -eq 7 ] && [ "$chmod_calls" -eq 5 ] || exit 59
+[ "$mkdir_last_args" = "-p /var/lock/frp" ] || exit 60
+[ "$chmod_last_args" = "700 /var/lock/frp" ] || exit 61
 
 # Mirror the boot-created /var/lock/storage.lock using the same helper.
 required_lock_file "$tmpdir/storage.lock"

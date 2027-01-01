@@ -416,6 +416,10 @@ require('nvram get_checked frpc_enable' in refresh and 'nvram get_checked frps_e
         "mutable FRP role and cron state must be read and validated under the lifecycle lock")
 lock_prepare = function_body(source, "frp_lifecycle_lock_prepare()")
 for marker in ("stat -c '%u %a'", "stat -c '%u %a %h'", "set -C",
+               'frp_lock_parent_dir="${frp_lock_dir%/*}"',
+               'stat -c \'%u %a\' "$frp_lock_parent_dir"',
+               '[ -L "$frp_lock_parent_dir" ]', '[ "$2" != 1777 ]',
+               '[ -L "$frp_lock_dir" ]', '[ "$2" != 700 ]',
                '[ -L "$frp_lock_file" ]', '[ "$2" != 600 ]', '[ "$3" != 1 ]'):
     require(marker in lock_prepare, f"FRP lifecycle lock path validation omits {marker}")
 lock_execute = function_body(source, "frp_lifecycle_lock_execute()")
@@ -444,12 +448,31 @@ require('command() { return 127; }' in lock_test and
         'flock() { return 127; }' in lock_test and
         "missing flock status changed" in lock_test,
         "FRP lock regression must cover ash without command builtin and missing flock")
+dev_init = (ROOT / "trunk/user/scripts/files/sbin/dev_init.sh").read_text()
+dev_init_test = (ROOT / "trunk/user/scripts/tests/dev_init_boot_policy.sh").read_text()
+lock_parent_line = 'required_dir 1777 /var/lock || exit 1'
+lock_namespace_line = 'required_dir 700 /var/lock/frp || exit 1'
+mdev_line = 'mdev -s || exit 1'
+require(lock_parent_line in dev_init and lock_namespace_line in dev_init and mdev_line in dev_init and
+        dev_init.index(lock_parent_line) < dev_init.index(lock_namespace_line) < dev_init.index(mdev_line),
+        "PID1 must reserve FRP's private lifecycle lock namespace below sticky /var/lock before mdev")
+require('frp_lock_dir_line=$(grep -nF' in dev_init_test and
+        '"$frp_lock_dir_line" -lt "$mdev_scan_line"' in dev_init_test and
+        '"-p /var/lock/frp"' in dev_init_test and
+        '"700 /var/lock/frp"' in dev_init_test,
+        "dev_init regression must verify FRP lock directory creation and pre-coldplug ordering")
+require('name: Check and run PID1 pre-coldplug lock namespace regression' in workflow and
+        'sh trunk/user/scripts/tests/dev_init_boot_policy.sh' in workflow,
+        "FRP workflow must execute PID1 lock namespace regression")
+
 run_script = function_body(source, "frp_run_script()")
 require('/bin/sh "$frp_script_path" "$@" 9>&-' in run_script,
         "operator script and daemon children must not retain the launcher lock descriptor")
 for marker in ("stable private inode", "symlink lock path", "hard-linked lock path",
                "contended lock action", "action failure status", "inherited lock FD 9",
-               "lock retry sleep failure",
+               "lock retry sleep failure", "shared-directory lock squatting",
+               "pre-created lock namespace file", "non-sticky lock parent",
+               "FRP lifecycle lock rejects shared-directory lock squatting and unsafe parents: PASS",
                "FRP lifecycle lock aborts failed backoff without spinning or leaking FD 9: PASS"):
     require(marker in lock_test, f"FRP lifecycle lock regression omits {marker}")
 
@@ -488,6 +511,8 @@ paths = (
     "trunk/user/frp/tests/frp_lock.sh",
     "trunk/user/frp/tests/frp_autostart.sh",
     "trunk/user/frp/tests/frp_config.sh",
+    "trunk/user/scripts/files/sbin/dev_init.sh",
+    "trunk/user/scripts/tests/dev_init_boot_policy.sh",
     "trunk/user/scripts/files/usr/bin/autostart.sh",
     "trunk/user/frp/frp_script.sh",
     "trunk/user/scripts/files/usr/bin/copyscripts.sh",

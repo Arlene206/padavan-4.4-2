@@ -298,6 +298,9 @@ required_dir 1777 /var/lock || exit 1
 required_lock_file /var/lock/storage.lock || exit 1
 # Reserve a root-owned private namespace for the IAPP lifecycle transaction lock.
 required_dir 700 /var/lock/ralinkiappd || exit 1
+# FRP's flock inode uses a private child so sticky /var/lock cannot be
+# pre-squatted before the first daemon start.
+required_dir 700 /var/lock/frp || exit 1
 
 required_dir 755 /dev/pts || exit 1
 required_mount -t devpts devpts /dev/pts || exit 1

@@ -933,7 +933,9 @@ frp_refresh_nvram_state()
 
 frp_lifecycle_lock_path()
 {
-	printf '%s\n' '/tmp/.frp.lifecycle.lock'
+	# PID 1 reserves this root-owned private child below sticky /var/lock
+	# before mdev coldplug, so no unprivileged worker can squat on the inode.
+	printf '%s\n' '/var/lock/frp/lifecycle.lock'
 }
 
 # Keep one root-private inode for the entire boot. Never unlink a flock file:
@@ -953,16 +955,33 @@ frp_lifecycle_lock_prepare()
 		return 1
 	fi
 	frp_lock_uid=$(id -u) || return 1
-	frp_lock_dir_info=$(stat -c '%u %a' "$frp_lock_dir") || return 1
-	set -- $frp_lock_dir_info
-	if [ "$#" -ne 2 ] || [ "$1" != "$frp_lock_uid" ]; then
-		logger -t "frp" "生命周期锁目录所有者不安全。"
+
+	# The parent must be the sticky, root-managed /var/lock namespace. Its
+	# private child is provisioned by PID 1 before mdev can start workers.
+	case "$frp_lock_dir" in
+		*/*) frp_lock_parent_dir="${frp_lock_dir%/*}" ;;
+		*) frp_lock_parent_dir=. ;;
+	esac
+	[ -n "$frp_lock_parent_dir" ] || frp_lock_parent_dir=/
+	if [ -L "$frp_lock_parent_dir" ] || [ ! -d "$frp_lock_parent_dir" ]; then
+		logger -t "frp" "生命周期锁父目录不是可信目录。"
 		return 1
 	fi
-	frp_lock_dir_mode=$((0$2))
-	if [ $((frp_lock_dir_mode & 0022)) -ne 0 ] &&
-	   [ $((frp_lock_dir_mode & 01000)) -eq 0 ]; then
-		logger -t "frp" "生命周期锁目录可被其他用户写入且没有sticky保护。"
+	frp_lock_parent_info=$(stat -c '%u %a' "$frp_lock_parent_dir") || return 1
+	set -- $frp_lock_parent_info
+	if [ "$#" -ne 2 ] || [ "$1" != "$frp_lock_uid" ] || [ "$2" != 1777 ]; then
+		logger -t "frp" "生命周期锁父目录必须由当前特权用户拥有并设置sticky 1777。"
+		return 1
+	fi
+
+	if [ -L "$frp_lock_dir" ] || [ ! -d "$frp_lock_dir" ]; then
+		logger -t "frp" "生命周期锁目录不是预置的私有目录。"
+		return 1
+	fi
+	frp_lock_dir_info=$(stat -c '%u %a' "$frp_lock_dir") || return 1
+	set -- $frp_lock_dir_info
+	if [ "$#" -ne 2 ] || [ "$1" != "$frp_lock_uid" ] || [ "$2" != 700 ]; then
+		logger -t "frp" "生命周期锁目录所有者或权限不安全。"
 		return 1
 	fi
 

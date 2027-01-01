@@ -23,6 +23,8 @@ on:
       - "trunk/user/frp/frp_script.sh"
       - "trunk/user/scripts/files/usr/bin/copyscripts.sh"
       - "trunk/user/scripts/tests/copyscripts_ca_status.sh"
+      - "trunk/user/scripts/files/sbin/dev_init.sh"
+      - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/service_start_status.h"
       - "trunk/user/rc/src/rc.h"
@@ -56,6 +58,8 @@ on:
       - "trunk/user/frp/frp_script.sh"
       - "trunk/user/scripts/files/usr/bin/copyscripts.sh"
       - "trunk/user/scripts/tests/copyscripts_ca_status.sh"
+      - "trunk/user/scripts/files/sbin/dev_init.sh"
+      - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/service_start_status.h"
       - "trunk/user/rc/src/rc.h"
@@ -75,6 +79,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check FRP launcher shell syntax
         run: sh -n trunk/user/frp/frp.sh
+      - name: Check and run PID1 pre-coldplug lock namespace regression
+        run: |
+          sh -n trunk/user/scripts/files/sbin/dev_init.sh
+          sh -n trunk/user/scripts/tests/dev_init_boot_policy.sh
+          sh trunk/user/scripts/tests/dev_init_boot_policy.sh
       - name: Check FRP archive download helper shell syntax
         run: sh -n trunk/user/frp/frp_download.sh
       - name: Check FRP archive download regression shell syntax
