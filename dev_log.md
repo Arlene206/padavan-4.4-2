@@ -1,3 +1,10 @@
+## 2027-01-01 12:06 UTC+8 — Check guest snapshot transaction callbacks at their actual boundaries
+
+- Exact-head Wireless radio state workflow `#53071724355` on `93b24b6abbaffcdebd57d5319de4dba5e916b0bc` failed at step 7, line 491 of `scripts/check_guest_lan_isolation_status.py`: the checker still expected `nvram_transaction_begin()` directly inside `wireless_guest_activation_snapshot_status()`. The source intentionally delegates transaction begin/end to the registered callbacks `wireless_guest_activation_snapshot_begin()` and `wireless_guest_activation_snapshot_end()`, then passes them to the generic snapshot reader. The reader callback separately uses `wireless_apcli_snapshot_int()`.
+- Updated the source checker to inspect wrapper, begin callback, scalar read callback and end callback separately. This directly matches the production adapter boundaries; no C code changed.
+- The same checker failure also affects the Process lifecycle path because both workflows invoke `check_guest_lan_isolation_status.py`. This commit re-runs both checks. The 8438 XY-C1 run `#53071491316` completed PASS, but its Build/TRX/artifact steps must be inspected to establish whether firmware was actually produced for that SHA; checker-only builds do not establish L3 for the guest C change.
+- No local tests/compilation or physical-router validation are claimed.
+
 ## 2027-01-01 11:42 UTC+8 — Correct guest snapshot adapter source assertion
 
 - Exact-head Wireless radio state workflow `#53071491290` on `8438de31c3db1ab5ea040d3a832bc06f06a6c847` failed at step 7. The guest LAN isolation host regression itself passed, then `scripts/check_guest_lan_isolation_status.py:488` incorrectly asserted that `wireless_apcli_snapshot_int()` was called inside `wireless_guest_activation_snapshot_status()`. The production design deliberately separates the wrapper (begin/end transaction and generic snapshot reader) from the read callback `wireless_guest_activation_snapshot_read_int()`, which calls `wireless_apcli_snapshot_int()`.
