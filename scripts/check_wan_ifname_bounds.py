@@ -202,7 +202,7 @@ assert "test_wan_manual_endpoint_address_requires_usable_unicast" in callback_te
 assert "test_wan_manual_endpoint_address_requires_usable_unicast();" in callback_test
 
 launch_start = net_wan.index(
-    "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"
+    "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,\n\t    const struct wan_ipv4_startup_snapshot *startup_snapshot)"
 )
 launch_end = net_wan.index("\n}\n", launch_start) + 2
 launch_body = " ".join(net_wan[launch_start:launch_end].split())

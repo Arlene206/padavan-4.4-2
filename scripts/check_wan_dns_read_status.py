@@ -534,7 +534,7 @@ print("PPPoE manual-mode and demand NVRAM errors abort WAN activation: PASS")
 # complete tuple and republishes the WANX error marker before client setup.
 wanx_start = " ".join(body(
     source,
-    "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"
+    "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,\n\t    const struct wan_ipv4_startup_snapshot *startup_snapshot)"
 ).split())
 wanx_start_compact = "".join(wanx_start.split())
 snapshot_call = "snapshot_status = wan_static_ipv4_snapshot("
@@ -1346,7 +1346,7 @@ for case in ("test_service_read_error_is_not_mapped_to_disabled",
     require(case in ipv6_test, "WAN IPv6 service regression missing " + case)
 
 wan_ipv6_callers = (
-    ("launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)", "route_status_accumulate"),
+    ("launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,\n\t    const struct wan_ipv4_startup_snapshot *startup_snapshot)", "route_status_accumulate"),
     ("start_wan_internal(int *remote_service_status_out)", "rc_first_service_start_status"),
     ("stop_wan_locked(void)", "goto abort_resume_detect"),
     ("wan_up_internal_with_route_status(char *wan_ifname, int unit,", "route_status_accumulate"),
@@ -1579,7 +1579,7 @@ wan6_ppp_source = wan6_source
 ppp_status_body = body(wan6_ppp_source, "is_wan_ipv6_if_ppp_status(int *is_ppp)")
 ppp_wrapper_body = body(wan6_ppp_source, "is_wan_ipv6_if_ppp(void)")
 ppp_policy_body = body(policy, "rc_wan_nvram_ipv6_if_ppp_status(int api_result, int saved_errno,")
-ppp_launch_body = body(source, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)")
+ppp_launch_body = body(source, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,\n\t    const struct wan_ipv4_startup_snapshot *startup_snapshot)")
 for token in ("nvram_get_checked(\"ip6_wan_if\", &value)", "rc_wan_nvram_ipv6_if_ppp_status(", "saved_errno = errno"):
     require(token in ppp_status_body, "WAN IPv6 PPP selector must use checked NVRAM: " + token)
 for token in ("rc_wan_nvram_read_int_status(", "*is_ppp = -1;", "*is_ppp = (mode == 0);"):

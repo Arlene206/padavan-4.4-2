@@ -887,9 +887,9 @@ assert "test_first_negative_start_errno_is_captured_only_for_first_failure" in S
 
 # Physical underlay, EAPOL and IPoE DHCP wrappers also expose -1/errno.
 for signature in (
-    "wanx_status = launch_wanx(wan_ifname, unit, 0, 0);",
-    "wanx_status = launch_wanx(wan_ifname, unit, 0, 1);",
-    "wanx_status = launch_wanx(wan_ifname, unit, !i_pppoe, 0);",
+    "wanx_status = launch_wanx(wan_ifname, unit, 0, 0, &startup_snapshot);",
+    "wanx_status = launch_wanx(wan_ifname, unit, 0, 1, &startup_snapshot);",
+    "wanx_status = launch_wanx(wan_ifname, unit, !i_pppoe, 0, &startup_snapshot);",
     "dhcp_status = start_udhcpc_wan(wan_ifname, unit, 0);",
     "auth_status = start_auth_eapol(",
 ):
@@ -1109,7 +1109,7 @@ assert "modem_wan_start_ppp_physical_failure_is_fatal" in POLICY_SOURCE
 assert "test_ppp_physical_failure_policy_truth_table" in WAN_TEST
 assert "test_ras_pppoe_physical_setup_error_survives_ras_launch" in WAN_TEST
 assert "test_ras_tunnel_physical_setup_error_aborts_before_ras_launch" in WAN_TEST
-wanx = compact(body(WAN_SOURCE, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"))
+wanx = compact(body(WAN_SOURCE, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,\n\t    const struct wan_ipv4_startup_snapshot *startup_snapshot)"))
 
 static_man_validation = "if (!dhcp_wan_manual_endpoint_tuple_is_valid(man_addr, man_mask))"
 assert static_man_validation in wanx, "static MAN must reject malformed IPv4 address/netmask"

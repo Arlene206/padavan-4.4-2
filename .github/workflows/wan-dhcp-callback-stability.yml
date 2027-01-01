@@ -1935,7 +1935,7 @@ jobs:
           assert "return ipv6_status;" not in wan_down_internal[wan6_down_call:]
           assert wan6_down_call < ipv6_accumulate < ipv6_fail < ipv4_route_cleanup < wan_down_internal.index("return status;")
 
-          launch_wanx = body(source, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)")
+          launch_wanx = body(source, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,\n\t    const struct wan_ipv4_startup_snapshot *startup_snapshot)")
           launch_wanx_compact = "".join(launch_wanx.split())
           wanx_ipv6_call = "errno=0;ipv6_status=wan6_up(man_ifname,unit);"
           wanx_ipv6_capture = (
@@ -2416,7 +2416,7 @@ jobs:
           assert "(void)man_up_internal_with_route_status(" in bound_callback
           assert "wan_ifname, unit, 0, NULL, &route_setup_status" in bound_callback
           assert "route_setup_status = man_up_internal(man_ifname, unit, 0, NULL);" in source
-          wanx = body(source, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)")
+          wanx = body(source, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,\n\t    const struct wan_ipv4_startup_snapshot *startup_snapshot)")
           wanx_static = wanx[wanx.index("if (is_same_subnet2("):]
           assert "route_status = man_up_internal(man_ifname, unit, 1, &gateway_route_status);" in wanx_static
           assert "if (gateway_route_status != 0)" in wanx_static
@@ -2525,7 +2525,7 @@ jobs:
 
           # Physical WAN DHCP/ZeroConf client launch status must cross
           # launch_wanx() and reach each WAN protocol caller for diagnostics.
-          wanx = body(source, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)")
+          wanx = body(source, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,\n\t    const struct wan_ipv4_startup_snapshot *startup_snapshot)")
           assert "static int" + chr(10) + "launch_wanx(" in source
           assert "launch_status = start_udhcpc_wan(man_ifname, unit, wait_dhcpc);" in wanx
           assert "launch_status = start_zcip_wan(man_ifname);" in wanx

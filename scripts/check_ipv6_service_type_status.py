@@ -1105,7 +1105,7 @@ wan_down_cleanup = wan_down_callback.index("ipv6_status = wan6_down(wan_ifname, 
 assert wan_down_type < wan_down_error < wan_down_cleanup_gate < wan_down_cleanup
 
 man_launch = function_body(
-    net_wan, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"
+    net_wan, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,\n\t    const struct wan_ipv4_startup_snapshot *startup_snapshot)"
 )
 man_type = man_launch.index("is_wan_ipv6_type_sit_status(&ipv6_is_sit)")
 man_error = man_launch.index("if (ipv6_type_status != 0)", man_type)

@@ -372,7 +372,7 @@ require(
 
 
 # Static MAN custom MTU is a prerequisite for publishing its address and routes.
-launch_wanx = body(WAN, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)")
+launch_wanx = body(WAN, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,\n\t    const struct wan_ipv4_startup_snapshot *startup_snapshot)")
 require("mtu_status = 0;" in launch_wanx,
         "MAN MTU status must default to success when no custom MTU ioctl is needed")
 require("int static_man_mtu_status = 0;" in launch_wanx,
