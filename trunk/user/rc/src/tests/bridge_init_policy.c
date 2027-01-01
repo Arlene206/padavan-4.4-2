@@ -1434,6 +1434,22 @@ test_guest_isolation_aggregate_errno_is_preserved(void)
 
 
 static void
+test_switch_vlan_snapshot_requires_router_mode(void)
+{
+	int snapshot_ap_mode = -1;
+
+	assert(rc_ap_mode_read_status(1, 0, "IP_Bridged",
+				      &snapshot_ap_mode) == 0);
+	assert(snapshot_ap_mode == 1);
+	assert(rc_ap_mode_snapshot_matches(0, snapshot_ap_mode) == EAGAIN);
+
+	assert(rc_ap_mode_read_status(1, 0, "IP_Routed",
+				      &snapshot_ap_mode) == 0);
+	assert(snapshot_ap_mode == 0);
+	assert(rc_ap_mode_snapshot_matches(0, snapshot_ap_mode) == 0);
+}
+
+static void
 test_bridge_multicast_snapshot_rejects_stale_ap_router_mode(void)
 {
 	int snapshot_ap_mode = -1;
@@ -1490,6 +1506,7 @@ main(void)
 	test_reload_marker_write_failures_are_reported_and_aggregated();
 	test_wan_bridge_port_selection_fails_closed_on_mode_read_error();
 	test_startup_bridge_mode_snapshot_is_reused_once();
+	test_switch_vlan_snapshot_requires_router_mode();
 	test_bridge_multicast_snapshot_rejects_stale_ap_router_mode();
 	test_any_bridge_initialization_failure_requires_guest_ap_rollback();
 	test_bridge_add_idempotency_requires_confirmed_bridge();

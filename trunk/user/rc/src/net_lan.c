@@ -302,6 +302,7 @@ lan_switch_vlan_nvram_snapshot(int *bridge_mode, int *bwan_isolation,
 	char vlan_filter_text[32] = {0};
 	unsigned int i;
 	int status, end_status;
+	int snapshot_ap_mode = 0;
 
 	if (!bridge_mode || !bwan_isolation || !is_vlan_filter ||
 	    !vlan_vid || !vlan_pri || !vlan_tag)
@@ -317,6 +318,21 @@ lan_switch_vlan_nvram_snapshot(int *bridge_mode, int *bwan_isolation,
 	if (status != 0) {
 		status = errno > 0 ? errno : EIO;
 		goto failed;
+	}
+
+	/*
+	 * This snapshot feeds router-only switch VLAN programming. Revalidate the
+	 * caller's mode selector in the same NVRAM generation as the VLAN fields.
+	 */
+	status = lan_nvram_snapshot_match_status(
+		&transaction, "wan_route_x", "IP_Bridged", &snapshot_ap_mode);
+	if (status == 0)
+		status = rc_ap_mode_snapshot_matches(0, snapshot_ap_mode);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "cannot validate router mode before switch VLAN configuration (status=%d)",
+			   status);
+		goto snapshot_done;
 	}
 
 	status = lan_wan_bridge_mode_snapshot_status(

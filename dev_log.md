@@ -1,3 +1,9 @@
+## 2026-12-31 — Validate router mode in the switch VLAN snapshot transaction
+
+- Parent main: ${parent}. Traced both `init_bridge()`'s startup override and `switch_config_vlan_internal()`; both use `lan_switch_vlan_nvram_snapshot()` for router-only WAN VLAN/bridge programming. That transaction previously omitted `wan_route_x`, leaving a stale-mode window after callers had selected router mode.
+- Added `wan_route_x` match plus `rc_ap_mode_snapshot_matches(0, snapshot_ap_mode)` to the same checked transaction before WAN bridge mode, isolation and VLAN selectors are read. A concurrent transition to AP mode now returns EAGAIN before VLAN/PVID/PHY programming. Added a GNU89 unit regression and source-order checker assertions.
+- The earlier multicast bridge mode guard passed LAN workflow #53091213749. This second path now needs fresh exact-head LAN policy, XY-C1 Build/TRX/artifact and DBDC validation. No local tests or new L3/L4 claim.
+
 ## 2026-12-31 — Align firmware-update KMS DNS stop gate in detect-internet checker
 
 - Parent main: e813b910da169b7e75b5ba367ca3e9a33a2af6ad. Detect-internet run #53091477763 passed the GNU89/ASan/UBSan signal deferral, checked probe endpoint, EINTR socket retry, bounded daemon readiness and Internet-status NVRAM retry regressions. Its source integration checker then failed at line 554 because the embedded contract still searched for the pre-KMS gate `if (upnp_stop_status != 0 || service_stop_status != 0)`. The production abort gate now also requires `vlmcsd_dns_stop_refresh_status == 0` after the optional VLMCSD DNS refresh.

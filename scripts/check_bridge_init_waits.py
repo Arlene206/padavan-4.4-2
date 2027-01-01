@@ -752,6 +752,24 @@ assert mode_snapshot < mode_match < igmp_snapshot
 assert "test_bridge_multicast_snapshot_rejects_stale_ap_router_mode" in test
 assert "test_bridge_multicast_snapshot_rejects_stale_ap_router_mode();" in test
 
+# Router-only switch VLAN writes must use the same AP/router selector generation
+# as the WAN bridge/VLAN configuration; reject an AP-mode caller before reads.
+vlan_snapshot = function_body(
+    lan, "lan_switch_vlan_nvram_snapshot(int *bridge_mode")
+vlan_snapshot_compact = "".join(vlan_snapshot.split())
+vlan_mode_snapshot = vlan_snapshot_compact.index(
+    'status=lan_nvram_snapshot_match_status(&transaction,"wan_route_x","IP_Bridged",&snapshot_ap_mode);'
+)
+vlan_mode_match = vlan_snapshot_compact.index(
+    "status=rc_ap_mode_snapshot_matches(0,snapshot_ap_mode);"
+)
+wan_bridge_snapshot = vlan_snapshot_compact.index(
+    "status=lan_wan_bridge_mode_snapshot_status(&transaction,bridge_mode);"
+)
+assert vlan_mode_snapshot < vlan_mode_match < wan_bridge_snapshot
+assert "test_switch_vlan_snapshot_requires_router_mode" in test
+assert "test_switch_vlan_snapshot_requires_router_mode();" in test
+
 
 # PID 1 records init_loopback() as a boot-service status. Preserve the
 # original interface/route error through the diagnostic sent on that path.
