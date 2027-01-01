@@ -1,3 +1,18 @@
+# 2027-01-01 接力状态（恢复 boot mode 读取失败后的 AP listener runtime recovery）
+
+- main parent：1d4d099c6a5f5f736e3f48042be46442e98a64fb；本提交将源码、GNU89 策略回归、firewall source contract、dev_log 和 handoff 原子更新到 main。冻结备份 backup/pre-plugin-overhaul-2026-11-14=72f4f157a084f8184b9597ca5bf334b8080e5807，未改。
+- 新修复：启动时 AP/router NVRAM mode read 失败会采用 AP-safe 模式并完成 listener containment，但后续 runtime reconcile 过去直接因 boot read error 返回；即使 live mode 后来恢复为 AP，runtime state 仍为 UNVERIFIED，导致受保护的本地管理监听服务无法恢复。现允许 pre-dispatch reconcile 继续运行；只有 protected/remote/UPnP listener groups 全部 containment 成功才提升状态。已覆盖 AP 恢复 AP_CONTAINED、router 保持 ROUTER_DENIED、unknown live mode 缓存 UNKNOWN_CONTAINED、failed containment 保持 UNVERIFIED。VPN/UPnP 授权仍 fail-closed。
+- 修改文件：services.c、firewall_startup_policy.h、tests/firewall_startup_policy.c、firewall-startup-stability.yml、dev_log.md、本文件、REFACTOR_ROADMAP.md。新增 GNU89 测试并将 source contract 放入既有 firewall workflow。
+- 无本地 checkout/交叉编译器/路由器；不声明本地编译、固件 L3 或硬件 L4。提交后检查 exact-SHA Firewall Startup、AI handoff、Process inventory、XY-C1 和 DBDC Actions；PENDING 时继续独立任务。
+- 当前提交以 parent SHA 1d4d099c6a5f5f736e3f48042be46442e98a64fb 原子更新完整 tree；备份分支 backup/pre-plugin-overhaul-2026-11-14=72f4f157a084f8184b9597ca5bf334b8080e5807 未改。
+
+## 下一项
+
+1. 检查本提交 exact-SHA Firewall Startup 和 AI handoff；若失败，读取完整首个失败 job log 后单独修复。
+2. 继续追踪 service restart 与 DNSMasq live-process-dependent DHCP/DNS 数据收敛，或有明确调用链证据的 P1 RC/service-lifecycle 缺陷。
+
+---
+
 # 2027-01-01 接力状态（Samba restart 后 WINS DHCP 收敛）
 
 - main parent：`03a57e2b50a153bef53e20f679a6fbe3c40066cc`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。

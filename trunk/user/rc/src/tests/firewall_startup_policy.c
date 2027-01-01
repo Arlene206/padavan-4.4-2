@@ -605,6 +605,56 @@ test_runtime_listener_mode_state_matches_only_contained_mode(void)
 }
 
 static void
+test_runtime_listener_mode_recovers_after_unverified_boot_mode(void)
+{
+	int ap_allowed;
+	int router_allowed;
+	int state;
+
+	/* Boot mode was unreadable; a later verified AP can restore local management. */
+	ap_allowed = firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		EIO, 1, EIO, 0, 1, EIO);
+	assert(ap_allowed);
+	state = firewall_startup_policy_runtime_listener_mode_state_after_refresh(
+		0, 1, ap_allowed, 1);
+	assert(state == FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED);
+	assert(!firewall_startup_policy_runtime_listener_mode_refresh_required(
+		state, 0, 1));
+	assert(firewall_startup_policy_protected_listener_live_start_status(
+		EIO, 1, state, ap_allowed, 0, 1) == 0);
+
+	/* The same boot uncertainty never authorizes protected listeners in router mode. */
+	router_allowed = firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		EIO, 1, EIO, 0, 0, 0);
+	assert(!router_allowed);
+	state = firewall_startup_policy_runtime_listener_mode_state_after_refresh(
+		0, 0, router_allowed, 1);
+	assert(state == FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED);
+	assert(!firewall_startup_policy_runtime_listener_mode_refresh_required(
+		state, 0, 0));
+	assert(firewall_startup_policy_protected_listener_live_start_status(
+		EIO, 1, state, router_allowed, 0, 0) == EACCES);
+
+	/* Unknown mode is contained once; a later verified AP requires reconciliation. */
+	state = firewall_startup_policy_runtime_listener_mode_state_after_refresh(
+		EIO, 0, 0, 1);
+	assert(state == FIREWALL_STARTUP_RUNTIME_MODE_UNKNOWN_CONTAINED);
+	assert(!firewall_startup_policy_runtime_listener_mode_refresh_required(
+		state, EIO, 0));
+	assert(firewall_startup_policy_runtime_listener_mode_refresh_required(
+		state, 0, 1));
+
+	/* Failed containment and invalid mode must never promote runtime state. */
+	assert(firewall_startup_policy_runtime_listener_mode_state_after_refresh(
+		0, 1, 1, 0) == FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED);
+	assert(firewall_startup_policy_runtime_listener_mode_state_after_refresh(
+		0, 2, 1, 1) == FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED);
+	assert(firewall_startup_policy_protected_listener_live_start_status(
+		EIO, 1, FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED, 1, 0, 1) ==
+	       EACCES);
+}
+
+static void
 test_router_boot_listener_runtime_mode_reconciliation(void)
 {
 	assert(!firewall_startup_policy_runtime_listener_mode_refresh_required(
@@ -665,6 +715,7 @@ main(void)
 	test_runtime_listener_refresh_does_not_reuse_ap_boot_exception();
 	test_wan_only_router_transition_revokes_ap_boot_listener_exception();
 	test_ap_boot_listener_runtime_mode_reconciliation();
+	test_runtime_listener_mode_recovers_after_unverified_boot_mode();
 	test_router_boot_listener_runtime_mode_reconciliation();
 	test_runtime_listener_revocation_stops_existing_listeners();
 	test_boot_listener_preflight_attempts_all_groups_and_preserves_each_errno();

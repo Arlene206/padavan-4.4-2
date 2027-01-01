@@ -328,12 +328,21 @@ jobs:
           reconcile = services.split(
               "services_reconcile_protected_listener_boot_mode(void)", 1
           )[1].split("\n}", 1)[0]
+          reconcile_compact = "".join(reconcile.split())
           assert "get_ap_mode_status(&is_ap_mode)" in reconcile
+          assert "if(protected_listeners_boot_mode_read_status!=0)return0;" not in reconcile_compact
+          assert "if(protected_listeners_boot_mode_read_status==0&&protected_listeners_boot_is_ap_mode)" in reconcile_compact
           assert "firewall_startup_policy_ap_boot_listener_runtime_refresh_required(" in reconcile
           assert "services_refresh_protected_listeners_runtime_policy(" in reconcile
           assert "protected_listeners_ap_boot_runtime_state" in reconcile
           assert "firewall_startup_policy_runtime_listener_mode_refresh_required(" in reconcile
           assert "protected_listeners_runtime_mode_state" in reconcile
+          runtime_refresh = services.split(
+              "services_refresh_protected_listeners_runtime_policy(int mode_read_status,", 1
+          )[1].split("\n}", 1)[0]
+          assert "firewall_startup_policy_runtime_listener_mode_state_after_refresh(" in runtime_refresh
+          assert "firewall_startup_policy_runtime_listener_mode_state_after_refresh(" in policy
+          assert "test_runtime_listener_mode_recovers_after_unverified_boot_mode" in startup_test
           assert "test_router_boot_listener_runtime_mode_reconciliation" in startup_test
           protected_gate = services.split(
               "services_protected_listener_start_status(const char *service_name)", 1

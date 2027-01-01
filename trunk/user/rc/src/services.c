@@ -315,24 +315,10 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 				FIREWALL_STARTUP_AP_BOOT_RUNTIME_UNVERIFIED;
 		}
 	}
-	if (protected_listeners_boot_mode_read_status == 0) {
-		if (listener_groups_contained) {
-			if (mode_read_status != 0)
-				protected_listeners_runtime_mode_state =
-					FIREWALL_STARTUP_RUNTIME_MODE_UNKNOWN_CONTAINED;
-			else if (is_ap_mode)
-				protected_listeners_runtime_mode_state =
-					FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED;
-			else
-				protected_listeners_runtime_mode_state = allow_listeners ?
-					FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED :
-					FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED;
-		} else {
-			/* Retry containment before dispatching another operation. */
-			protected_listeners_runtime_mode_state =
-				FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED;
-		}
-	}
+	protected_listeners_runtime_mode_state =
+		firewall_startup_policy_runtime_listener_mode_state_after_refresh(
+			mode_read_status, is_ap_mode, allow_listeners,
+			listener_groups_contained);
 	if (remote_authorization_status != 0) {
 		rc_service_lifecycle_restore_errno(
 			remote_authorization_errno > 0 ?
@@ -420,12 +406,10 @@ services_reconcile_protected_listener_boot_mode(void)
 	int status;
 	int refresh_required;
 
-	if (protected_listeners_boot_mode_read_status != 0)
-		return 0;
-
 	errno = 0;
 	mode_read_status = get_ap_mode_status(&is_ap_mode);
-	if (protected_listeners_boot_is_ap_mode) {
+	if (protected_listeners_boot_mode_read_status == 0 &&
+	    protected_listeners_boot_is_ap_mode) {
 		refresh_required =
 			firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
 				protected_listeners_boot_mode_read_status,

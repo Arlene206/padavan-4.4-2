@@ -356,6 +356,29 @@ firewall_startup_policy_runtime_listener_mode_state_matches(
 }
 
 /*
+ * Runtime state may be promoted only after every denied listener group has
+ * been contained. A verified AP is locally safe even if boot mode was unreadable;
+ * router listeners stay denied unless the runtime authorization was granted.
+ */
+static inline int
+firewall_startup_policy_runtime_listener_mode_state_after_refresh(
+	int current_mode_read_status, int current_is_ap_mode,
+	int listeners_allowed, int listener_groups_contained)
+{
+	if (!listener_groups_contained)
+		return FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED;
+	if (current_mode_read_status != 0)
+		return FIREWALL_STARTUP_RUNTIME_MODE_UNKNOWN_CONTAINED;
+	if (current_is_ap_mode == 1)
+		return FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED;
+	if (current_is_ap_mode != 0)
+		return FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED;
+	return listeners_allowed ?
+		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED :
+		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED;
+}
+
+/*
  * AP-mode boot authorization is a temporary local-listener exception, not
  * a permanent grant. Reconcile it whenever the live mode leaves the last
  * fully contained state; a revoked exception remains fail-closed until AP
