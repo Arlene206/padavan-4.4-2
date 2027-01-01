@@ -13,6 +13,8 @@ MANGLE_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_mangle_ttl_policy.c").re
 RP_FILTER_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_rp_filter_policy.c").read_text()
 LAN_IPV4_POLICY = (ROOT / "trunk/user/rc/src/firewall_lan_ipv4_snapshot_policy.h").read_text()
 LAN_IPV4_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_lan_ipv4_snapshot_policy.c").read_text()
+WAN_IPV4_POLICY = (ROOT / "trunk/user/rc/src/firewall_wan_ipv4_snapshot_policy.h").read_text()
+WAN_IPV4_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c").read_text()
 VTS_LPORT_POLICY = (ROOT / "trunk/user/rc/src/firewall_vts_lport_policy.h").read_text()
 VTS_LPORT_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_vts_lport_policy.c").read_text()
 SCHEDULE_POLICY = (ROOT / "trunk/user/rc/src/firewall_filter_policy.h").read_text()
@@ -98,11 +100,26 @@ for key, destination in (("wanx_ipaddr", "man_ip"),):
     assert position < status_gate < startup.index("ipt_raw_rules();")
     assert f'nvram_safe_get("{key}")' not in startup
 
-wan_call = 'get_wan_unit_value_copy_status(\n\t\tunit, "ipaddr", wan_ip, sizeof(wan_ip))'
-wan_position = startup.index(wan_call)
+wan_snapshot_call = "firewall_wan_ipv4_snapshot_read("
+wan_position = startup.index(wan_snapshot_call)
 wan_failure = startup.index("if (status != 0)", wan_position)
-assert wan_position < wan_failure < startup.index("ipt_raw_rules();")
-assert 'get_wan_unit_value(unit, "ipaddr")' not in startup
+wan_proto_parse = startup.index("wan_ipv4_startup_protocol_parse(wan_ipv4_snapshot.proto,")
+wan_proto_status = startup.index("firewall_nvram_wan_proto_status(status, wan_proto, &wan_proto);", wan_proto_parse)
+assert wan_position < wan_failure < wan_proto_parse < wan_proto_status
+assert wan_proto_status < startup.index("is_need_tcp_mss_wan(")
+assert 'get_wan_unit_value_copy_status(\n\t\tunit, "ipaddr"' not in startup
+assert "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in startup
+assert 'fields[0].param_name = ipaddr_name;' in WAN_IPV4_POLICY
+assert 'fields[1].param_name = proto_name;' in WAN_IPV4_POLICY
+assert '"wan%d_ipaddr"' in WAN_IPV4_POLICY
+assert '"wan%d_proto"' in WAN_IPV4_POLICY
+for marker in (
+    "test_wan_ip_and_protocol_share_one_generation",
+    "test_each_read_failure_closes_and_discards_the_pair",
+    "test_begin_and_end_failures_do_not_publish_partial_data",
+    "test_oversized_fields_fail_and_discard_the_pair",
+):
+    assert marker in WAN_IPV4_TEST and marker + "();" in WAN_IPV4_TEST
 
 # The three firewall logging flags must share one checked NVRAM snapshot.
 log_reader = body(SOURCE, "firewall_read_log_mode_settings(")

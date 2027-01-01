@@ -4999,12 +4999,20 @@ jobs:
           assert "test_lan_address_and_netmask_share_one_generation();" in lan_snapshot_test
           assert "test_each_read_failure_closes_and_discards_pair();" in lan_snapshot_test
           assert "test_begin_end_and_truncation_failures_do_not_publish();" in lan_snapshot_test
-          wan_ip_copy = firewall_main.index(
-              'get_wan_unit_value_copy_status(\n\t\tunit, "ipaddr", wan_ip, sizeof(wan_ip));'
-          )
-          wan_ip_error = firewall_main.index("if (status != 0)", wan_ip_copy)
-          assert wan_ip_copy < wan_ip_error < first_network_write
-          assert 'get_wan_unit_value(unit, "ipaddr")' not in firewall_main
+          wan_ipv4_policy = (firewall_root / "firewall_wan_ipv4_snapshot_policy.h").read_text()
+          wan_ipv4_test = (firewall_root / "tests/firewall_wan_ipv4_snapshot_policy.c").read_text()
+          wan_snapshot = firewall_main.index("firewall_wan_ipv4_snapshot_read(")
+          wan_snapshot_error = firewall_main.index("if (status != 0)", wan_snapshot)
+          wan_proto_parse = firewall_main.index("wan_ipv4_startup_protocol_parse(wan_ipv4_snapshot.proto,", wan_snapshot_error)
+          wan_proto_status = firewall_main.index("firewall_nvram_wan_proto_status(status, wan_proto, &wan_proto);", wan_proto_parse)
+          assert wan_snapshot < wan_snapshot_error < wan_proto_parse < wan_proto_status < first_network_write
+          assert 'get_wan_unit_value_copy_status(\n\t\tunit, "ipaddr"' not in firewall_main
+          assert "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in firewall_main
+          assert 'fields[0].param_name = ipaddr_name;' in wan_ipv4_policy
+          assert 'fields[1].param_name = proto_name;' in wan_ipv4_policy
+          assert "test_wan_ip_and_protocol_share_one_generation();" in wan_ipv4_test
+          assert "test_each_read_failure_closes_and_discards_the_pair();" in wan_ipv4_test
+          assert "test_oversized_fields_fail_and_discard_the_pair();" in wan_ipv4_test
           netmask_validate = firewall_main.index(
               "if (!ipv4_netmask_is_contiguous(lan_netmask))", lan_read_error
           )

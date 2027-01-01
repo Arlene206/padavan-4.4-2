@@ -50,6 +50,8 @@
 #include "firewall_nat_loopback_snapshot_policy.h"
 #include "firewall_lan_ipv4_snapshot_policy.h"
 #include "firewall_nat_dmz_snapshot_policy.h"
+#include "firewall_wan_ipv4_snapshot_policy.h"
+#include "wan_ipv4_startup_snapshot_policy.h"
 #include "firewall_vts_lport_policy.h"
 #if defined (APP_ADBYBY)
 #include "firewall_adbyby_restore_policy.h"
@@ -5164,6 +5166,8 @@ start_firewall_ex_locked(void)
 	struct nvram_transaction lan_snapshot_transaction;
 	struct firewall_nat_dmz_snapshot nat_dmz_snapshot;
 	struct nvram_transaction nat_dmz_transaction;
+	struct firewall_wan_ipv4_snapshot wan_ipv4_snapshot;
+	struct nvram_transaction wan_ipv4_transaction;
 	char dmz_ip[16] = {0};
 	const char *opt_iptables_script = "/opt/bin/update_iptables.sh";
 	const char *int_iptables_script = SCRIPT_POST_FIREWALL;
@@ -5279,15 +5283,19 @@ start_firewall_ex_locked(void)
 		"wanx_ipaddr", man_ip, sizeof(man_ip));
 	if (status != 0)
 		return status;
-	status = get_wan_unit_value_copy_status(
-		unit, "ipaddr", wan_ip, sizeof(wan_ip));
+	status = firewall_wan_ipv4_snapshot_read(
+		unit, firewall_nvram_transaction_begin,
+		firewall_nvram_transaction_get,
+		firewall_nvram_transaction_end,
+		&wan_ipv4_transaction, &wan_ipv4_snapshot);
 	if (status != 0) {
 		logmessage(LOGNAME,
-			   "Cannot read WAN IPv4 address for firewall rebuild (status=%d)",
+			   "Cannot read WAN IPv4 address/protocol for firewall rebuild (status=%d)",
 			   status);
 		errno = status;
 		return status;
 	}
+	snprintf(wan_ip, sizeof(wan_ip), "%s", wan_ipv4_snapshot.ipaddr);
 
 	if (!ipv4_netmask_is_contiguous(lan_netmask)) {
 		logmessage(LOGNAME, "Invalid LAN IPv4 netmask for firewall; refusing rebuild");
@@ -5296,7 +5304,10 @@ start_firewall_ex_locked(void)
 	}
 	ip2class(lan_ip, lan_netmask, lan_net, sizeof(lan_net));
 
-	status = get_wan_unit_proto_checked_status(unit, &wan_proto);
+	status = wan_ipv4_startup_protocol_parse(wan_ipv4_snapshot.proto,
+		IPV4_WAN_PROTO_PPPOE, IPV4_WAN_PROTO_PPTP,
+		IPV4_WAN_PROTO_L2TP, IPV4_WAN_PROTO_IPOE_DHCP,
+		IPV4_WAN_PROTO_IPOE_STATIC, &wan_proto);
 	status = firewall_nvram_wan_proto_status(status, wan_proto, &wan_proto);
 	if (status != 0) {
 		logmessage(LOGNAME,

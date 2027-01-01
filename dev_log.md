@@ -1,3 +1,13 @@
+## 2027-01-02 00:51 UTC+8 — Snapshot WAN IPv4 address and protocol together
+
+- Base SHA: d1b928d405d46485005aa15acf386e5238136d3e; resulting commit SHA: THIS COMMIT (resolve the live main ref during the next recovery).
+- Found a WAN configuration-generation race in start_firewall_ex_locked(): wan0_ipaddr was copied with get_wan_unit_value_copy_status(), while wan0_proto was independently fetched later through get_wan_unit_proto_checked_status(). A concurrent DHCP/static/PPPoE transition could combine the address from one NVRAM generation with the protocol from another when selecting WAN firewall rules.
+- Added firewall_wan_ipv4_snapshot_policy.h to format wan%d_ipaddr/wan%d_proto keys and read both through one rc_wan_nvram_copy_snapshot() transaction. Replaced both split production reads; the existing wan_ipv4_startup_protocol_parse() and firewall_nvram_wan_proto_status() continue to validate the copied protocol before MSS/PPP rule selection.
+- Added host regression cases for generation consistency, nonzero unit key formatting, missing fields, each read failure, transaction begin/end failures, oversized values and invalid arguments. Added ASan/UBSan workflow coverage and source-contract checks in Firewall Startup Stability, check_firewall_ip_nvram_status.py and HTTPD security.
+- Local compilation was not run in this environment; the new workflow test compiles against repository headers using GNU89, -Wall -Wextra -Werror, ASan and UBSan.
+- Prior exact-main Firewall Startup Stability run #53167373836 on d1b928d405d46485005aa15acf386e5238136d3e: PASS. Exact-head AI handoff documentation #53167373761 and HTTPD Authentication/Security #53167373786: PASS.
+- Current WAN endpoint/protocol change L3 target build: NOT RUN; L4 hardware validation: NOT RUN. Exact-head Actions are pending the successor SHA.
+
 ## 2027-01-02 00:46 UTC+8 — Restore YAML indentation in NAT/DMZ firewall source checker
 
 - Base SHA: f5cacbb906a49e6eb5969ff74efbf09aaf64b207; resulting commit SHA: THIS COMMIT.

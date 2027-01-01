@@ -53,6 +53,8 @@ on:
       - "trunk/user/rc/src/tests/firewall_lan_ipv4_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_nat_dmz_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c"
+      - "trunk/user/rc/src/firewall_wan_ipv4_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
       - "trunk/user/rc/src/firewall_module_table_policy.h"
@@ -150,6 +152,8 @@ on:
       - "trunk/user/rc/src/tests/firewall_lan_ipv4_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_nat_dmz_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c"
+      - "trunk/user/rc/src/firewall_wan_ipv4_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
       - "trunk/user/rc/src/firewall_module_table_policy.h"
@@ -341,6 +345,44 @@ jobs:
           assert 'firewall_read_optional_ipv4_setting("dmz_ip"' not in body
           assert "i_use_man, wan_proto, is_nat_enabled, dmz_ip);" in body
           assert "i_tcp_mss, is_nat_enabled, dmz_ip);" in body
+          PY
+      - name: Compile and run firewall WAN IPv4 NVRAM snapshot regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c -o "$RUNNER_TEMP/firewall-wan-ipv4-snapshot"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/firewall-wan-ipv4-snapshot"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("trunk/user/rc/src")
+          source = (root / "firewall_ex.c").read_text()
+          start = source.index("start_firewall_ex_locked(void)")
+          brace = source.index("{", start)
+          depth = 0
+          for position in range(brace, len(source)):
+              if source[position] == "{":
+                  depth += 1
+              elif source[position] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      body = source[brace + 1:position]
+                      break
+          else:
+              raise AssertionError("unterminated firewall startup function")
+
+          policy = (root / "firewall_wan_ipv4_snapshot_policy.h").read_text()
+          test = (root / "tests/firewall_wan_ipv4_snapshot_policy.c").read_text()
+          assert "firewall_wan_ipv4_snapshot_read(" in body
+          assert "wan_ipv4_startup_protocol_parse(wan_ipv4_snapshot.proto," in body
+          assert "firewall_nvram_wan_proto_status(status, wan_proto, &wan_proto);" in body
+          assert 'get_wan_unit_value_copy_status(\n\t\tunit, "ipaddr"' not in body
+          assert "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in body
+          assert 'fields[0].param_name = ipaddr_name;' in policy
+          assert 'fields[1].param_name = proto_name;' in policy
+          assert '"wan%d_ipaddr"' in policy and '"wan%d_proto"' in policy
+          assert "test_wan_ip_and_protocol_share_one_generation();" in test
+          assert "test_each_read_failure_closes_and_discards_the_pair();" in test
+          assert "test_oversized_fields_fail_and_discard_the_pair();" in test
           PY
       - name: Verify inbound listeners remain closed when router firewall is unverified
         run: |
@@ -1195,6 +1237,8 @@ jobs:
           assert "test_snapshot_fcntl_non_eintr_is_not_retried" in snapshot_test
           firewall_nvram_policy = Path("trunk/user/rc/src/firewall_nvram_match_policy.h").read_text()
           firewall_nvram_test = Path("trunk/user/rc/src/tests/firewall_nvram_match_policy.c").read_text()
+          firewall_wan_ipv4_policy = Path("trunk/user/rc/src/firewall_wan_ipv4_snapshot_policy.h").read_text()
+          firewall_wan_ipv4_test = Path("trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c").read_text()
           firewall_reconcile = body(firewall_source, "start_firewall_ex_locked(void)")
           firewall_entry = body(firewall_source, "start_firewall_ex(void)")
           assert '#include "firewall_lifecycle_lock.h"' in firewall_source
@@ -1937,12 +1981,21 @@ jobs:
 
           # The selected WAN protocol controls TCP-MSS and PPP/manual-interface
           # rules. Never collapse an NVRAM read failure into the legacy -1 value.
-          wan_proto_gate = "status = get_wan_unit_proto_checked_status(unit, &wan_proto);"
+          wan_snapshot_gate = "status = firewall_wan_ipv4_snapshot_read("
+          wan_proto_parse = "status = wan_ipv4_startup_protocol_parse(wan_ipv4_snapshot.proto,"
           wan_proto_status = "status = firewall_nvram_wan_proto_status(status, wan_proto, &wan_proto);"
-          assert wan_proto_gate in startup_source
+          assert wan_snapshot_gate in startup_source
+          assert wan_proto_parse in startup_source
           assert wan_proto_status in startup_source
-          assert startup_source.index(wan_proto_gate) < startup_source.index("is_need_tcp_mss_wan(")
-          assert "wan_proto = get_wan_proto(unit);" not in startup_source
+          assert startup_source.index(wan_snapshot_gate) < startup_source.index(wan_proto_parse)
+          assert startup_source.index(wan_proto_parse) < startup_source.index("is_need_tcp_mss_wan(")
+          assert "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in startup_source
+          assert "get_wan_unit_value_copy_status(unit, \"ipaddr\"" not in startup_source
+          assert 'fields[0].param_name = ipaddr_name;' in firewall_wan_ipv4_policy
+          assert 'fields[1].param_name = proto_name;' in firewall_wan_ipv4_policy
+          assert "test_wan_ip_and_protocol_share_one_generation();" in firewall_wan_ipv4_test
+          assert "test_each_read_failure_closes_and_discards_the_pair();" in firewall_wan_ipv4_test
+          assert "test_oversized_fields_fail_and_discard_the_pair();" in firewall_wan_ipv4_test
           assert "test_wan_protocol_status_preserves_backend_failures" in firewall_nvram_test
           startup_source_compact = "".join(startup_source.split())
           wan_ifname_gate = 'status=get_wan_unit_value_copy_status(unit,"ifname_t",wan_if,sizeof(wan_if));'
@@ -2037,6 +2090,8 @@ jobs:
               "trunk/user/rc/src/tests/firewall_lan_ipv4_snapshot_policy.c",
               "trunk/user/rc/src/firewall_nat_dmz_snapshot_policy.h",
               "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c",
+              "trunk/user/rc/src/firewall_wan_ipv4_snapshot_policy.h",
+              "trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c",
               "trunk/user/rc/src/firewall_lifecycle_lock.h",
               "trunk/user/rc/src/tests/firewall_lifecycle_lock.c",
               "trunk/user/rc/src/firewall_restore_transaction.h",
