@@ -395,6 +395,63 @@ runtime_listener_stop_errno_success(void)
 	return 0;
 }
 
+
+static int
+runtime_listener_stop_positive_status_with_other_errno(void)
+{
+	runtime_listener_stop_calls++;
+	errno = EBUSY;
+	return EACCES;
+}
+
+static int
+runtime_listener_stop_negative_errno_without_errno(void)
+{
+	runtime_listener_stop_calls++;
+	errno = 0;
+	return -ENOSPC;
+}
+
+static int
+runtime_listener_stop_int_min_with_other_errno(void)
+{
+	runtime_listener_stop_calls++;
+	errno = ERANGE;
+	return INT_MIN;
+}
+
+static void
+test_runtime_listener_stop_normalizes_status_before_errno(void)
+{
+	const firewall_startup_policy_listener_stop_fn positive[] = {
+		runtime_listener_stop_positive_status_with_other_errno
+	};
+	const firewall_startup_policy_listener_stop_fn negative[] = {
+		runtime_listener_stop_negative_errno_without_errno
+	};
+	const firewall_startup_policy_listener_stop_fn minimum[] = {
+		runtime_listener_stop_int_min_with_other_errno
+	};
+
+	runtime_listener_stop_calls = 0;
+	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
+		0, positive, 1) == EACCES);
+	assert(runtime_listener_stop_calls == 1);
+	assert(errno == EACCES);
+
+	runtime_listener_stop_calls = 0;
+	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
+		0, negative, 1) == -ENOSPC);
+	assert(runtime_listener_stop_calls == 1);
+	assert(errno == ENOSPC);
+
+	runtime_listener_stop_calls = 0;
+	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
+		0, minimum, 1) == INT_MIN);
+	assert(runtime_listener_stop_calls == 1);
+	assert(errno == EIO);
+}
+
 static void
 test_runtime_listener_revocation_preserves_first_errno(void)
 {
@@ -948,6 +1005,7 @@ main(void)
 	test_boot_listener_preflight_attempts_all_groups_and_preserves_each_errno();
 	test_boot_listener_preflight_ap_mode_still_stops_remote_and_upnp();
 	test_boot_listener_preflight_skips_all_groups_when_authorized();
+	test_runtime_listener_stop_normalizes_status_before_errno();
 	test_runtime_listener_revocation_preserves_first_errno();
 	test_runtime_listener_revocation_restores_errno_on_success();
 	test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites();

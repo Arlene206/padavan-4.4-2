@@ -209,6 +209,24 @@ firewall_startup_policy_listener_groups_contained(int protected_status,
 }
 
 /*
+ * Normalize callback result conventions consistently with the rest of rc:
+ * positive statuses are authoritative, negative errno values are accepted,
+ * and -1 uses the errno captured immediately after the callback.
+ */
+static inline int
+firewall_startup_policy_listener_stop_error_errno(int status,
+                                                  int operation_errno)
+{
+	if (status > 0)
+		return status;
+	if (status == INT_MIN)
+		return EIO;
+	if (status < -1)
+		return -status;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
+/*
  * Runtime authorization can be revoked after boot. Blocking future starts is
  * not enough when wildcard listeners are already running: attempt every stop
  * and return the first failure so the caller can report incomplete containment.
@@ -246,9 +264,8 @@ firewall_startup_policy_stop_protected_listeners_if_denied(
 
 		if (status != 0 && first_status == 0) {
 			first_status = status;
-			first_errno = operation_errno;
-			if (first_errno == 0)
-				first_errno = first_status > 0 ? first_status : EIO;
+			first_errno = firewall_startup_policy_listener_stop_error_errno(
+				status, operation_errno);
 		}
 	}
 
