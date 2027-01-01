@@ -1,15 +1,15 @@
-# 2027-01-01 接力状态（WAN IPv6 隐私清理 / Git tree 恢复）
+# 2027-01-01 接力状态（WAN IPv6 隐私清理与 exact-SHA CI 修正）
 
-- 当前 main：`50c45159e55ce361f0c0c7e869c4cab8724df886`；源码差异基线：`0dc1fc8c73e5b36f717040e825b906a407e504c3`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
-- `wan6_down()` 现对请求及保存的旧 native WAN 接口将 `use_tempaddr` 复位为 0，跳过 SIT；失败并入既有 first-error 聚合。新增 policy C 测试与 IPv6 source checker。
-- Git tree 恢复说明：`ce126768...` 中间提交因 Git 插件 `create_tree(base_tree_sha=...)` 未保留未列出的条目，曾短暂只留下 4 个根条目；已由 `50c45159...` 从 `0dc1...` 的完整目录树逐层重建并恢复。Compare `0dc1...`→`50c45159...` 确认仅 6 个预期文件修改、无文件删除，根目录 15 项齐全。以后每层 tree 必须显式传入该目录全部条目，自底向上创建；禁止依赖 `base_tree_sha` 隐式保留。提交后验证 compare 文件清单和根目录。
-- 新 SHA Actions：IPv6 service-type #53127100916 QUEUED；process inventory #53127100830 IN_PROGRESS；WAN6 native rollback #53127102536 QUEUED；XY-C1 #53127102689 QUEUED；另有 254 个 exact-SHA workflows 被触发，尚未取得这些主门禁 PASS/FAIL。
-- 历史验收：process inventory #53125632016 在 `0dc1...` PASS（159 steps）；PPPD SHA `bc9d734d...` 的 XY-C1 #53125438214 PASS。不能代替新 SHA。
-- 无本地编译器/路由器，不声称本地编译或设备验证。
+- 当前 main 的源码 parent：`50c45159e55ce361f0c0c7e869c4cab8724df886`；本次修正 parent：`5e4c67b1bbcfab0542525975e18af6ed20cc4a12`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
+- WAN IPv6 teardown fix：`wan6_down()` 对请求和保存的旧 native WAN 接口复位 `use_tempaddr=0`，排除 SIT，保留 first-error 聚合；新增 policy C 测试与 IPv6 源码契约。
+- Git tree 恢复：`ce126768...` 的插件 `create_tree(base_tree_sha=...)` 曾丢弃未显式传入的目录项；`50c45159...` 已从完整原始树自底向上恢复。Compare `0dc1...`→`50c45159...` 仅 6 个预期修改，无删除，root 15 项完整。后续每个目录 tree 必须显式传入全部 entries，禁止依赖 base_tree 隐式 merge。
+- Process inventory #53127100830 (SHA `50c45159...`) FAIL：159-step job 中 scripts/check_modem_wan_start_status.py 的旧断言仍要求 `wan6_down()` 的 route_status_accumulate 数量为 11；两个 native privacy cleanup 新增两个聚合点，正确数量为 13。较早 C 回归步骤通过；失败并非编译或 sanitizer 错误。
+- 该 SHA IPv6 service #53127100916、WAN6 native rollback #53127102536、XY-C1 #53127102689 和 WAN6 static DNS #53127103853 在上次检查仍 QUEUED；无线 DBDC #53127100524 IN_PROGRESS。不可把 parent 的旧 PASS 当成当前 SHA 验收。
+- 无本地编译器/路由器；未执行本地 C/Python 测试或设备验证。
 
 ## 下一项
-1. 继续检查 `50c45159...` 的 IPv6、process、XY-C1 workflow；FAIL 时读取第一个失败步骤日志并修复。
-2. 继续独立、可回归测试的源码缺陷；不重复已完成审计。
+1. 验证本次 checker count 修正后的 Process exact-SHA Action；继续排查 IPv6/route/XY-C1 当前 SHA 的 queued 结果。
+2. 继续独立 P1 源码问题；新增生产改动必须有 GNU89 回归与 exact-SHA Actions。
 
 ---
 

@@ -1,3 +1,9 @@
+## 2027-01-01 — Update process-inventory source guard for WAN IPv6 teardown aggregation
+
+- Process inventory #53127100830 on `50c45159e55ce361f0c0c7e869c4cab8724df886` failed at `scripts/check_modem_wan_start_status.py`: its exact assertion expected 11 `route_status_accumulate(status, operation_status)` calls in `wan6_down()`. The native-WAN privacy reset adds two independent cleanup operations (requested interface and saved previous interface), bringing the correct count to 13. Earlier steps, including relevant RC/IPv6 GNU89 sanitizer tests, passed; this was a stale source-checker assertion.
+- Updated the checker inventory from 11 to 13 and clarified why; no production source changed in this follow-up. Await exact-SHA Process retest.
+- Same source SHA's IPv6 service-type #53127100916 and WAN6 native route rollback #53127102536, XY-C1 firmware #53127102689 and WAN6 static DNS #53127103853 were still queued at last poll; WAN DBDC #53127100524 in progress. Do not claim PASS until each exact run completes.
+
 ## 2027-01-01 — Recover complete Git tree after create_tree base-tree omission
 
 - The first WAN IPv6 privacy teardown commit `ce126768995753ef16e25fb590c288dc83bc0edd` was created using `create_tree(base_tree_sha=...)`; despite the supplied base SHA, the resulting root tree retained only the explicitly listed paths, removing other tracked tree entries in that intermediate commit.

@@ -1895,8 +1895,9 @@ for test_name in (
     assert test_name in NET_WAN6_IDENTITY_POLICY_TEST, test_name
 assert 'reset_values[6].param_name = "sit_route4";' in NET_WAN6_SOURCE
 assert wan_route_cleanup < wan_neigh_cleanup < wan_addr_cleanup
-# The tenth aggregate preserves checked IPv6 runtime-metadata clear failures.
-assert wan6_down.count("status = route_status_accumulate(status, operation_status);") == 11
+# Keep the teardown aggregation inventory synchronized with native privacy
+# resets for both the requested and saved interfaces.
+assert wan6_down.count("status = route_status_accumulate(status, operation_status);") == 13
 assert 'return WAN6_EVAL_STATUS(eval("ip", "tunnel", "del", IFNAME_SIT));' in stop_sit
 
 
