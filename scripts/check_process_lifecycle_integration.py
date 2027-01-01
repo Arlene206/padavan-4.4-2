@@ -5758,6 +5758,7 @@ ttyd_start = c_function_body(services_source, "start_ttyd_with_mode(int ttyd_mod
 ttyd_start_wrapper = c_function_body(services_source, "start_ttyd(void)")
 ttyd_restart_wrapper = c_function_body(services_source, "restart_ttyd(void)")
 ttyd_shell = (root / "trunk/user/ttyd/ttyd.sh").read_text()
+ttyd_lifecycle_test = (root / "trunk/user/ttyd/tests/ttyd_lifecycle.sh").read_text()
 ttyd_stop_wrapper = c_function_body(services_source, "stop_ttyd(void)")
 assert "if (ttyd_mode != 1)" in ttyd_start and "return 0;" in ttyd_start
 assert 'services_protected_listener_start_status("ttyd")' in ttyd_start

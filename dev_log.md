@@ -1,3 +1,9 @@
+## 2027-01-01 — Load ttyd restart regression fixture in integration checker
+
+- Exact Process lifecycle run `#53117871051` on `c5618c459e4a7e8f7ddcdeb788b8c2d15ba5d412` completed with 133 passing steps and one source-checker failure. The ttyd shell restart regression (step 90) and shared lifecycle/source status contract (step 91) passed; the failure at step 132 was a Python `NameError`: three newly added assertions referenced `ttyd_lifecycle_test` without loading that fixture.
+- Added the missing `Path(.../ttyd_lifecycle.sh).read_text()` binding beside the existing ttyd shell source binding. No production code or regression logic changed.
+- The exact-head Process lifecycle workflow must be rerun on this checker-fix SHA. No local Python execution is available in this GitHub-only runtime.
+
 ## 2027-01-01 — Preflight ttyd port before restarting the listener
 
 - Found that `trunk/user/ttyd/ttyd.sh` stopped the live listener before reading and validating checked NVRAM `ttyd_port`. A transient read error or invalid replacement port could leave a healthy browser terminal offline.
