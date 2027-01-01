@@ -2226,7 +2226,7 @@ jobs:
           assert "LOCK_EX | LOCK_NB" in policy
           assert "O_NOFOLLOW" in policy and "O_CLOEXEC" in policy
           assert "metadata->st_uid != 0" in policy and "metadata->st_nlink != 1" in policy
-          assert "Another button daemon owns the singleton lock" in body
+          assert "Another button daemon owns the singleton lock" in source
           print("GPIO button daemon singleton ownership ordering: PASS")
           PY
       - name: Compile and run RC DDNS restart result policy regression
