@@ -17,6 +17,14 @@
 - On SHA `7e08d5100de87e411ea20d42cfda27a9c909479b`, Firewall Startup Stability #53170750318 passed; NVRAM transaction boundary audit #53170750181, AI handoff docs #53170750094 and workflow size guard #53170750179 passed.
 - On SHA `45333553e7c11e64b18e9f1b7601c912297f401e`, HTTPD Authentication/Security #53170924812, AI handoff docs #53170928152 and workflow size guard #53170924976 passed. The corrected checker in this commit needs fresh route/XY exact-head runs.
 
+## Verification boundary
+
+- Current exact main SHA: `5e79cffc1d6ef13d4311fa678e03e6dd25e2a5e7`.
+- Firewall Startup Stability #53170750318 passed on `7e08d5100de87e411ea20d42cfda27a9c909479b`; NVRAM transaction boundary audit #53170750181, AI handoff docs #53170750094 and workflow size guard #53170750179 passed on that same SHA.
+- HTTPD Authentication/Security #53170924812, AI handoff docs #53170928152 and workflow size guard #53170924976 passed on `45333553e7c11e64b18e9f1b7601c912297f401e`.
+- On `5e79cffc1d6ef13d4311fa678e03e6dd25e2a5e7`, WAN DHCP callback state stability #53171304685 passed. WAN route status #53171304659 and XY-C1 #53171304716 were pending at the last query. AI handoff documentation #53171304617 failed because this file omitted the required `## Verification boundary` heading; this commit restores that required section. Exact-head validation is still required.
+- Local tests outside Actions: NOT RUN. Target firmware L3 build: NOT RUN. Hardware L4 validation: NOT RUN.
+
 ## Exact first action for the next GPT
 
 1. Fetch latest main and inspect exact-head WAN route operation status, XY-C1, Firewall Startup Stability, HTTPD, NVRAM audit and handoff checks. Diagnose any failure from full job logs; the route checker fix must pass before starting another source slice.

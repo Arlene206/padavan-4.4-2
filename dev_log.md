@@ -1,3 +1,10 @@
+## 2027-01-02 — Restore required verification-boundary handoff section
+
+- Base SHA: 5e79cffc1d6ef13d4311fa678e03e6dd25e2a5e7.
+- AI handoff documentation run #53171304617 failed because SESSION_HANDOFF.md omitted the mandatory `## Verification boundary` heading; all other required section checks were not implicated.
+- Restored the required heading with exact, SHA-scoped Actions state. This is a documentation-contract correction only; route and XY-C1 workflow runs on the base SHA were still pending.
+- Fresh exact-head AI handoff documentation validation is required. No local tests outside Actions; target L3/L4 remain NOT RUN.
+
 ## 2027-01-02 — Update WAN/firewall status checker for transactional interface identity
 
 - Base SHA: 45333553e7c11e64b18e9f1b7601c912297f401e.
