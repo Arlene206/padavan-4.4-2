@@ -769,11 +769,12 @@ jobs:
           assert "firewall_startup_policy_upnp_boot_allowed" in policy
           assert "firewall_startup_policy_vpn_boot_allowed" in policy
           assert "firewall_startup_policy_vpn_autostart_allowed" in policy
-          assert "vpn_server_start_allowed = firewall_startup_policy_vpn_boot_allowed(" in startup
-          assert "vpn_server_start_allowed = firewall_startup_policy_vpn_autostart_allowed(" in startup
-          assert startup.index("services_set_vpn_server_boot_start_allowed(vpn_server_start_allowed);") < startup.index(
-              "vpn_server_start_allowed = firewall_startup_policy_vpn_autostart_allowed("
-          ) < startup.index("services_prepare_boot_listener_policy(")
+          startup_compact_for_vpn = "".join(startup.split())
+          assert "vpn_server_start_allowed=firewall_startup_policy_vpn_boot_allowed(" in startup_compact_for_vpn
+          assert "vpn_server_start_allowed=firewall_startup_policy_vpn_autostart_allowed(" in startup_compact_for_vpn
+          assert startup_compact_for_vpn.index("services_set_vpn_server_boot_start_allowed(vpn_server_start_allowed);") < startup_compact_for_vpn.index(
+              "vpn_server_start_allowed=firewall_startup_policy_vpn_autostart_allowed("
+          ) < startup_compact_for_vpn.index("services_prepare_boot_listener_policy(")
           assert 'start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0");' in startup
           assert ("start_services_once(int is_ap_mode, int *fatal_rollback_status," in rc_header and
                   "int *fatal_rollback_errno);" in rc_header)
