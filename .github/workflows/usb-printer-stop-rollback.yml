@@ -19,6 +19,8 @@ on:
       - "trunk/user/rc/src/usb_printer_stop_rollback_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_stop_rollback_policy.c"
       - "scripts/check_usb_printer_firmware_stop.py"
+      - "trunk/user/rc/src/usb_printer_p910nd_policy.h"
+      - "trunk/user/rc/src/tests/usb_printer_p910nd_policy.c"
 
 jobs:
   usb-printer-stop-rollback:
