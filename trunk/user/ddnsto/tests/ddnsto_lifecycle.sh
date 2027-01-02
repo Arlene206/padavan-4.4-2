@@ -56,7 +56,6 @@ sed -n \
 	-e '/^ddnsto_signal_validated_processes() {$/,/^}/p' \
 	-e '/^kill_z() {$/,/^}/p' \
 	-e '/^stop_zero() {$/,/^}/p' \
-	-e '/^ddnsto_read_enable_state() {$/,/^}/p' \
 	-e '/^ddnsto_lifecycle_lock_path() {$/,/^}/p' \
 	-e '/^ddnsto_lifecycle_lock_prepare() {$/,/^}/p' \
 	-e '/^ddnsto_lifecycle_lock_execute() {$/,/^}/p' \
@@ -275,21 +274,29 @@ MOCK
 cat > "$TEST_BIN/nvram" <<'MOCK'
 #!/bin/sh
 printf '%s\n' "$*" >> "$TEST_NVRAM_LOG"
-case "$1:$2" in
-	get_checked:ddnsto_id)
-		[ "${TEST_NVRAM_ID_FAIL:-0}" = 0 ] || exit 9
-		if [ "${TEST_NVRAM_ID_SET:-0}" = 1 ]; then
-			printf '%s\n' "$TEST_NVRAM_ID"
-		else
-			echo regression-id
-		fi
-		;;
-	get_checked:ddnsto_enable)
-		[ "${TEST_NVRAM_ENABLE_FAIL:-0}" = 0 ] || exit 9
-		cat "$TEST_ENABLE_FILE"
-		;;
-	*) exit 1 ;;
-esac
+[ "$1" = get_snapshot_checked ] &&
+[ "$2" = -- ] &&
+[ "$3" = ddnsto_enable ] &&
+[ "$4" = ddnsto_id ] &&
+[ "$#" -eq 4 ] || exit 1
+[ "${TEST_NVRAM_ENABLE_FAIL:-0}" = 0 ] || exit 9
+[ "${TEST_NVRAM_ID_FAIL:-0}" = 0 ] || exit 9
+test_enable=$(cat "$TEST_ENABLE_FILE") || exit 9
+if [ "${TEST_NVRAM_ID_SET:-0}" = 1 ]; then
+	test_id=$TEST_NVRAM_ID
+else
+	test_id=regression-id
+fi
+encode_snapshot_field() {
+	if [ -z "$1" ]; then
+		printf '%s' '-'
+	else
+		printf '%s' "$1" | base64 | tr -d '\n'
+	fi
+}
+printf '%s:%s\n' \
+	"$(encode_snapshot_field "$test_enable")" \
+	"$(encode_snapshot_field "$test_id")"
 MOCK
 
 cat > "$TEST_BIN/ddnsto" <<'MOCK'
@@ -609,10 +616,8 @@ echo error > "$TEST_STATE"
 if run_action normal start; then fail "start accepted UNKNOWN process inventory"; fi
 [ ! -s "$TEST_LOG" ] && [ ! -s "$TEST_OPS" ] ||
 	fail "UNKNOWN start signalled or launched a duplicate"
-grep -Fqx 'get_checked ddnsto_enable' "$TEST_NVRAM_LOG" ||
-	fail "start did not read the enable switch under the lifecycle lock"
-grep -Fqx 'get_checked ddnsto_id' "$TEST_NVRAM_LOG" ||
-	fail "start did not preflight the daemon identity under the lifecycle lock"
+grep -Fqx 'get_snapshot_checked -- ddnsto_enable ddnsto_id' "$TEST_NVRAM_LOG" ||
+	fail "start did not capture enable and identity in one NVRAM transaction"
 
 # A failed launch prerequisite must not stop a previously running DDNSTO.
 : > "$TEST_LOG"
@@ -631,8 +636,7 @@ echo running > "$TEST_STATE"
 if run_action normal restart; then fail "restart accepted a missing DDNSTO executable"; fi
 [ "$(cat "$TEST_STATE")" = running ] || fail "restart stopped the daemon before checking its executable"
 [ ! -s "$TEST_LOG" ] && [ ! -s "$TEST_OPS" ] || fail "restart signalled or launched when the executable was missing"
-grep -Fqx 'get_checked ddnsto_enable' "$TEST_NVRAM_LOG" || fail "restart did not read its enable selector"
-if grep -Fq 'get_checked ddnsto_id' "$TEST_NVRAM_LOG"; then fail "restart read identity after executable preflight failed"; fi
+grep -Fqx 'get_snapshot_checked -- ddnsto_enable ddnsto_id' "$TEST_NVRAM_LOG" || fail "restart did not capture the complete configuration before executable preflight"
 DDNSTO_BIN="$saved_ddnsto_bin"
 export DDNSTO_BIN
 
@@ -646,8 +650,8 @@ else
 fi
 [ "$identity_status" -eq 9 ] ||
 	fail "start did not preserve the NVRAM identity read status"
-[ "$(grep -Fxc 'get_checked ddnsto_id' "$TEST_NVRAM_LOG" || :)" = 1 ] ||
-	fail "start did not perform exactly one checked identity read"
+[ "$(grep -Fxc 'get_snapshot_checked -- ddnsto_enable ddnsto_id' "$TEST_NVRAM_LOG" || :)" = 1 ] ||
+	fail "start did not perform exactly one checked configuration snapshot"
 [ ! -s "$TEST_LOG" ] && [ ! -s "$TEST_OPS" ] ||
 	fail "NVRAM read failure disrupted the existing daemon"
 
@@ -665,8 +669,7 @@ fi
 [ "$restart_identity_status" -eq 9 ] || fail "restart did not preserve the checked identity failure status"
 [ "$(cat "$TEST_STATE")" = running ] || fail "restart stopped the healthy daemon before validating its replacement identity"
 [ ! -s "$TEST_LOG" ] && [ ! -s "$TEST_OPS" ] || fail "restart signalled or launched after identity preflight failed"
-[ "$(grep -Fxc 'get_checked ddnsto_enable' "$TEST_NVRAM_LOG" || :)" = 1 ] || fail "restart did not read enable state exactly once"
-[ "$(grep -Fxc 'get_checked ddnsto_id' "$TEST_NVRAM_LOG" || :)" = 1 ] || fail "restart did not read identity exactly once"
+[ "$(grep -Fxc 'get_snapshot_checked -- ddnsto_enable ddnsto_id' "$TEST_NVRAM_LOG" || :)" = 1 ] || fail "restart did not read enable and identity in exactly one NVRAM transaction"
 echo "DDNSTO restart preflight preserves running daemon on ID read failure: PASS"
 TEST_NVRAM_ID_FAIL=0
 
@@ -699,8 +702,8 @@ for enable_action in start restart; do
 		fail "$enable_action disrupted the existing daemon after an NVRAM read failure"
 	[ ! -s "$TEST_LOG" ] && [ ! -s "$TEST_OPS" ] ||
 		fail "$enable_action sent signals or launched after an NVRAM read failure"
-	[ "$(grep -Fxc 'get_checked ddnsto_enable' "$TEST_NVRAM_LOG" || :)" = 1 ] ||
-		fail "$enable_action did not perform exactly one enable-state preflight"
+	[ "$(grep -Fxc 'get_snapshot_checked -- ddnsto_enable ddnsto_id' "$TEST_NVRAM_LOG" || :)" = 1 ] ||
+		fail "$enable_action did not perform exactly one complete configuration snapshot"
 done
 TEST_NVRAM_ENABLE_FAIL=0
 export TEST_NVRAM_ENABLE_FAIL
@@ -726,8 +729,8 @@ for invalid_enable in unexpected -1 2 '1;reboot'; do
 			fail "$enable_action stopped the daemon for invalid selector '$invalid_enable'"
 		[ ! -s "$TEST_LOG" ] && [ ! -s "$TEST_OPS" ] ||
 			fail "$enable_action sent signals or launched after invalid selector '$invalid_enable'"
-		[ "$(grep -Fxc 'get_checked ddnsto_enable' "$TEST_NVRAM_LOG" || :)" = 1 ] ||
-			fail "$enable_action did not read the enable selector exactly once"
+		[ "$(grep -Fxc 'get_snapshot_checked -- ddnsto_enable ddnsto_id' "$TEST_NVRAM_LOG" || :)" = 1 ] ||
+			fail "$enable_action did not read the enable selector and identity in one snapshot"
 	done
 done
 # Restore the enabled fixture expected by the following launch tests.
@@ -929,8 +932,7 @@ if [ "$restart_starts" -ne 1 ]; then
 	fail "restart did not launch exactly one replacement"
 fi
 [ "$(cat "$TEST_STATE")" = running ] || fail "restart replacement was not launched"
-[ "$(grep -Fxc 'get_checked ddnsto_enable' "$TEST_NVRAM_LOG" || :)" = 1 ] || fail "restart did not read enable state exactly once"
-[ "$(grep -Fxc 'get_checked ddnsto_id' "$TEST_NVRAM_LOG" || :)" = 1 ] || fail "restart did not reuse the single preflighted identity"
+[ "$(grep -Fxc 'get_snapshot_checked -- ddnsto_enable ddnsto_id' "$TEST_NVRAM_LOG" || :)" = 1 ] || fail "restart did not reuse its one complete NVRAM snapshot"
 echo 0 > "$TEST_ENABLE_FILE"
 : > "$TEST_OPS"
 run_action graceful restart || fail "disabled restart failed to stop existing daemon"

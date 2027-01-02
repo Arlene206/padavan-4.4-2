@@ -54,7 +54,6 @@ lock_path_body = function_body(script, "ddnsto_lifecycle_lock_path()")
 lock_prepare_body = function_body(script, "ddnsto_lifecycle_lock_prepare()")
 lock_execute_body = function_body(script, "ddnsto_lifecycle_lock_execute()")
 locked_action_body = function_body(script, "ddnsto_lifecycle_locked_action()")
-enable_state_body = function_body(script, "ddnsto_read_enable_state()")
 lock_run_body = function_body(script, "ddnsto_lifecycle_lock_run()")
 
 require('pidof ddnsto' in state_body and 'ddnsto_pidof_status' in state_body and
@@ -188,34 +187,37 @@ for marker in ("DDNSTO status is lock-serialized",
                "locked status did not preserve UNKNOWN exit 4",
                "lock-path failure did not map to UNKNOWN exit 4"):
     require(marker in test, f"status regression omits {marker}")
-require('if ddnsto_enable_value=$(nvram get_checked ddnsto_enable)' in enable_state_body and
-        'ddnsto_enable_status=$?' in enable_state_body and
-        'return "$ddnsto_enable_status"' in enable_state_body,
-        "enable-state NVRAM failure must preserve the original command status")
-require('case "$ddnsto_enable_value" in' in enable_state_body and
-        "''|0|1)" in enable_state_body and
-        "DDNSTO enable selector is invalid; refusing to change process state" in enable_state_body and
-        "return 22" in enable_state_body,
+require('ddnsto_start_snapshot=$(nvram get_snapshot_checked -- ddnsto_enable ddnsto_id)' in prepare_start_body and
+        'ddnsto_start_snapshot_status=$?' in prepare_start_body and
+        'return "$ddnsto_start_snapshot_status"' in prepare_start_body and
+        'DDNSTO_START_CONFIG_READY=1' in prepare_start_body and
+        'ddnsto_start_id=' in clear_start_body,
+        "DDNSTO enable selector and identity must come from one status-bearing NVRAM snapshot")
+require('ddnsto_decode_snapshot_field()' in script and 'base64 -d' in script and
+        'ddnsto_decode_snapshot_field "$1"' in prepare_start_body and
+        'ddnsto_decode_snapshot_field "$2"' in prepare_start_body,
+        "DDNSTO snapshot fields must be validated and decoded before process changes")
+require('case "$ddnsto_enable_value" in' in prepare_start_body and
+        "''|0|1)" in prepare_start_body and
+        'DDNSTO启用选择值无效' in prepare_start_body and
+        'return 22' in prepare_start_body,
         "DDNSTO start/restart must reject malformed non-empty enable selectors before process changes")
-require("nvram get ddnsto_id" not in script and "nvram get ddnsto_enable" not in script,
-        "DDNSTO must use status-bearing checked NVRAM reads for identity and enable selector")
+require("nvram get_checked ddnsto_id" not in script and
+        "nvram get_checked ddnsto_enable" not in script and
+        "ddnsto_read_enable_state" not in script,
+        "DDNSTO must not split the startup selector/identity across separate NVRAM reads")
 require("DDNSTO invalid enable selectors cannot stop or launch a daemon: PASS" in test,
         "DDNSTO regression must cover malformed enable selectors for both start and restart")
-require(locked_action_body.count("ddnsto_read_enable_state || return $?") == 2,
-        "start and restart must each use one checked enable-state preflight")
 start_action_body = locked_action_body.split("start)", 1)[1].split(";;", 1)[0]
 restart_action_body = locked_action_body.split("restart)", 1)[1].split("*)", 1)[0]
-require(start_action_body.index("ddnsto_read_enable_state || return $?") <
-        start_action_body.index("start_zero"),
-        "start must complete enable-state preflight before daemon launch")
-require(restart_action_body.index("ddnsto_read_enable_state || return $?") <
-        restart_action_body.index("ddnsto_prepare_start_config || return $?") <
+require("start_zero" in start_action_body and "ddnsto_read_enable_state" not in start_action_body,
+        "start must use the single transaction-backed preflight in start_zero")
+require(restart_action_body.index("ddnsto_prepare_start_config || return $?") <
         restart_action_body.index("if stop_zero; then") <
+        restart_action_body.index('if [ "$ddnsto_enable_value" = "1" ]') <
         restart_action_body.index("ddnsto_launch_prepared") and
-        '[ "$ddnsto_enable_value" = "1" ] || return 0' in restart_action_body,
-        "restart must preflight replacement executable and identity before stopping, then reuse its snapshot")
-require('nvram get ddnsto_enable' not in locked_action_body,
-        "unchecked enable-state command substitutions must not remain in the dispatcher")
+        "ddnsto_read_enable_state" not in restart_action_body,
+        "restart must capture selector/identity once before stop, then reuse that snapshot")
 require('kill_z' in stop_body, "stop action must propagate kill_z status")
 require(not re.search(r'\bkill\s+-9\s+"?\$ddnsto_process', script),
         "stale pidof snapshot must never be force-signalled")

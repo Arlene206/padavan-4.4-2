@@ -8,29 +8,88 @@ DDNSTO_START_WAIT_ATTEMPTS=5
 DDNSTO_START_CONFIG_READY=0
 
 ddnsto_clear_start_config() {
+	ddnsto_enable_value=
 	ddnsto_start_id=
 	DDNSTO_START_CONFIG_READY=0
 }
 
-# Capture every launch prerequisite before stopping any existing daemon.
+ddnsto_decode_snapshot_field() {
+	ddnsto_snapshot_value=
+	case "$1" in
+		-) return 0 ;;
+		''|*[!A-Za-z0-9+/=]*)
+			return 22
+			;;
+	esac
+	ddnsto_snapshot_value="$(printf '%s' "$1" | base64 -d 2>/dev/null)" || {
+		logger -t "DDNSTO" "DDNSTO启动配置快照包含无效Base64字段"
+		return 22
+	}
+	return 0
+}
+
+# Capture the enable selector and launch identity under one NVRAM read
+# transaction. A stale selector/identity pair must never authorize a launch.
 ddnsto_prepare_start_config() {
 	ddnsto_clear_start_config
-	if [ ! -x "$DDNSTO_BIN" ]; then
-		logger -t "DDNSTO" "DDNSTO可执行文件缺失或不可执行，取消启动"
-		return 1
-	fi
-	if ddnsto_start_id=$(nvram get_checked ddnsto_id); then
+	if ddnsto_start_snapshot=$(nvram get_snapshot_checked -- ddnsto_enable ddnsto_id); then
 		:
 	else
-		ddnsto_start_id_status=$?
-		logger -t "DDNSTO" "无法读取DDNSTO身份标识(status=$ddnsto_start_id_status)，取消启动"
-		return "$ddnsto_start_id_status"
+		ddnsto_start_snapshot_status=$?
+		logger -t "DDNSTO" "无法读取DDNSTO启动配置快照(status=$ddnsto_start_snapshot_status)，取消启动"
+		return "$ddnsto_start_snapshot_status"
 	fi
+
+	case "$ddnsto_start_snapshot" in
+		''|:*|*:|*::*|*[!A-Za-z0-9+/=:-]*)
+			logger -t "DDNSTO" "DDNSTO启动配置快照格式无效，取消启动"
+			return 22
+			;;
+	esac
+
+	ddnsto_saved_ifs=$IFS
+	IFS=:
+	set -- $ddnsto_start_snapshot
+	IFS=$ddnsto_saved_ifs
+	if [ "$#" -ne 2 ]; then
+		logger -t "DDNSTO" "DDNSTO启动配置快照必须包含两个字段"
+		return 22
+	fi
+
+	if ! ddnsto_decode_snapshot_field "$1"; then
+		ddnsto_clear_start_config
+		return 22
+	fi
+	ddnsto_enable_value="$ddnsto_snapshot_value"
+	case "$ddnsto_enable_value" in
+		''|0|1) ;;
+		*)
+			logger -t "DDNSTO" "DDNSTO启用选择值无效，拒绝更改进程状态"
+			ddnsto_clear_start_config
+			return 22
+			;;
+	esac
+
+	# Preserve the historical disabled no-op; no executable or identity is
+	# needed unless the captured selector explicitly enables this service.
+	[ "$ddnsto_enable_value" = "1" ] || return 0
+
+	if [ ! -x "$DDNSTO_BIN" ]; then
+		logger -t "DDNSTO" "DDNSTO可执行文件缺失或不可执行，取消启动"
+		ddnsto_clear_start_config
+		return 1
+	fi
+	if ! ddnsto_decode_snapshot_field "$2"; then
+		ddnsto_clear_start_config
+		return 22
+	fi
+	ddnsto_start_id="$ddnsto_snapshot_value"
 	if [ -z "$ddnsto_start_id" ]; then
 		logger -t "DDNSTO" "DDNSTO身份标识为空，取消启动"
 		ddnsto_clear_start_config
 		return 1
 	fi
+
 	DDNSTO_START_CONFIG_READY=1
 	return 0
 }
@@ -66,6 +125,10 @@ ddnsto_launch_prepared() {
 start_zero() {
 	logger -t "DDNSTO" "正在启动DDNSTO"
 	ddnsto_prepare_start_config || return $?
+	if [ "$ddnsto_enable_value" != "1" ]; then
+		ddnsto_clear_start_config
+		return 0
+	fi
 	if ! kill_z; then
 		logger -t "DDNSTO" "停止旧进程失败，取消启动"
 		ddnsto_clear_start_config
@@ -529,27 +592,6 @@ ddnsto_lifecycle_lock_execute() {
 	return "$ddnsto_action_status"
 }
 
-# Preserve NVRAM command failures instead of treating them as a disabled service.
-# Restart performs this preflight before stopping a currently working daemon.
-ddnsto_read_enable_state() {
-	if ddnsto_enable_value=$(nvram get_checked ddnsto_enable); then
-		case "$ddnsto_enable_value" in
-			''|0|1)
-				return 0
-				;;
-			*)
-				logger -t "DDNSTO" "DDNSTO enable selector is invalid; refusing to change process state"
-				return 22
-				;;
-		esac
-	else
-		ddnsto_enable_status=$?
-	fi
-	logger -t "DDNSTO" "无法读取DDNSTO启用状态(status=$ddnsto_enable_status)，取消服务操作"
-	[ "$ddnsto_enable_status" -ne 0 ] || ddnsto_enable_status=1
-	return "$ddnsto_enable_status"
-}
-
 ddnsto_lifecycle_locked_action() {
 	case "$1" in
 		# Process-only query: NVRAM failure is irrelevant to exact presence.
@@ -565,20 +607,13 @@ ddnsto_lifecycle_locked_action() {
 			esac
 			;;
 		start)
-			ddnsto_read_enable_state || return $?
-			if [ "$ddnsto_enable_value" = "1" ]; then
-				start_zero
-			fi
+			start_zero
 			;;
 		stop)
 			stop_zero
 			;;
 		restart)
-			ddnsto_clear_start_config
-			ddnsto_read_enable_state || return $?
-			if [ "$ddnsto_enable_value" = "1" ]; then
-				ddnsto_prepare_start_config || return $?
-			fi
+			ddnsto_prepare_start_config || return $?
 			if stop_zero; then
 				:
 			else
@@ -586,8 +621,11 @@ ddnsto_lifecycle_locked_action() {
 				ddnsto_clear_start_config
 				return "$ddnsto_restart_stop_status"
 			fi
-			[ "$ddnsto_enable_value" = "1" ] || return 0
-			ddnsto_launch_prepared
+			if [ "$ddnsto_enable_value" = "1" ]; then
+				ddnsto_launch_prepared
+			fi
+			ddnsto_clear_start_config
+			return 0
 			;;
 		*)
 			return 2
