@@ -154,7 +154,8 @@ wan6_read_dhcp_integer_snapshot(const char *const *param_names,
 
 static int
 wan6_read_dhcp_callback_snapshot(
-	struct wan6_dhcp_callback_snapshot *snapshot)
+	struct wan6_dhcp_callback_snapshot *snapshot,
+	int include_dns_settings)
 {
 	static const char *const service_names[] = {
 		"static", "dhcp6", "6in4", "6to4", "6rd"
@@ -165,7 +166,7 @@ wan6_read_dhcp_callback_snapshot(
 		service_names,
 		(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
 		IPV6_DISABLED, IPV6_NATIVE_STATIC, IPV6_NATIVE_DHCP6,
-		wan6_snapshot_transaction_begin, wan6_snapshot_transaction_get,
+		include_dns_settings, wan6_snapshot_transaction_begin, wan6_snapshot_transaction_get,
 		wan6_snapshot_transaction_end, &transaction, snapshot);
 }
 
@@ -2780,7 +2781,11 @@ int dhcp6c_main(int argc, char **argv)
 		return 0;
 	}
 
-	settings_status = wan6_read_dhcp_callback_snapshot(&callback_snapshot);
+	callback_reason = getenv("REASON");
+	settings_status = wan6_read_dhcp_callback_snapshot(
+		&callback_snapshot,
+		!(callback_reason != NULL &&
+		  strcmp(callback_reason, "LAN_PD_EXPIRE") == 0));
 	if (settings_status != 0) {
 		saved_errno = settings_status;
 		logmessage("DHCPv6 WAN Client",
@@ -2808,7 +2813,6 @@ int dhcp6c_main(int argc, char **argv)
 		}
 		return 0;
 	}
-	callback_reason = getenv("REASON");
 	lan6_auto = callback_snapshot.lan6_auto;
 	/* A natural PD expiry carries no replacement DNS lease. */
 	dns6_auto = (callback_reason != NULL &&

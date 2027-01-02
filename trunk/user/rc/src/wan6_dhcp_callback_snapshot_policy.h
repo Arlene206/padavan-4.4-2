@@ -26,6 +26,7 @@ static inline int
 wan6_dhcp_callback_snapshot_read_with(
 	const char *const *service_names, unsigned int service_count,
 	int disabled_type, int first_enabled_type, int native_dhcp_type,
+	int include_dns_settings,
 	rc_wan_nvram_transaction_fn begin_transaction,
 	rc_wan_nvram_get_fn get_value,
 	rc_wan_nvram_transaction_fn end_transaction, void *context,
@@ -46,6 +47,7 @@ wan6_dhcp_callback_snapshot_read_with(
 	candidate.ipv6_type = disabled_type;
 
 	if (!service_names || service_count == 0 ||
+	    (include_dns_settings != 0 && include_dns_settings != 1) ||
 	    !begin_transaction || !get_value || !end_transaction)
 		return EINVAL;
 
@@ -63,20 +65,22 @@ wan6_dhcp_callback_snapshot_read_with(
 		api_result, saved_errno, service_value, service_names, service_count,
 		disabled_type, first_enabled_type, &candidate.ipv6_type);
 	if (status == 0 && candidate.ipv6_type == native_dhcp_type) {
+		flags[1] = 0;
 		status = rc_wan_nvram_copy_value(
 			get_value, context, "ip6_lan_auto", lan_auto_text,
 			sizeof(lan_auto_text));
 		if (status == 0)
 			status = rc_wan_nvram_parse_int_value(lan_auto_text, &flags[0]);
-		if (status == 0) {
+		if (status == 0 && include_dns_settings) {
 			status = rc_wan_nvram_copy_value(
 				get_value, context, "ip6_dns_auto", dns_auto_text,
 				sizeof(dns_auto_text));
+			if (status == 0)
+				status = rc_wan_nvram_parse_int_value(dns_auto_text, &flags[1]);
 		}
 		if (status == 0)
-			status = rc_wan_nvram_parse_int_value(dns_auto_text, &flags[1]);
-		if (status == 0)
-			status = wan6_dhcp_flags_validate(flags, 2U);
+			status = wan6_dhcp_flags_validate(
+				flags, include_dns_settings ? 2U : 1U);
 		if (status == 0) {
 			candidate.lan6_auto = flags[0];
 			candidate.dns6_auto = flags[1];

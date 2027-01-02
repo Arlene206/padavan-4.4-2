@@ -159,13 +159,28 @@ fake_end(void *context)
 }
 
 static int
-read_callback_snapshot(struct fake_nvram *fake,
-		       struct wan6_dhcp_callback_snapshot *snapshot)
+read_callback_snapshot_with_dns(struct fake_nvram *fake,
+				struct wan6_dhcp_callback_snapshot *snapshot,
+				int include_dns_settings)
 {
 	return wan6_dhcp_callback_snapshot_read_with(
 		service_names, sizeof(service_names) / sizeof(service_names[0]),
-		V6_DISABLED, V6_STATIC, V6_DHCP6,
+		V6_DISABLED, V6_STATIC, V6_DHCP6, include_dns_settings,
 		fake_begin, fake_get, fake_end, fake, snapshot);
+}
+
+static int
+read_callback_snapshot(struct fake_nvram *fake,
+		       struct wan6_dhcp_callback_snapshot *snapshot)
+{
+	return read_callback_snapshot_with_dns(fake, snapshot, 1);
+}
+
+static int
+read_lan_pd_expiry_snapshot(struct fake_nvram *fake,
+			    struct wan6_dhcp_callback_snapshot *snapshot)
+{
+	return read_callback_snapshot_with_dns(fake, snapshot, 0);
 }
 
 static void
@@ -213,6 +228,35 @@ test_missing_auto_flags_keep_the_legacy_disabled_default(void)
 	assert(fake.get_count == 3);
 	assert(snapshot.ipv6_type == V6_DHCP6);
 	assert(snapshot.lan6_auto == 0 && snapshot.dns6_auto == 0);
+}
+
+static void
+test_lan_pd_expiry_snapshot_does_not_read_dns_selector(void)
+{
+	struct fake_nvram fake;
+	struct wan6_dhcp_callback_snapshot snapshot;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.active = 0;
+	fake.fail_key = "ip6_dns_auto";
+	fake.fail_errno = EACCES;
+	assert(read_lan_pd_expiry_snapshot(&fake, &snapshot) == 0);
+	assert(fake.begin_count == 1 && fake.end_count == 1);
+	assert(fake.get_count == 2 && fake.outside_reads == 0);
+	assert(fake.open == 0);
+	assert(snapshot.ipv6_type == V6_DHCP6);
+	assert(snapshot.lan6_auto == 1 && snapshot.dns6_auto == 0);
+}
+
+static void
+test_callback_snapshot_rejects_invalid_dns_read_selector(void)
+{
+	struct fake_nvram fake;
+	struct wan6_dhcp_callback_snapshot snapshot;
+
+	memset(&fake, 0, sizeof(fake));
+	assert(read_callback_snapshot_with_dns(&fake, &snapshot, 2) == EINVAL);
+	assert(fake.begin_count == 0 && fake.get_count == 0 && fake.end_count == 0);
 }
 
 static void
@@ -311,6 +355,8 @@ main(void)
 	test_callback_selector_and_flags_share_one_generation();
 	test_non_dhcp_mode_does_not_read_callback_flags();
 	test_missing_auto_flags_keep_the_legacy_disabled_default();
+	test_lan_pd_expiry_snapshot_does_not_read_dns_selector();
+	test_callback_snapshot_rejects_invalid_dns_read_selector();
 	test_read_error_invalidates_the_whole_callback_snapshot();
 	test_begin_error_leaves_no_open_callback_transaction();
 	test_non_boolean_auto_flag_is_rejected();

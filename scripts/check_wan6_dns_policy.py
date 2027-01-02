@@ -9,6 +9,8 @@ POLICY = (ROOT / "trunk/user/rc/src/wan6_dns_policy.h").read_text()
 TEST = (ROOT / "trunk/user/rc/src/tests/wan6_dns_policy.c").read_text()
 IDENTITY_POLICY = (ROOT / "trunk/user/rc/src/wan6_identity_policy.h").read_text()
 IDENTITY_TEST = (ROOT / "trunk/user/rc/src/tests/wan6_identity_policy.c").read_text()
+CALLBACK_SNAPSHOT_POLICY = (ROOT / "trunk/user/rc/src/wan6_dhcp_callback_snapshot_policy.h").read_text()
+CALLBACK_SNAPSHOT_TEST = (ROOT / "trunk/user/rc/src/tests/wan6_dhcp_callback_snapshot_policy.c").read_text()
 
 
 def require(condition: bool, message: str) -> None:
@@ -251,5 +253,29 @@ assert "store_lan_addr6(" not in lan_callback_compact
 assert "wan6_lan_addr6_dhcp_update_allowed" in IDENTITY_POLICY
 assert "test_dhcp_lan_addr6_publication_requires_active_automatic_mode" in IDENTITY_TEST
 assert "test_dhcp_lan_addr6_publication_requires_active_automatic_mode();" in IDENTITY_TEST
+
+# A LAN prefix-expiry event must not depend on the DNS auto-publication flag.
+require("int include_dns_settings," in CALLBACK_SNAPSHOT_POLICY,
+        "callback snapshot must support an explicit LAN-only mode")
+require("if (status == 0 && include_dns_settings)" in CALLBACK_SNAPSHOT_POLICY,
+        "the ip6_dns_auto read must be conditional")
+require('get_value, context, "ip6_lan_auto"' in CALLBACK_SNAPSHOT_POLICY,
+        "LAN auto-publication remains in the checked snapshot")
+require('get_value, context, "ip6_dns_auto"' in CALLBACK_SNAPSHOT_POLICY,
+        "ordinary DHCPv6 callbacks still read the DNS selector")
+require("include_dns_settings ? 2U : 1U" in CALLBACK_SNAPSHOT_POLICY,
+        "validate only selectors that were read")
+require("test_lan_pd_expiry_snapshot_does_not_read_dns_selector" in CALLBACK_SNAPSHOT_TEST,
+        "LAN-only snapshot succeeds if DNS selector read fails")
+require("test_callback_snapshot_rejects_invalid_dns_read_selector" in CALLBACK_SNAPSHOT_TEST,
+        "invalid include-DNS selector is rejected")
+require('callback_reason = getenv("REASON");' in SOURCE and
+        'strcmp(callback_reason, "LAN_PD_EXPIRE") == 0' in SOURCE,
+        "expiry reason chooses the LAN-only snapshot")
+require(SOURCE.index('callback_reason = getenv("REASON");') <
+        SOURCE.index("settings_status = wan6_read_dhcp_callback_snapshot("),
+        "reason is captured before snapshot selection")
+require("include_dns_settings, wan6_snapshot_transaction_begin" in SOURCE,
+        "the production wrapper passes the DNS read decision")
 
 print("WAN IPv6 DNS mode and static resolver tuple snapshot contract: PASS")
