@@ -4,7 +4,7 @@
 #include <errno.h>
 #include <string.h>
 
-#include "firewall_filter_policy.h"
+#include "firewall_filter_entry_policy.h"
 #include "firewall_nvram_match_policy.h"
 #include "wan_nvram_status_policy.h"
 

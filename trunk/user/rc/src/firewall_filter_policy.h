@@ -7,6 +7,7 @@
 #include <strings.h>
 #include <errno.h>
 #include "firewall_ppp_interface_policy.h"
+#include "firewall_filter_entry_policy.h"
 #include "ipv4_netmask_policy.h"
 
 /* IPv4 values are emitted as unquoted tokens in iptables-restore input. */
@@ -179,30 +180,9 @@ firewall_vts_entry_count_is_safe(int count)
 	return count >= 0 && count <= 64;
 }
 
-/* The URL filter page allows at most 128 keyword entries. */
-static int
-firewall_url_entry_count_is_safe(int count)
-{
-	return count >= 0 && count <= 128;
-}
-
 /* The Lightweight Filter UI also caps the stored rules at 64 entries. */
 static int
 firewall_lw_entry_count_is_safe(int count)
-{
-	return count >= 0 && count <= 64;
-}
-
-/* The MAC filter WebUI exposes Disabled, whitelist and blacklist modes. */
-static int
-firewall_mac_filter_mode_is_safe(int mode)
-{
-	return mode >= 0 && mode <= 2;
-}
-
-/* The MAC filter page permits at most 64 stored client entries. */
-static int
-firewall_mac_filter_entry_count_is_safe(int count)
 {
 	return count >= 0 && count <= 64;
 }

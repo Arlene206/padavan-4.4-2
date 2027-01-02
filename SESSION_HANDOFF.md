@@ -1,12 +1,12 @@
-## 2027-01-02 — Firewall NAT/DMZ inline contract follows shared snapshot arguments
+## 2027-01-02 — Isolate shared firewall snapshot validator dependencies
 
-- Current exact-main commit before this follow-up: `2084fec35093cd41367129971cc8da635724d709`; previous checker fix is committed and its mangle/read-order source checks pass.
-- Exact push run `#53246503918` failed at step 12, `Compile and run firewall NAT and DMZ NVRAM snapshot regression`. The GNU89 ASan/UBSan NAT/DMZ policy binary passed and earlier firewall checks (including the repaired IP/NVRAM checker) passed; a later inline Python source contract raised `AssertionError`.
-- Root cause: the NAT/DMZ workflow contract still expected the pre-shared-snapshot NAT and IPv4-filter function signatures/calls, omitting the new `const struct firewall_filter_shared_snapshot *shared_snapshot` argument. This is another stale source assertion; the actual C callers already pass the complete snapshot.
-- Current atomic repair updates both signature and caller-argument expectations in the workflow's two NAT/DMZ inline contracts. No production source or policy behavior changes; assertions remain enabled.
-- Targeted self-check confirmed the expected signatures/call fragments exist in fetched `firewall_ex.c` and all four workflow caller assertions plus both signatures were updated. Exact-main Actions for the new workflow-only commit are PENDING until triggered.
-- Next action: inspect the exact-main Firewall Startup Stability Regression run, continue from the first remaining failing/skipped step, and fix only stale contracts or true regressions. Do not start the Transmission/Aria cross-table snapshot implementation until this firewall slice validates.
-- Firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Current main before this checkpoint: `4ee096d57c4adf7f270a1982465b0acf020d4444`.
+- Exact Firewall Startup Stability Regression `#53246651403` failed at step 16, `Compile and run firewall shared filter NVRAM snapshot regression`. Steps 6–15, including the repaired IP/NVRAM checker and NAT/DMZ contracts, passed. The dedicated GNU89 ASan/UBSan snapshot test did not compile.
+- Compiler cause: `firewall_filter_shared_snapshot_policy.h` included the broad `firewall_filter_policy.h`, pulling unrelated `static` helpers and their PPP/netmask dependencies into a focused host test. `-Werror=unused-function` correctly rejected those unrelated functions; no runtime assertion ran at step 16.
+- Fix moves the three validators actually shared by this snapshot (URL entry count, MAC filter mode, MAC entry count) into the small `firewall_filter_entry_policy.h` as `static inline` functions. The broad policy and snapshot policy include this narrow header; the shared snapshot no longer imports the large filter-helper surface. Workflow path filters and the source contract now cover the new header. No compiler warning flags were relaxed.
+- Targeted dependency/self-check: PASS. Exact-main validation for the follow-up commit is PENDING until Actions are created.
+- PR #1 inventory: closed/unmerged, head `ba48e22609e0c81ad757b06756fe91d05f39cbf6`; its AliDDNS HMAC/CA bootstrap work is already present on main in expanded form (OpenSSL 3 EVP_MAC helper with bounded EINTR, session helper, transactional CA-stage rollback, expanded tests/workflow/checker). The PR ref itself is gone; immutable head SHA was inspected. No additional PR code needs porting.
+- Next action: inspect the follow-up exact-main Firewall Startup Stability run and continue at the first failing step. After this shared snapshot test and remaining steps pass, resume the Transmission/Aria multi-table generation audit noted below. Firmware L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 

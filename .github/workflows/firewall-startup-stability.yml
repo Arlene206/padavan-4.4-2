@@ -60,6 +60,7 @@ on:
       - "trunk/user/rc/src/tests/firewall_remote_listener_snapshot_policy.c"
       - "trunk/user/rc/src/tests/firewall_vpn_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_filter_shared_snapshot_policy.h"
+      - "trunk/user/rc/src/firewall_filter_entry_policy.h"
       - "trunk/user/rc/src/tests/firewall_filter_shared_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
@@ -168,6 +169,7 @@ on:
       - "trunk/user/rc/src/tests/firewall_remote_listener_snapshot_policy.c"
       - "trunk/user/rc/src/tests/firewall_vpn_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_filter_shared_snapshot_policy.h"
+      - "trunk/user/rc/src/firewall_filter_entry_policy.h"
       - "trunk/user/rc/src/tests/firewall_filter_shared_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
@@ -2181,6 +2183,7 @@ jobs:
               "trunk/user/rc/src/firewall_adbyby_restore_policy.h",
               "trunk/user/rc/src/firewall_command_status.h",
               "trunk/user/rc/src/firewall_filter_policy.h",
+              "trunk/user/rc/src/firewall_filter_entry_policy.h",
               "trunk/user/rc/src/ipv4_netmask_policy.h",
               "trunk/user/rc/src/firewall_hook_file.h",
               "trunk/user/rc/src/firewall_rule_file.h",

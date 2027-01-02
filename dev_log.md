@@ -1,3 +1,12 @@
+## 2027-01-02 — Narrow firewall shared-snapshot policy test dependencies
+
+- Base main `4ee096d57c4adf7f270a1982465b0acf020d4444`; exact Firewall Startup Stability run `#53246651403` passed the IP, NAT/DMZ and subsequent remote/VPN snapshot checks, then failed compiling the shared-filter snapshot regression.
+- `firewall_filter_shared_snapshot_policy.h` imported the broad `firewall_filter_policy.h`, so the focused host test inherited unrelated unused static filter, PPP and netmask helpers and correctly failed `-Werror=unused-function`.
+- Moved the unchanged URL-entry-count, MAC-filter-mode and MAC-entry-count validators into the narrow `firewall_filter_entry_policy.h` (`static inline`). Both the broad filter policy and shared snapshot policy use the new header; the snapshot header no longer imports unrelated helpers. Added source-contract checks and both workflow path filters plus the workflow's source inventory entry. No warning flag was disabled.
+- Targeted source/dependency self-check: PASS. The exact GNU89/ASan/UBSan shared-filter test and subsequent firewall steps await new exact-main Actions.
+- Commit: THIS COMMIT. Firmware L3 / hardware L4: NOT VERIFIED.
+
+---
 ## 2027-01-02 — Align NAT/DMZ workflow contract with shared snapshot arguments
 
 - Base main `2084fec35093cd41367129971cc8da635724d709`; exact push Firewall Startup Stability Regression `#53246503918` failed at step 12 after the NAT/DMZ GNU89 ASan/UBSan policy binary passed. The earlier IP/NVRAM checker and firewall snapshot stages passed.

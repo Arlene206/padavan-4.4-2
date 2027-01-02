@@ -2,6 +2,8 @@ from pathlib import Path
 ROOT = Path("trunk/user/rc/src")
 source = (ROOT / "firewall_ex.c").read_text()
 policy = (ROOT / "firewall_filter_shared_snapshot_policy.h").read_text()
+entry_policy = (ROOT / "firewall_filter_entry_policy.h").read_text()
+filter_policy = (ROOT / "firewall_filter_policy.h").read_text()
 test = (ROOT / "tests/firewall_filter_shared_snapshot_policy.c").read_text()
 
 def body(text, signature):
@@ -62,6 +64,18 @@ for key in (
                            ("IPv6 filter", filter6), ("mangle", mangle)):
         assert f'"{key}"' not in builder, (label, key)
 
+assert '#include "firewall_filter_entry_policy.h"' in policy
+assert '#include "firewall_filter_entry_policy.h"' in filter_policy
+assert '#include "firewall_filter_policy.h"' not in policy
+for marker in (
+    "firewall_url_entry_count_is_safe(int count)",
+    "return count >= 0 && count <= 128;",
+    "firewall_mac_filter_mode_is_safe(int mode)",
+    "return mode >= 0 && mode <= 2;",
+    "firewall_mac_filter_entry_count_is_safe(int count)",
+    "return count >= 0 && count <= 64;",
+):
+    assert marker in entry_policy, marker
 assert "const struct firewall_filter_shared_snapshot *shared_snapshot" in mangle
 assert "shared_snapshot->multicast_enabled" in mangle
 for helper in (
