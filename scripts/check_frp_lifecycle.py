@@ -212,11 +212,13 @@ require(disabled_guard in start and
         "a start request with both FRP roles disabled must clean up without running user code")
 prepare_start = function_body(source, "frp_prepare_start_config()")
 prepare_executables = function_body(source, "frp_preflight_enabled_executables()")
-require(prepare_start.index("frp_run_script prepare") <
-        prepare_start.index("frp_manage_watchdog_cron check") and
-        'return "$frp_prepare_status"' in
-        prepare_start[prepare_start.index("frp_manage_watchdog_cron check"):],
-        "FRP must validate watchdog account and staged crontab before daemon teardown")
+watchdog_check_start = prepare_start.index("frp_manage_watchdog_cron check")
+config_prepare_start = prepare_start.index("frp_run_script prepare")
+require(prepare_start.index("frp_preflight_enabled_executables") <
+        watchdog_check_start < config_prepare_start and
+        'return "$frp_cron_check_status"' in
+        prepare_start[watchdog_check_start:config_prepare_start],
+        "FRP must validate watchdog destination before publishing replacement configs")
 require('frp_service_executable_path "$frp_executable_service"' in
         function_body(source, "frp_require_service_executable()") and
         '[ -L "$frp_executable_path" ]' in

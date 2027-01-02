@@ -592,18 +592,19 @@ frp_prepare_start_config()
 		frp_executable_status=$?
 		return "$frp_executable_status"
 	fi
-	if frp_run_script prepare "$frpc_enable" "$frps_enable"; then
+	# The cron check is read-only; finish it before prepare publishes config files.
+	if frp_manage_watchdog_cron check; then
 		:
 	else
-		frp_prepare_status=$?
-		logger -t "frp" "FRP启动配置预检失败(status=$frp_prepare_status)，保留现有守护进程和watchdog。"
-		return "$frp_prepare_status"
+		frp_cron_check_status=$?
+		logger -t "frp" "FRP watchdog crontab预检失败(status=$frp_cron_check_status)，保留现有配置、守护进程和watchdog。"
+		return "$frp_cron_check_status"
 	fi
-	if frp_manage_watchdog_cron check; then
+	if frp_run_script prepare "$frpc_enable" "$frps_enable"; then
 		return 0
 	else
 		frp_prepare_status=$?
-		logger -t "frp" "FRP watchdog crontab预检失败(status=$frp_prepare_status)，保留现有守护进程和watchdog。"
+		logger -t "frp" "FRP启动配置预检失败(status=$frp_prepare_status)，保留现有守护进程和watchdog。"
 		return "$frp_prepare_status"
 	fi
 }

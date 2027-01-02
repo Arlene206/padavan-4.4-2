@@ -603,6 +603,7 @@ TEST_PREPARE_STATUS=73
 TEST_REQUIRE_OLD_PROCESSES_STOPPED=0
 PREPARE_CALLS=0
 LAUNCH_CALLS=0
+WATCHDOG_CHECKS=0
 WATCHDOG_REMOVES=0
 WATCHDOG_ADDS=0
 : > "$ACTION_LOG"
@@ -613,9 +614,9 @@ else
 fi
 [ "$restart_status" -eq 73 ] || fail "restart did not preserve the config preflight status"
 [ "$PREPARE_CALLS" -eq 1 ] && [ "$LAUNCH_CALLS" -eq 0 ] || fail "restart launched without a successful preflight"
-[ "$WATCHDOG_REMOVES" -eq 0 ] && [ "$WATCHDOG_ADDS" -eq 0 ] || fail "failed restart preflight changed watchdog supervision"
+[ "$WATCHDOG_CHECKS" -eq 1 ] && [ "$WATCHDOG_REMOVES" -eq 0 ] && [ "$WATCHDOG_ADDS" -eq 0 ] || fail "failed restart preflight changed watchdog supervision"
 [ -d "$FRP_PROC_ROOT/301" ] && [ -d "$FRP_PROC_ROOT/302" ] || fail "failed restart preflight stopped a healthy FRP role"
-[ "$(cat "$ACTION_LOG")" = prepare ] || fail "failed restart preflight performed work beyond config validation"
+[ "$(cat "$ACTION_LOG")" = "$(printf 'watchdog-check\nprepare')" ] || fail "config publication did not follow the successful watchdog preflight"
 
 # Check watchdog account, existing target and the actual private staging write
 # before a restart removes supervision or stops either healthy daemon.
@@ -636,15 +637,15 @@ else
 	restart_status=$?
 fi
 [ "$restart_status" -eq 73 ] || fail "restart changed watchdog preflight status"
-[ "$PREPARE_CALLS" -eq 1 ] && [ "$LAUNCH_CALLS" -eq 0 ] ||
-	fail "restart reached launch after watchdog preflight failure"
+[ "$PREPARE_CALLS" -eq 0 ] && [ "$LAUNCH_CALLS" -eq 0 ] ||
+	fail "restart published config or reached launch after watchdog preflight failure"
 [ "$WATCHDOG_CHECKS" -eq 1 ] && [ "$WATCHDOG_REMOVES" -eq 0 ] &&
 	[ "$WATCHDOG_ADDS" -eq 0 ] ||
 	fail "restart mutated watchdog supervision after failed preflight"
 [ -d "$FRP_PROC_ROOT/301" ] && [ -d "$FRP_PROC_ROOT/302" ] ||
 	fail "restart stopped healthy roles after watchdog preflight failure"
-[ "$(cat "$ACTION_LOG")" = "$(printf 'prepare\nwatchdog-check')" ] ||
-	fail "watchdog preflight did not complete before restart teardown"
+[ "$(cat "$ACTION_LOG")" = "watchdog-check" ] ||
+	fail "restart published config before completing watchdog preflight"
 
 WATCHDOG_CHECK_STATUS=0
 TEST_PREPARE_STATUS=0
@@ -661,8 +662,9 @@ frp_lifecycle_locked_action restart || fail "restart with valid preflight did no
 	[ "$WATCHDOG_ADDS" -eq 1 ] || fail "valid restart did not preflight and replace watchdog supervision once"
 frp_service_running frpc || fail "valid restart did not relaunch FRPC"
 frp_service_running frps || fail "valid restart did not relaunch FRPS"
-[ "$(sed -n '1p' "$ACTION_LOG")" = prepare ] || fail "restart did not preflight before teardown"
-	awk '$0 == "watchdog-remove" { removed = NR } $0 == "launch" { launched = NR } END { exit !(removed && launched && removed < launched) }' "$ACTION_LOG" || fail "restart launched before removing old watchdog"
+[ "$(sed -n '1p' "$ACTION_LOG")" = watchdog-check ] || fail "restart did not validate watchdog before config publication"
+[ "$(sed -n '2p' "$ACTION_LOG")" = prepare ] || fail "restart did not publish config after watchdog preflight"
+	awk '$0 == "watchdog-check" { checked = NR } $0 == "prepare" { prepared = NR } $0 == "watchdog-remove" { removed = NR } $0 == "launch" { launched = NR } END { exit !(checked && prepared && removed && launched && checked < prepared && prepared < removed && removed < launched) }' "$ACTION_LOG" || fail "restart lifecycle phases ran out of preflight/teardown order"
 	awk '$0 ~ /^-TERM:/ { stopped = NR } $0 == "launch" { launched = NR } END { exit !(stopped && launched && stopped < launched) }' "$ACTION_LOG" || fail "restart launched before stopping old daemons"
 grep -Eq '^-TERM:' "$ACTION_LOG" || fail "restart launch occurred without stopping old daemon generations"
 
