@@ -11513,6 +11513,7 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	char lan_ipaddr_snapshot[INET_ADDRSTRLEN];
 	char lan_netmask_snapshot[INET_ADDRSTRLEN];
 	char previous_text[WAN_DHCP_VIPTV_SNAPSHOT_COUNT][WAN_DHCP_BOUND_SNAPSHOT_VALUE_MAX];
+	char viptv_mode_text[32], viptv_ifname_text[24], published_viptv_ifname[24];
 	char mtu_text[16];
 	unsigned int parsed_value;
 	size_t i, snapshot_count, previous_snapshot_count;
@@ -11529,10 +11530,11 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	int route_cleanup_status, route_rollback_status, multicast_status = 0;
 	int snapshot_status, snapshot_rollback_status, snapshot_abort_status;
 	int callback_status, publish_status;
+	int configured_viptv_mode;
 	struct dhcp_lease_nvram_value snapshot_values[WAN_DHCP_VIPTV_SNAPSHOT_COUNT];
 	struct nvram_transaction previous_transaction;
 	struct nvram_transaction lan_transaction;
-	struct rc_wan_nvram_snapshot_field previous_snapshot_fields[WAN_DHCP_VIPTV_SNAPSHOT_COUNT];
+	struct rc_wan_nvram_snapshot_field previous_snapshot_fields[WAN_DHCP_VIPTV_SNAPSHOT_COUNT + 2];
 	struct rc_wan_nvram_snapshot_field lan_snapshot_fields[2];
 	struct wan_dhcp_interface_context interface_context;
 	struct wan_dhcp_route_transition_context route_context;
@@ -11612,6 +11614,17 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 			sizeof(previous_text[i]);
 		++previous_snapshot_count;
 	}
+	viptv_mode_text[0] = '\0';
+	viptv_ifname_text[0] = '\0';
+	published_viptv_ifname[0] = '\0';
+	previous_snapshot_fields[previous_snapshot_count].param_name = "viptv_mode";
+	previous_snapshot_fields[previous_snapshot_count].destination = viptv_mode_text;
+	previous_snapshot_fields[previous_snapshot_count++].destination_size =
+		sizeof(viptv_mode_text);
+	previous_snapshot_fields[previous_snapshot_count].param_name = "viptv_ifname";
+	previous_snapshot_fields[previous_snapshot_count].destination = viptv_ifname_text;
+	previous_snapshot_fields[previous_snapshot_count++].destination_size =
+		sizeof(viptv_ifname_text);
 	snapshot_status = rc_wan_nvram_copy_snapshot(
 		previous_snapshot_fields, (unsigned int)previous_snapshot_count,
 		wan_nvram_transaction_begin_callback,
@@ -11623,6 +11636,28 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 			   udhcpc_state, man_ifname, snapshot_status);
 		errno = snapshot_status;
 		return snapshot_status;
+	}
+	configured_viptv_mode = 0;
+	if (viptv_mode_text[0]) {
+		snapshot_status = rc_wan_nvram_parse_int_value(
+			viptv_mode_text, &configured_viptv_mode);
+		if (snapshot_status != 0)
+			goto viptv_identity_failed;
+	}
+	if (!dhcp_viptv_callback_mode_matches(configured_viptv_mode, 0) ||
+	    !viptv_ifname_text[0]) {
+		snapshot_status = ENODEV;
+		goto viptv_identity_failed;
+	}
+	snapshot_status = wan_ifname_copy(
+		published_viptv_ifname, sizeof(published_viptv_ifname),
+		viptv_ifname_text);
+	if (snapshot_status != 0)
+		goto viptv_identity_failed;
+	if (!dhcp_viptv_callback_interface_matches(
+		    man_ifname, published_viptv_ifname)) {
+		snapshot_status = ENODEV;
+		goto viptv_identity_failed;
 	}
 	if (!dhcp_lease_text_fits_buffer(previous_text[2], sizeof(old_gateway)) ||
 	    !dhcp_lease_text_fits_buffer(previous_text[0], sizeof(old_ip)) ||
@@ -11944,6 +11979,15 @@ snapshot_publication_failed:
 	wan_dhcp_route_transition_snapshot_release(&route_context);
 	errno = snapshot_abort_status;
 	return snapshot_abort_status;
+viptv_identity_failed:
+	logmessage(log_prefix,
+		   "%s (%s) refusing stale IPTV callback because the current mode or published interface changed (status=%d)",
+		   udhcpc_state, man_ifname, snapshot_status);
+	if (snapshot_status <= 0)
+		snapshot_status = EIO;
+	errno = snapshot_status;
+	return snapshot_status;
+
 }
 
 static int
@@ -12198,15 +12242,16 @@ zcip_viptv_bound(char *man_ifname)
 	const char *udhcpc_state;
 	char old_ip[INET_ADDRSTRLEN], old_mask[INET_ADDRSTRLEN];
 	char previous_text[WAN_ZCIP_VIPTV_SNAPSHOT_COUNT][WAN_DHCP_BOUND_SNAPSHOT_VALUE_MAX];
+	char viptv_mode_text[32], viptv_ifname_text[24], published_viptv_ifname[24];
 	char *zeroconf_mask = "255.255.0.0";
 	size_t i, snapshot_count, previous_snapshot_count;
 	int interface_status, rollback_status;
 	int interface_failure_errno = 0;
 	int snapshot_status, snapshot_rollback_status, interface_rollback_status;
-	int multicast_status;
+	int multicast_status, configured_viptv_mode;
 	struct dhcp_lease_nvram_value snapshot_values[WAN_ZCIP_VIPTV_SNAPSHOT_COUNT];
 	struct nvram_transaction previous_transaction;
-	struct rc_wan_nvram_snapshot_field previous_snapshot_fields[WAN_ZCIP_VIPTV_SNAPSHOT_COUNT];
+	struct rc_wan_nvram_snapshot_field previous_snapshot_fields[WAN_ZCIP_VIPTV_SNAPSHOT_COUNT + 2];
 	struct wan_dhcp_interface_context interface_context;
 
 	snprintf(log_prefix, sizeof(log_prefix), "%s %s Client", "ZeroConf", "IPTV");
@@ -12233,6 +12278,17 @@ zcip_viptv_bound(char *man_ifname)
 			sizeof(previous_text[i]);
 		++previous_snapshot_count;
 	}
+	viptv_mode_text[0] = '\0';
+	viptv_ifname_text[0] = '\0';
+	published_viptv_ifname[0] = '\0';
+	previous_snapshot_fields[previous_snapshot_count].param_name = "viptv_mode";
+	previous_snapshot_fields[previous_snapshot_count].destination = viptv_mode_text;
+	previous_snapshot_fields[previous_snapshot_count++].destination_size =
+		sizeof(viptv_mode_text);
+	previous_snapshot_fields[previous_snapshot_count].param_name = "viptv_ifname";
+	previous_snapshot_fields[previous_snapshot_count].destination = viptv_ifname_text;
+	previous_snapshot_fields[previous_snapshot_count++].destination_size =
+		sizeof(viptv_ifname_text);
 	snapshot_status = rc_wan_nvram_copy_snapshot(
 		previous_snapshot_fields, (unsigned int)previous_snapshot_count,
 		wan_nvram_transaction_begin_callback,
@@ -12243,6 +12299,28 @@ zcip_viptv_bound(char *man_ifname)
 			   "%s (%s) cannot snapshot previous ZeroConf IPTV NVRAM tuple (status=%d)",
 			   udhcpc_state, man_ifname, snapshot_status);
 		return snapshot_status;
+	}
+	configured_viptv_mode = 0;
+	if (viptv_mode_text[0]) {
+		snapshot_status = rc_wan_nvram_parse_int_value(
+			viptv_mode_text, &configured_viptv_mode);
+		if (snapshot_status != 0)
+			goto viptv_identity_failed;
+	}
+	if (!dhcp_viptv_callback_mode_matches(configured_viptv_mode, 1) ||
+	    !viptv_ifname_text[0]) {
+		snapshot_status = ENODEV;
+		goto viptv_identity_failed;
+	}
+	snapshot_status = wan_ifname_copy(
+		published_viptv_ifname, sizeof(published_viptv_ifname),
+		viptv_ifname_text);
+	if (snapshot_status != 0)
+		goto viptv_identity_failed;
+	if (!dhcp_viptv_callback_interface_matches(
+		    man_ifname, published_viptv_ifname)) {
+		snapshot_status = ENODEV;
+		goto viptv_identity_failed;
 	}
 	if (!dhcp_lease_text_fits_buffer(previous_text[WAN_ZCIP_VIPTV_SNAPSHOT_IPADDR], sizeof(old_ip)) ||
 	    !dhcp_lease_text_fits_buffer(previous_text[WAN_ZCIP_VIPTV_SNAPSHOT_NETMASK], sizeof(old_mask))) {
@@ -12321,6 +12399,15 @@ zcip_viptv_bound(char *man_ifname)
 			   man_ifname, multicast_status);
 	/* Multicast startup does not decide whether the link-local address is owned. */
 	return 0;
+viptv_identity_failed:
+	logmessage(log_prefix,
+		   "%s (%s) refusing stale IPTV callback because the current mode or published interface changed (status=%d)",
+		   udhcpc_state, man_ifname, snapshot_status);
+	if (snapshot_status <= 0)
+		snapshot_status = EIO;
+	errno = snapshot_status;
+	return snapshot_status;
+
 }
 
 static int

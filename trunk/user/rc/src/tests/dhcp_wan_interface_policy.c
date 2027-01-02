@@ -102,6 +102,18 @@ test_iptv_callback_requires_current_dynamic_mode(void)
 /* A ZeroConf callback must still own the same logical or transport interface
  * and the PPPoE MAN ZeroConf mode when its lease handler snapshots state. */
 static void
+test_viptv_lease_handlers_revalidate_mode_with_published_interface(void)
+{
+	/* The interface can stay the same while another daemon changes mode. */
+	assert(dhcp_viptv_callback_interface_matches("eth3.35", "eth3.35"));
+	assert(dhcp_viptv_callback_mode_matches(0, 0));
+	assert(!dhcp_viptv_callback_mode_matches(1, 0));
+	assert(dhcp_viptv_callback_mode_matches(1, 1));
+	assert(!dhcp_viptv_callback_mode_matches(0, 1));
+	assert(!dhcp_viptv_callback_interface_matches("eth3.34", "eth3.35"));
+}
+
+static void
 test_zero_conf_wan_callback_rejects_stale_interface_or_mode(void)
 {
 	assert(dhcp_wan_callback_interface_matches("ppp0", "ppp0", "eth3"));
@@ -696,6 +708,7 @@ main(void)
 	test_dhcp_callback_requires_current_wan_interface_identity();
 	test_iptv_callback_requires_published_interface_identity();
 	test_iptv_callback_requires_current_dynamic_mode();
+	test_viptv_lease_handlers_revalidate_mode_with_published_interface();
 	test_zero_conf_wan_callback_rejects_stale_interface_or_mode();
 	test_wan_manual_endpoint_address_requires_usable_unicast();
 	test_wan_manual_endpoint_tuple_requires_subnet_host();

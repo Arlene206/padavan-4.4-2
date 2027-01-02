@@ -1,3 +1,7 @@
+## 2027-01-01 — Revalidate IPTV callback mode and interface with lease state
+
+- `udhcpc_viptv_main()` and `zcip_viptv_main()` validated `viptv_mode`/`viptv_ifname` before dispatch, but their BOUND handlers later snapshotted only `manv_*` lease state. A delayed lease callback could therefore apply a DHCP/ZeroConf address after the same published IPTV interface had switched mode or identity.
+- Both `udhcpc_viptv_bound()` and `zcip_viptv_bound()` now include `viptv_mode` and `viptv_ifname` in the same general NVRAM transaction as their previous `manv_*` lease tuple. Each rechecks its required mode and interface before route preflight or address mutation. The VLAN snapshot begin/get/end wrappers use the same underlying `nvram_transaction` callbacks, so this avoids a split-generation read. Added GNU89 policy regression and source-contract ordering checks. Exact-SHA WAN callback/XY-C1/DBDC Actions pending; no hardware L4 claim.
 ## 2027-01-01 — Revalidate WAN ZeroConf mode and interface with lease state
 
 - `zcip_main()` checked the current ZeroConf mode and interface before dispatch, but `zcip_bound()` later captured only the previous `wanx_*` lease tuple. A WAN reconfiguration between those snapshots could leave a detached ZeroConf config callback applying a link-local address to an interface that had already switched mode or identity.

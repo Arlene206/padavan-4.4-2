@@ -543,9 +543,45 @@ require(
     "".join(viptv_bound.split()),
     "WAN/IPTV BOUND rejects malformed old gateways before mutating the active lease",
 )
+viptv_dhcp_compact = "".join(viptv_bound.split())
 zero_conf_wan = function_region("zcip_bound")
 zero_conf_iptv = function_region("zcip_viptv_bound")
+zero_conf_iptv_compact = "".join(zero_conf_iptv.split())
 zero_conf_wan_compact = "".join(zero_conf_wan.split())
+
+def require_viptv_snapshot_identity(callback_compact: str, required_mode: int, label: str) -> None:
+    snapshot = callback_compact.index("rc_wan_nvram_copy_snapshot(")
+    mode_check = callback_compact.index(
+        f"dhcp_viptv_callback_mode_matches(configured_viptv_mode,{required_mode})"
+    )
+    interface_check = callback_compact.index(
+        "dhcp_viptv_callback_interface_matches(man_ifname,published_viptv_ifname)"
+    )
+    mutation_candidates = [
+        position for marker in (
+            "dhcp_wan_interface_apply(",
+            "dhcp_wan_interface_clear(",
+            "dhcp_wan_route_transition_zero_conf_previous_state_status("
+        )
+        for position in [callback_compact.find(marker)]
+        if position >= 0
+    ]
+    mutation = min(mutation_candidates)
+    require(
+        'param_name="viptv_mode"' in callback_compact and
+        'param_name="viptv_ifname"' in callback_compact and
+        "previous_snapshot_fields[previous_snapshot_count].destination=viptv_mode_text;" in callback_compact and
+        "previous_snapshot_fields[previous_snapshot_count].destination=viptv_ifname_text;" in callback_compact and
+        "wan_nvram_transaction_begin_callback" in callback_compact and
+        "wan_nvram_transaction_get_callback" in callback_compact and
+        "wan_nvram_transaction_end_callback" in callback_compact and
+        snapshot < mode_check < mutation and
+        snapshot < interface_check < mutation,
+        f"{label} revalidates the same published mode/interface snapshot before side effects",
+    )
+
+require_viptv_snapshot_identity(viptv_dhcp_compact, 0, "IPTV DHCP BOUND")
+require_viptv_snapshot_identity(zero_conf_iptv_compact, 1, "IPTV ZeroConf BOUND")
 zero_conf_identity_fields = (
     "wan_callback_nvram_key(ifname_key,sizeof(ifname_key),unit,\"ifname\")",
     "wan_callback_nvram_key(ifname_t_key,sizeof(ifname_t_key),unit,\"ifname_t\")",
