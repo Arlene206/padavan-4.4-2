@@ -2324,7 +2324,18 @@ write_smb_conf_unlocked(const char *router_username,
 					continue;
 				
 				char **folder_list = NULL;
-				
+
+				/*
+				 * Validate storage metadata before using it to enumerate a
+				 * directory. The per-share check below remains as defense in
+				 * depth, but must not be the first path validation.
+				 */
+				if (!samba_mount_path_is_safe(follow_partition->mount_point)) {
+					logmessage("Samba Server",
+						   "skip folder scan with unsafe storage mountpoint");
+					continue;
+				}
+
 				// 1. get the folder list
 				if (get_folder_list_in_mount_path(follow_partition->mount_point, &sh_num, &folder_list) < 0) {
 					free_2_dimension_list(&sh_num, &folder_list);

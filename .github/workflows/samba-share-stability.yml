@@ -381,6 +381,10 @@ jobs:
           assert "goto confpage;" in folder_check
           assert "continue;" not in folder_check
 
+          private_folder_scan = smb[smb.index("char **folder_list = NULL;"):]
+          private_folder_scan = private_folder_scan[:private_folder_scan.index("for (n = 0")]
+          assert private_folder_scan.index("samba_mount_path_is_safe(follow_partition->mount_point)") < private_folder_scan.index("get_folder_list_in_mount_path(follow_partition->mount_point")
+
           check = function_body(stor, "check_existed_share(")
           assert "samba_share_config_stream_has_section(tp, target)" in check
           assert 'fopen(config_path, "r")' in check

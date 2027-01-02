@@ -1,3 +1,10 @@
+## 2027-01-02 — Validate Samba private-share mountpoints before directory scans
+
+- Parent main: `7bc3b7fbe0bc1ccde3c7690792389fa2b6dfaddc`. In `write_smb_conf_unlocked()`, the authenticated/private-share path called `get_folder_list_in_mount_path(follow_partition->mount_point, ...)` before applying `samba_mount_path_is_safe()`. The later per-share check prevented unsafe share publication, but came after the privileged process had already traversed the supplied mountpoint.
+- Added the same mount-path gate before folder enumeration; unsafe storage metadata now skips that partition without scanning it. Kept the existing per-share guard as defense in depth. Extended `samba-share-stability.yml` with a source-order regression that requires the gate before the folder scan; the workflow already filters `services_stor.c` and itself for push and pull_request.
+- This is a focused source-order / path-use correction. No local full checkout/compiler run is claimed; exact-child Samba and XY-C1 validation are pending. Hardware L4 NOT VERIFIED.
+
+
 ## 2027-01-02 — Make NFS mountpoint source contract whitespace-tolerant
 
 - Parent main: `ec4877d1deff13b23ed8971680a269a9f4ee46e4`. Exact-SHA NFS workflow #53327073176 compiled and executed the NFS export-policy test successfully, and its shell syntax, lifecycle failure/rollback, EINTR wait and module-unload steps passed. The source-contract step still failed at inline Python assertion 463: it searched for the mountpoint formatter call as one exact line although production C intentionally wraps the arguments across lines. The restored legacy PASS banner had already satisfied its assertion.

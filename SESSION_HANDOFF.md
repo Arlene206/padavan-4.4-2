@@ -13,28 +13,29 @@ Before ending a development session or handing work to the next session, perform
 
 ## Current repository state
 
-- Parent main SHA for the NFS source-contract correction: `ec4877d1deff13b23ed8971680a269a9f4ee46e4`; this is the next atomic main-only update. Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and read-only. PR #1 remains closed and unmerged.
-- Immutable archive `docs/dev-log/2027/01/part-103.md` remains 100 oldest complete records (139390 UTF-8 bytes; blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`), indexed by `docs/dev-log/INDEX.md`. Root `dev_log.md` had 29 dated records at parent main; this correction adds record 30.
-- Exact parent NFS workflow `#53327073176` (SHA `ec4877d1deff13b23ed8971680a269a9f4ee46e4`): GNU89 export-policy compile/test PASS; shell syntax, NFS lifecycle failure/rollback, EINTR service wait and module-unload postconditions PASS. Final source-contract check failed at inline Python assertion 463 because the checker expected the formatter call on one line but production C wrapped the call over multiple lines. The previous PASS-banner assertion had passed.
-- Parent NFS ancestor `04e035f399915ef1648baffe3b2fe18650e8491d` failed only at that multiline formatting assertion; prior parent `ec4877d1deff13b23ed8971680a269a9f4ee46e4` had successfully compiled and executed the new NFS policy test.
-- Parent AI handoff `#53327073166`, AP/router `#53327073150` and XY-C1 `#53327073143` were queued/pending when inspected; exact child results are required. Hardware L4 NOT VERIFIED.
+- Parent main SHA for the Samba private-share path-order correction: `7bc3b7fbe0bc1ccde3c7690792389fa2b6dfaddc`; this is the next atomic main-only update. Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and read-only. PR #1 remains closed and unmerged.
+- Immutable log archive `docs/dev-log/2027/01/part-103.md` remains 100 oldest records (139390 bytes; blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`). Root `dev_log.md` had 30 dated records at parent main; this entry adds record 31 and remains below the 384 KiB rotation target.
+- NFS source-contract refinement `7bc3b7fbe0bc1ccde3c7690792389fa2b6dfaddc` changed the workflow to use whitespace-compacted function text; its exact-child Actions were pending at last observation. The earlier exact parent `ec4877d1deff13b23ed8971680a269a9f4ee46e4` compiled and executed the NFS policy regression, then failed the raw-line source assertion.
+- Current Samba path review found private-share folder enumeration preceded the lexical mount-path safety check; this change moves the existing safety predicate before the directory read, leaving the per-share check in place.
+- Parent AI, Process, NVRAM, USB, AP/router and XY-C1 Actions for prior child commits must be reconciled only against their own SHA. Hardware L4 NOT VERIFIED.
 
-## Active task — NFS source-contract whitespace robustness
+## Active task — Samba private-share path validation before use
 
-- The production NFS export path formatter and its regression test have compiled and executed successfully on exact parent SHA `ec4877d1deff13b23ed8971680a269a9f4ee46e4`.
-- The remaining failure is a whitespace-sensitive checker expression. It searched for `storage_nfs_export_format_mountpoint(mpname, exports_mountpoint,` within the raw function body, but the source legitimately splits the function name and arguments across lines. The workflow now searches for the identical call in its whitespace-compacted `export_compact` body.
-- The checker retains the call/argument contract and the separate assertion preventing raw `mpname` output. No production code or test logic is modified by this slice.
+- The private/authenticated-share branch of `write_smb_conf_unlocked()` enumerated folders under `follow_partition->mount_point` before running `samba_mount_path_is_safe()`. Its later per-share check prevented publication but did not protect the preceding filesystem traversal from a malformed/out-of-scope path supplied by storage metadata.
+- The path gate now runs immediately before `get_folder_list_in_mount_path()`; unsafe partitions are skipped without enumerating their directories. The existing per-share guard remains to protect subsequent ACL/config operations.
+- The Samba workflow source contract asserts this gate precedes the folder-list call. Existing workflow path filters include the production source and the workflow for push and pull_request; XY-C1 also watches `services_stor.c`.
 
 ## Verification boundary
 
-- Exact parent NFS run `#53327073176`: shell syntax PASS; NFS lifecycle PASS; GNU89 NFS export-policy compile/test PASS; EINTR service-wait PASS; module-unload postconditions PASS; final source-contract step FAILED at assertion 463 due to whitespace-sensitive call matching.
-- Exact-child NFS and XY-C1 Actions pending after the checker-only correction. The full firmware build, TRX verification and artifact upload must all pass on one exact production SHA for L3; hardware L4 remains NOT VERIFIED.
+- No local full checkout/compiler execution is available or claimed. Exact-child `Samba share configuration stability regression` must execute the new source-order assertion plus its GNU89 policy tests.
+- Exact-child XY-C1 Build, TRX verification and artifact upload are required for L3 because production `services_stor.c` changed. Hardware L4 remains NOT VERIFIED.
+- The exact NFS run `#53327073176` on ancestor `ec4877d` failed at source-contract assertion 463 because a call was split across lines; the follow-up `7bc3b7f` made that checker whitespace-tolerant. Check its own runs separately.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact-child NFS workflow `NFS daemon start and reload lifecycle regression`, AI handoff, Process, storage, NVRAM, Samba and XY-C1 runs. Confirm assertion 463 now passes; inspect logs if any new failure remains.
-2. Record XY-C1 Build, TRX verification and artifact upload separately on the exact child SHA; do not infer from ancestor runs.
-3. Continue a distinct privileged-storage path-validation issue only after the current NFS source-contract slice is clean. Keep backup frozen and hardware L4 NOT VERIFIED.
+1. Fetch live `main`, backup and exact-child push Actions. Inspect `Samba share configuration stability regression`, `NFS daemon start and reload lifecycle regression`, `XY-C1 Firmware Validation`, AI handoff and Process inventory. Fix any new failure from its first causal log.
+2. Ensure the Samba source-order contract passes on this exact child and record XY-C1 Build, TRX and artifact separately; do not carry over prior SHA evidence.
+3. Continue distinct P2 storage publication/durability review after this slice. Keep backup frozen; hardware L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

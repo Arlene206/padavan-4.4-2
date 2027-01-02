@@ -699,7 +699,7 @@ Detailed pre-dashboard notes through 2026-11-25 are superseded by the consolidat
     - 2027-01-01: Wi-Fi 5 GHz/2.4 GHz notification restart results now use the queue's nonzero-failure merge helper; positive-status regression and PID 1 notification workflow #53135328083 PASS on `8a84f03f`.
 
 
-5. **P2 — Privileged storage/configuration.** FRP, paired-config, OpenVPN, ZeroTier and NFS state-table publication have alias/race guards with host regression coverage. NFS export mountpoints from `/proc/mounts` are decoded and re-escaped with the `exports(5)` three-digit octal form before publication; the regression covers comment/ACL punctuation, procfs escapes, malformed paths and buffer limits. Continue on distinct unsafe-path, partial-write, durability and rollback defects.
+5. **P2 — Privileged storage/configuration.** FRP, paired-config, OpenVPN, ZeroTier and NFS state-table publication have alias/race guards with host regression coverage. NFS export mountpoints from `/proc/mounts` are decoded and re-escaped with the `exports(5)` three-digit octal form before publication. Samba private-share mount paths are now validated before folder enumeration as well as before ACL/config publication. Continue on distinct symlink/unsafe-path, partial-write, durability and rollback defects.
 
 6. **Verification discipline.** Keep the whole-repository module matrix above this queue as the status source of truth. Do not carry forward historical run states as current evidence; link claims to the exact SHA and run. L4 remains NOT VERIFIED until an actual router test is recorded.
 
