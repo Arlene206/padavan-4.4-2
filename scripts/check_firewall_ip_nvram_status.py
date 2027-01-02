@@ -89,8 +89,8 @@ assert "const struct firewall_vts_entry_snapshot *vts_snapshot" in SOURCE
 assert "include_vts_filter(fp,lan_ip,logaccept,vts_snapshot,0)" in "".join(SOURCE.split())
 assert "include_vts_filter(fp,lan_ip,logaccept,vts_snapshot,1)" in "".join(SOURCE.split())
 assert "include_vts_nat(fp,vts_snapshot)" in "".join(SOURCE.split())
-assert "!vts_snapshot" in vts_filter_emitter
-assert "!vts_snapshot" in vts_nat_emitter
+assert "!snapshot" in vts_filter_emitter
+assert "!snapshot" in vts_nat_emitter
 
 startup = body(SOURCE, "start_firewall_ex_locked(void)")
 # LAN address and netmask must be copied as one NVRAM generation.
