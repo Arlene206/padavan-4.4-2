@@ -1,3 +1,9 @@
+# 2027-01-02 — Separate callback-owner and administrative teardown contracts
+
+- Parallel main commits `ca6969bc1231a93476a8fa4ff2a503bbdf5bab7c` and `69f8952ae4ff81e9502f916ae7654a007aefc6fe` independently advanced the WAN-DHCP/HTTPD workflow checks. Completed remaining stale assertions: WAN-DHCP now distinguishes the callback preflight snapshot from the generic administrative post-stop snapshot, parses the internal teardown in its second check, and retains the public wrapper presence check; HTTPD's second embedded PPP-down tuple now expects `wan6_down_for_ppp_callback()`.
+- The contract asserts saved-owner comparison and stale return before the one global DHCPv6 stop; only matching callbacks proceed. Generic administrative shutdown still stops the client before reading teardown configuration.
+- These are workflow-only changes. Exact-SHA Actions on the new head must still be inspected; previous failures were stale source contracts, not production C unit-test failures.
+
 # 2027-01-02 — Update PPP IPv6-down caller contract for owner-aware teardown
 
 - The exact-SHA IPv6 checked-read run `#53308053208` on `32457b6dd0648dfc11d2375428587d4fc0d14e31` passed all ten compiled sanitizer regressions and the PPPoE-MWAN integration tests; its final Python source contract failed only on the legacy assertion that `ipv6down_main()` call `wan6_down(ppp_ifname, unit)`. The production callback now correctly calls `wan6_down_for_ppp_callback()`; updated the assertion to pin that owner-aware wrapper.

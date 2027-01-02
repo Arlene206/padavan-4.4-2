@@ -1734,7 +1734,7 @@ jobs:
               ("ipup_main(int argc, char **argv)", "ppp_wan_ipup_apply_address("),
               ("ipdown_main(int argc, char **argv)", "wan_down(ppp_ifname, unit, 0);"),
               ("ipv6up_main(int argc, char **argv)", "wan6_up(ppp_ifname, unit);"),
-              ("ipv6down_main(int argc, char **argv)", "wan6_down(ppp_ifname, unit);"),
+              ("ipv6down_main(int argc, char **argv)", "wan6_down_for_ppp_callback(ppp_ifname, unit);"),
           ):
               start = ppp.index(callback)
               end = ppp.index("\n}", start)

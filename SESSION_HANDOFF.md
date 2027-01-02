@@ -1,5 +1,11 @@
 # Session handoff — 2027-01-02
 
+## Latest workflow correction — split PPP callback and admin teardown assertions
+- Main advanced concurrently through `ca6969bc1231a93476a8fa4ff2a503bbdf5bab7c` and `69f8952ae4ff81e9502f916ae7654a007aefc6fe`; those commits updated parts of the HTTPD/WAN-DHCP checks. This follow-up finishes the remaining stale assertions.
+- WAN-DHCP now parses `wan6_down_internal()`, verifies callback owner snapshot/match/stale return precede global DHCPv6 stop, verifies the second generic admin snapshot follows stop, and retains the public `wan6_down()` wrapper. HTTPD's final embedded PPP IPv6-down tuple now checks the callback-aware API too.
+- Next: inspect exact-SHA runs for WAN DHCP callback, HTTPD, WAN IPv6 rollback, 6rd, IPv6 service-type and XY-C1; repair only genuine remaining failures. Physical L4 remains unverified.
+
+
 ## CI follow-up — callback-aware IPv6-down caller assertion
 - Fixed the remaining stale contract in `scripts/check_ipv6_service_type_status.py`: it previously expected `ipv6down_main()` to call generic `wan6_down()`, but the production fix deliberately routes PPP notifications through `wan6_down_for_ppp_callback()`.
 - The prior exact SHA `32457b6dd0648dfc11d2375428587d4fc0d14e31` passed all compile/sanitizer and PPPoE-MWAN tests; final source contract failed solely on this old call-site assertion. Other WAN/DHCP checker boundary updates are present on main at `bc3765a910c59dfcce995b6a716183217dfc4e4d`; verify their new runs independently.
