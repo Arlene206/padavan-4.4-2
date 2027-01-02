@@ -1,3 +1,14 @@
+## 2027-01-02 — Align process lifecycle contract with manual WAN disconnect snapshot
+
+- Base main SHA: 444efb02feb9cad92ee930de30b43a74513d0cff; resulting commit: THIS COMMIT.
+- Exact-SHA process lifecycle run #53264570448 on 444efb02feb9cad92ee930de30b43a74513d0cff failed at step 136, `Verify shared-library and RC integration boundaries`, after the WAN/USB lifecycle assertions passed.
+- The failure was a stale source assertion requiring `manual_wan_disconnect()` to call `get_ap_mode_status()`. Production reads AP mode, modem selection/transport and wired protocol through `wan_manual_disconnect_snapshot_read_with()` in one NVRAM transaction; the dedicated WAN IPv4 snapshot regression already covers router/AP, NDIS, wired protocol, read failure and transaction-close failure.
+- Updated the process integration checker to enforce the transaction-backed snapshot, fail-closed read gate and snapshot-selected stop path rather than the removed split getter. No production-source behavior changed.
+- Verification before this checker repair: all preceding process-lifecycle checks through the USB XHCI boot gate passed; process run #53264570448 failed only at this stale manual-WAN assertion. XY-C1 firmware run #53264042349 remained in progress on the older C-bearing SHA c7a6bad2de77c07c4ea3125d6442dec7fbee7139, at Build XY-C1; TRX verification and artifact upload were pending. L3 remains unverified.
+- Next: verify the new checker commit's exact-SHA process lifecycle Actions; separately reconcile the XY-C1 build/TRX/artifact result for its exact C-bearing SHA.
+
+---
+
 ## 2027-01-02 — Align process lifecycle integration checker with snapshot-bound NDIS stop
 
 - Base main SHA: c7a6bad2de77c07c4ea3125d6442dec7fbee7139; resulting commit: THIS COMMIT.

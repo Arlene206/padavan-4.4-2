@@ -6941,6 +6941,45 @@ for signature in (
         assert status_errno < status_return
         assert function_compact.index("wan_nvram_transaction_end_callback(&transaction)") < function_compact.index("returnget_interface_addr4(ifname);")
         assert "return INADDR_ANY;" in function, signature
+    elif signature == "manual_wan_disconnect(void)":
+        # Manual disconnect chooses its stop path from AP mode, modem identity
+        # and (for wired WAN) protocol captured in one NVRAM transaction.
+        assert "wan_manual_disconnect_snapshot_read_with(" in function
+        assert "wan_nvram_transaction_begin_callback" in function
+        assert "wan_nvram_transaction_get_callback" in function
+        assert "wan_nvram_transaction_end_callback" in function
+        assert "snapshot.is_ap_mode" in function
+        assert "snapshot.modem_devnum" in function
+        assert "snapshot.modem_type" in function
+        assert "snapshot.wan_proto" in function
+        assert "get_ap_mode_status(" not in function
+        assert "get_usb_modem_wan_status(" not in function
+        assert "get_wan_unit_proto_checked_status(" not in function
+        assert "get_wan_modem_is_ndis_status(" not in function
+        assert (
+            "rc_wan_nvram_modem_is_ndis_status(0,snapshot.modem_type,&is_ndis_modem)"
+            in function_compact
+        )
+        snapshot_call = function_compact.index(
+            "wan_manual_disconnect_snapshot_read_with("
+        )
+        snapshot_failure = function_compact.index("if(status!=0)", snapshot_call)
+        snapshot_errno = function_compact.index("errno=status;", snapshot_failure)
+        snapshot_return = function_compact.index("returnstatus;", snapshot_errno)
+        ap_mode_gate = function_compact.index("if(snapshot.is_ap_mode)return0;")
+        modem_gate = function_compact.index("if(snapshot.modem_devnum!=0)")
+        modem_transport = function_compact.index(
+            "rc_wan_nvram_modem_is_ndis_status(0,snapshot.modem_type,&is_ndis_modem)"
+        )
+        assert (
+            snapshot_call < snapshot_failure < snapshot_errno < snapshot_return
+            < ap_mode_gate < modem_gate < modem_transport
+        )
+        assert (
+            "if(is_ndis_modem)status=stop_wan();elsestatus=stop_wan_ppp();"
+            in function_compact
+        )
+        assert "wan_proto=snapshot.wan_proto;" in function_compact
     else:
         assert "get_ap_mode_status(&is_ap_mode)" in function, signature
     if signature == "full_restart_wan_with_start_status(int *remote_service_status_out)":
