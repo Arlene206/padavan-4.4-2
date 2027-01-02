@@ -567,7 +567,8 @@ assert "wireless_guest_schedule_band_keys(is_5g,&guest_enabled_key,&guest_date_k
 assert "rc_wan_nvram_copy_value(wireless_apcli_snapshot_get,&transaction,guest_enabled_key,guest_enabled_value,sizeof(guest_enabled_value))" in _wireless_snapshot_compact
 assert _wireless_snapshot_compact.count("wireless_guest_schedule_read_value(&transaction,") == 3
 assert _wireless_snapshot_compact.count("wireless_guest_schedule_time_allowed(") == 2
-assert _wireless_snapshot_compact.count("time(&now)") == 1
+assert _wireless_snapshot_compact.count("if(time(&now)==(time_t)-1)") == 1
+assert _wireless_snapshot_compact.count("localtime(&now)") == 1
 assert _wireless_snapshot_compact.count("weekday,hour,minute") == 2
 assert "wireless_watchdog_schedule_snapshot_resolve(" in _wireless_snapshot_compact
 _wireless_policy = read("trunk/user/rc/src/wireless_radio_policy.h")
