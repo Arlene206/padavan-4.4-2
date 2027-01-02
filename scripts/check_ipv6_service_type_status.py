@@ -455,18 +455,39 @@ callback_service = callback_snapshot_reader.index(
     'get_value(context, "ip6_service", &service_value)'
 )
 callback_lan_flag = callback_snapshot_reader.index('"ip6_lan_auto"')
+callback_dns_guard = callback_snapshot_reader.index(
+    "if (status == 0 && include_dns_settings)"
+)
 callback_dns_flag = callback_snapshot_reader.index('"ip6_dns_auto"')
+callback_flag_validation = callback_snapshot_reader.index(
+    "wan6_dhcp_flags_validate("
+)
 callback_close = callback_snapshot_reader.index("end_transaction(context)")
-assert callback_service < callback_lan_flag < callback_dns_flag < callback_close
-assert "wan6_dhcp_flags_validate(flags, 2U)" in callback_snapshot_reader
+assert (
+    callback_service < callback_lan_flag < callback_dns_guard
+    < callback_dns_flag < callback_flag_validation < callback_close
+)
+assert "include_dns_settings ? 2U : 1U" in callback_snapshot_reader
+assert "(include_dns_settings != 0 && include_dns_settings != 1)" in callback_snapshot_reader
 assert "test_callback_selector_and_flags_share_one_generation" in wan6_callback_test
 assert "test_read_error_invalidates_the_whole_callback_snapshot" in wan6_callback_test
 assert "test_close_error_invalidates_the_whole_callback_snapshot" in wan6_callback_test
 
 callback_reader = function_body(wan6, "wan6_read_dhcp_callback_snapshot(")
 assert "wan6_dhcp_callback_snapshot_read_with(" in callback_reader
+assert "include_dns_settings" in callback_reader
 callback_main = function_body(wan6, "int dhcp6c_main(int argc, char **argv)")
-assert "wan6_read_dhcp_callback_snapshot(&callback_snapshot)" in callback_main
+callback_reason_read = callback_main.index('callback_reason = getenv("REASON");')
+callback_snapshot_call = callback_main.index(
+    "settings_status = wan6_read_dhcp_callback_snapshot("
+)
+callback_snapshot_arguments = callback_main[
+    callback_snapshot_call:callback_main.index(";", callback_snapshot_call)
+]
+assert callback_reason_read < callback_snapshot_call
+assert "&callback_snapshot" in callback_snapshot_arguments
+assert "!(callback_reason != NULL" in callback_snapshot_arguments
+assert 'strcmp(callback_reason, "LAN_PD_EXPIRE") == 0' in callback_snapshot_arguments
 assert "callback_snapshot.ipv6_type" in callback_main
 callback_dns_pending = callback_main.index(
     "dns_refresh_pending = wan6_dns_refresh_required(dns_status);"
