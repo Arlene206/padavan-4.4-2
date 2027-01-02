@@ -258,7 +258,7 @@ vts_snapshot_gate_at = startup.index("if (status != 0)", vts_snapshot_at)
 first_network_side_effect = startup.index("set_interface_conf_int(")
 assert aux_snapshot_at < vts_snapshot_at < vts_snapshot_gate_at < first_network_side_effect
 assert startup.count("firewall_vts_entry_snapshot_read(") == 1
-assert "aux_service_snapshot.vts_enabled ? aux_service_snapshot.vts_entry_count : 0" in " ".join(startup.split())
+assert "aux_service_snapshot.vts_enabled" in startup and "aux_service_snapshot.vts_entry_count" in startup
 assert "firewall_vts_entry_snapshot_read(" not in vts_filter_emitter
 assert "firewall_vts_entry_snapshot_read(" not in vts_nat_emitter
 
@@ -279,16 +279,21 @@ for signature, ruleset in (
     assert "return -1;" in cleanup, ruleset
 
 # The shared row transaction uses checked reads for every actual legacy key.
-for key in ("vts_ipaddr_x", "vts_srcip_x", "vts_proto_x",
+for key in ("vts_enable_x", "vts_num_x", "vts_ipaddr_x", "vts_srcip_x", "vts_proto_x",
             "vts_port_x", "vts_protono_x", "vts_lport_x"):
     assert '"' + key + '"' in VTS_ROW_POLICY
 assert "firewall_remote_listener_read_status(" in VTS_ROW_POLICY
 assert "firewall_remote_listener_write_status(" in VTS_ROW_POLICY
+assert "firewall_remote_listener_read_enabled(" in VTS_ROW_POLICY
+assert "firewall_remote_listener_read_integer(" in VTS_ROW_POLICY
+assert "actual_count != entry_count" in VTS_ROW_POLICY
+assert "actual_enabled != expected_enabled" in VTS_ROW_POLICY
 assert "firewall_vts_lport_read_status(" in VTS_ROW_POLICY
 assert "firewall_vts_entry_source_range_parse(" in VTS_ROW_POLICY
 assert "firewall_vts_entry_port_range_is_safe(" in VTS_ROW_POLICY
 for marker in (
-    "test_rows_share_one_nvram_generation",
+    "test_rows_and_count_share_one_nvram_generation",
+    "test_enable_and_count_must_match_the_row_generation",
     "test_source_wildcards_and_empty_source_compatibility",
     "test_invalid_destination_and_source_preserve_row_skip",
     "test_missing_and_unknown_protocol_default_to_tcp",

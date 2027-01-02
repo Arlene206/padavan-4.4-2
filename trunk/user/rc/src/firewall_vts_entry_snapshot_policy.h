@@ -192,7 +192,7 @@ firewall_vts_entry_snapshot_read(
     firewall_remote_listener_transaction_fn begin_transaction,
     firewall_remote_listener_get_fn get_value,
     firewall_remote_listener_transaction_fn end_transaction,
-    void *context, int entry_count,
+    void *context, int expected_enabled, int entry_count,
     struct firewall_vts_entry_snapshot *snapshot)
 {
     struct firewall_vts_entry_snapshot candidate;
@@ -201,13 +201,12 @@ firewall_vts_entry_snapshot_read(
         return EINVAL;
     memset(snapshot, 0, sizeof(*snapshot));
     if (!begin_transaction || !get_value || !end_transaction ||
-        entry_count < 0 || entry_count > FIREWALL_VTS_ENTRY_MAX)
+        (expected_enabled != 0 && expected_enabled != 1) ||
+        entry_count < 0 || entry_count > FIREWALL_VTS_ENTRY_MAX ||
+        (!expected_enabled && entry_count != 0))
         return EINVAL;
-    if (entry_count == 0)
-        return 0;
 
     memset(&candidate, 0, sizeof(candidate));
-    candidate.entry_count = entry_count;
     errno = 0;
     api_result = begin_transaction(context);
     saved_errno = errno;
@@ -217,7 +216,33 @@ firewall_vts_entry_snapshot_read(
         return status;
     }
 
-    for (i = 0; i < entry_count && status == 0; ++i) {
+    /*
+     * The enabled/count tuple was read immediately before this transaction.
+     * Revalidate it here so all indexed rows and their count share one NVRAM
+     * generation. A concurrent UI update aborts this firewall rebuild.
+     */
+    {
+        int actual_enabled = 0;
+        int actual_count = 0;
+
+        status = firewall_remote_listener_read_enabled(
+            get_value, context, "vts_enable_x", &actual_enabled);
+        if (status == 0 && actual_enabled != expected_enabled)
+            status = EAGAIN;
+        if (status == 0 && actual_enabled) {
+            status = firewall_remote_listener_read_integer(
+                get_value, context, "vts_num_x", 0, &actual_count);
+            if (status == 0 &&
+                (actual_count < 0 || actual_count > FIREWALL_VTS_ENTRY_MAX))
+                status = ERANGE;
+            if (status == 0 && actual_count != entry_count)
+                status = EAGAIN;
+            if (status == 0)
+                candidate.entry_count = actual_count;
+        }
+    }
+
+    for (i = 0; i < candidate.entry_count && status == 0; ++i) {
         struct firewall_vts_entry *entry = &candidate.entries[i];
         const char *value = NULL;
         size_t length;

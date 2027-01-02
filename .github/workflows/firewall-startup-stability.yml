@@ -1624,7 +1624,7 @@ jobs:
           assert vts_snapshot_reader in startup_source
           assert startup_source.index(vts_snapshot_reader) < startup_source.index(
               'set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)')
-          assert "aux_service_snapshot.vts_entry_count : 0" in startup_source
+          assert "aux_service_snapshot.vts_enabled" in startup_source and "aux_service_snapshot.vts_entry_count" in startup_source
           nat_dmz = nat_builder
           aux_listener_fields = (
               "is_trmd_supported = aux_snapshot->trmd_supported;",
