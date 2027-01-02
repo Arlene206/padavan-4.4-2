@@ -865,9 +865,14 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 	int enabled = 0, radio_on = 0, guest_on = 0;
 	int reload_marker = 0, reload_required = 0;
 	int main_ap_is_up = 0, main_ap_status = 0;
-	int status, requested_state, changed;
+	int status, radio_status = 0, guest_status = 0;
+	int requested_state, changed;
 
-	status = wireless_radio_schedule_state_status(is_5g, &enabled, &radio_on);
+	status = wireless_watchdog_schedule_snapshot_status(
+		is_5g, &enabled, &radio_on, &guest_on,
+		&radio_status, &guest_status);
+	if (status == 0)
+		status = radio_status;
 	if (watchdog_wireless_schedule_config_error_requires_shutdown(status)) {
 		int shutdown_status = watchdog_wireless_state_change(
 			0, svcStatus[radio_item], 0, &requested_state, &changed);
@@ -976,7 +981,7 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 		previous_guest_error[band_index] = 0;
 		return;
 	}
-	status = wireless_guest_allowed_status(is_5g, &guest_on);
+	status = guest_status;
 	if (watchdog_wireless_schedule_config_error_requires_shutdown(status)) {
 		int shutdown_status = watchdog_wireless_state_change(
 			0, svcStatus[guest_item], 0, &requested_state, &changed);
@@ -1071,10 +1076,14 @@ watchdog_update_wireless_cache(int is_5g, int radio_item, int guest_item)
 	const char *reload_key = is_5g ? "reload_svc_wl" : "reload_svc_rt";
 	int enabled = 0, radio_on = 0, guest_on = 0;
 	int radio_state = -1, guest_state = -1;
-	int status, reset_errno;
-	status = wireless_radio_schedule_state_status(is_5g, &enabled, &radio_on);
+	int status, radio_status = 0, guest_status = 0, reset_errno;
+	status = wireless_watchdog_schedule_snapshot_status(
+		is_5g, &enabled, &radio_on, &guest_on,
+		&radio_status, &guest_status);
+	if (status == 0)
+		status = radio_status;
 	if (status == 0 && enabled && radio_on)
-		status = wireless_guest_allowed_status(is_5g, &guest_on);
+		status = guest_status;
 	if (status == 0)
 		status = watchdog_wireless_state_snapshot(0, radio_on, &radio_state);
 	if (status == 0 && radio_on)

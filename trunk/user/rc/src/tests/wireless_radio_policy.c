@@ -3025,10 +3025,87 @@ test_restart_failure_status_and_errno_preserve_initiator(void)
            wireless_restart_failure_errno(0, EBUSY) != 0;
 }
 
+static int
+test_watchdog_schedule_snapshot_resolve_keeps_radio_and_guest_status_separate(void)
+{
+	wireless_watchdog_schedule_snapshot_t snapshot;
+
+	if (wireless_watchdog_schedule_snapshot_resolve(
+		    0, 1, 0, 1, 1, 0, 1, 0, 1, 0, &snapshot) != 0 ||
+	    snapshot.radio_status != 0 || snapshot.guest_status != 0 ||
+	    snapshot.radio_enabled != 1 || snapshot.radio_on != 1 ||
+	    snapshot.guest_on != 1)
+		return 1;
+
+	/* Disabled or scheduled-OFF radios do not request guest settings. */
+	if (wireless_watchdog_schedule_snapshot_resolve(
+		    0, 0, EIO, 1, 0, EACCES, 1, EIO, 1, 0, &snapshot) != 0 ||
+	    snapshot.radio_status != 0 || snapshot.guest_status != 0 ||
+	    snapshot.radio_enabled || snapshot.radio_on || snapshot.guest_on)
+		return 1;
+	if (wireless_watchdog_schedule_snapshot_resolve(
+		    0, 1, 0, 0, 0, EACCES, 1, EIO, 1, 0, &snapshot) != 0 ||
+	    snapshot.radio_status != 0 || snapshot.guest_status != 0 ||
+	    snapshot.radio_enabled != 1 || snapshot.radio_on || snapshot.guest_on)
+		return 1;
+
+	/* A radio read/schedule failure prevents a partial guest publication. */
+	if (wireless_watchdog_schedule_snapshot_resolve(
+		    EACCES, 1, EIO, 1, 0, 0, 1, 0, 1, EBUSY, &snapshot) != 0 ||
+	    snapshot.radio_status != EACCES || snapshot.guest_status != 0 ||
+	    snapshot.radio_enabled || snapshot.radio_on || snapshot.guest_on)
+		return 1;
+	if (wireless_watchdog_schedule_snapshot_resolve(
+		    0, 1, EINVAL, 1, 0, 0, 1, 0, 1, 0, &snapshot) != 0 ||
+	    snapshot.radio_status != EINVAL || snapshot.guest_status != 0 ||
+	    snapshot.radio_enabled || snapshot.radio_on)
+		return 1;
+
+	/* A guest failure must not suppress a valid radio transition. */
+	if (wireless_watchdog_schedule_snapshot_resolve(
+		    0, 1, 0, 1, 1, EACCES, 0, 0, 0, 0, &snapshot) != 0 ||
+	    snapshot.radio_status != 0 || snapshot.guest_status != EACCES ||
+	    snapshot.radio_enabled != 1 || snapshot.radio_on != 1 ||
+	    snapshot.guest_on)
+		return 1;
+	if (wireless_watchdog_schedule_snapshot_resolve(
+		    0, 1, 0, 1, 1, 0, 1, EINVAL, 1, 0, &snapshot) != 0 ||
+	    snapshot.radio_status != 0 || snapshot.guest_status != EINVAL ||
+	    snapshot.radio_on != 1 || snapshot.guest_on)
+		return 1;
+
+	/* One close failure invalidates both consumers that used the transaction. */
+	if (wireless_watchdog_schedule_snapshot_resolve(
+		    0, 1, 0, 1, 1, 0, 1, 0, 1, EIO, &snapshot) != 0 ||
+	    snapshot.radio_status != EIO || snapshot.guest_status != EIO ||
+	    snapshot.radio_enabled || snapshot.radio_on || snapshot.guest_on)
+		return 1;
+	if (wireless_watchdog_schedule_snapshot_resolve(
+		    0, 1, 0, 1, 1, 0, 0, 0, 0, EIO, &snapshot) != 0 ||
+	    snapshot.radio_status != EIO || snapshot.guest_status != EIO)
+		return 1;
+	if (wireless_watchdog_schedule_snapshot_resolve(
+		    0, 1, 0, 0, 0, 0, 0, 0, 0, EIO, &snapshot) != 0 ||
+	    snapshot.radio_status != EIO || snapshot.guest_status != 0)
+		return 1;
+
+	/* The first guest read error wins over a later transaction-close error. */
+	if (wireless_watchdog_schedule_snapshot_resolve(
+		    0, 1, 0, 1, 1, EACCES, 1, EIO, 1, EIO, &snapshot) != 0 ||
+	    snapshot.radio_status != EIO || snapshot.guest_status != EACCES)
+		return 1;
+
+	if (wireless_watchdog_schedule_snapshot_resolve(
+		    0, 1, 0, 1, 1, 0, 1, 0, 1, 0, NULL) != EINVAL)
+		return 1;
+	return 0;
+}
+
 int
 main(void)
 {
-	if (test_wireless_radio_mode_x_status() ||
+	if (test_watchdog_schedule_snapshot_resolve_keeps_radio_and_guest_status_separate() ||
+	    test_wireless_radio_mode_x_status() ||
 	    test_wireless_ap_mode_snapshot_resolve_is_binary_and_fails_closed() ||
 	    test_apcli_rollback_keeps_bridge_when_interface_stop_fails() ||
 	    test_apcli_cleanup_failure_is_separate_from_primary_start_failure() ||

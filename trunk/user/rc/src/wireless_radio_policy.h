@@ -132,6 +132,70 @@ wireless_radio_snapshot_finish_status(int read_status, int end_status)
 	return read_status != 0 ? read_status : end_status;
 }
 
+typedef struct wireless_watchdog_schedule_snapshot {
+	int radio_enabled;
+	int radio_on;
+	int guest_on;
+	int radio_status;
+	int guest_status;
+} wireless_watchdog_schedule_snapshot_t;
+
+/*
+ * Resolve radio and guest schedule results captured under one NVRAM
+ * transaction. A guest read is meaningful only after the radio's enabled
+ * schedule resolved ON. Transaction close errors invalidate every requested
+ * component, while an earlier component read error retains precedence.
+ */
+static inline int
+wireless_watchdog_schedule_snapshot_resolve(
+	int radio_read_status, int radio_enabled,
+	int radio_schedule_status, int radio_schedule_allowed,
+	int guest_read_attempted, int guest_read_status,
+	int guest_enabled, int guest_schedule_status,
+	int guest_schedule_allowed, int transaction_end_status,
+	wireless_watchdog_schedule_snapshot_t *snapshot)
+{
+	int radio_status, guest_status;
+
+	if (!snapshot)
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+
+	radio_status = radio_read_status;
+	if (radio_status == 0 && radio_enabled)
+		radio_status = radio_schedule_status;
+	if (radio_status == 0 && transaction_end_status != 0)
+		radio_status = transaction_end_status;
+	snapshot->radio_status = radio_status;
+	if (radio_status == 0) {
+		snapshot->radio_enabled = !!radio_enabled;
+		snapshot->radio_on = !!(radio_enabled && radio_schedule_allowed);
+	}
+
+	if (!guest_read_attempted)
+		return 0;
+	if (radio_read_status != 0) {
+		snapshot->guest_status = radio_read_status;
+		return 0;
+	}
+	if (radio_enabled && radio_schedule_status != 0) {
+		snapshot->guest_status = radio_schedule_status;
+		return 0;
+	}
+	if (!radio_enabled || !radio_schedule_allowed)
+		return 0;
+
+	guest_status = guest_read_status;
+	if (guest_status == 0 && guest_enabled)
+		guest_status = guest_schedule_status;
+	if (guest_status == 0 && transaction_end_status != 0)
+		guest_status = transaction_end_status;
+	snapshot->guest_status = guest_status;
+	if (guest_status == 0)
+		snapshot->guest_on = !!(guest_enabled && guest_schedule_allowed);
+	return 0;
+}
+
 static inline int
 wireless_radio_restart_target_resolve(int enable_status, int enabled,
 				      int schedule_status, int schedule_allowed,

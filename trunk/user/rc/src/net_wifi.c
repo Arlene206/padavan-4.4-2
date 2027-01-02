@@ -2821,6 +2821,168 @@ wireless_radio_schedule_state_status(int is_5g, int *enabled_state, int *radio_o
 {
 	return wireless_radio_schedule_state_status_internal(is_5g, enabled_state, radio_on);
 }
+/*
+ * The watchdog consumes radio and guest schedules as one policy snapshot.
+ * Reading the two schedules in separate transactions can combine values from
+ * different WebUI commits, briefly starting a guest VIF against a newer radio
+ * schedule. Sample time once and read both key sets under one NVRAM lock.
+ *
+ * A guest snapshot is needed only when the radio is configured ON by its
+ * schedule. The radio and guest status outputs remain independent so a guest
+ * read failure does not suppress an otherwise valid radio transition.
+ */
+int
+wireless_watchdog_schedule_snapshot_status(int is_5g, int *enabled_state,
+					   int *radio_on, int *guest_on,
+					   int *radio_status_out,
+					   int *guest_status_out)
+{
+	struct nvram_transaction transaction;
+	const char *radio_key, *radio_date_key, *radio_weekday_key;
+	const char *radio_weekend_key;
+	const char *guest_enabled_key, *guest_date_key;
+	const char *guest_weekday_key, *guest_weekend_key;
+	char radio_date[8] = {0}, radio_weekday_time[9] = {0};
+	char radio_weekend_time[9] = {0};
+	char guest_enabled_value[32] = {0}, guest_date[8] = {0};
+	char guest_weekday_time[9] = {0}, guest_weekend_time[9] = {0};
+	int radio_enabled = 0, guest_enabled = 0;
+	int radio_read_status = 0, radio_schedule_status = 0;
+	int radio_schedule_allowed = 0;
+	int guest_read_attempted = 0, guest_read_status = 0;
+	int guest_schedule_status = 0, guest_schedule_allowed = 0;
+	int transaction_end_status = 0, time_status = 0;
+	int weekday = 0, hour = 0, minute = 0;
+	int begin_status;
+	time_t now;
+	struct tm *local_time;
+	wireless_watchdog_schedule_snapshot_t snapshot;
+
+	if (!enabled_state || !radio_on || !guest_on ||
+	    !radio_status_out || !guest_status_out ||
+	    (is_5g != 0 && is_5g != 1))
+		return EINVAL;
+
+	*enabled_state = 0;
+	*radio_on = 0;
+	*guest_on = 0;
+	*radio_status_out = 0;
+	*guest_status_out = 0;
+#if !BOARD_HAS_5G_RADIO
+	if (is_5g)
+		return 0;
+#endif
+
+	radio_key = is_5g ? "wl_radio_x" : "rt_radio_x";
+	radio_date_key = is_5g ? "wl_radio_date_x" : "rt_radio_date_x";
+	radio_weekday_key = is_5g ? "wl_radio_time_x" : "rt_radio_time_x";
+	radio_weekend_key = is_5g ? "wl_radio_time2_x" : "rt_radio_time2_x";
+	begin_status = wireless_guest_schedule_band_keys(
+		is_5g, &guest_enabled_key, &guest_date_key,
+		&guest_weekday_key, &guest_weekend_key);
+	if (begin_status != 0)
+		return begin_status;
+
+	/* Evaluate both schedule windows at exactly the same local minute. */
+	errno = 0;
+	if (time(&now) == (time_t)-1) {
+		time_status = errno > 0 ? errno : EIO;
+	} else {
+		errno = 0;
+		local_time = localtime(&now);
+		if (!local_time)
+			time_status = errno > 0 ? errno : EIO;
+		else {
+			weekday = local_time->tm_wday;
+			hour = local_time->tm_hour;
+			minute = local_time->tm_min;
+		}
+	}
+
+	errno = 0;
+	if (nvram_transaction_begin(&transaction) != 0) {
+		begin_status = errno > 0 ? errno : EIO;
+		wireless_watchdog_schedule_snapshot_resolve(
+			begin_status, 0, 0, 0, 0, 0, 0, 0, 0, 0, &snapshot);
+		*radio_status_out = snapshot.radio_status;
+		*guest_status_out = snapshot.guest_status;
+		return 0;
+	}
+
+	radio_read_status = wireless_apcli_snapshot_int(
+		&transaction, radio_key, &radio_enabled);
+	if (radio_read_status == 0 && radio_enabled) {
+		radio_schedule_status = wireless_radio_schedule_read_value(
+			&transaction, radio_date_key, radio_date, sizeof(radio_date));
+		if (radio_schedule_status == 0)
+			radio_schedule_status = wireless_radio_schedule_read_value(
+				&transaction, radio_weekday_key, radio_weekday_time,
+				sizeof(radio_weekday_time));
+		if (radio_schedule_status == 0)
+			radio_schedule_status = wireless_radio_schedule_read_value(
+				&transaction, radio_weekend_key, radio_weekend_time,
+				sizeof(radio_weekend_time));
+		if (radio_schedule_status == 0)
+			radio_schedule_status = wireless_guest_schedule_config_status(
+				radio_date, radio_weekday_time, radio_weekend_time);
+		if (radio_schedule_status == 0 && time_status != 0)
+			radio_schedule_status = time_status;
+		if (radio_schedule_status == 0)
+			radio_schedule_allowed = wireless_guest_schedule_time_allowed(
+				radio_date, radio_weekday_time, radio_weekend_time,
+				weekday, hour, minute);
+	}
+
+	if (radio_read_status == 0 && radio_enabled &&
+	    radio_schedule_status == 0 && radio_schedule_allowed) {
+		guest_read_attempted = 1;
+		guest_read_status = rc_wan_nvram_copy_value(
+			wireless_apcli_snapshot_get, &transaction, guest_enabled_key,
+			guest_enabled_value, sizeof(guest_enabled_value));
+		if (guest_read_status == 0)
+			guest_read_status = wireless_radio_nvram_flag_status(
+				1, 0, guest_enabled_value, &guest_enabled);
+		if (guest_read_status == 0 && guest_enabled) {
+			guest_schedule_status = wireless_guest_schedule_read_value(
+				&transaction, guest_date_key, guest_date, sizeof(guest_date));
+			if (guest_schedule_status == 0)
+				guest_schedule_status = wireless_guest_schedule_read_value(
+					&transaction, guest_weekday_key, guest_weekday_time,
+					sizeof(guest_weekday_time));
+			if (guest_schedule_status == 0)
+				guest_schedule_status = wireless_guest_schedule_read_value(
+					&transaction, guest_weekend_key, guest_weekend_time,
+					sizeof(guest_weekend_time));
+			if (guest_schedule_status == 0)
+				guest_schedule_status = wireless_guest_schedule_config_status(
+					guest_date, guest_weekday_time, guest_weekend_time);
+			if (guest_schedule_status == 0 && time_status != 0)
+				guest_schedule_status = time_status;
+			if (guest_schedule_status == 0)
+				guest_schedule_allowed = wireless_guest_schedule_time_allowed(
+					guest_date, guest_weekday_time, guest_weekend_time,
+					weekday, hour, minute);
+		}
+	}
+
+	errno = 0;
+	if (nvram_transaction_end(&transaction) != 0)
+		transaction_end_status = errno > 0 ? errno : EIO;
+
+	wireless_watchdog_schedule_snapshot_resolve(
+		radio_read_status, radio_enabled,
+		radio_schedule_status, radio_schedule_allowed,
+		guest_read_attempted, guest_read_status,
+		guest_enabled, guest_schedule_status, guest_schedule_allowed,
+		transaction_end_status, &snapshot);
+	*enabled_state = snapshot.radio_enabled;
+	*radio_on = snapshot.radio_on;
+	*guest_on = snapshot.guest_on;
+	*radio_status_out = snapshot.radio_status;
+	*guest_status_out = snapshot.guest_status;
+	return 0;
+}
+
 int
 wireless_radio_restart_target_status(int is_5g, int *radio_on)
 {

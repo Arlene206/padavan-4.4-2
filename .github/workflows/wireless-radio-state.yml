@@ -7,6 +7,8 @@ on:
       - "scripts/check_wireless_radio_control_error.py"
       - "scripts/check_rc_service_alias_dispatch.py"
       - "trunk/user/rc/src/net_wifi.c"
+      - "trunk/user/rc/src/watchdog.c"
+      - "trunk/user/rc/src/watchdog.c"
       - "trunk/user/rc/src/service_start_status.h"
       - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/btn_action.c"
@@ -109,6 +111,7 @@ jobs:
 
           rc = Path("trunk/user/rc/src")
           source = (rc / "net_wifi.c").read_text()
+          watchdog = (rc / "watchdog.c").read_text()
           policy = (rc / "wireless_radio_policy.h").read_text()
           tests = (rc / "tests/wireless_radio_policy.c").read_text()
 
@@ -410,6 +413,42 @@ jobs:
               rc / "tests/wireless_guest_schedule_policy.c"
           ).read_text()
           assert "nvram_get_checked(" not in radio
+
+          # Both watchdog consumers must obtain radio + guest decisions from
+          # one transaction; using the standalone readers here reintroduces
+          # a cross-generation schedule race during concurrent NVRAM applies.
+          watchdog_snapshot = body(
+              source,
+              "wireless_watchdog_schedule_snapshot_status(int is_5g,")
+          watchdog_snapshot_compact = "".join(watchdog_snapshot.split())
+          assert watchdog_snapshot_compact.count("nvram_transaction_begin(&transaction)") == 1
+          assert watchdog_snapshot_compact.count("nvram_transaction_end(&transaction)") == 1
+          assert "wireless_apcli_snapshot_int(&transaction,radio_key,&radio_enabled)" in watchdog_snapshot_compact
+          assert "wireless_guest_schedule_band_keys(is_5g,&guest_enabled_key,&guest_date_key,&guest_weekday_key,&guest_weekend_key)" in watchdog_snapshot_compact
+          assert "rc_wan_nvram_copy_value(wireless_apcli_snapshot_get,&transaction,guest_enabled_key,guest_enabled_value,sizeof(guest_enabled_value))" in watchdog_snapshot_compact
+          assert watchdog_snapshot_compact.count("wireless_radio_schedule_read_value(&transaction,") == 3
+          assert watchdog_snapshot_compact.count("wireless_guest_schedule_read_value(&transaction,") == 3
+          assert watchdog_snapshot_compact.count("wireless_guest_schedule_time_allowed(") == 2
+          assert "weekday,hour,minute" in watchdog_snapshot_compact
+          assert "wireless_watchdog_schedule_snapshot_resolve(" in watchdog_snapshot_compact
+          assert "test_watchdog_schedule_snapshot_resolve_keeps_radio_and_guest_status_separate" in tests
+          assert "wireless_watchdog_schedule_snapshot_status" in (rc / "rc.h").read_text()
+
+          band_timecheck = body(
+              watchdog, "watchdog_wireless_band_timecheck(int is_5g,")
+          band_timecheck_compact = "".join(band_timecheck.split())
+          assert "wireless_watchdog_schedule_snapshot_status(is_5g,&enabled,&radio_on,&guest_on,&radio_status,&guest_status)" in band_timecheck_compact
+          assert "wireless_radio_schedule_state_status(" not in band_timecheck
+          assert "wireless_guest_allowed_status(" not in band_timecheck
+          assert "status=guest_status;" in band_timecheck_compact
+
+          cache_refresh = body(
+              watchdog, "watchdog_update_wireless_cache(int is_5g,")
+          cache_refresh_compact = "".join(cache_refresh.split())
+          assert "wireless_watchdog_schedule_snapshot_status(is_5g,&enabled,&radio_on,&guest_on,&radio_status,&guest_status)" in cache_refresh_compact
+          assert "wireless_radio_schedule_state_status(" not in cache_refresh
+          assert "wireless_guest_allowed_status(" not in cache_refresh
+          assert "status=guest_status;" in cache_refresh_compact
 
           # The exported legacy helper keeps its historical schedule default
           # but all configuration values must come from one checked generation.
