@@ -2,6 +2,7 @@
 #include "wireless_radio_policy.h"
 #include "wireless_auth_start_rollback_policy.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -1102,6 +1103,21 @@ test_system_status_preserves_wait_status_and_errno(void)
 }
 
 static int
+test_extreme_negative_status_maps_to_eio(void)
+{
+    if (wireless_restart_apcli_snapshot_operation_status(INT_MIN, EACCES) != EIO)
+        return 1;
+    if (wireless_restart_failure_status(INT_MIN, EACCES) != -EIO)
+        return 1;
+    if (wireless_restart_failure_errno(INT_MIN, EACCES) != EIO)
+        return 1;
+    if (wireless_restart_first_failure_errno(0, INT_MIN, EACCES) != EIO)
+        return 1;
+
+    return 0;
+}
+
+static int
 test_stop_failure_errno_is_normalized_before_recovery(void)
 {
     if (wireless_restart_failure_errno(-ENOSPC, EACCES) != ENOSPC)
@@ -1645,6 +1661,7 @@ main(void)
         test_start_snapshot_reads_scheduled_radio_targets_before_apcli_in_one_transaction() ||
         test_start_snapshot_radio_target_read_failure_closes_and_discards_all_values() ||
         test_system_status_preserves_wait_status_and_errno() ||
+        test_extreme_negative_status_maps_to_eio() ||
         test_stop_failure_errno_is_normalized_before_recovery() ||
         test_first_failure_errno_is_not_replaced_by_later_cleanup() ||
         test_no_reload_skips_generator() ||

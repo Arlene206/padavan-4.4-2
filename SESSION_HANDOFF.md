@@ -2,26 +2,28 @@
 
 ## Verified repository state
 - Repository: Arlene206/padavan-4.4-2.
-- Parent main before this source slice: 30563f09fd7aa38034f488d019e66bad9eae1f7a; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Parent main before this source slice: e255c498e94d1a004f0d47aa9fb6289d66555c46; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - Startup protocol and branch recovery were completed once in this development session; do not repeat.
 - Main-only development; each logical change uses a complete Git tree, one parented commit and a non-force expected-SHA ref update.
 
 ## Completed source slices
 - WAN DHCP stale DAD checker repaired in `179dbf25fb1a5754d972b742bbe14fe04a01e0ab`.
 - `rc_network_sysctl_apply()` preserves the first status/errno pair, including INT_MIN safety: `7981e76f7a856899873c8420feabe25f8836f821`.
-- `rc_tcp_tweaks_apply()` now preserves the first positive, raw -1 or encoded negative failure's errno and maps INT_MIN to EIO: `30563f09fd7aa38034f488d019e66bad9eae1f7a`.
-- This slice hardens USB modem module presence decoding: negative tri-state probe values are normalized to positive errno, but INT_MIN previously overflowed in three expressions (`-loaded_status`, `-remaining_status`, and `-probe_status`). Each now maps INT_MIN to EIO. GNU89 regression coverage exercises initial load probe, initial unload presence and post-unload presence paths under UBSan.
+- `rc_tcp_tweaks_apply()` preserves the first positive, raw -1 or encoded negative failure's errno and maps INT_MIN to EIO: `30563f09fd7aa38034f488d019e66bad9eae1f7a`.
+- USB modem module initial-load, initial-unload and post-unload presence probes now map INT_MIN to EIO instead of negating it: `e255c498e94d1a004f0d47aa9fb6289d66555c46`.
+- This slice hardens wireless restart normalization: AP-client snapshot status, startup failure status and startup failure errno now map INT_MIN to EIO (or -EIO for the negative status channel), avoiding signed-overflow UB while preserving normal negative errno values.
 
 ## Exact-SHA validation checkpoint
 - `179dbf25...`: WAN DHCP callback #53284739697 PASS; AI handoff #53284739665 PASS; workflow size guard #53284739789 PASS; other focused MiniUPnP checks observed PASS.
 - `7981e76f...`: WAN route #53284887050 PASS; Process lifecycle #53284886908 PASS; AP/router #53284887318 PASS; HTTPD #53284886893 PASS; 802.1x #53284887047 PASS; MiniUPnP focused checks PASS; AI docs #53284886975 PASS.
-- `30563f09...`: WAN route #53285241399 PASS, including both network sysctl and early TCP tweaks GNU89/ASan/UBSan regression steps and source contract; NVRAM transaction #53285241382 PASS; process inventory/lifecycle #53285241393 and #53285241422 PASS.
-- On `30563f09...`, XY-C1 #53285241463 was still IN_PROGRESS with firmware Build running and TRX/artifact steps pending; DBDC #53285241348 had both board builds running and artifact steps pending at last inspection. No L3 claim is made. The new USB modem INT_MIN source/test changes require checking their exact-SHA USB modem workflow after publication.
+- `30563f09...`: WAN route #53285241399 PASS, including network sysctl and TCP tweaks GNU89/ASan/UBSan regressions; NVRAM transaction #53285241382 PASS; process inventory/lifecycle #53285241393 and #53285241422 PASS.
+- `e255c498...`: USB modem WDM/NDIS identity run #53285800084 PASS, including `modem_module_reload_policy.c` ASan/UBSan regression and `scripts/check_modem_module_reload.py`. AI handoff docs #53285800078 PASS.
+- On `e255c498...`, XY-C1 #53285800061 was in progress with Build running and TRX/artifact pending; DBDC #53285800174 had both board cross-builds running and uploads pending; NVRAM #53285800215 was in progress after its host regressions passed. No L3 claim is made. The new wireless INT_MIN source/test change requires exact-SHA wireless radio Actions after publication.
 
 ## First tasks for next GPT
-1. Check the exact resulting commit's USB modem Actions and confirm the modem module regression passes under ASan/UBSan; investigate any failure without weakening the test.
-2. Reconcile XY-C1 #53285241463 and DBDC #53285241348 on source SHA `30563f09...`. Count L3 only when Build, TRX verification and artifact upload pass on the same firmware-input SHA.
-3. Continue reviewing tri-state sysfs/module/process parsers for safe integer normalization, especially negative sentinel values that may be INT_MIN. Add focused GNU89 sanitizer tests only for demonstrated behavior.
+1. Check the exact resulting SHA's Wireless radio state workflow and confirm the wireless restart GNU89/ASan/UBSan regression passes, including the three INT_MIN normalizers.
+2. Reconcile XY-C1 #53285800061, DBDC #53285800174 and NVRAM audit #53285800215 on source SHA `e255c498...`. Count L3 only when Build, TRX verification and artifact upload pass on the same firmware-input SHA.
+3. Continue reviewing negative status normalization helpers for unguarded INT_MIN handling, but patch only when a concrete overflow path and focused sanitizer regression are established.
 
 ## Verification discipline
 - Preserve GNU89, firmware ABI/compatibility, fail-closed behavior and exact first-error semantics.

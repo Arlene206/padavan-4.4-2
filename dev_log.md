@@ -1,3 +1,11 @@
+# 2027-01-02 — Prevent INT_MIN overflow in wireless restart error normalization
+
+- Parent main SHA: `e255c498e94d1a004f0d47aa9fb6289d66555c46`; resulting commit: THIS COMMIT.
+- `wireless_restart_apcli_snapshot_operation_status()` and `wireless_restart_failure_errno()` negated negative callback statuses below -1. For INT_MIN that operation is undefined behavior. `wireless_restart_failure_status()` also propagated INT_MIN as an invalid negative-errno code; the status channel now normalizes it to -EIO.
+- Added explicit INT_MIN guards with `<limits.h>` and a GNU89 regression covering snapshot normalization, negative failure-status normalization, errno extraction and first-failure errno propagation.
+- Existing `.github/workflows/wireless-radio-state.yml` already tracks both policy and test in push/pull_request filters and compiles `tests/wireless_restart_policy.c` with GNU89, `-Werror`, ASan and UBSan. Exact resulting-SHA workflow verification is required.
+- Parent `e255c498...`: USB modem WDM/NDIS run #53285800084 PASS, including modem module regression and source contract; AI handoff #53285800078 PASS. XY-C1 #53285800061, DBDC #53285800174 and NVRAM #53285800215 remained in progress at last inspection.
+
 # 2027-01-02 — Guard USB modem module probe normalization against INT_MIN
 
 - Parent main SHA: `30563f09fd7aa38034f488d019e66bad9eae1f7a`; resulting commit: THIS COMMIT.

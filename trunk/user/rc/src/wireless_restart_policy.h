@@ -2,6 +2,7 @@
 #define WIRELESS_RESTART_POLICY_H
 
 #include <errno.h>
+#include <limits.h>
 #include <stddef.h>
 
 /*
@@ -438,6 +439,8 @@ wireless_restart_apcli_snapshot_operation_status(int operation_status, int opera
 {
     if (operation_status == 0)
         return 0;
+    if (operation_status == INT_MIN)
+        return EIO;
     if (operation_status > 0)
         return operation_status;
     if (operation_status < -1)
@@ -868,6 +871,8 @@ wireless_restart_failure_status(int operation_status, int operation_errno)
 {
     if (operation_status == 0)
         return 0;
+    if (operation_status == INT_MIN)
+        return -EIO;
     if (operation_status < 0 && operation_status != -1)
         return operation_status;
     if (operation_status > 0)
@@ -880,6 +885,8 @@ wireless_restart_failure_errno(int operation_status, int operation_errno)
 {
     if (operation_status == 0)
         return 0;
+    if (operation_status == INT_MIN)
+        return EIO;
     if (operation_status < 0 && operation_status != -1)
         return -operation_status;
     if (operation_status > 0)
