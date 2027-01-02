@@ -91,10 +91,35 @@ def check_callback(signature: str, multicast_marker: str) -> None:
     )
 
 
+def check_deconfig_identity_guard(signature: str, required_mode: int,
+                                 first_destructive: str) -> None:
+    code = compact(function_body(SOURCE, signature))
+    guard = code.index(
+        f"identity_status=wan_viptv_callback_interface_status(man_ifname,{required_mode});"
+    )
+    reject = code.index("if(identity_status!=0){", guard)
+    early_return = code.index("returnidentity_status;", reject)
+    destructive = code.index(first_destructive)
+    assert guard < reject < early_return < destructive, (
+        f"{signature}: reject a stale mode/interface before destructive cleanup"
+    )
+
+
 def main() -> None:
     # Parse the applet entrypoints too, not only their deconfig helpers.
     function_body(SOURCE, "udhcpc_viptv_main(int argc, char **argv)")
     function_body(SOURCE, "zcip_viptv_main(int argc, char **argv)")
+
+    # The entrypoint check only fences callback dispatch. Deconfig callbacks
+    # must repeat the mode/interface check immediately before destructive work.
+    check_deconfig_identity_guard(
+        "udhcpc_viptv_deconfig(char *man_ifname)", 0,
+        "dhcp_lease_viptv_deconfig_apply(&ops,&context);",
+    )
+    check_deconfig_identity_guard(
+        "zcip_viptv_deconfig(char *man_ifname)", 1,
+        'ifconfig(man_ifname,IFUP,"0.0.0.0",NULL);',
+    )
 
     udhcpc = compact(function_body(
         SOURCE, "udhcpc_viptv_deconfig(char *man_ifname)"

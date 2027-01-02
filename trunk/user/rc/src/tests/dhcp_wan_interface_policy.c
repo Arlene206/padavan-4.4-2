@@ -114,6 +114,20 @@ test_viptv_lease_handlers_revalidate_mode_with_published_interface(void)
 }
 
 static void
+test_viptv_deconfig_rechecks_identity_before_destructive_cleanup(void)
+{
+	/* A detached DHCP client must not tear down a newer ZeroConf session. */
+	assert(dhcp_viptv_callback_interface_matches("eth3.35", "eth3.35"));
+	assert(!dhcp_viptv_callback_mode_matches(1, 0));
+	/* The reverse transition must fence an old ZeroConf deconfig too. */
+	assert(dhcp_viptv_callback_interface_matches("eth3.35", "eth3.35"));
+	assert(!dhcp_viptv_callback_mode_matches(0, 1));
+	assert(!dhcp_viptv_callback_mode_matches(2, 0));
+	assert(!dhcp_viptv_callback_mode_matches(2, 1));
+	assert(!dhcp_viptv_callback_interface_matches("eth3.35", "eth3.36"));
+}
+
+static void
 test_zero_conf_wan_callback_rejects_stale_interface_or_mode(void)
 {
 	assert(dhcp_wan_callback_interface_matches("ppp0", "ppp0", "eth3"));
@@ -708,6 +722,7 @@ main(void)
 	test_dhcp_callback_requires_current_wan_interface_identity();
 	test_iptv_callback_requires_published_interface_identity();
 	test_iptv_callback_requires_current_dynamic_mode();
+	test_viptv_deconfig_rechecks_identity_before_destructive_cleanup();
 	test_viptv_lease_handlers_revalidate_mode_with_published_interface();
 	test_zero_conf_wan_callback_rejects_stale_interface_or_mode();
 	test_wan_manual_endpoint_address_requires_usable_unicast();

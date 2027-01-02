@@ -97,6 +97,10 @@ static int
 stop_udhcpc_viptv_on_interface(const char *ifname);
 
 static int
+wan_viptv_callback_interface_status(const char *callback_ifname,
+				    int required_mode);
+
+static int
 wan_sethostname_status(const char *name, size_t length)
 {
 	if (sethostname(name, length) == 0)
@@ -13490,6 +13494,21 @@ udhcpc_viptv_deconfig(char *man_ifname)
 		manv_viptv_deconfig_publish_empty_metadata
 	};
 	int status, multicast_status, first_failure_errno = 0;
+	int identity_status;
+
+	/*
+	 * The applet entrypoint check can become stale while a detached DHCP
+	 * client is being drained. Revalidate before clearing the address,
+	 * routes, lease metadata, or multicast service.
+	 */
+	identity_status = wan_viptv_callback_interface_status(man_ifname, 0);
+	if (identity_status != 0) {
+		logmessage(LOGNAME,
+			   "refusing stale IPTV DHCP deconfig on %s (status=%d)",
+			   man_ifname, identity_status);
+		errno = identity_status;
+		return identity_status;
+	}
 
 	context.ifname = man_ifname;
 	errno = 0;
@@ -13640,6 +13659,21 @@ zcip_viptv_deconfig(char *man_ifname)
 {
 	int interface_status, route_status, metadata_status = 0, multicast_status;
 	int status = 0, first_failure_errno = 0;
+	int identity_status;
+
+	/*
+	 * The applet entrypoint check can become stale while a detached
+	 * ZeroConf client is being drained. Do not tear down a newer mode's
+	 * address, routes, lease metadata, or multicast service.
+	 */
+	identity_status = wan_viptv_callback_interface_status(man_ifname, 1);
+	if (identity_status != 0) {
+		logmessage(LOGNAME,
+			   "refusing stale IPTV ZeroConf deconfig on %s (status=%d)",
+			   man_ifname, identity_status);
+		errno = identity_status;
+		return identity_status;
+	}
 
 	errno = 0;
 	interface_status = ifconfig(man_ifname, IFUP, "0.0.0.0", NULL);
