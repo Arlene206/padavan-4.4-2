@@ -1144,7 +1144,14 @@ writer_set = writer.index('set_interface_conf_int("ipv6", ifname, param, value)'
 assert writer_special < writer_probe < writer_error < writer_skip < writer_set
 assert "is_interface_exist(" not in writer
 
-global_ipv6 = function_body(net6, "int control_if_ipv6_all(int enable)")
+global_ipv6 = function_body(
+    net6,
+    "int control_if_ipv6_all_with_forwarding(int enable, int forwarding_enabled)"
+)
+assert "forwarding_enabled ? enable_ops : enable_host_ops" in global_ipv6
+assert '{ "all", "forwarding", 0 }' in global_ipv6
+assert "rc_ipv6_conf_apply(enable_operations," in global_ipv6
+assert "rc_ipv6_conf_apply(disable_ops," in global_ipv6
 bridge_probe = global_ipv6.index("ipv6_interface_presence_read(IFNAME_BR,")
 bridge_error = global_ipv6.index("if (probe_status != 0)", bridge_probe)
 bridge_aggregate = global_ipv6.index(
