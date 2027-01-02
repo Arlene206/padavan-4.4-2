@@ -2214,8 +2214,8 @@ jobs:
           begin = "nvram_transaction_begin(&transaction)"
           mode_read = "wireless_apcli_snapshot_int(&transaction,mode_key,&mode_value)"
           ssid_read = "wireless_apcli_snapshot_text(&transaction,ssid_key,ssid,sizeof(ssid))"
-          wisp_read = "wireless_apcli_snapshot_int(&transaction,wisp_key,&wisp_enabled)"
-          auto_read = "wireless_apcli_snapshot_int(&transaction,sta_auto_key,&sta_auto_value)"
+          wisp_read = "wireless_apcli_snapshot_binary_flag(&transaction,wisp_key,&wisp_enabled)"
+          auto_read = "wireless_apcli_snapshot_binary_flag(&transaction,sta_auto_key,&sta_auto_value)"
           router_read = "wireless_apcli_snapshot_text(&transaction,route_mode_key,route_mode,sizeof(route_mode))"
           end = "nvram_transaction_end(&transaction)"
           resolve = "wireless_apcli_start_snapshot_resolve("
@@ -2229,6 +2229,8 @@ jobs:
           assert start_snapshot_compact.index(ssid_read) < start_snapshot_compact.index(wisp_read)
           assert start_snapshot_compact.index(wisp_read) < start_snapshot_compact.index(auto_read)
           assert start_snapshot_compact.index(auto_read) < start_snapshot_compact.index(router_read)
+          assert "wireless_apcli_snapshot_int(&transaction,wisp_key,&wisp_enabled)" not in start_snapshot_compact
+          assert "wireless_apcli_snapshot_int(&transaction,sta_auto_key,&sta_auto_value)" not in start_snapshot_compact
           assert start_snapshot_compact.index(router_read) < start_snapshot_compact.index(end)
           assert start_snapshot_compact.index(end) < start_snapshot_compact.index(resolve)
           assert "if(wisp_status==0&&check_ap_mode)" in start_snapshot_compact
@@ -4348,7 +4350,7 @@ jobs:
           snapshot_compact = "".join(snapshot.split())
           begin = "nvram_transaction_begin(&transaction)"
           mode_read = "wireless_apcli_snapshot_int(&transaction,mode_key,&mode_value)"
-          auto_read = "wireless_apcli_snapshot_int(&transaction,sta_auto_key,&sta_auto_value)"
+          auto_read = "wireless_apcli_snapshot_binary_flag(&transaction,sta_auto_key,&sta_auto_value)"
           end = "nvram_transaction_end(&transaction)"
           resolve_snapshot = "wireless_apcli_reconnect_snapshot_resolve("
           for token in (begin, mode_read, auto_read, end, resolve_snapshot):
@@ -4357,6 +4359,7 @@ jobs:
           gate = "if(mode_status==0&&(mode_value==3||mode_value==4)&&check_sta_auto)"
           assert snapshot_compact.index(mode_read) < snapshot_compact.index(gate)
           assert snapshot_compact.index(gate) < snapshot_compact.index(auto_read)
+          assert "wireless_apcli_snapshot_int(&transaction,sta_auto_key,&sta_auto_value)" not in snapshot_compact
           assert snapshot_compact.index(auto_read) < snapshot_compact.index(end) < snapshot_compact.index(resolve_snapshot)
           assert "if(status==0&&end_status!=0)status=end_status;" in snapshot_compact
           assert "wireless_apcli_reconnect_snapshot_resolve" in source

@@ -1,19 +1,14 @@
-## 2027-01-02 会话接力（已完成本轮恢复）
+## 2027-01-02 会话接力（本轮持续开发）
 
-- 恢复时 live `main` 为 `bcb2f4a1949befa25e19a50be511e5bff764a517`，当前提交是 strict AP-client WISP / STA-auto selector 修复；它是 handoff 原记录 `8f2fbe11d5654a16a37a1510ee045fcbd08fe0e5` 的后续 2 个提交。恢复以 live ref 为准。
-- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 仍为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未更改；PR #1 已关闭，未合并，已记录其有效内容已直接移植 main，不把 PR/旧分支用于开发。
-- FRP 跨字段快照审计已完成：FRPC/FRPS 角色标志及 `http_username` 使用同一 checked snapshot/事务；未发现缺陷。不要重复审计该项。
-- `bcb2f4a1949befa25e19a50be511e5bff764a517` 的生产变更把五个 AP-client WISP/STA-auto 配置消费点改为事务内严格二值读取；`mode_x` 等多值字段仍用通用整数解析。
-- 精确 push Actions（均由该 main SHA 触发）：
-  - PASS：Wireless DBDC production cross-build #53314560783；两板的 Cross-build firmware、DBDC RC binary/TRX 验证和 artifact upload 均成功，故该 SHA 的 DBDC L3 已验证。
-  - FAIL：Wireless radio state #53314560923，失败在 `scripts/check_guest_lan_isolation_status.py:1056`，只因旧断言仍要求 WISP/STA-auto 使用通用整数读取。
-  - FAIL：Process lifecycle #53314560709、USB modem identity #53314560706、XY-C1 Firmware Validation #53314560932，均在共享的 `scripts/check_modem_wan_start_status.py:3168` 因相同旧断言失败；前序 C policy/编译回归均已 PASS。
-  - FAIL：Wireless restart marker #53314560651，在 `scripts/check_wireless_wisp_identity.py:39` 因 WISP 断言仍要求通用整数读取；此前无线策略回归 PASS。
-  - XY-C1 运行未到 Build XY-C1/TRX/artifact 阶段，不能声称该 SHA 的 XY-C1 L3 通过。硬件 L4 未验证。
-- 本次后续修复仅同步上述三个 checker 的语义断言：要求 WISP/STA-auto 使用严格二值 helper，并额外钉住 active WISP 的严格读取；不改产品 C 源码，也不放宽检查。
+- live main 起点：`2d735b4655385a1bd59e9e792c48e86874d74d1b`（checker 修复提交）；本提交只修 workflow 内嵌源代码契约，不改生产 C。
+- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`，保持只读、未修改。PR #1 已关闭且未合并，不作为开发分支。
+- FRP 跨字段快照审计已完成，FRPC/FRPS 角色标志与 `http_username` 由同一 checked snapshot 读取；FRP run #53311021772 PASS，不要重复审计。
+- 生产提交 `bcb2f4a1949befa25e19a50be511e5bff764a517` 将五处 AP-client WISP/STA-auto 选择器迁移为同一事务内严格二值读取；多值 `mode_x` 保持通用整数读取。后续 checker-only 提交 `2d735b4655385a1bd59e9e792c48e86874d74d1b` 已修复三个独立 Python checker，但遗漏了 wireless-radio-state.yml 两处较早的内嵌快照断言。
+- `2d735b4` 精确 push Actions：Wireless radio #53316845767 FAIL，相关 C/policy、EEPROM/LED、Ralink config、bridge、guest-LAN 聚合回归均已 PASS，随后在内嵌 AP-client snapshot source contract 失败；本提交改正该 workflow 断言并加入旧解析调用负向断言。AI handoff #53316845778 PASS，多个 MiniUPnP 检查 PASS。Process lifecycle #53316845840、USB modem #53316845726、XY-C1 #53316845895、Wireless restart marker #53316845748 在本轮最后检查时仍在运行，须以新 SHA Actions 更新结论。
+- bcb2f4 的 DBDC #53314560783 已完成双板构建、RC/TRX 与 artifact upload，DBDC L3 PASS；但 XY-C1 #53314560932 在 checker 失败后未进入 Build/TRX/artifact，XY-C1 L3 仍未验证。硬件 L4 未验证。
 
 ### 下一个明确任务
-先检查本次 checker 修复提交的 exact-SHA push Actions，确认 Wireless radio、Process lifecycle、USB modem identity、Wireless restart marker、XY-C1 等失败项重跑为 PASS；若有新的首个失败点，先修正真实 checker/源码问题。XY-C1 必须在同一 C-bearing SHA 上完成 Build、TRX 验证和 artifact upload 才能关闭 L3；DBDC 的 bcb2 SHA 证据不能替代 XY-C1。随后继续剩余 AP-client/WISP 配置消费点审计。保持 L4 硬件状态为未验证。
+核验本次内嵌 checker 修复提交的 exact-SHA push Actions，特别是 Wireless radio、Process lifecycle、USB modem、Wireless restart marker、XY-C1。若仍有失败，按日志首个真实失败点继续修复。之后继续审计剩余 AP-client/WISP 配置消费点；如需 XY-C1 L3，必须由包含相关生产 C 变更的 SHA 完成 Build、TRX 检查与 artifact 上传。不要重复 FRP 审计。硬件 L4 始终标记 NOT VERIFIED。
 
 # Session handoff — 2027-01-02
 

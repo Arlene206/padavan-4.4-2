@@ -19,6 +19,13 @@
 
 ---
 
+## 2027-01-02 — Repair embedded AP-client selector workflow assertions
+
+- Parent main: `2d735b4655385a1bd59e9e792c48e86874d74d1b`. The three standalone checkers had been aligned, but the large `wireless-radio-state.yml` still carried two older inline contracts expecting generic integer reads for WISP/STA-auto.
+- Exact parent-SHA Wireless radio run #53316845767 completed the C/policy, EEPROM/LED, Ralink config, bridge and guest-LAN checks successfully, then failed in the embedded AP-client snapshot source contract. Updated startup and reconnect assertions to require the transaction-scoped binary reader and reject the old integer calls. Production C and standalone checker files are unchanged.
+- Exact #53316845778 AI handoff passed; several MiniUPnP runs passed. Process lifecycle #53316845840, USB modem #53316845726, XY-C1 #53316845895 and Wireless restart marker #53316845748 were still running at last check. New exact-SHA Actions remain required.
+- L1 static source-contract review is performed before this commit. No local checkout/toolchain was available, so no local workflow script execution or target build is claimed. Hardware L4 remains NOT VERIFIED.
+
 # 2027-01-02 — Enforce binary parsing for AP-client WISP and auto-connect selectors
 
 - Audited FRPC/FRPS configuration loading: `frp.sh` reads `frpc_enable`, `frps_enable`, and `http_username` via one `nvram get_snapshot_checked`; standalone `frp_script.sh` reads its role flags via one snapshot. The NVRAM CLI snapshot holds one transaction/lock generation, and existing FRP tests/checker cover the no-per-field-read contract. No FRP source defect was found; FRP lifecycle run `#53311021772` passed on `a3891aabbde6ff109cb306c1af8a4e4cc7c6f301`.
