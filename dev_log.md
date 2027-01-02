@@ -1,3 +1,11 @@
+## 2027-01-02 — Preserve executable mode for the NFS source verifier
+
+- Parent main SHA: cf816c334701469f27798260ee958214aae98b9b; resulting commit: THIS COMMIT.
+- Exact-SHA NFS integrity run #53266853272 failed in its download regression before executing the new rename-failure case: `verify_nfs_source_download.sh` invokes `verify_source.sh` directly, but the helper was committed as mode 100644. This also conflicted with the package Makefile, which invokes the verifier directly.
+- Corrected the Git tree mode of `trunk/user/nfs-utils/verify_source.sh` to 100755, matching its shebang and both direct callers. No content or runtime behavior changed.
+- Re-ran the regression logic in a local temporary POSIX-shell fixture after the atomic-rename change: cache hit, corrupt cache replacement, digest mismatch preserving old contents, injected `mv` failure preserving old archive and cleaning the temporary file, symlink replacement without touching the target, and directory rejection all PASS. The first GitHub CI attempt failed only because of the missing executable bit; revalidate the full NFS/XY workflows on this mode-fix SHA.
+- XY-C1 and DBDC Actions on earlier production SHA `811a9bf6160586a8ddb191992a8100f668828121` were still running at last poll; physical-router L4 remains NOT VERIFIED.
+
 ## 2027-01-02 — Preserve the previous NFS source archive on replacement failure
 
 - Parent main SHA: 811a9bf6160586a8ddb191992a8100f668828121; resulting commit: THIS COMMIT.
