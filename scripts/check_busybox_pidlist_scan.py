@@ -426,11 +426,20 @@ require('"trunk/user/busybox/busybox-1.24.x/include/pidof_single_policy.h"' in W
 
 boot_stop = body(BOOTCHARTD, "static int bootchartd_stop_processes(")
 boot_scan = boot_stop.index("while ((proc = procps_scan(")
-boot_match = boot_stop.index('procps_status_matches_name(proc, "bootchartd")', boot_scan)
+boot_non_init_scan = boot_stop.index(
+    "if (procps_pidlist_inventory_counts_pid((pid_t)proc->pid, self_pid))",
+    boot_scan
+)
+boot_non_init_mark = boot_stop.index("non_init_pid_seen = 1;", boot_non_init_scan)
+boot_match = boot_stop.index('procps_status_matches_name(proc, "bootchartd")', boot_non_init_mark)
 boot_stage_pid = boot_stop.index("pending[pending_count].pid = (pid_t)proc->pid", boot_match)
 boot_stage_time = boot_stop.index("pending[pending_count].start_time = proc->start_time", boot_stage_pid)
 boot_scan_complete = boot_stop.index("if (errno != 0)", boot_stage_time)
-boot_preflight = boot_stop.index("/* Preflight all PID generations", boot_scan_complete)
+boot_inventory_gate = boot_stop.index(
+    "if (!procps_pidlist_inventory_is_complete(0, non_init_pid_seen))",
+    boot_scan_complete
+)
+boot_preflight = boot_stop.index("/* Preflight all PID generations", boot_inventory_gate)
 boot_preflight_identity = boot_stop.index("procps_pid_name_matches(", boot_preflight)
 boot_signal_phase = boot_stop.index("/* Revalidate each candidate immediately before SIGUSR1. */", boot_preflight_identity)
 boot_signal_identity = boot_stop.index("procps_pid_name_matches(", boot_signal_phase)
@@ -440,8 +449,9 @@ require("PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME" in boot_stop and
         'pending[i].start_time, "bootchartd"' in boot_stop and
         boot_stop.count("procps_pid_name_matches(") == 2 and
         "procps_pid_generation_is_current(" not in boot_stop and
-        boot_scan < boot_match < boot_stage_pid < boot_stage_time < boot_scan_complete <
-        boot_preflight < boot_preflight_identity < boot_signal_phase <
+        boot_scan < boot_non_init_scan < boot_non_init_mark < boot_match <
+        boot_stage_pid < boot_stage_time < boot_scan_complete <
+        boot_inventory_gate < boot_preflight < boot_preflight_identity < boot_signal_phase <
         boot_signal_identity < boot_signal,
         "bootchartd stop must complete and preflight its PID/start_time snapshot, then revalidate each generation before SIGUSR1")
 boot_grow = boot_stop.index("grown_pending = procps_pidlist_vector_grow_with(", boot_scan)
@@ -461,7 +471,10 @@ require(boot_scan < boot_grow < boot_alloc_failure < boot_alloc_error <
         "return realloc(items, bytes);" in BOOTCHARTD and
         "procps_pidlist_vector_grow_with" in BOOTCHARTD,
         "bootchartd must stop before signaling when recoverable PID snapshot growth fails")
-require("PROCPS_PID_GENERATION_SKIP" in boot_stop and
+require("procps_pidlist_inventory_counts_pid((pid_t)proc->pid, self_pid)" in boot_stop and
+        "errno = EIO;" in boot_stop[boot_inventory_gate:boot_preflight] and
+        "free(pending);" in boot_stop[boot_inventory_gate:boot_preflight] and
+        "PROCPS_PID_GENERATION_SKIP" in boot_stop and
         "PROCPS_PID_GENERATION_ERROR" in boot_stop and
         "errno != ESRCH" in boot_stop and
         'bb_perror_msg_and_die("can\'t scan bootchartd processes")' in boot_stop,
@@ -475,13 +488,30 @@ require('find_pid_by_name("bootchartd")' not in boot_main and
 
 halt_find = body(HALT, "static int find_first_pid_generation_by_name(")
 halt_scan = halt_find.index("procps_scan(proc,")
-halt_name = halt_find.index("procps_status_matches_name(proc, name)", halt_scan)
+halt_non_init_scan = halt_find.index(
+    "if (procps_pidlist_inventory_counts_pid((pid_t)proc->pid, getpid()))",
+    halt_scan
+)
+halt_non_init_mark = halt_find.index("non_init_pid_seen = 1;", halt_non_init_scan)
+halt_name = halt_find.index("procps_status_matches_name(proc, name)", halt_non_init_mark)
 halt_stage_pid = halt_find.index("*pid = (pid_t)proc->pid", halt_name)
 halt_stage_time = halt_find.index("*start_time = proc->start_time", halt_stage_pid)
 halt_complete = halt_find.index("if (errno != 0)", halt_stage_time)
-require("PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME" in halt_find and
+halt_inventory_gate = halt_find.index(
+    "if (!found &&", halt_complete
+)
+halt_inventory_helper = halt_find.index(
+    "procps_pidlist_inventory_is_complete(0, non_init_pid_seen)", halt_inventory_gate
+)
+halt_return_found = halt_find.index("return found;", halt_inventory_helper)
+require("procps_pidlist_policy.h" in HALT and
+        "procps_pidlist_inventory_counts_pid((pid_t)proc->pid, getpid())" in halt_find and
+        "errno = EIO;" in halt_find[halt_inventory_gate:halt_return_found] and
+        "PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME" in halt_find and
         "errno = 0;" in halt_find and
-        halt_scan < halt_name < halt_stage_pid < halt_stage_time < halt_complete,
+        halt_scan < halt_non_init_scan < halt_non_init_mark < halt_name <
+        halt_stage_pid < halt_stage_time < halt_complete < halt_inventory_gate <
+        halt_inventory_helper < halt_return_found,
         "halt must collect the first linuxrc PID/start_time from a complete procfs scan")
 
 halt_main = body(HALT, "int halt_main(")
@@ -906,7 +936,12 @@ require(MDEV.rfind("errno = 0;", 0, mdev_loop) >= 0,
 
 signal_mdevs = body(MDEV, "static int signal_mdevs(")
 mdev_scan = signal_mdevs.index("while ((p = procps_scan(")
-mdev_grow = signal_mdevs.index("grown_pending = procps_pidlist_vector_grow_with(", mdev_scan)
+mdev_non_init_scan = signal_mdevs.index(
+    "if (procps_pidlist_inventory_counts_pid((pid_t)p->pid, (pid_t)my_pid))",
+    mdev_scan
+)
+mdev_non_init_mark = signal_mdevs.index("non_init_pid_seen = 1;", mdev_non_init_scan)
+mdev_grow = signal_mdevs.index("grown_pending = procps_pidlist_vector_grow_with(", mdev_non_init_mark)
 mdev_alloc_failure = signal_mdevs.index("if (!grown_pending)", mdev_grow)
 mdev_alloc_error = signal_mdevs.index("int saved_error = errno > 0 ? errno : ENOMEM;", mdev_alloc_failure)
 mdev_scan_cleanup = signal_mdevs.index("free_procps_scan(p);", mdev_alloc_error)
@@ -914,7 +949,11 @@ mdev_iter_reset = signal_mdevs.index("p = NULL;", mdev_scan_cleanup)
 mdev_stage = signal_mdevs.index("pending[pending_count].pid = p->pid", mdev_iter_reset)
 mdev_stage_time = signal_mdevs.index("pending[pending_count].start_time = p->start_time", mdev_stage)
 mdev_scan_error = signal_mdevs.index("if (errno != 0)", mdev_stage_time)
-mdev_preflight = signal_mdevs.index("/*\n\t * Preflight every staged peer", mdev_scan_error)
+mdev_inventory_gate = signal_mdevs.index(
+    "if (!procps_pidlist_inventory_is_complete(0, non_init_pid_seen))",
+    mdev_scan_error
+)
+mdev_preflight = signal_mdevs.index("/*\n\t * Preflight every staged peer", mdev_inventory_gate)
 mdev_preflight_loop = signal_mdevs.index("for (i = 0; i < pending_count; i++)", mdev_preflight)
 mdev_preflight_identity = signal_mdevs.index("procps_pid_argv0_matches(", mdev_preflight_loop)
 mdev_abort = signal_mdevs.index("if (signal_error != 0)", mdev_preflight_identity)
@@ -922,9 +961,14 @@ mdev_signal_loop = signal_mdevs.index("/* Revalidate the exact argv[0] predicate
 mdev_signal_identity = signal_mdevs.index("procps_pid_argv0_matches(", mdev_signal_loop)
 mdev_kill = signal_mdevs.index("kill(pending[i].pid, SIGCHLD)", mdev_signal_identity)
 argv0_recheck = body(FIND_PID, "int FAST_FUNC procps_pid_argv0_matches(")
-require("PSSCAN_ARGV0|PSSCAN_START_TIME" in signal_mdevs and
-        mdev_scan < mdev_grow < mdev_alloc_failure < mdev_alloc_error <
-        mdev_scan_cleanup < mdev_iter_reset < mdev_stage < mdev_stage_time < mdev_scan_error <
+require("procps_pidlist_policy.h" in MDEV and
+        "procps_pidlist_inventory_counts_pid((pid_t)p->pid, (pid_t)my_pid)" in signal_mdevs and
+        "errno = EIO;" in signal_mdevs[mdev_inventory_gate:mdev_preflight] and
+        "free(pending);" in signal_mdevs[mdev_inventory_gate:mdev_preflight] and
+        "PSSCAN_ARGV0|PSSCAN_START_TIME" in signal_mdevs and
+        mdev_scan < mdev_non_init_scan < mdev_non_init_mark < mdev_grow <
+        mdev_alloc_failure < mdev_alloc_error < mdev_scan_cleanup < mdev_iter_reset <
+        mdev_stage < mdev_stage_time < mdev_scan_error < mdev_inventory_gate <
         mdev_preflight < mdev_preflight_loop < mdev_preflight_identity < mdev_abort <
         mdev_signal_loop < mdev_signal_identity < mdev_kill and
         'pending[i].start_time, "mdev"' in signal_mdevs and

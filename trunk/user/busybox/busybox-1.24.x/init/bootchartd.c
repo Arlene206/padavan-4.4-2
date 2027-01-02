@@ -388,11 +388,14 @@ static int bootchartd_stop_processes(pid_t self_pid)
 	struct bootchartd_pid_candidate *grown_pending;
 	procps_status_t *proc = NULL;
 	unsigned int pending_count = 0, i, kept;
+	int non_init_pid_seen = 0;
 	int result = EXIT_SUCCESS;
 
 	errno = 0;
 	while ((proc = procps_scan(proc,
 			PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME)) != NULL) {
+		if (procps_pidlist_inventory_counts_pid((pid_t)proc->pid, self_pid))
+			non_init_pid_seen = 1;
 		if ((pid_t)proc->pid == self_pid ||
 		    !procps_status_matches_name(proc, "bootchartd"))
 			continue;
@@ -418,6 +421,11 @@ static int bootchartd_stop_processes(pid_t self_pid)
 		int saved_error = errno ? errno : EIO;
 		free(pending);
 		errno = saved_error;
+		bb_perror_msg_and_die("can't scan bootchartd processes");
+	}
+	if (!procps_pidlist_inventory_is_complete(0, non_init_pid_seen)) {
+		free(pending);
+		errno = EIO;
 		bb_perror_msg_and_die("can't scan bootchartd processes");
 	}
 	if (pending_count == 0) {

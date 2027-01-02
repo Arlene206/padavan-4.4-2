@@ -67,6 +67,7 @@
 //usage:     "\n	-f	Force (don't go through init)"
 
 #include "libbb.h"
+#include "procps_pidlist_policy.h"
 #include "reboot.h"
 
 #if ENABLE_FEATURE_WTMP
@@ -101,12 +102,15 @@ static int find_first_pid_generation_by_name(const char *name, pid_t *pid,
 {
 	procps_status_t *proc = NULL;
 	int found = 0;
+	int non_init_pid_seen = 0;
 
 	*pid = 0;
 	*start_time = 0;
 	errno = 0;
 	while ((proc = procps_scan(proc,
 			PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME)) != NULL) {
+		if (procps_pidlist_inventory_counts_pid((pid_t)proc->pid, getpid()))
+			non_init_pid_seen = 1;
 		if (!found && procps_status_matches_name(proc, name)) {
 			*pid = (pid_t)proc->pid;
 			*start_time = proc->start_time;
@@ -115,6 +119,11 @@ static int find_first_pid_generation_by_name(const char *name, pid_t *pid,
 	}
 	if (errno != 0)
 		return -1;
+	if (!found &&
+	    !procps_pidlist_inventory_is_complete(0, non_init_pid_seen)) {
+		errno = EIO;
+		return -1;
+	}
 	return found;
 }
 

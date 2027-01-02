@@ -100,6 +100,7 @@
 
 #include "libbb.h"
 #include "procps_pidlist_policy.h"
+#include "procps_pidlist_policy.h"
 #include "xregex.h"
 
 /* "mdev -s" scans /sys/class/xxx, looking for directories which have dev
@@ -1039,10 +1040,13 @@ static int signal_mdevs(unsigned my_pid)
 	struct mdev_pid_candidate *grown_pending;
 	unsigned int pending_count = 0, verified_count = 0;
 	unsigned int i;
+	int non_init_pid_seen = 0;
 	int signal_error = 0;
 
 	errno = 0;
 	while ((p = procps_scan(p, PSSCAN_ARGV0|PSSCAN_START_TIME)) != NULL) {
+		if (procps_pidlist_inventory_counts_pid((pid_t)p->pid, (pid_t)my_pid))
+			non_init_pid_seen = 1;
 		if (p->pid != my_pid
 		 && p->argv0
 		 && strcmp(bb_basename(p->argv0), "mdev") == 0
@@ -1070,6 +1074,12 @@ static int signal_mdevs(unsigned my_pid)
 		int scan_error = errno;
 		free(pending);
 		errno = scan_error;
+		return -1;
+	}
+
+	if (!procps_pidlist_inventory_is_complete(0, non_init_pid_seen)) {
+		free(pending);
+		errno = EIO;
 		return -1;
 	}
 
