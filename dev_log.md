@@ -1,3 +1,12 @@
+# 2027-01-02 — Align WAN DHCP DAD contract with shared IPv6 executor
+
+- Beijing time: 2027-01-02 18:25 UTC+8. Parent main SHA: 7045f489c02c7c6b170778a0210cd8c255b79af1; resulting commit: THIS COMMIT.
+- WAN DHCP callback run #53284196528 on source SHA `7239bf38c1e374d3f13297290f8c90aa8f42afc4` failed at the embedded source-contract assertion requiring `return status;` in `control_if_ipv6_dad()`. The production function now correctly returns `rc_ipv6_conf_apply()`; this was stale CI contract drift, not a failed DAD regression.
+- Updated `.github/workflows/wan-dhcp-callback-stability.yml` to load and verify `ipv6_global_conf_policy.h` and its test, require the production shared-executor call plus the two-failure first-errno regression, and add both files to the exact dependency tuple and symmetric push/pull_request filters.
+- Pre-commit JavaScript source-contract checks passed: both filter events contain each dependency exactly once, the checker dependency tuple contains each exactly once, and the obsolete assertion is absent. No local firmware or host C build was run for this workflow-only correction.
+- Exact-head WAN DHCP callback Actions for THIS COMMIT must be inspected after publication. On preceding main SHA `7045f489c02c7c6b170778a0210cd8c255b79af1`, IPv6 service-type #53284363390 and AI handoff docs #53284363443 passed; XY-C1 #53284363460 was pending.
+- MIPS/uClibc L3 and router hardware L4 remain NOT VERIFIED.
+
 # 2027-01-02 — Add IPv6 global configuration test paths to workflow contract
 
 - Parent SHA: 7239bf38c1e374d3f13297290f8c90aa8f42afc4; resulting commit: THIS COMMIT.

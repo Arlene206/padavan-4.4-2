@@ -74,6 +74,8 @@ on:
       - "scripts/check_dhcp6c_start_presence.py"
       - "trunk/user/rc/src/dhcp6c_callback_generation_policy.h"
       - "trunk/user/rc/src/net6.c"
+      - "trunk/user/rc/src/ipv6_global_conf_policy.h"
+      - "trunk/user/rc/src/tests/ipv6_global_conf_policy.c"
       - "trunk/user/rc/src/tests/file_write_status.c"
       - "trunk/user/shared/src/netutils.c"
       - "trunk/user/shared/src/netutils.h"
@@ -202,6 +204,8 @@ on:
       - "scripts/check_dhcp6c_start_presence.py"
       - "trunk/user/rc/src/dhcp6c_callback_generation_policy.h"
       - "trunk/user/rc/src/net6.c"
+      - "trunk/user/rc/src/ipv6_global_conf_policy.h"
+      - "trunk/user/rc/src/tests/ipv6_global_conf_policy.c"
       - "trunk/user/rc/src/tests/file_write_status.c"
       - "trunk/user/shared/src/netutils.c"
       - "trunk/user/shared/src/netutils.h"
@@ -530,6 +534,8 @@ jobs:
           state_test = (rc / "tests/ppp_callback_state_file.c").read_text()
           rc_header = (rc / "rc.h").read_text()
           net6_source = (rc / "net6.c").read_text()
+          ipv6_conf_policy_header = (rc / "ipv6_global_conf_policy.h").read_text()
+          ipv6_conf_policy_test = (rc / "tests/ipv6_global_conf_policy.c").read_text()
           shared = Path("trunk/user/shared/src")
           netutils_source = (shared / "netutils.c").read_text()
           netutils_header = (shared / "netutils.h").read_text()
@@ -2102,6 +2108,8 @@ jobs:
               "trunk/user/rc/src/wan_nvram_status_policy.h",
               "trunk/user/rc/src/tests/wan_nvram_status_policy.c",
               "trunk/user/rc/src/net6.c",
+              "trunk/user/rc/src/ipv6_global_conf_policy.h",
+              "trunk/user/rc/src/tests/ipv6_global_conf_policy.c",
               "trunk/user/rc/src/tests/file_write_status.c",
               "trunk/user/shared/src/netutils.c",
               "trunk/user/shared/src/netutils.h",
@@ -2145,7 +2153,11 @@ jobs:
           assert "return set_interface_conf_int(\"ipv6\", ifname, \"disable_ipv6\"" in body(net6_source, "control_if_ipv6(const char *ifname, int enable)")
           dad_policy = body(net6_source, "control_if_ipv6_dad(const char *ifname, int enable)")
           assert "accept_dad" in dad_policy and "dad_transmits" in dad_policy
-          assert "return status;" in dad_policy
+          assert "#include \"ipv6_global_conf_policy.h\"" in net6_source
+          assert "return rc_ipv6_conf_apply(" in dad_policy
+          assert "rc_ipv6_conf_operation_status" in ipv6_conf_policy_header
+          assert "test_dad_configuration_keeps_first_sysctl_errno" in ipv6_conf_policy_test
+          assert "test_dad_configuration_keeps_first_sysctl_errno();" in ipv6_conf_policy_test
           assert "return set_interface_conf_int(\"ipv6\", ifname, \"use_tempaddr\"" in body(net6_source, "control_if_ipv6_privacy(const char *ifname, int enable)")
           assert "int control_if_ipv6(const char *ifname, int enable);" in rc_header
           assert "int control_if_ipv6_dad(const char *ifname, int enable);" in rc_header
