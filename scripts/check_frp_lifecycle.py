@@ -443,7 +443,9 @@ require('frp_base64_field_is_canonical "$frp_state_username" || return 1' in ref
 lifecycle_snapshot_test = (ROOT / "trunk/user/frp/tests/frp_lifecycle.sh").read_text()
 for marker in ("TEST_NVRAM_SNAPSHOT_FAIL=1", "snapshot frpc_enable frps_enable http_username",
                "invalid FRP state snapshot", "cm9vdA=", "cm9vdA===",
-               "cm9vdB==", "YQ==", "YWI=", "YWJj"):
+               "cm9vdB==", "YQ==", "YWI=", "YWJj",
+               "frp_base64_field_is_canonical \"$canonical_base64\"",
+               "noncanonical Base64 field was accepted", "YR==", "YWJ="):
     require(marker in lifecycle_snapshot_test,
             f"FRP lifecycle atomic-snapshot regression omits {marker}")
 

@@ -5,6 +5,8 @@ repo_root=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
 test_root=$(mktemp -d /tmp/frp-lifecycle-test.XXXXXX)
 trap 'rm -rf "$test_root"' EXIT HUP INT TERM
 
+fail() { echo "FRP lifecycle regression: FAIL: $*" >&2; exit 1; }
+
 TEST_HTTP_USERNAME=root
 TEST_NVRAM_FAIL_KEY=
 TEST_NVRAM_SNAPSHOT_FAIL=0
@@ -40,6 +42,22 @@ nvram()
 logger() { :; }
 set -- __test_source__
 . "$repo_root/trunk/user/frp/frp.sh" __test_source__
+
+for canonical_base64 in 'MQ==' 'MA==' 'YQ==' 'YWI=' 'YWJj' 'cm9vdA=='; do
+	frp_base64_field_is_canonical "$canonical_base64" ||
+		fail "canonical Base64 field was rejected: $canonical_base64"
+done
+for malformed_base64 in '' 'YQ=' 'YQ===' 'YQ==junk' 'Y=Q=' \
+	'YR==' 'YWJ=' 'cm9vdB==' 'AAE='; do
+	case "$malformed_base64" in
+		AAE=) ;; # Valid two-byte payload with canonical low padding bits.
+		*)
+			if frp_base64_field_is_canonical "$malformed_base64"; then
+				fail "noncanonical Base64 field was accepted: $malformed_base64"
+			fi
+			;;
+	esac
+done
 
 # Use private executable fixtures so test -ef exercises the same exact-binary
 # check without depending on router-installed /usr/bin/frpc and /usr/bin/frps.
@@ -260,7 +278,6 @@ frp_manage_watchdog_cron()
 	esac
 	return 0
 }
-fail() { echo "FRP lifecycle regression: FAIL: $*" >&2; exit 1; }
 expect_check_notify()
 {
 	label="$1"
