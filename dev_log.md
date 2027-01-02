@@ -1,3 +1,11 @@
+## 2027-01-02 — Require an end-of-session accuracy checkpoint in the handoff
+
+- Parent main: `1786494b53bfc8c5c5e6e07dcf68f25ea5be4b4f`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`. The log rotation is already complete in `docs/dev-log/2027/01/part-103.md` (100 complete chronological records; index at `docs/dev-log/INDEX.md`), leaving 21 dated records in the root before this entry.
+- Exact-SHA AI handoff run #53321963597 failed because `SESSION_HANDOFF.md` did not require an explicit end-of-session accuracy checkpoint. Added a mandatory live-state checklist covering main/backup refs, reachable commit SHA, exact-SHA Actions, host-vs-L3 evidence, hardware L4 status, and final handoff/roadmap consistency.
+- Relevant workflow state at parent SHA: AI handoff documentation contract #53322178742: SUCCESS
+- Documentation-only correction; no firmware source, local test run, L3 build, or hardware L4 claim.
+
+
 ## 2027-01-02 — Invoke Transmission archive helper through sh and serialize build prerequisites
 
 - Parent main: `eb791f030914524add740ca5c94b20aa99f64854`. Exact Transmission run #53321108507 exposed a mode mismatch: Git stored `download_source.sh` as 100644, while Makefile and its mock regression attempted direct execution and failed with `Permission denied`. The subsequent `eb791f0` commit changes the helper to mode 100755; this slice also invokes it explicitly through POSIX `sh` to remove mode dependence.
