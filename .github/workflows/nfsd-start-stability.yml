@@ -517,7 +517,12 @@ jobs:
           assert "EACCES, 0, 0, -1, 0) == -1" in policy_test
           assert "symlink(exports_link, staged_path)" in export_writer
           assert "readlink(exports_link,exports_link_target" in "".join(export_writer.split())
+          export_writer_compact = "".join(export_writer.split())
           assert "storage_nfs_export_link_target_matches_destination" in export_writer
+          assert "realpath(exports_link,exports_resolved_link)" in export_writer_compact
+          assert "realpath(\"/etc\",exports_resolved_directory)" in export_writer_compact
+          assert "storage_nfs_export_resolved_path_matches_destination" in export_writer
+          assert "resolved_path_matches_destination" in policy_test
           assert "while(target_path[read_position]=='/')++read_position;" in "".join(policy.split())
           assert "saved_errno = ELOOP" in export_writer
           assert "link_target_matches_destination" in policy_test

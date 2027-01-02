@@ -221,6 +221,26 @@ storage_nfs_export_link_target_matches_destination(
 	return 0;
 }
 
+/*
+ * Compare fully resolved paths, not just the leaf symlink text. The parent
+ * directory of /etc/storage/exports can itself be a symlink, so a regular
+ * file reached through that parent may alias /etc/exports even when lstat()
+ * reports a regular file and the leaf contains no symlink.
+ */
+static inline int
+storage_nfs_export_resolved_path_matches_destination(
+	const char *resolved_override_path, const char *resolved_destination_path,
+	int *matches)
+{
+	if (!resolved_override_path || resolved_override_path[0] != '/' ||
+	    !resolved_destination_path || resolved_destination_path[0] != '/' ||
+	    !matches)
+		return EINVAL;
+	*matches = strcmp(resolved_override_path, resolved_destination_path) == 0;
+	return 0;
+}
+
+
 
 
 /*

@@ -17,6 +17,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <limits.h>
 #include <string.h>
 #include <signal.h>
 #include <unistd.h>
@@ -33,6 +34,10 @@
 #include <sys/mount.h>
 #include <sys/swap.h>
 #include <net/ethernet.h>
+
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
 
 #include <dev_info.h>
 #include <disk_initial.h>
@@ -3841,6 +3846,8 @@ write_nfsd_exports(void)
 	struct stat exports_link_info, exports_target_info;
 	char line[512], devname[32], mpname[256], fstype[32], fsmode[256];
 	char exports_link_target[STORAGE_NFS_EXPORT_PATH_MAX];
+	char exports_resolved_link[PATH_MAX], exports_resolved_directory[PATH_MAX];
+	char exports_resolved_destination[PATH_MAX];
 	char acl_lan[32], acl_vpn[32], staged_path[] = "/etc/.exports.XXXXXX";
 	char acl_lan_addr[32], acl_lan_mask[32];
 	char acl_vpn_addr[32];
@@ -3853,6 +3860,7 @@ write_nfsd_exports(void)
 	int exports_link_lstat_status, exports_link_stat_status = -1;
 	int exports_link_errno = 0, exports_target_errno = 0;
 	int exports_override_state, exports_alias_status, exports_alias_matches = 0;
+	int exports_destination_length;
 	ssize_t exports_link_target_length;
 	int acl_ipv4_status, acl_vpn_status = 0, acl_nvram_status;
 #if defined (USE_IPV6)
@@ -3902,8 +3910,50 @@ write_nfsd_exports(void)
 	 */
 	if (exports_override_state == 1) {
 		/*
-		 * A symlink back to /etc/exports would become a loop when the
-		 * destination is atomically replaced by a link to this override.
+		 * Resolve the entire path, including symlinked parent directories.
+		 * A regular file at /etc/storage/exports can still be /etc/exports
+		 * when /etc/storage (or one of its ancestors) aliases /etc.
+		 */
+		if (realpath(exports_link, exports_resolved_link) == NULL) {
+			saved_errno = errno > 0 ? errno : EIO;
+		} else if (realpath("/etc", exports_resolved_directory) == NULL) {
+			saved_errno = errno > 0 ? errno : EIO;
+		} else {
+			exports_destination_length = snprintf(
+				exports_resolved_destination,
+				sizeof(exports_resolved_destination), "%s%s",
+				strcmp(exports_resolved_directory, "/") == 0 ? "" :
+				exports_resolved_directory,
+				strcmp(exports_resolved_directory, "/") == 0 ?
+				"exports" : "/exports");
+			if (exports_destination_length < 0) {
+				saved_errno = EIO;
+			} else if ((size_t)exports_destination_length >=
+				   sizeof(exports_resolved_destination)) {
+				saved_errno = ENAMETOOLONG;
+			} else {
+				exports_alias_status =
+					storage_nfs_export_resolved_path_matches_destination(
+						exports_resolved_link,
+						exports_resolved_destination,
+						&exports_alias_matches);
+				saved_errno = exports_alias_status;
+				if (saved_errno == 0 && exports_alias_matches)
+					saved_errno = ELOOP;
+			}
+		}
+		if (saved_errno != 0) {
+			logmessage("Storage",
+				   "refusing custom NFS exports path alias to destination %s (errno %d)",
+				   exports_file, saved_errno);
+			errno = saved_errno;
+			return -1;
+		}
+
+		/*
+		 * A symlink whose text directly names /etc/exports must also be
+		 * rejected when /etc/exports is itself a symlink: realpath() follows
+		 * that old target, while rename() replaces the directory entry.
 		 */
 		if (S_ISLNK(exports_link_info.st_mode)) {
 			exports_link_target_length = readlink(

@@ -540,6 +540,19 @@ main(void)
 			NULL, "/etc/storage/exports", "/etc/exports", &matches) == EINVAL);
 		assert(storage_nfs_export_link_target_matches_destination(
 			"../exports", "/etc/storage/exports", "/etc/exports", NULL) == EINVAL);
+
+		/*
+		 * realpath() canonicalizes a leaf reached through a symlinked
+		 * parent directory; equal canonical paths must be rejected.
+		 */
+		assert(storage_nfs_export_resolved_path_matches_destination(
+			"/etc/exports", "/etc/exports", &matches) == 0);
+		assert(matches == 1);
+		assert(storage_nfs_export_resolved_path_matches_destination(
+			"/media/disk/etc/exports", "/etc/exports", &matches) == 0);
+		assert(matches == 0);
+		assert(storage_nfs_export_resolved_path_matches_destination(
+			"relative/exports", "/etc/exports", &matches) == EINVAL);
 	}
 
 	/* Canonical IPv4 ACLs must preserve valid CIDR scope exactly. */
