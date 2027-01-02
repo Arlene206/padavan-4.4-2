@@ -886,6 +886,7 @@ for token in ("init_router_result_first_error(0, ENOENT)",
               "assert(first_status == ENOENT)"):
     assert token in result_test, "chronological boot first-error regression missing: " + token
 assert "init_router_result_merge_sysctl_status" in result_policy
+assert "init_router_result_require_firewall_containment(" in result_policy
 assert "test_console_failure_degrades_without_blocking_router" in result_test
 assert "test_console_failure_degrades_without_blocking_router();" in result_test
 for required in (
@@ -893,6 +894,9 @@ for required in (
     "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_DEGRADED, 0)",
     "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_FATAL, EIO)",
     "init_router_result_merge_boot_status(2, EIO)",
+    "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_READY, EIO)",
+    "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_DEGRADED, EACCES)",
+    "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_FATAL, EIO)",
 ):
     assert required in result_test, "missing boot-result merge regression: " + required
 assert "if (!router_ready)" in loop
@@ -907,7 +911,7 @@ assert "if (router_ready)" in loop and "handle_notifications();" in loop
 assert "if (router_ready)" in loop and "on_deferred_hotplug_dev();" in loop
 assert '#include "init_router_result_policy.h"' in init
 assert '#include "init_router_result_policy.h"' in rc
-assert "return init_router_result_from_boot_status(boot_services_status);" in router
+assert "return init_router_result_require_firewall_containment(" in router
 # Additional fail-closed switch-node gates legitimately increase this count;
 # their exact source integration is verified by the switch-device policy checks below.
 assert router.count("return INIT_ROUTER_RESULT_FATAL;") >= 6
@@ -919,6 +923,11 @@ assert "WAN0 NVRAM setup failed" in wan0_setup_gate
 assert "return INIT_ROUTER_RESULT_FATAL;" in wan0_setup_gate
 assert "return -1;" not in router
 router_compact = "".join(router.split())
+assert "firewall_forwarding_disable_status=rc_first_service_start_status(firewall_forwarding_disable_status,ipv4_forward_disable_status);" in router_compact
+assert "firewall_forwarding_disable_status=rc_first_service_start_status(firewall_forwarding_disable_status,ipv6_forward_disable_status);" in router_compact
+assert "returninit_router_result_require_firewall_containment(init_router_result_from_boot_status(boot_services_status),firewall_forwarding_disable_status);" in router_compact
+assert "firewall_forwarding_disable_status=0;" in router_compact
+assert router_compact.index("firewall_forwarding_disable_status=rc_first_service_start_status(firewall_forwarding_disable_status,ipv4_forward_disable_status);") < router_compact.index("returninit_router_result_require_firewall_containment(")
 for source, function_name in ((rtl_switch, "rtl8367_node_status(void)"),
                               (mtk_switch, "mtk_esw_node_status(void)")):
     node_status = c_function(source, function_name)

@@ -4413,6 +4413,7 @@ init_router(void)
 	int rwfs_mount_status;
 	int gpio_led_init_status, gpio_led_init_errno;
 	int firewall_startup_status = 0, upnp_start_allowed;
+	int firewall_forwarding_disable_status = 0;
 	int boot_scripts_start_allowed;
 	int vpn_server_start_allowed;
 	int vpn_server_boot_authorization_status = 0;
@@ -4903,6 +4904,8 @@ init_router(void)
 					   ipv4_forward_disable_status);
 				boot_services_status = rc_first_service_start_status(
 					boot_services_status, ipv4_forward_disable_status);
+				firewall_forwarding_disable_status = rc_first_service_start_status(
+					firewall_forwarding_disable_status, ipv4_forward_disable_status);
 			}
 #if defined (USE_IPV6)
 			ipv6_forward_disable_status = set_interface_conf_int("ipv6", "all", "forwarding", 0);
@@ -4911,6 +4914,8 @@ init_router(void)
 					   ipv6_forward_disable_status);
 				boot_services_status = rc_first_service_start_status(
 					boot_services_status, ipv6_forward_disable_status);
+				firewall_forwarding_disable_status = rc_first_service_start_status(
+					firewall_forwarding_disable_status, ipv6_forward_disable_status);
 			}
 #endif
 		} else {
@@ -5123,7 +5128,9 @@ init_router(void)
 			   "one or more boot service startup operations failed (first status=%d)",
 			   boot_services_status);
 
-	return init_router_result_from_boot_status(boot_services_status);
+	return init_router_result_require_firewall_containment(
+		init_router_result_from_boot_status(boot_services_status),
+		firewall_forwarding_disable_status);
 }
 
 /*

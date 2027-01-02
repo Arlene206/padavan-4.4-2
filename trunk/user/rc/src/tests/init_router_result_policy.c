@@ -123,6 +123,24 @@ test_setsid_failure_requires_verified_session_state(void)
 	assert(init_router_result_from_setsid(-1, 0, 0) == EIO);
 }
 
+static void
+test_firewall_forwarding_containment_failure_is_fatal(void)
+{
+	assert(init_router_result_require_firewall_containment(
+		INIT_ROUTER_RESULT_READY, 0) == INIT_ROUTER_RESULT_READY);
+	assert(init_router_result_require_firewall_containment(
+		INIT_ROUTER_RESULT_DEGRADED, 0) == INIT_ROUTER_RESULT_DEGRADED);
+	assert(init_router_result_require_firewall_containment(
+		INIT_ROUTER_RESULT_READY, EIO) == INIT_ROUTER_RESULT_FATAL);
+	assert(init_router_result_require_firewall_containment(
+		INIT_ROUTER_RESULT_DEGRADED, EACCES) == INIT_ROUTER_RESULT_FATAL);
+	assert(init_router_result_require_firewall_containment(
+		INIT_ROUTER_RESULT_FATAL, 0) == INIT_ROUTER_RESULT_FATAL);
+	assert(init_router_result_require_firewall_containment(
+		INIT_ROUTER_RESULT_FATAL, EIO) == INIT_ROUTER_RESULT_FATAL);
+	assert(init_router_result_require_firewall_containment(2, EIO) == 2);
+}
+
 int
 main(void)
 {
@@ -161,6 +179,7 @@ main(void)
 	test_console_failure_degrades_without_blocking_router();
 	test_reserved_sigusr2_block_failure_degrades_without_gating_router();
 	test_optional_nvram_restore_failure_degrades_without_gating_router();
+	test_firewall_forwarding_containment_failure_is_fatal();
 
 	assert(init_router_result_from_boot_status(0) == INIT_ROUTER_RESULT_READY);
 	assert(init_router_result_from_boot_status(EIO) == INIT_ROUTER_RESULT_DEGRADED);

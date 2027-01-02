@@ -100,6 +100,22 @@ init_router_result_merge_boot_status(int router_status, int component_status)
 	return INIT_ROUTER_RESULT_READY;
 }
 
+/*
+ * A rejected firewall must leave IPv4 and, when enabled, IPv6 forwarding
+ * disabled. Failure to establish that containment is fatal, not degraded:
+ * PID 1 must not publish router-ready state while forwarding remains unknown.
+ */
+static inline int
+init_router_result_require_firewall_containment(
+	int router_status, int forwarding_disable_status)
+{
+	if (!init_router_status_is_ready(router_status))
+		return router_status;
+	if (forwarding_disable_status != 0)
+		return INIT_ROUTER_RESULT_FATAL;
+	return router_status;
+}
+
 /* Preserve the older name for existing boot components and source contracts. */
 static inline int
 init_router_result_merge_sysctl_status(int router_status, int sysctl_status)

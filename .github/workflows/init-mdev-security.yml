@@ -610,6 +610,7 @@ jobs:
           assert main_loop_compact.index("init_router_result_merge_sysctl_status") < main_loop_compact.index("init_router_result_merge_boot_status") < main_loop_compact.index("router_ready=")
           assert "init_router_result_merge_boot_status" in result_policy
           assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
+          assert "init_router_result_require_firewall_containment(" in result_policy
           for token in (
               "init_router_result_first_error(0, ENOENT)",
               "init_router_result_first_error(EACCES, EIO)",
@@ -618,6 +619,9 @@ jobs:
               "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_DEGRADED, 0)",
               "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_FATAL, EIO)",
               "init_router_result_merge_boot_status(2, EIO)",
+              "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_READY, EIO)",
+              "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_DEGRADED, EACCES)",
+              "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_FATAL, EIO)",
           ):
               assert token in result_test, token
 
@@ -660,6 +664,9 @@ jobs:
           presence_policy = body(file_presence_policy, "rc_regular_file_presence_status(int stat_result, int saved_errno,")
           router_init = body(rc, "init_router(void)")
           router_init_compact = "".join(router_init.split())
+          assert "firewall_forwarding_disable_status=rc_first_service_start_status(firewall_forwarding_disable_status,ipv4_forward_disable_status);" in router_init_compact
+          assert "firewall_forwarding_disable_status=rc_first_service_start_status(firewall_forwarding_disable_status,ipv6_forward_disable_status);" in router_init_compact
+          assert "returninit_router_result_require_firewall_containment(init_router_result_from_boot_status(boot_services_status),firewall_forwarding_disable_status);" in router_init_compact
           assert '#include "file_presence_policy.h"' in common_ex
           assert "stat(filepath, &stat_buf)" in presence_check
           assert "rc_regular_file_presence_status(" in presence_check
