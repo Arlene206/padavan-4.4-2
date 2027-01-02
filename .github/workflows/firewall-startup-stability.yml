@@ -1523,10 +1523,6 @@ jobs:
               'firewall_read_enabled_setting("sshd_wopen", &is_sshd_wopen)',
               'firewall_read_enabled_setting("ftpd_wopen", &is_ftpd_wopen)',
               'firewall_read_enabled_setting("udpxy_wopen", &is_udpxy_wopen)',
-              'firewall_read_enabled_setting("trmd_enable", &is_trmd_enabled)',
-              'firewall_read_enabled_setting("trmd_ropen", &is_trmd_ropen)',
-              'firewall_read_enabled_setting("aria_enable", &is_aria_enabled)',
-              'firewall_read_enabled_setting("aria_ropen", &is_aria_ropen)',
           )
           listener_ports = (
               'firewall_read_integer_setting("http_proto", 0, &i_http_proto)',
@@ -1538,10 +1534,6 @@ jobs:
               'firewall_read_integer_setting("ftpd_wport", 0, &i_ftpd_wport)',
               'firewall_read_integer_setting("udpxy_enable_x", 0, &i_udpxy_port)',
               'firewall_read_integer_setting("udpxy_wport", 0, &i_udpxy_wport)',
-              'firewall_read_integer_setting("trmd_pport", 0, &i_trmd_pport)',
-              'firewall_read_integer_setting("trmd_rport", 0, &i_trmd_rport)',
-              'firewall_read_integer_setting("aria_pport", 0, &i_aria_pport)',
-              'firewall_read_integer_setting("aria_rport", 0, &i_aria_rport)',
           )
           shared_remote_listener_fields = (
               "firewall_enabled", "http_proto", "misc_http_enabled",
@@ -1595,11 +1587,17 @@ jobs:
           assert "firewall_unprivileged_port_is_safe(65536)" in filter_test
           assert "firewall_vts_entry_count_is_safe(64)" in filter_test
           assert "firewall_vts_entry_count_is_safe(65)" in filter_test
-          vts_count_gate = "firewall_read_vts_entry_count(&i_vts_count)"
+          vts_snapshot_fields = (
+              "is_vts_enabled = aux_snapshot->vts_enabled;",
+              "i_vts_count = aux_snapshot->vts_entry_count;",
+          )
           for signature, builder in (("IPv4 filter", ipv4_filter),
                                      ("IPv4 NAT", nat_builder)):
-              assert vts_count_gate in builder, signature
-              assert builder.index(vts_count_gate) < builder.index("firewall_open_rule_file("), signature
+              for field in vts_snapshot_fields:
+                  assert field in builder, (signature, field)
+                  assert builder.index(field) < builder.index("firewall_open_rule_file("), (signature, field)
+              assert 'firewall_read_enabled_setting("vts_enable_x"' not in builder, signature
+              assert "firewall_read_vts_entry_count(" not in builder, signature
               assert 'nvram_match("vts_enable_x", "1")' not in builder, signature
           vts_filter_builder = body(firewall_source, "include_vts_filter(FILE *fp")
           vts_nat_builder = body(firewall_source, "include_vts_nat(FILE *fp")
@@ -1610,19 +1608,25 @@ jobs:
               assert "for (i = 0; i < num_entries; ++i)" in builder, signature
               assert 'foreach_x("vts_num_x")' not in builder, signature
           nat_dmz = nat_builder
-          dmz_gates = (
-              'firewall_read_enabled_setting("trmd_enable", &is_trmd_enabled)',
-              'firewall_read_integer_setting("trmd_pport", 0, &i_trmd_pport)',
-              'firewall_read_enabled_setting("trmd_ropen", &is_trmd_ropen)',
-              'firewall_read_integer_setting("trmd_rport", 0, &i_trmd_rport)',
-              'firewall_read_enabled_setting("aria_enable", &is_aria_enabled)',
-              'firewall_read_integer_setting("aria_pport", 0, &i_aria_pport)',
-              'firewall_read_enabled_setting("aria_ropen", &is_aria_ropen)',
-              'firewall_read_integer_setting("aria_rport", 0, &i_aria_rport)',
+          aux_listener_fields = (
+              "is_trmd_supported = aux_snapshot->trmd_supported;",
+              "is_trmd_enabled = aux_snapshot->trmd_enabled;",
+              "is_trmd_ropen = aux_snapshot->trmd_remote_open;",
+              "i_trmd_pport = aux_snapshot->trmd_port;",
+              "i_trmd_rport = aux_snapshot->trmd_remote_port;",
+              "is_aria_supported = aux_snapshot->aria_supported;",
+              "is_aria_enabled = aux_snapshot->aria_enabled;",
+              "is_aria_ropen = aux_snapshot->aria_remote_open;",
+              "i_aria_pport = aux_snapshot->aria_port;",
+              "i_aria_rport = aux_snapshot->aria_remote_port;",
           )
-          for gate in dmz_gates:
-              assert gate in nat_dmz, gate
-              assert nat_dmz.index(gate) < nat_dmz.index("firewall_open_rule_file("), gate
+          for field in aux_listener_fields:
+              assert field in nat_dmz, field
+              assert nat_dmz.index(field) < nat_dmz.index("firewall_open_rule_file("), field
+          for key in ("trmd_enable", "trmd_ropen", "aria_enable", "aria_ropen"):
+              assert f'firewall_read_enabled_setting("{key}"' not in nat_dmz
+          for key in ("trmd_pport", "trmd_rport", "aria_pport", "aria_rport"):
+              assert f'firewall_read_integer_setting("{key}"' not in nat_dmz
           for key in ("trmd_enable", "trmd_ropen", "aria_enable", "aria_ropen"):
               assert f'nvram_match("{key}", "1")' not in nat_dmz
           for key in ("trmd_pport", "trmd_rport", "aria_pport", "aria_rport"):
@@ -2050,20 +2054,62 @@ jobs:
           # NAT auxiliary policy toggles must be checked before staging and reused.
           nat_builder = body(firewall_source, "ipt_nat_rules(char *man_if")
           for gate in (
-              'firewall_read_enabled_setting("sp_battle_ips", &is_battlenet_enabled)',
               'firewall_read_enabled_setting("nf_nat_type", &is_fullcone_nat_enabled)',
               'firewall_read_enabled_setting("nf_nat_loop", &is_nat_loop_enabled)',
           ):
               assert gate in nat_builder
               assert nat_builder.index(gate) < nat_builder.index("firewall_open_rule_file(")
+          assert 'firewall_read_enabled_setting("sp_battle_ips"' not in nat_builder
+          assert 'firewall_read_enabled_setting("sp_battle_ips"' not in ipv4_filter
           assert 'nvram_match("sp_battle_ips", "1")' not in nat_builder
           assert 'nvram_match("nf_nat_type", "1")' not in nat_builder
           assert 'nvram_match("nf_nat_loop", "1")' not in nat_builder
-          ipv4_battle = body(firewall_source, "ipt_filter_rules(char *man_if")
-          assert 'firewall_read_enabled_setting("sp_battle_ips", &is_battlenet_enabled)' in ipv4_battle
-          assert ipv4_battle.index('firewall_read_enabled_setting("sp_battle_ips", &is_battlenet_enabled)') < ipv4_battle.index("firewall_open_rule_file(")
-          assert 'nvram_match("sp_battle_ips", "1")' not in ipv4_battle
+          assert 'nvram_match("sp_battle_ips", "1")' not in ipv4_filter
           assert "test_nat_auxiliary_policy_toggles_missing_default_and_backend_failure" in firewall_nvram_test
+
+          # Auxiliary service gates and listeners are captured once before any
+          # core host changes and copied into all rule builders.
+          aux_fields_common = (
+              "is_trmd_supported = aux_snapshot->trmd_supported;",
+              "is_trmd_enabled = aux_snapshot->trmd_enabled;",
+              "is_trmd_ropen = aux_snapshot->trmd_remote_open;",
+              "i_trmd_pport = aux_snapshot->trmd_port;",
+              "i_trmd_rport = aux_snapshot->trmd_remote_port;",
+              "is_aria_supported = aux_snapshot->aria_supported;",
+              "is_aria_enabled = aux_snapshot->aria_enabled;",
+              "is_aria_ropen = aux_snapshot->aria_remote_open;",
+              "i_aria_pport = aux_snapshot->aria_port;",
+              "i_aria_rport = aux_snapshot->aria_remote_port;",
+          )
+          aux_fields_nat = (
+              "is_battlenet_enabled = aux_snapshot->battlenet_enabled;",
+              "is_vts_enabled = aux_snapshot->vts_enabled;",
+              "i_vts_count = aux_snapshot->vts_entry_count;",
+          )
+          for signature, builder in (("IPv4 filter", ipv4_filter),
+                                     ("IPv6 filter", ipv6_filter),
+                                     ("IPv4 NAT", nat_builder)):
+              for field in aux_fields_common:
+                  assert field in builder, (signature, field)
+                  assert builder.index(field) < builder.index("firewall_open_rule_file("), (signature, field)
+              for key in ("trmd_enable", "trmd_ropen", "aria_enable", "aria_ropen"):
+                  assert f'firewall_read_enabled_setting("{key}"' not in builder, (signature, key)
+              for key in ("trmd_pport", "trmd_rport", "aria_pport", "aria_rport"):
+                  assert f'firewall_read_integer_setting("{key}"' not in builder, (signature, key)
+              assert "is_torrent_support()" not in builder, signature
+              assert "is_aria_support()" not in builder, signature
+          for signature, builder in (("IPv4 filter", ipv4_filter), ("IPv4 NAT", nat_builder)):
+              for field in aux_fields_nat:
+                  assert field in builder, (signature, field)
+                  assert builder.index(field) < builder.index("firewall_open_rule_file("), (signature, field)
+          aux_reader = "firewall_aux_service_snapshot_read("
+          assert aux_reader in startup_source
+          assert startup_source.index(aux_reader) < startup_source.index(
+              'set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)')
+          assert "&aux_service_snapshot" in startup_source
+          assert 'firewall_read_enabled_setting("sp_battle_ips"' not in ipv4_filter
+          assert 'firewall_read_enabled_setting("vts_enable_x"' not in ipv4_filter
+          assert "firewall_read_vts_entry_count(" not in firewall_source
 
           # The optional PPPoE-MWAN detection toggle is checked before firewall changes.
           startup_source = body(firewall_source, "start_firewall_ex_locked(void)")

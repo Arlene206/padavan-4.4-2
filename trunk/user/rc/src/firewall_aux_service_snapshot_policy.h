@@ -14,7 +14,7 @@ firewall_aux_service_snapshot_read(
  firewall_remote_listener_transaction_fn begin_transaction,
  firewall_remote_listener_get_fn get_value,
  firewall_remote_listener_transaction_fn end_transaction,
- void *context,int nat_enabled,int firewall_enabled,
+ void *context,int nat_enabled,int app_services_enabled,
  int trmd_supported,int aria_supported,
  int trmd_default_port,int trmd_remote_default_port,
  int aria_default_port,int aria_remote_default_port,
@@ -25,18 +25,18 @@ firewall_aux_service_snapshot_read(
  if(!snapshot) return EINVAL;
  memset(snapshot,0,sizeof(*snapshot));
  if(!begin_transaction||!get_value||!end_transaction||
-    (nat_enabled!=0&&nat_enabled!=1)||(firewall_enabled!=0&&firewall_enabled!=1)||
+    (nat_enabled!=0&&nat_enabled!=1)||(app_services_enabled!=0&&app_services_enabled!=1)||
     (trmd_supported!=0&&trmd_supported!=1)||(aria_supported!=0&&aria_supported!=1))
   return EINVAL;
- if(firewall_enabled&&trmd_supported&&
+ if(app_services_enabled&&trmd_supported&&
     (!firewall_unprivileged_port_is_safe(trmd_default_port)||
      !firewall_unprivileged_port_is_safe(trmd_remote_default_port))) return EINVAL;
- if(firewall_enabled&&aria_supported&&
+ if(app_services_enabled&&aria_supported&&
     (!firewall_unprivileged_port_is_safe(aria_default_port)||
      !firewall_unprivileged_port_is_safe(aria_remote_default_port))) return EINVAL;
  memset(&candidate,0,sizeof(candidate));
- candidate.trmd_supported=firewall_enabled&&trmd_supported;
- candidate.aria_supported=firewall_enabled&&aria_supported;
+ candidate.trmd_supported=app_services_enabled&&trmd_supported;
+ candidate.aria_supported=app_services_enabled&&aria_supported;
  errno=0;api_result=begin_transaction(context);saved_errno=errno;
  status=firewall_remote_listener_write_status(api_result,saved_errno);
  if(status!=0){errno=status;return status;}

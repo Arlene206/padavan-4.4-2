@@ -1,9 +1,11 @@
-## 2027-01-02 — Restore checked SSH brute-force protection in IPv6 rules
+## 2027-01-02 — Integrate one auxiliary service generation across firewall builders
 
-- Parent main: `d7e32c15dc6fbd33e08582ef568a1dd09141cdf2`.
-- Exact Firewall #53250393963 reached the final source-contract step and reported that `ip6t_filter_rules` lacked the checked `sshd_wbfp` read. The builder already creates the SSH brute-force chain and jump when the remote listener is open, but left `i_bfp_mode` at zero, silently disabling its mode-specific recent-list rules.
-- Added the IPv4-equivalent checked BFP read under the same enabled-SHD/open-listener condition, before IPv6 rule-file staging. Targeted source-order check: PASS; exact-head Actions for THIS COMMIT: PENDING.
-- Next action: verify exact-head Firewall Startup Stability, then integrate the coherent Battlenet/VTS/Transmission/Aria snapshot into the rule builders.
+- Parent main: `8811c7ed7df41000dd4f8d22d5062a941325e0b8`.
+- Startup now reads Battlenet, VTS enable/count and Transmission/Aria feature/listener state in one checked NVRAM transaction before side effects. The app-read gate includes both firewall listeners and NAT+valid-DMZ exceptions, preserving firewall-disabled DMZ behavior.
+- IPv4 NAT, IPv4 filter and IPv6 filter consume the same auxiliary snapshot; all duplicate per-builder Battlenet/VTS/app reads are removed. Full-cone/loop NAT and DNS-redirection values remain separately checked.
+- VTS count range validation now occurs in the snapshot before side effects; the old one-key helper is removed. Per-entry VTS rows remain unaudited.
+- Updated the workflow source-contract assertions. Static source checks PASS; exact-head Actions for THIS COMMIT are PENDING.
+- Next action: inspect exact-head Firewall Startup Stability and resolve first failing step, then resume VTS per-entry transactional consistency.
 - Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
 
 # Cross-session execution mandate

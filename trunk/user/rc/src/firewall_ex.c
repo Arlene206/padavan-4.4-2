@@ -53,6 +53,7 @@
 #include "firewall_remote_listener_snapshot_policy.h"
 #include "firewall_vpn_snapshot_policy.h"
 #include "firewall_filter_shared_snapshot_policy.h"
+#include "firewall_aux_service_snapshot_policy.h"
 #include "firewall_wan_ipv4_snapshot_policy.h"
 #include "wan_ipv4_startup_snapshot_policy.h"
 #include "firewall_vts_lport_policy.h"
@@ -548,31 +549,6 @@ firewall_read_integer_setting(const char *param_name, int missing_value, int *nu
 		errno = status;
 	}
 	return status;
-}
-
-static int
-firewall_read_vts_entry_count(int *entry_count)
-{
-	int status;
-
-	if (!entry_count) {
-		errno = EINVAL;
-		return EINVAL;
-	}
-
-	status = firewall_read_integer_setting("vts_num_x", 0, entry_count);
-	if (status != 0)
-		return status;
-	if (!firewall_vts_entry_count_is_safe(*entry_count)) {
-		firewall_abort_core_restore_after_staging_failure();
-		logmessage(LOGNAME,
-			   "invalid virtual-server entry count %d; refusing firewall ruleset publication",
-			   *entry_count);
-		errno = ERANGE;
-		return ERANGE;
-	}
-
-	return 0;
 }
 
 static int
@@ -2523,6 +2499,7 @@ ipt_filter_rules(char *man_if, char *wan_if, char *lan_if, char *lan_ip,
                  const struct firewall_remote_listener_snapshot *remote_snapshot,
                  const struct firewall_vpn_snapshot *vpn_snapshot,
                   const struct firewall_filter_shared_snapshot *shared_snapshot,
+                  const struct firewall_aux_service_snapshot *aux_snapshot,
                   const char *dmz_ip)
 {
 FILE *fp;
@@ -2585,7 +2562,7 @@ FILE *fp;
 
 	ret = 0;
 	i_bfplimit_ref = 0;
-	if (!remote_snapshot || !vpn_snapshot || !shared_snapshot)
+	if (!remote_snapshot || !vpn_snapshot || !shared_snapshot || !aux_snapshot)
 		return firewall_restore_transaction_encode_builder_error(EINVAL);
 	is_fw_enabled = remote_snapshot->firewall_enabled;
 	is_udpxy_enabled = remote_snapshot->udpxy_enabled;
@@ -2636,6 +2613,23 @@ FILE *fp;
 #if defined (APP_XUPNPD)
 	is_xupnpd_enabled = shared_snapshot->xupnpd_enabled;
 #endif
+	is_battlenet_enabled = aux_snapshot->battlenet_enabled;
+	is_vts_enabled = aux_snapshot->vts_enabled;
+	i_vts_count = aux_snapshot->vts_entry_count;
+#if defined (APP_TRMD)
+	is_trmd_supported = aux_snapshot->trmd_supported;
+	is_trmd_enabled = aux_snapshot->trmd_enabled;
+	is_trmd_ropen = aux_snapshot->trmd_remote_open;
+	i_trmd_pport = aux_snapshot->trmd_port;
+	i_trmd_rport = aux_snapshot->trmd_remote_port;
+#endif
+#if defined (APP_ARIA)
+	is_aria_supported = aux_snapshot->aria_supported;
+	is_aria_enabled = aux_snapshot->aria_enabled;
+	is_aria_ropen = aux_snapshot->aria_remote_open;
+	i_aria_pport = aux_snapshot->aria_port;
+	i_aria_rport = aux_snapshot->aria_remote_port;
+#endif
 #if defined (USE_IPV6)
 	ipv6_type_status = get_ipv6_type_status(&ipv6_type);
 	if (ipv6_type_status != 0) {
@@ -2648,21 +2642,6 @@ FILE *fp;
 	is_logaccept = (strcmp(logaccept, IPT_CHAIN_NAME_LOG_ACCEPT) == 0) ? 1 : 0;
 	is_logdrop = (strcmp(logdrop, IPT_CHAIN_NAME_LOG_DROP) == 0) ? 1 : 0;
 
-	if (is_nat_enabled) {
-		ret = firewall_read_enabled_setting("sp_battle_ips", &is_battlenet_enabled);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-	}
-	if (is_nat_enabled) {
-		ret = firewall_read_enabled_setting("vts_enable_x", &is_vts_enabled);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-		if (is_vts_enabled) {
-			ret = firewall_read_vts_entry_count(&i_vts_count);
-			if (ret != 0)
-				return firewall_restore_transaction_encode_builder_error(ret);
-		}
-	}
 	ret = firewall_read_enabled_setting("fw_dos_x", &is_dos_enabled);
 	if (ret != 0)
 		return firewall_restore_transaction_encode_builder_error(ret);
@@ -2687,58 +2666,6 @@ FILE *fp;
 			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 #endif
-	if (is_fw_enabled) {
-#if defined (APP_TRMD)
-		is_trmd_supported = is_torrent_support();
-		if (is_trmd_supported) {
-			ret = firewall_read_enabled_setting("trmd_enable", &is_trmd_enabled);
-			if (ret != 0)
-				return firewall_restore_transaction_encode_builder_error(ret);
-			if (is_trmd_enabled) {
-				ret = firewall_read_integer_setting("trmd_pport", 0, &i_trmd_pport);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-				if (i_trmd_pport < 1024 || i_trmd_pport > 65535)
-					i_trmd_pport = TRANSMISSION_PPORT;
-				ret = firewall_read_enabled_setting("trmd_ropen", &is_trmd_ropen);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-				if (is_trmd_ropen) {
-					ret = firewall_read_integer_setting("trmd_rport", 0, &i_trmd_rport);
-					if (ret != 0)
-						return firewall_restore_transaction_encode_builder_error(ret);
-					if (i_trmd_rport < 1024 || i_trmd_rport > 65535)
-						i_trmd_rport = TRANSMISSION_RPORT;
-				}
-			}
-		}
-#endif
-#if defined (APP_ARIA)
-		is_aria_supported = is_aria_support();
-		if (is_aria_supported) {
-			ret = firewall_read_enabled_setting("aria_enable", &is_aria_enabled);
-			if (ret != 0)
-				return firewall_restore_transaction_encode_builder_error(ret);
-			if (is_aria_enabled) {
-				ret = firewall_read_integer_setting("aria_pport", 0, &i_aria_pport);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-				if (i_aria_pport < 1024 || i_aria_pport > 65535)
-					i_aria_pport = ARIA_PPORT;
-				ret = firewall_read_enabled_setting("aria_ropen", &is_aria_ropen);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-				if (is_aria_ropen) {
-					ret = firewall_read_integer_setting("aria_rport", 0, &i_aria_rport);
-					if (ret != 0)
-						return firewall_restore_transaction_encode_builder_error(ret);
-					if (i_aria_rport < 1024 || i_aria_rport > 65535)
-						i_aria_rport = ARIA_RPORT;
-				}
-			}
-		}
-#endif
-	}
 #if defined (USE_IPV6)
 	/* Preserve the optional-key default, but don't collapse an NVRAM read
 	 * or close error into a missing 6in4 filter exception. */
@@ -3556,7 +3483,8 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
                   char *logaccept, char *logdrop, int tcp_mss_need,
                   const struct firewall_remote_listener_snapshot *remote_snapshot,
                   const struct firewall_vpn_snapshot *vpn_snapshot,
-                  const struct firewall_filter_shared_snapshot *shared_snapshot)
+                  const struct firewall_filter_shared_snapshot *shared_snapshot,
+                  const struct firewall_aux_service_snapshot *aux_snapshot)
 {
 	FILE *fp;
 	char timematch[160], *ftype, *dtype;
@@ -3610,7 +3538,7 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 
 	ret = 0;
 	i_bfplimit_ref = 0;
-	if (!remote_snapshot || !vpn_snapshot || !shared_snapshot)
+	if (!remote_snapshot || !vpn_snapshot || !shared_snapshot || !aux_snapshot)
 		return firewall_restore_transaction_encode_builder_error(EINVAL);
 	is_fw_enabled = remote_snapshot->firewall_enabled;
 	i_http_proto = remote_snapshot->http_proto;
@@ -3650,6 +3578,20 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 	is_ping_enabled = is_fw_enabled ? shared_snapshot->ping_enabled : 0;
 	is_upnp_enabled = is_fw_enabled ? shared_snapshot->upnp_enabled : 0;
 	is_multicast_enabled = is_fw_enabled ? shared_snapshot->multicast_enabled : 0;
+#if defined (APP_TRMD)
+	is_trmd_supported = aux_snapshot->trmd_supported;
+	is_trmd_enabled = aux_snapshot->trmd_enabled;
+	is_trmd_ropen = aux_snapshot->trmd_remote_open;
+	i_trmd_pport = aux_snapshot->trmd_port;
+	i_trmd_rport = aux_snapshot->trmd_remote_port;
+#endif
+#if defined (APP_ARIA)
+	is_aria_supported = aux_snapshot->aria_supported;
+	is_aria_enabled = aux_snapshot->aria_enabled;
+	is_aria_ropen = aux_snapshot->aria_remote_open;
+	i_aria_pport = aux_snapshot->aria_port;
+	i_aria_rport = aux_snapshot->aria_remote_port;
+#endif
 
 	ret = get_ipv6_type_status(&ipv6_type);
 	if (ret != 0) {
@@ -3667,59 +3609,6 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 	}
 #endif
 
-	/* Remote listener fields were captured with the IPv4 NAT/filter policy. */
-	if (is_fw_enabled) {
-#if defined (APP_TRMD)
-		is_trmd_supported = is_torrent_support();
-		if (is_trmd_supported) {
-			ret = firewall_read_enabled_setting("trmd_enable", &is_trmd_enabled);
-			if (ret != 0)
-				return firewall_restore_transaction_encode_builder_error(ret);
-			if (is_trmd_enabled) {
-				ret = firewall_read_integer_setting("trmd_pport", 0, &i_trmd_pport);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-				if (i_trmd_pport < 1024 || i_trmd_pport > 65535)
-					i_trmd_pport = TRANSMISSION_PPORT;
-				ret = firewall_read_enabled_setting("trmd_ropen", &is_trmd_ropen);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-				if (is_trmd_ropen) {
-					ret = firewall_read_integer_setting("trmd_rport", 0, &i_trmd_rport);
-					if (ret != 0)
-						return firewall_restore_transaction_encode_builder_error(ret);
-					if (i_trmd_rport < 1024 || i_trmd_rport > 65535)
-						i_trmd_rport = TRANSMISSION_RPORT;
-				}
-			}
-		}
-#endif
-#if defined (APP_ARIA)
-		is_aria_supported = is_aria_support();
-		if (is_aria_supported) {
-			ret = firewall_read_enabled_setting("aria_enable", &is_aria_enabled);
-			if (ret != 0)
-				return firewall_restore_transaction_encode_builder_error(ret);
-			if (is_aria_enabled) {
-				ret = firewall_read_integer_setting("aria_pport", 0, &i_aria_pport);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-				if (i_aria_pport < 1024 || i_aria_pport > 65535)
-					i_aria_pport = ARIA_PPORT;
-				ret = firewall_read_enabled_setting("aria_ropen", &is_aria_ropen);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-				if (is_aria_ropen) {
-					ret = firewall_read_integer_setting("aria_rport", 0, &i_aria_rport);
-					if (ret != 0)
-						return firewall_restore_transaction_encode_builder_error(ret);
-					if (i_aria_rport < 1024 || i_aria_rport > 65535)
-						i_aria_rport = ARIA_RPORT;
-				}
-			}
-		}
-#endif
-	}
 
 	is_logaccept = (strcmp(logaccept, IPT_CHAIN_NAME_LOG_ACCEPT) == 0) ? 1 : 0;
 	is_logdrop = (strcmp(logdrop, IPT_CHAIN_NAME_LOG_DROP) == 0) ? 1 : 0;
@@ -4165,6 +4054,7 @@ ipt_nat_rules(char *man_if, char *man_ip,
               const struct firewall_remote_listener_snapshot *remote_snapshot,
               const struct firewall_vpn_snapshot *vpn_snapshot,
               const struct firewall_filter_shared_snapshot *shared_snapshot,
+              const struct firewall_aux_service_snapshot *aux_snapshot,
               const char *dmz_ip)
 {
 FILE *fp;
@@ -4224,7 +4114,7 @@ FILE *fp;
 	int i_vpnc_ov_prot = 0, i_vpnc_ov_port = 1194;
 #endif
 
-	if (!remote_snapshot || !vpn_snapshot || !shared_snapshot)
+	if (!remote_snapshot || !vpn_snapshot || !shared_snapshot || !aux_snapshot)
 		return firewall_restore_transaction_encode_builder_error(EINVAL);
 	is_fw_enabled = remote_snapshot->firewall_enabled;
 	i_http_proto = remote_snapshot->http_proto;
@@ -4268,24 +4158,30 @@ FILE *fp;
 	i_vpnc_ov_port = vpn_snapshot->vpnc_ov_port;
 #endif
 
+	is_battlenet_enabled = aux_snapshot->battlenet_enabled;
+	is_vts_enabled = aux_snapshot->vts_enabled;
+	i_vts_count = aux_snapshot->vts_entry_count;
+#if defined (APP_TRMD)
+	is_trmd_supported = aux_snapshot->trmd_supported;
+	is_trmd_enabled = aux_snapshot->trmd_enabled;
+	is_trmd_ropen = aux_snapshot->trmd_remote_open;
+	i_trmd_pport = aux_snapshot->trmd_port;
+	i_trmd_rport = aux_snapshot->trmd_remote_port;
+#endif
+#if defined (APP_ARIA)
+	is_aria_supported = aux_snapshot->aria_supported;
+	is_aria_enabled = aux_snapshot->aria_enabled;
+	is_aria_ropen = aux_snapshot->aria_remote_open;
+	i_aria_pport = aux_snapshot->aria_port;
+	i_aria_rport = aux_snapshot->aria_remote_port;
+#endif
 	if (is_nat_enabled) {
-		firewall_status = firewall_read_enabled_setting("sp_battle_ips", &is_battlenet_enabled);
-		if (firewall_status != 0)
-			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		firewall_status = firewall_read_enabled_setting("nf_nat_type", &is_fullcone_nat_enabled);
 		if (firewall_status != 0)
 			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		firewall_status = firewall_read_enabled_setting("nf_nat_loop", &is_nat_loop_enabled);
 		if (firewall_status != 0)
 			return firewall_restore_transaction_encode_builder_error(firewall_status);
-		firewall_status = firewall_read_enabled_setting("vts_enable_x", &is_vts_enabled);
-		if (firewall_status != 0)
-			return firewall_restore_transaction_encode_builder_error(firewall_status);
-		if (is_vts_enabled) {
-			firewall_status = firewall_read_vts_entry_count(&i_vts_count);
-			if (firewall_status != 0)
-				return firewall_restore_transaction_encode_builder_error(firewall_status);
-		}
 	}
 	if (is_nat_enabled) {
 		/* A failed read must not silently bypass configured DNS redirection. */
@@ -4320,59 +4216,6 @@ FILE *fp;
 
 	if (is_nat_enabled)
 		is_use_dmz = firewall_ipv4_address_is_safe(dmz_ip) ? 1 : 0;
-	if (is_use_dmz) {
-#if defined (APP_TRMD)
-		is_trmd_supported = is_torrent_support();
-		if (is_trmd_supported) {
-			firewall_status = firewall_read_enabled_setting("trmd_enable", &is_trmd_enabled);
-			if (firewall_status != 0)
-				return firewall_restore_transaction_encode_builder_error(firewall_status);
-			if (is_trmd_enabled) {
-				firewall_status = firewall_read_integer_setting("trmd_pport", 0, &i_trmd_pport);
-				if (firewall_status != 0)
-					return firewall_restore_transaction_encode_builder_error(firewall_status);
-				if (i_trmd_pport < 1024 || i_trmd_pport > 65535)
-					i_trmd_pport = TRANSMISSION_PPORT;
-				firewall_status = firewall_read_enabled_setting("trmd_ropen", &is_trmd_ropen);
-				if (firewall_status != 0)
-					return firewall_restore_transaction_encode_builder_error(firewall_status);
-				if (is_trmd_ropen) {
-					firewall_status = firewall_read_integer_setting("trmd_rport", 0, &i_trmd_rport);
-					if (firewall_status != 0)
-						return firewall_restore_transaction_encode_builder_error(firewall_status);
-					if (i_trmd_rport < 1024 || i_trmd_rport > 65535)
-						i_trmd_rport = TRANSMISSION_RPORT;
-				}
-			}
-		}
-#endif
-#if defined (APP_ARIA)
-		is_aria_supported = is_aria_support();
-		if (is_aria_supported) {
-			firewall_status = firewall_read_enabled_setting("aria_enable", &is_aria_enabled);
-			if (firewall_status != 0)
-				return firewall_restore_transaction_encode_builder_error(firewall_status);
-			if (is_aria_enabled) {
-				firewall_status = firewall_read_integer_setting("aria_pport", 0, &i_aria_pport);
-				if (firewall_status != 0)
-					return firewall_restore_transaction_encode_builder_error(firewall_status);
-				if (i_aria_pport < 1024 || i_aria_pport > 65535)
-					i_aria_pport = ARIA_PPORT;
-				firewall_status = firewall_read_enabled_setting("aria_ropen", &is_aria_ropen);
-				if (firewall_status != 0)
-					return firewall_restore_transaction_encode_builder_error(firewall_status);
-				if (is_aria_ropen) {
-					firewall_status = firewall_read_integer_setting("aria_rport", 0, &i_aria_rport);
-					if (firewall_status != 0)
-						return firewall_restore_transaction_encode_builder_error(firewall_status);
-					if (i_aria_rport < 1024 || i_aria_rport > 65535)
-						i_aria_rport = ARIA_RPORT;
-				}
-			}
-		}
-#endif
-	}
-
 #if defined (USE_IPV6)
 	if (is_use_dmz) {
 		firewall_status = get_ipv6_type_status(&ipv6_type);
@@ -4818,6 +4661,8 @@ start_firewall_ex_locked(void)
 	int status = 0;
 	int builder_result, builder_errno, builder_error;
 	int is_nat_enabled = 0;
+	int is_auxiliary_services_enabled = 0;
+	int is_trmd_supported = 0, is_aria_supported = 0;
 	int is_multicast_enabled = 0, is_udpxy_disabled = 0;
 	int is_pppoemwan_enabled = 0;
 #if defined (APP_XUPNPD)
@@ -4849,6 +4694,8 @@ start_firewall_ex_locked(void)
 	struct nvram_transaction vpn_transaction;
 	struct firewall_filter_shared_snapshot filter_shared_snapshot;
 	struct nvram_transaction filter_shared_transaction;
+	struct firewall_aux_service_snapshot aux_service_snapshot;
+	struct nvram_transaction aux_service_transaction;
 	struct firewall_wan_ipv4_snapshot wan_ipv4_snapshot;
 	struct nvram_transaction wan_ipv4_transaction;
 	char dmz_ip[16] = {0};
@@ -5059,6 +4906,38 @@ start_firewall_ex_locked(void)
 		return status;
 	}
 
+	/*
+	 * The firewall consumes daemon policy in INPUT/FORWARD; NAT also needs it
+	 * for DMZ exceptions when the firewall toggle is off. Capture the union of
+	 * those two consumers before any host networking or table side effects.
+	 */
+	is_auxiliary_services_enabled =
+		remote_listener_snapshot.firewall_enabled ||
+		(is_nat_enabled && firewall_ipv4_address_is_safe(dmz_ip));
+#if defined (APP_TRMD)
+	if (is_auxiliary_services_enabled)
+		is_trmd_supported = is_torrent_support();
+#endif
+#if defined (APP_ARIA)
+	if (is_auxiliary_services_enabled)
+		is_aria_supported = is_aria_support();
+#endif
+	status = firewall_aux_service_snapshot_read(
+		firewall_nvram_transaction_begin,
+		firewall_nvram_transaction_get,
+		firewall_nvram_transaction_end,
+		&aux_service_transaction, is_nat_enabled,
+		is_auxiliary_services_enabled, is_trmd_supported, is_aria_supported,
+		TRANSMISSION_PPORT, TRANSMISSION_RPORT,
+		ARIA_PPORT, ARIA_RPORT, &aux_service_snapshot);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "Cannot read coherent auxiliary firewall service settings (status=%d)",
+			   status);
+		errno = status;
+		return status;
+	}
+
 	/* Read optional PPPoE-MWAN detection before changing host networking. */
 	status = firewall_read_enabled_setting("pppoemwan_enable", &is_pppoemwan_enabled);
 	if (status != 0)
@@ -5180,7 +5059,7 @@ start_firewall_ex_locked(void)
 		goto firewall_restore_complete;
 	errno = 0;
 	builder_result = ipt_nat_rules(man_if, man_ip, wan_if, wan_ip, lan_if, lan_ip, lan_net,
-			       i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);
+			       i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, dmz_ip);
 	builder_errno = errno;
 	builder_error = firewall_restore_transaction_record_builder_status(
 		&firewall_core_restore_transaction, builder_result, builder_errno);
@@ -5193,7 +5072,7 @@ start_firewall_ex_locked(void)
 		goto firewall_restore_complete;
 	errno = 0;
 	builder_result = ipt_filter_rules(man_if, wan_if, lan_if, lan_ip, logaccept, logdrop,
-				  i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);
+				  i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, dmz_ip);
 	builder_errno = errno;
 	builder_error = firewall_restore_transaction_record_builder_status(
 		&firewall_core_restore_transaction, builder_result, builder_errno);
@@ -5213,7 +5092,7 @@ start_firewall_ex_locked(void)
 	if (!firewall_restore_transaction_ok(&firewall_core_restore_transaction))
 		goto firewall_restore_complete;
 	errno = 0;
-	builder_result = ip6t_filter_rules(man_if, wan_if, lan_if, logaccept, logdrop, i_tcp_mss, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot);
+	builder_result = ip6t_filter_rules(man_if, wan_if, lan_if, logaccept, logdrop, i_tcp_mss, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot);
 	builder_errno = errno;
 	builder_error = firewall_restore_transaction_record_builder_status(
 		&firewall_core_restore_transaction, builder_result, builder_errno);

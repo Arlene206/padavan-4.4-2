@@ -1,3 +1,15 @@
+## 2027-01-02 — Integrate one auxiliary service generation across firewall builders
+
+- Parent main: `8811c7ed7df41000dd4f8d22d5062a941325e0b8`.
+- Integrated `firewall_aux_service_snapshot_read()` into startup before rp_filter/sysctl or rule-file changes. Its daemon-read gate is the union of firewall-enabled listeners and NAT+validated-DMZ exceptions, preserving the older DMZ behavior even when the firewall toggle is off.
+- IPv4 NAT, IPv4 filter and IPv6 filter now consume identical Battlenet/VTS/Transmission/Aria values before opening rule files. Removed duplicate per-builder reads for `sp_battle_ips`, `vts_enable_x`, `vts_num_x`, and all Transmission/Aria listener keys. Full-cone/loop NAT and DNS-redirection reads remain separate and checked.
+- Removed the single-key VTS count helper; the shared snapshot enforces the 0..64 bound before any firewall side effect. VTS per-entry row contents remain a separate outstanding consistency audit.
+- Updated workflow source contracts for auxiliary snapshot copies, absent duplicate reads and startup ordering. Static source/dataflow checks: PASS. Exact-head Actions for THIS COMMIT: PENDING; the auxiliary GNU89/ASan/UBSan policy regression had progressed beyond its test step on the immediate parent.
+- Next action: inspect this exact Firewall Startup Stability run and fix the first failing step. If green, continue VTS per-entry transactional coherence.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Restore checked SSH brute-force protection in IPv6 rules
 
 - Parent main: `d7e32c15dc6fbd33e08582ef568a1dd09141cdf2`; exact Firewall Startup Stability #53250393963 failed its existing source contract at `ip6t_filter_rules`: the IPv6 builder had the BFP chain and SSH listener jump but never read `sshd_wbfp`, leaving `i_bfp_mode` at zero. IPv4 already performed the checked read.
