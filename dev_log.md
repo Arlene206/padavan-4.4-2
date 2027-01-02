@@ -1,3 +1,21 @@
+# 2027-01-02 — Keep FRP crontab preflight failure diagnostics in its regression
+
+- Parent `b22d20a700f20eb6d440f1d2c950fa09fe77ea69`; commit `e058f754aa038a63266d466ab553a9d54e6e8962`.
+- The FRP crontab test now captures logger output and prints it with the failing status if a valid watchdog preflight regresses. This does not change production behavior.
+- Exact FRP asynchronous startup regression #53300065533 PASS on this SHA; process lifecycle inventory upload #53300065554 PASS.
+
+# 2027-01-02 — Cover FRP server-only and fully disabled selector snapshots
+
+- Parent `b0364b083710d6f2910611e5de99abfea1e95b85`; commit `b22d20a700f20eb6d440f1d2c950fa09fe77ea69`.
+- Added boot tests for `frpc_enable=0, frps_enable=1` (FRP must still dispatch) and `0:0` (FRP must not dispatch). DDNSTO remains independently launchable in both cases.
+- Exact process inventory/lifecycle regression #53299824874 PASS; process inventory artifact #53299824843 PASS.
+
+# 2027-01-02 — Fix FRP crontab same-filesystem device validation
+
+- Parent `f3d32340d68dd7facd0b5b8680b4f49dc790c171`; commit `72faac6add9ce216736444cdf26b891d8608e6a1`.
+- The joined device comparison used a shell pattern containing `*:* `, which matched every colon-separated pair and rejected valid atomic crontab updates. Validate each device string as a non-empty decimal integer independently, then compare the two values for same-filesystem placement. The source checker now enforces both validations.
+- The pre-fix exact FRP run #53298693335 failed at the valid-crontab preflight. Post-fix exact run #53298730579 PASS; process inventory #53298730737 PASS. The later exact e058 FRP run #53300065533 also PASS.
+
 # 2027-01-02 — Make the FRP autostart fixture honor atomic enable snapshots
 
 - Parent `3805c1c801693a80c51aedcbac8ee31b2857108f`; commit `9bbabcd582a36f7e1567d1f0e9792ea6316d5a5e`.
@@ -8,7 +26,7 @@
 
 - Parent `9bbabcd582a36f7e1567d1f0e9792ea6316d5a5e`; commit `49a5620d2c5542d9ea2e5a783ef86dc0395d56dc`.
 - Updated the FRP error test to expect the actual `FRP enable snapshot read failed (status=9)` diagnostic rather than the obsolete individual-key `nvram get_checked` diagnostic. The generic optional-launcher status assertion remains in place.
-- Exact process-lifecycle #53299482661 is IN_PROGRESS on this SHA; HTTPD #53299482697 and process inventory artifact #53299482600 PASS. Final shell-test result pending.
+- Exact process-lifecycle #53299482661 completed PASS on this SHA; HTTPD #53299482697 and process inventory artifact #53299482600 PASS.
 
 # 2027-01-02 — Require an independent procfs witness for BusyBox killall
 
