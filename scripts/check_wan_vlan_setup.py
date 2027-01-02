@@ -1614,26 +1614,39 @@ require(iptv_dhcp_code.index(checked_dr_read) <
         iptv_dhcp_code.index("if (dr_enable_value)"),
         "IPTV DHCP must check the dynamic-route selector before adding option requests")
 
-option_snapshot_call = (
-    "rc_wan_udhcpc_option_snapshot_read_with("
-    "hostname_key,vendor_class_key,\"dr_enable_x\",&option_snapshot,"
-    "wan_nvram_transaction_begin_callback,wan_nvram_transaction_get_callback,"
-    "wan_nvram_transaction_end_callback,&option_transaction)"
+option_snapshot_call_prefix = (
+    'rc_wan_udhcpc_option_snapshot_read_with('
+    'hostname_key,vendor_class_key,"dr_enable_x",'
 )
 require(
     "char hostname_key[32], vendor_class_key[32];" in wan_dhcp_code and
     'snprintf(hostname_key, sizeof(hostname_key), "wan%d_hostname", unit)' in wan_dhcp_code and
     'snprintf(vendor_class_key, sizeof(vendor_class_key), "wan%d_vci", unit)' in wan_dhcp_code and
-    option_snapshot_call in wan_dhcp_compact and
+    option_snapshot_call_prefix in wan_dhcp_compact and
+    '"ip6_service"' in wan_dhcp_code and
+    '#if defined (USE_IPV6)' in wan_dhcp_code and
+    '#else' in wan_dhcp_code and
+    'NULL' in wan_dhcp_code and
     "if (option_status != 0)" in wan_dhcp_code and
     "return option_status;" in wan_dhcp_code and
     "if (option_snapshot.request_dynamic_routes)" in wan_dhcp_code and
+    "if (option_snapshot.request_6rd_options)" in wan_dhcp_code and
     'get_nvram_match_checked_status(' not in wan_dhcp_code and
+    'get_ipv6_type_status(' not in wan_dhcp_code and
     'nvram_match("dr_enable_x", "1")' not in wan_dhcp_code,
-    "WAN DHCP must read dynamic-route intent in the transactional hostname/VCI option snapshot")
-option_snapshot_call_compact = "".join(option_snapshot_call.split())
-route_option_start = wan_dhcp_compact.index(
-    "if(option_snapshot.request_dynamic_routes)"
+    "WAN DHCP must read routes and optional 6rd intent in the transactional hostname/VCI snapshot")
+option_snapshot_start = wan_dhcp_compact.index(
+    "rc_wan_udhcpc_option_snapshot_read_with("
+)
+option_snapshot_end = wan_dhcp_compact.index(");", option_snapshot_start) + 2
+option_snapshot_call_compact = wan_dhcp_compact[option_snapshot_start:option_snapshot_end]
+require(
+    '"dr_enable_x"' in option_snapshot_call_compact and
+    '"ip6_service"' in option_snapshot_call_compact and
+    option_snapshot_call_compact.index('"dr_enable_x"') < option_snapshot_call_compact.index('"ip6_service"') <
+    option_snapshot_call_compact.index("&option_snapshot") and
+    option_snapshot_call_compact.index("&option_snapshot") < route_option_start,
+    "WAN DHCP must consume dynamic-route/6rd intent only after the complete option snapshot"
 )
 route_option_positions = [
     wan_dhcp_compact.index('dhcp_argv[index++]="-O33";'),
@@ -1652,8 +1665,10 @@ option_test = (rc / "tests/wan_nvram_status_policy.c").read_text()
 require(
     "rc_wan_udhcpc_option_snapshot_read_with(" in option_policy and
     "test_transactional_udhcpc_start_options_snapshot" in option_test and
-    "for (missing_at = 0; missing_at < 3; ++missing_at)" in option_test and
-    "for (fail_at = 0; fail_at < 3; ++fail_at)" in option_test and
+    "for (missing_at = 0; missing_at < 4; ++missing_at)" in option_test and
+    "for (fail_at = 0; fail_at < 4; ++fail_at)" in option_test and
+    "test_transactional_udhcpc_ipv4_only_snapshot_skips_ipv6_selector" in option_test and
+    "test_transactional_udhcpc_unknown_ipv6_service_skips_6rd_options" in option_test and
     "fake.end_error = EIO;" in option_test,
     "WAN DHCP option snapshot preserves missing defaults and rejects read/close failures"
 )

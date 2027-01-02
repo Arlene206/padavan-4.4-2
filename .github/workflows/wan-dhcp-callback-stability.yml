@@ -2532,31 +2532,41 @@ jobs:
 
           wan_dhcp_start = body(source, "start_udhcpc_wan(char *wan_ifname, int unit, int wait_lease)")
           wan_dhcp_start_compact = "".join(wan_dhcp_start.split())
-          option_snapshot_call = (
+          option_snapshot_call_prefix = (
               'rc_wan_udhcpc_option_snapshot_read_with(hostname_key,vendor_class_key,'
-              '"dr_enable_x",&option_snapshot,wan_nvram_transaction_begin_callback,'
-              'wan_nvram_transaction_get_callback,wan_nvram_transaction_end_callback,'
-              '&option_transaction)'
+              '"dr_enable_x",'
           )
           assert "charhostname_key[32],vendor_class_key[32];" in wan_dhcp_start_compact
           assert 'snprintf(hostname_key,sizeof(hostname_key),"wan%d_hostname",unit)' in wan_dhcp_start_compact
           assert 'snprintf(vendor_class_key,sizeof(vendor_class_key),"wan%d_vci",unit)' in wan_dhcp_start_compact
-          assert option_snapshot_call in wan_dhcp_start_compact
+          assert option_snapshot_call_prefix in wan_dhcp_start_compact
+          option_snapshot_start = wan_dhcp_start_compact.index("rc_wan_udhcpc_option_snapshot_read_with(")
+          option_snapshot_end = wan_dhcp_start_compact.index(");", option_snapshot_start) + 2
+          option_snapshot_call = wan_dhcp_start_compact[option_snapshot_start:option_snapshot_end]
+          assert '"ip6_service"' in option_snapshot_call
+          assert '#ifdefined(USE_IPV6)' in option_snapshot_call
+          assert '#else' in option_snapshot_call and 'NULL' in option_snapshot_call
+          assert option_snapshot_call.index('"dr_enable_x"') < option_snapshot_call.index('"ip6_service"') < option_snapshot_call.index('&option_snapshot')
           assert "get_wan_unit_value_copy_status(" not in wan_dhcp_start_compact
           assert "get_nvram_match_checked_status(" not in wan_dhcp_start_compact
           assert 'get_wan_unit_value(unit,"hostname")' not in wan_dhcp_start_compact
           assert 'get_wan_unit_value(unit,"vci")' not in wan_dhcp_start_compact
           assert wan_dhcp_start_compact.count("if(option_status!=0)") == 1
           assert wan_dhcp_start_compact.count("returnoption_status;") == 3
-          assert wan_dhcp_start_compact.index(option_snapshot_call) < wan_dhcp_start_compact.index("option_snapshot.hostname[0]") < wan_dhcp_start_compact.index("option_snapshot.vendor_class[0]")
+          assert wan_dhcp_start_compact.index(option_snapshot_call_prefix) < wan_dhcp_start_compact.index("option_snapshot.hostname[0]") < wan_dhcp_start_compact.index("option_snapshot.vendor_class[0]")
           assert wan_dhcp_start_compact.index("option_snapshot.hostname[0]") < wan_dhcp_start_compact.index("sanity_hostname(option_snapshot.hostname)") < wan_dhcp_start_compact.index("option_snapshot.vendor_class[0]")
           assert wan_dhcp_start_compact.index("sanity_hostname(option_snapshot.hostname)") < wan_dhcp_start_compact.index("udhcpc_start_and_verify(")
+          assert "if(option_snapshot.request_dynamic_routes)" in wan_dhcp_start_compact
+          assert "if(option_snapshot.request_6rd_options)" in wan_dhcp_start_compact
           option_policy = (rc / "wan_nvram_status_policy.h").read_text()
           option_test = (rc / "tests/wan_nvram_status_policy.c").read_text()
           assert "rc_wan_udhcpc_option_snapshot_read_with(" in option_policy
+          assert "request_6rd_options" in option_policy
           assert "test_transactional_udhcpc_start_options_snapshot" in option_test
-          assert "for (missing_at = 0; missing_at < 3; ++missing_at)" in option_test
-          assert "for (fail_at = 0; fail_at < 3; ++fail_at)" in option_test
+          assert "for (missing_at = 0; missing_at < 4; ++missing_at)" in option_test
+          assert "for (fail_at = 0; fail_at < 4; ++fail_at)" in option_test
+          assert "test_transactional_udhcpc_ipv4_only_snapshot_skips_ipv6_selector();" in option_test
+          assert "test_transactional_udhcpc_unknown_ipv6_service_skips_6rd_options();" in option_test
           assert "fake.end_error = EIO;" in option_test
           assert "test_dhcp_hostname_and_vendor_class_survive_shared_cache_overwrite" in option_test
 
