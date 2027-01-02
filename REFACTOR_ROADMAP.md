@@ -1,3 +1,8 @@
+## 2027-01-02 — Transmission source archive download atomicity (HOST CI PENDING)
+
+- The HTTPS wget change removed `--no-check-certificate`, but left wget writing straight to the final `.tar.xz` and treated any existing file as a cache hit. An interrupted transfer could poison all subsequent builds.
+- Added HTTPS-only private staging, xz + tar integrity validation, same-directory atomic publication, and mock-wget failure/cache/symlink/HTTP regressions. Exact-SHA Transmission workflow is the L2 release gate; firmware L3 is not applicable to this build-script-only change and hardware L4 is NOT VERIFIED.
+
 ## 2027-01-02 — RT3352 scheduled radio wake fallback (CLOSED — exact XY-C1 + DBDC L3 PASS)
 
 - `mlme_radio_rt_apply()` prefers an UP VIF but can wake through a registered DOWN VIF after scheduled-off startup; no present VIF still fails closed. This fixes the RT3352 MII wake path.

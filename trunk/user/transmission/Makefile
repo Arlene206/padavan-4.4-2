@@ -9,9 +9,7 @@ all: download_test extract_test config_test
 	$(MAKE) -C $(SRC_NAME)/build install DESTDIR=$(THISDIR)/install
 
 download_test:
-	( if [ ! -f $(SRC_NAME).tar.xz ]; then \
-		wget -t5 --timeout=20 -O $(SRC_NAME).tar.xz $(SRC_URL); \
-	fi )
+	$(THISDIR)/download_source.sh "$(SRC_NAME).tar.xz" "$(SRC_URL)"
 
 extract_test:
 	( if [ ! -d $(SRC_NAME) ]; then \

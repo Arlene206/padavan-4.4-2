@@ -1,16 +1,15 @@
-## 2027-01-02 会话接力（最新核验）
+## 2027-01-02 会话接力（持续开发）
 
-- 本次接手基线 main：`1981ea83c2276a47f248936375a384f3eed22085`（`build(transmission): verify source download certificates`）；备份分支 `backup/pre-plugin-overhaul-2026-11-14` 仍为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，只读；PR #1 已关闭未合并。
-- SoftEther 下载修复：提交 `4303da90dbc7668ba5eafa6f88796ccc73a4c7fc`，测试夹具修正 `0161fdc0f66aaaab4e68fba956b3a8d9e83d3574`。最终 exact-SHA SoftEther runtime staging #53318840043 PASS，Process inventory #53318840045 PASS；mock-wget partial/invalid/cache/symlink/HTTP 场景通过。初次 #53318705579 的首因是测试夹具使用 `mktemp` 而非 `mktemp -d`，已修正。
-- AP-client WISP/STA-auto 五处严格二值读取及独立/内嵌 checker 已完成：生产 SHA `bcb2f4a1949befa25e19a50be511e5bff764a517`，checker SHA `2d735b4655385a1bd59e9e792c48e86874d74d1b`、`82f1241358386a4c84a15b7f23c56540b09c9c7e`。Wireless host regression #53317131077 PASS；XY-C1 #53317131125 仅 host-only，Build/TRX/artifact skipped；DBDC #53314560783 双板 Build/TRX/artifact PASS。其余 RC C 消费点及 ralink 独立 STA-auto 路径已审查，不要重复。
-- DHCPv6 callback ABA 修复 `cbc2fd59dbef15b3595f1231e04467f88b2e82e8`：失败发布前持久化 poison，保留最后有效 token/锁并单调推进 generation。GNU89 ASan/UBSan 排队旧回调回归通过；cbc2 exact XY #53237712187 Build/TRX/artifact PASS、DBDC #53237712150 两板 Build/TRX/artifact PASS。后续集成 WAN DHCP callback #53309154093 在 `46bdee05e6b64f65b42005471664fee36ae48bea` PASS。
-- PPP IPv6 stale-down owner guard 生产 SHA `f9da8042885201c7ac0f9e165aefd1c2538a3312`：只有已保存的旧接口 owner 与回调接口相同才执行 teardown。WAN DHCP callback #53309154093、WAN route operation #53309572790 PASS；f9da exact DBDC #53307893686 双板 Build/TRX/artifact PASS。f9da XY #53307893597 因旧 checker 失败未进入 Build，aa20c3 XY #53309572845 也仅 host-only。当前最新 main 的 XY-C1 #53319607738 最近查询仍 IN_PROGRESS，故 PPP stale-down 修复的 XY L3 待完成。对 `net_wan.c` 直接 `wan6_up()` callers 的审查未确认额外竞态，不做猜测性修改。
-- RT3352 scheduled radio wake fallback `ef08f6f27d1afdf682ac4d87405fdb0491072e71` 的 XY-C1 #53302076143、DBDC #53302075994 均 Build/TRX/artifact PASS；XY artifact #18468161273、DBDC artifacts #18468265386/#18468250360，roadmap L3 CLOSED。Guest disable 双 bridge candidate 清理在 `3805c1c801693a80c51aedcbac8ee31b2857108f` 的 XY #53298854452、DBDC #53298854264 也完成 L3。
-- FRP 跨字段 NVRAM snapshot 审计完成（FRPC/FRPS role 与 http_username 同一 checked snapshot；#53311021772 PASS），不要重做。
-- main `40bdef1378261ba9f454b9c46b4d55587d17db35` 的 exact push 检查中，Process inventory #53319607739、detect_link #53319607735、WireGuard #53319607736、Ralink IAPP #53319607718、ZeroTier #53319607810、FRP #53319607748、HTTPD auth #53319607762 PASS；XY-C1 #53319607738 与 USB storage #53319607683 当时仍 IN_PROGRESS。main 此后已继续推进，下一轮须查最新 SHA，不可按旧 SHA 推断。
+- 本次任务父提交：`c62c3844ae635654261ec7146d3cc44763f52a43`；备份分支 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，只读未动；PR #1 已关闭未合并。
+- 新发现 Transmission 下载器缺陷：Makefile 直接让 wget 写最终 `.tar.xz`，只检查文件是否存在；中断产生的部分文件会被后续构建当成缓存永久复用。本提交新增 HTTPS-only 的私有暂存下载器，要求 xz stream + tar payload 双重验证后同目录原子 rename；不合格缓存会被重新下载，失败保留旧目标。mock-wget 回归覆盖有效缓存、部分失败、完整 xz 非 tar、重试、symlink 保护、HTTP 拒绝和临时文件清理。提交后必须核验 Transmission exact-SHA Actions。
+- SoftEther 类似问题已由 `4303da90dbc7668ba5eafa6f88796ccc73a4c7fc` 修复，夹具修复 `0161fdc0f66aaaab4e68fba956b3a8d9e83d3574` 的 exact SoftEther #53318840043 与 Process inventory #53318840045 PASS。注意新发现的是 Transmission 的独立 Makefile 路径，不能误以为 SoftEther 修复覆盖它。
+- APCLI WISP/STA-auto 五处二值选择器与 checker 已完成，Wireless #53317131077 PASS；DBDC #53314560783 双板 L3 PASS，XY #53317131125 仅 host-only。DHCPv6 ABA generation 修复 `cbc2fd59dbef15b3595f1231e04467f88b2e82e8` exact XY #53237712187、DBDC #53237712150 Build/TRX/artifact PASS；后续集成回归 #53309154093 PASS。
+- PPP IPv6 stale-down owner guard `f9da8042885201c7ac0f9e165aefd1c2538a3312` 的 WAN DHCP callback #53309154093、WAN route #53309572790 PASS，DBDC #53307893686 双板 L3 PASS；XY #53307893597 旧 checker fail、#53309572845 host-only。最新 main 的 XY #53319607738 尚待最终结论。
+- RT3352 scheduled radio wake fallback `ef08f6f27d1afdf682ac4d87405fdb0491072e71` 的 XY #53302076143 与 DBDC #53302075994 L3 PASS；Guest dual-port cleanup 亦已 L3 PASS。FRP snapshot audit 完成，不要重复。
+- 本次不声称本地脚本运行：容器不含 repository checkout。Shell 回归将由新增 exact-SHA workflow 执行。固件 Build/TRX 与硬件 L4 分开记录；硬件 L4 NOT VERIFIED。
 
 ### 下一项
-核验最新 main 的 XY-C1 与 USB storage Actions；XY 构建/TRX/artifact 成功后记录同一源树 L3，失败则读取首个失败步骤修复。随后沿 roadmap 处理下一项真实未闭合缺陷。不要重复 FRP、APCLI 消费点、SoftEther 下载器或已完成 RT3352 L3。硬件 L4 仍 NOT VERIFIED。
+先查看本提交 exact-SHA Transmission workflow（源下载 mock regression、TLS source contract、existing process identity regressions）。FAIL 读取日志首个失败点并修复；PASS 后继续检查最新 main 的 XY-C1 #53320145865 和其他仍 pending 的 independent workflow。不要重复 SoftEther、APCLI、FRP 或已完成的 RT3352 L3 审计。
 
 # Session handoff — 2027-01-02
 

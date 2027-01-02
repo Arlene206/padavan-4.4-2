@@ -7,7 +7,9 @@ on:
       - "scripts/check_transmission_process_identity.py"
       - "trunk/user/transmission/transmission.sh"
       - "trunk/user/transmission/Makefile"
+      - "trunk/user/transmission/download_source.sh"
       - "trunk/user/transmission/tests/tls_verification.sh"
+      - "trunk/user/transmission/tests/source_download.sh"
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/transmission/tests/stop_pid_snapshot.sh"
       - "trunk/user/transmission/tests/reload_status.sh"
@@ -19,7 +21,9 @@ on:
       - "scripts/check_transmission_process_identity.py"
       - "trunk/user/transmission/transmission.sh"
       - "trunk/user/transmission/Makefile"
+      - "trunk/user/transmission/download_source.sh"
       - "trunk/user/transmission/tests/tls_verification.sh"
+      - "trunk/user/transmission/tests/source_download.sh"
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/transmission/tests/stop_pid_snapshot.sh"
       - "trunk/user/transmission/tests/reload_status.sh"
@@ -37,6 +41,8 @@ jobs:
       - name: Check shell syntax
         run: |
           sh -n trunk/user/transmission/transmission.sh
+          sh -n trunk/user/transmission/download_source.sh
+          sh -n trunk/user/transmission/tests/source_download.sh
           sh -n trunk/user/transmission/tests/tls_verification.sh
           sh -n trunk/user/transmission/tests/stop_pid_snapshot.sh
           sh -n trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh
@@ -51,3 +57,5 @@ jobs:
         run: sh trunk/user/transmission/tests/reload_status.sh
       - name: Exercise Transmission source download and tracker TLS verification
         run: sh trunk/user/transmission/tests/tls_verification.sh
+      - name: Exercise Transmission atomic source archive download
+        run: sh trunk/user/transmission/tests/source_download.sh

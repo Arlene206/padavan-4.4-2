@@ -4,6 +4,7 @@ set -eu
 TEST_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 SCRIPT="$TEST_DIR/../transmission.sh"
 MAKEFILE="$TEST_DIR/../Makefile"
+FETCHER="$TEST_DIR/../download_source.sh"
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/transmission-tls.XXXXXX")
 trap 'rm -rf "$TMP_DIR"' 0
 trap 'exit 1' HUP INT TERM
@@ -20,8 +21,15 @@ if grep -Fq -- '--no-check-certificate' "$MAKEFILE"; then
 fi
 grep -Fq 'SRC_URL = https://' "$MAKEFILE" ||
     fail "Transmission source archive is not fetched over HTTPS"
-grep -Fq 'wget -t5 --timeout=20 -O $(SRC_NAME).tar.xz $(SRC_URL);' "$MAKEFILE" ||
-    fail "Transmission source download does not use certificate-verified wget"
+grep -Fq '$(THISDIR)/download_source.sh "$(SRC_NAME).tar.xz" "$(SRC_URL)"' "$MAKEFILE" ||
+    fail "Transmission source download does not use the atomic verified downloader"
+grep -Fq 'wget -t5 --timeout=20 -O "$temporary_archive" "$url"' "$FETCHER" ||
+    fail "Transmission downloader no longer uses certificate-verified wget"
+grep -Fq 'tar -tJf "$temporary_archive"' "$FETCHER" ||
+    fail "Transmission downloader no longer validates the tar.xz payload"
+if grep -Fq -- '--no-check-certificate' "$FETCHER"; then
+    fail "Transmission downloader disables TLS certificate validation"
+fi
 
 # The launcher must not enable Transmission's explicit TLS verification bypass.
 if grep -Eq '^[[:space:]]*(export[[:space:]]+)?TR_CURL_SSL_NO_VERIFY[[:space:]]*=' "$SCRIPT"; then

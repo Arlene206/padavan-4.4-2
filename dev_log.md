@@ -1,3 +1,11 @@
+# 2027-01-02 — Make Transmission source downloads atomic and archive-validated
+
+- Parent main: `c62c3844ae635654261ec7146d3cc44763f52a43`. The new Makefile change that restored certificate-verified HTTPS wget still wrote directly to the final `.tar.xz` and skipped any existing file. A partial or non-tar cache could therefore poison later builds.
+- Added `download_source.sh`: HTTPS-only, rejects symlink/non-regular targets, reuses only archives passing `xz -t` and `tar -tJf`, downloads to a same-directory `mktemp` path, validates before atomic rename, and cleans every failed staging file.
+- Added mock-wget regression for valid cache reuse, partial failure, valid-xz/non-tar response, prior-target preservation, verified retry, symlink victim protection, cleanup, and HTTP rejection. Updated the existing TLS source contract and workflow push/PR filters, syntax checks, and test steps.
+- Static review completed. No local repo checkout was available, so the shell tests are not claimed locally; exact-SHA Actions must provide L2. Firmware L3 and hardware L4 are not claimed by this build-helper change.
+
+
 ## 2027-01-02 — Reconcile exact-SHA validation and session handoff
 
 - Handoff base main: `1981ea83c2276a47f248936375a384f3eed22085`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
