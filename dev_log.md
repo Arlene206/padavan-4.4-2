@@ -1,3 +1,13 @@
+## 2027-01-02 — Align process lifecycle integration checker with snapshot-bound NDIS stop
+
+- Base main SHA: c7a6bad2de77c07c4ea3125d6442dec7fbee7139; resulting commit: THIS COMMIT.
+- Exact SHA c7a6bad2de77c07c4ea3125d6442dec7fbee7139 process lifecycle regression run #53264042302 failed at `Verify shared-library and RC integration boundaries`, `scripts/check_process_lifecycle_integration.py:3019`. The checker still extracted `stop_wan_usbnet()` and expected it to contain the NDIS control-disconnect/ifdown body. The implementation deliberately moved that behavior to shared `stop_wan_usbnet_interface()`; the hotplug wrapper now delegates to that core and the WAN snapshot wrapper performs a separate identity preflight before delegating.
+- Updated the checker to inspect control/ifdown behavior in the common stop core, explicitly assert both compatibility and snapshot-bound wrappers delegate to it, and assert `stop_wan_locked()` orders snapshot-bound stop before generic ifdown with NULL NDIS target and merges NDIS failure into the all-interface status gate.
+- Exact SHA c7a6bad2de77c07c4ea3125d6442dec7fbee7139 WAN route #53264042243 PASS; USB modem identity #53264042317 PASS; WAN DHCP #53264042287 PASS; firewall startup #53264042250 PASS; AI handoff #53264042267 PASS. Process inventory #53264042302 was the single reported failure. XY-C1 #53264042349 had cleared all host regression/source contracts and was in `Build XY-C1`; TRX and artifact stages were pending at last poll.
+- Checker-only change; production C unchanged. Exact-head process lifecycle job must rerun. XY-C1 L3 is NOT VERIFIED until Build, TRX and artifact all pass on the same C-bearing SHA; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Update WAN startup checker for snapshot-bound NDIS teardown
 
 - Base main SHA: 3ff3b2c0b31a019259de09b966c61f6edb359ee8; resulting commit: THIS COMMIT.

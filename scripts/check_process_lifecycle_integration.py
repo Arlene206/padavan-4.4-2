@@ -3014,14 +3014,26 @@ assert "set_usb_modem_dev_wan(0, 0)" in modem_remove
 assert modem_remove.index("if (stop_status != 0)") < modem_remove.index("set_usb_modem_dev_wan(0, 0)")
 print("WAN and USB modem DHCP/PPP identity-bound teardown integration: PASS")
 
-usbnet_stop = usb_modem.split("int\nstop_wan_usbnet(void)", 1)[1].split("\n}\n", 1)[0]
+usbnet_stop = usb_modem.split(
+    "static int\nstop_wan_usbnet_interface(char *ndis_ifname, int modem_devnum)", 1
+)[1].split("\n}\n", 1)[0]
 usbnet_stop_compact = " ".join(usbnet_stop.split())
+usbnet_hotplug_stop = usb_modem.split(
+    "int\nstop_wan_usbnet(void)", 1
+)[1].split("\n}\n", 1)[0]
+usbnet_identity_stop = usb_modem.split(
+    "int\nstop_wan_usbnet_for_identity(const char *expected_ifname, int expected_devnum)", 1
+)[1].split("\n}\n", 1)[0]
 assert "control_required = 0;" in usbnet_stop_compact
 assert "ndis_control_network(ndis_ifname, modem_devnum, 0, &control_required)" in usbnet_stop_compact
 assert "modem_ndis_control_failed(control_required, control_status)" in usbnet_stop_compact
 assert 'ifdown_status = ifconfig(ndis_ifname, 0, "0.0.0.0", NULL)' in usbnet_stop
 assert "ifdown_status != ENODEV" in usbnet_stop
 assert 'is_usbnet_has_module(ndis_ifname, "cdc_mbim")' in usbnet_stop
+assert "return stop_wan_usbnet_interface(ndis_ifname, modem_devnum);" in usbnet_hotplug_stop
+assert "get_interface_flags((char *)expected_ifname)" in usbnet_identity_stop
+assert "get_modem_ndis_ifname_for_identity(" in usbnet_identity_stop
+assert "return stop_wan_usbnet_interface(ndis_ifname, expected_devnum);" in usbnet_identity_stop
 assert "int  safe_remove_usb_modem(void);" in rc_header
 assert "int  stop_wan_usbnet(void);" in rc_header
 
@@ -3169,13 +3181,17 @@ assert (
     < wan_reconnect_compact.index(wan_reconnect_l2tp_merge)
 )
 
-usbnet_stop_pos = wan_stop.index("stop_status = stop_wan_usbnet();")
+snapshot_stop_pos = wan_stop.index("modem_stop_status = stop_wan_usbnet_for_identity(")
 wan_ifdown_pos = wan_stop.index("ifdown_status = wan_teardown_ifdown_interfaces(")
 wan_failure_pos = wan_stop.index("stop_status = wan_teardown_first_error_status(")
 wan_failure_gate_pos = wan_stop.index("if (stop_status != 0)", wan_failure_pos)
 wan_clear_pos = wan_stop.index("stop_status = clear_wan_state_status();")
 wan_clear_failure_pos = wan_stop.index("if (stop_status != 0)", wan_clear_pos)
-assert usbnet_stop_pos < wan_ifdown_pos < wan_failure_pos < wan_failure_gate_pos < wan_clear_pos < wan_clear_failure_pos
+wan_stop_compact = "".join(wan_stop.split())
+assert snapshot_stop_pos < wan_ifdown_pos < wan_failure_pos < wan_failure_gate_pos < wan_clear_pos < wan_clear_failure_pos
+assert "usbnet_ifname = NULL;" in wan_stop
+assert "wan_teardown_ifdown_interfaces(man_ifname,IFNAME_WAN,NULL," in wan_stop_compact
+assert "ifdown_status=rc_first_service_start_status(ifdown_status,modem_stop_status);" in wan_stop_compact
 assert "stop_status, proto_status, ifdown_status, callback_cleanup_status" in wan_stop[wan_failure_pos:wan_failure_gate_pos]
 assert wan_clear_failure_pos < wan_stop.index("control_wan_led_isp_state(0, 0);", wan_clear_failure_pos)
 assert "callback_cleanup_status = remove_cb_links(" in wan_stop
