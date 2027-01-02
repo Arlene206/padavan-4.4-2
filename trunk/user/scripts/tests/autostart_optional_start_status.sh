@@ -521,7 +521,7 @@ export NVRAM_FAIL_KEY
 sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || fail "autostart aborted on frpc_enable read failure"
 if grep -Fxq 'frp-notify' "$AUTOSTART_CALLS"; then fail "FRP launched after NVRAM read failure"; fi
 grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS" || fail "FRP read failure blocked DDNSTO"
-grep -Fq 'NVRAM read failed for frpc_enable (status=9)' "$AUTOSTART_LOG" || fail "FRP NVRAM failure was not logged"
+grep -Fq 'FRP enable snapshot read failed (status=9)' "$AUTOSTART_LOG" || fail "FRP NVRAM snapshot failure was not logged"
 grep -Fq 'FRP autostart failed (status=9)' "$AUTOSTART_LOG" || fail "FRP did not preserve NVRAM failure status"
 
 # The two FRP selectors are an atomic snapshot: failure reading either one
