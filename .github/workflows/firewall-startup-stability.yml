@@ -55,8 +55,10 @@ on:
       - "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_wan_ipv4_snapshot_policy.h"
       - "trunk/user/rc/src/firewall_remote_listener_snapshot_policy.h"
+      - "trunk/user/rc/src/firewall_vpn_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c"
       - "trunk/user/rc/src/tests/firewall_remote_listener_snapshot_policy.c"
+      - "trunk/user/rc/src/tests/firewall_vpn_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
       - "trunk/user/rc/src/firewall_module_table_policy.h"
@@ -89,6 +91,7 @@ on:
       - "scripts/check_modem_wan_start_status.py"
       - "scripts/check_firewall_ip_nvram_status.py"
       - "scripts/check_firewall_remote_listener_snapshot.py"
+      - "scripts/check_firewall_vpn_snapshot.py"
       - "scripts/check_firewall_remote_service_revocation.py"
       - "scripts/check_firewall_autostart_gate.py"
       - "scripts/check_rc_service_alias_dispatch.py"
@@ -157,8 +160,10 @@ on:
       - "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_wan_ipv4_snapshot_policy.h"
       - "trunk/user/rc/src/firewall_remote_listener_snapshot_policy.h"
+      - "trunk/user/rc/src/firewall_vpn_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c"
       - "trunk/user/rc/src/tests/firewall_remote_listener_snapshot_policy.c"
+      - "trunk/user/rc/src/tests/firewall_vpn_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
       - "trunk/user/rc/src/firewall_module_table_policy.h"
@@ -191,6 +196,7 @@ on:
       - "scripts/check_modem_wan_start_status.py"
       - "scripts/check_firewall_ip_nvram_status.py"
       - "scripts/check_firewall_remote_listener_snapshot.py"
+      - "scripts/check_firewall_vpn_snapshot.py"
       - "scripts/check_firewall_remote_service_revocation.py"
       - "scripts/check_firewall_autostart_gate.py"
       - "scripts/check_rc_service_alias_dispatch.py"
@@ -349,8 +355,8 @@ jobs:
           assert "nat_dmz_snapshot.dmz_ip" in body
           assert 'firewall_read_enabled_setting("wan_nat_x"' not in body
           assert 'firewall_read_optional_ipv4_setting("dmz_ip"' not in body
-          assert "i_use_man, wan_proto, is_nat_enabled, dmz_ip);" in body
-          assert "i_tcp_mss, is_nat_enabled, dmz_ip);" in body
+          assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);" in body
+          assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);" in body
           PY
       - name: Compile and run firewall WAN IPv4 NVRAM snapshot regression
         run: |
@@ -407,6 +413,14 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/firewall-remote-listener-snapshot"
           python3 scripts/check_firewall_remote_listener_snapshot.py
           python3 -m py_compile scripts/check_firewall_remote_listener_snapshot.py
+
+      - name: Compile and run firewall VPN NVRAM snapshot regression
+        run: |
+          set -eu
+          cc -DAPP_OPENVPN -DAPP_SSHD -DAPP_FTPD -DSUPPORT_HTTPS -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src trunk/user/rc/src/tests/firewall_vpn_snapshot_policy.c -o "$RUNNER_TEMP/firewall-vpn-snapshot"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/firewall-vpn-snapshot"
+          python3 scripts/check_firewall_vpn_snapshot.py
+          python3 -m py_compile scripts/check_firewall_vpn_snapshot.py
 
       - name: Verify inbound listeners remain closed when router firewall is unverified
         run: |
@@ -1372,31 +1386,26 @@ jobs:
           ipv4_filter = body(firewall_source, "ipt_filter_rules(char *man_if")
           assert "if (is_nat_enabled)" in ipv4_filter
           assert 'firewall_read_enabled_setting("wan_nat_x", &is_nat_enabled)' not in ipv4_filter
-          vpn_integer_gates = (
-              'firewall_read_integer_setting("vpns_enable", 0, &i_vpns_enable)',
-              'firewall_read_integer_setting("vpns_type", 0, &i_vpns_type)',
-              'firewall_read_integer_setting("vpns_actl", 0, &i_vpns_actl)',
-              'firewall_read_integer_setting("vpnc_enable", 0, &i_vpnc_enable)',
-              'firewall_read_integer_setting("vpnc_type", 0, &i_vpnc_type)',
-              'firewall_read_integer_setting("vpnc_sfw", 0, &i_vpnc_sfw)',
+          vpn_snapshot_fields = (
+              "vpns_enable", "vpns_type", "vpns_actl", "vpnc_enable",
+              "vpnc_type", "vpnc_sfw", "vpns_ov_mode", "vpns_ov_prot",
+              "vpns_ov_port", "vpnc_ov_mode", "vpnc_ov_cnat",
           )
-          for gate in vpn_integer_gates:
-              assert gate in ipv4_filter, gate
-              assert ipv4_filter.index(gate) < ipv4_filter.index("firewall_open_rule_file("), gate
+          for field in vpn_snapshot_fields:
+              assert f"vpn_snapshot->{field}" in ipv4_filter, field
+          assert "firewall_vpn_snapshot_read(" not in ipv4_filter
+          for key in ("vpns_enable", "vpns_type", "vpns_actl", "vpnc_enable",
+                      "vpnc_type", "vpnc_sfw"):
+              assert f'firewall_read_integer_setting("{key}"' not in ipv4_filter, key
           for key in ("wan_nat_x", "vpns_enable", "vpns_type", "vpns_actl",
                       "vpnc_enable", "vpnc_type", "vpnc_sfw"):
               assert f'nvram_get_int("{key}")' not in ipv4_filter
           assert 'nvram_match("wan_nat_x", "1")' not in ipv4_filter
-          openvpn_gates = (
-              'firewall_read_integer_setting("vpns_ov_mode", 0, &i_vpns_ov_mode)',
-              'firewall_read_integer_setting("vpns_ov_prot", 0, &i_vpns_ov_prot)',
-              'firewall_read_integer_setting("vpns_ov_port", 1194, &i_vpns_ov_port)',
-              'firewall_read_integer_setting("vpnc_ov_mode", 0, &i_vpnc_ov_mode)',
-              'firewall_read_integer_setting("vpnc_ov_cnat", 0, &i_vpnc_ov_cnat)',
-          )
-          for gate in openvpn_gates:
-              assert gate in ipv4_filter, gate
-              assert ipv4_filter.index(gate) < ipv4_filter.index("firewall_open_rule_file("), gate
+          assert "vpn_snapshot->vpns_ov_mode" in ipv4_filter
+          assert "vpn_snapshot->vpns_ov_prot" in ipv4_filter
+          assert "vpn_snapshot->vpns_ov_port" in ipv4_filter
+          assert "vpn_snapshot->vpnc_ov_mode" in ipv4_filter
+          assert "vpn_snapshot->vpnc_ov_cnat" in ipv4_filter
           assert 'nvram_get_int("vpns_ov_mode")' not in ipv4_filter
           assert 'nvram_get_int("vpns_ov_prot")' not in ipv4_filter
           assert 'nvram_safe_get_int("vpns_ov_port"' not in ipv4_filter
@@ -1418,30 +1427,19 @@ jobs:
           nat_builder = body(firewall_source, "ipt_nat_rules(char *man_if")
           assert "if (is_nat_enabled)" in nat_builder
           assert 'firewall_read_enabled_setting("wan_nat_x", &is_nat_enabled)' not in nat_builder
-          nat_checked = (
-              'firewall_read_integer_setting("vpns_enable", 0, &i_vpns_enable)',
-              'firewall_read_integer_setting("vpnc_enable", 0, &i_vpnc_enable)',
-              'firewall_read_integer_setting("vpns_type", 0, &i_vpns_type)',
-              'firewall_read_integer_setting("vpnc_type", 0, &i_vpnc_type)',
-              'firewall_read_integer_setting("vpnc_sfw", 0, &i_vpnc_sfw)',
-          )
-          for gate in nat_checked:
-              assert gate in nat_builder, gate
-              assert nat_builder.index(gate) < nat_builder.index("firewall_open_rule_file("), gate
-          nat_extra = (
-              'firewall_read_integer_setting("vpns_vuse", 0, &i_vpns_vuse)',
-              'firewall_read_integer_setting("vpns_actl", 0, &i_vpns_actl)',
-              'firewall_read_integer_setting("vpns_ov_mode", 0, &i_vpns_ov_mode)',
-              'firewall_read_integer_setting("vpns_ov_prot", 0, &i_vpns_ov_prot)',
-              'firewall_read_integer_setting("vpns_ov_port", 1194, &i_vpns_ov_port)',
-              'firewall_read_integer_setting("vpnc_ov_mode", 0, &i_vpnc_ov_mode)',
-              'firewall_read_integer_setting("vpnc_ov_cnat", 0, &i_vpnc_ov_cnat)',
-              'firewall_read_integer_setting("vpnc_ov_prot", 0, &i_vpnc_ov_prot)',
-              'firewall_read_integer_setting("vpnc_ov_port", 1194, &i_vpnc_ov_port)',
-          )
-          for gate in nat_extra:
-              assert gate in nat_builder, gate
-              assert nat_builder.index(gate) < nat_builder.index("firewall_open_rule_file("), gate
+          for field in (
+              "vpns_enable", "vpns_type", "vpns_actl", "vpns_vuse", "vpns_vnet",
+              "vpnc_enable", "vpnc_type", "vpnc_sfw", "vpns_ov_mode",
+              "vpns_ov_prot", "vpns_ov_port", "vpnc_ov_mode", "vpnc_ov_cnat",
+              "vpnc_ov_prot", "vpnc_ov_port",
+          ):
+              assert f"vpn_snapshot->{field}" in nat_builder, field
+          for key in ("vpns_enable", "vpns_type", "vpns_actl", "vpns_vuse",
+                      "vpnc_enable", "vpnc_type", "vpnc_sfw", "vpns_ov_mode",
+                      "vpns_ov_prot", "vpns_ov_port", "vpnc_ov_mode",
+                      "vpnc_ov_cnat", "vpnc_ov_prot", "vpnc_ov_port"):
+              assert f'firewall_read_integer_setting("{key}"' not in nat_builder, key
+          assert 'firewall_read_string_setting_copy_status(\n\t\t"vpns_vnet"' not in nat_builder
           nat_inverted = (
               'firewall_read_not_zero_setting("upnp_enable_x", &is_upnp_enabled)',
           )
@@ -1493,19 +1491,13 @@ jobs:
               assert ipv6_filter.index(gate) < ipv6_filter.index("firewall_open_rule_file("), gate
           for key in ("misc_ping_x", "sshd_enable", "enable_ftp", "upnp_enable_x"):
               assert f'nvram_invmatch("{key}", "0")' not in ipv6_filter
-          ipv6_vpn_gate = 'firewall_read_enabled_setting("vpns_enable", &is_vpns_enabled)'
-          ipv6_vpn_type = 'firewall_read_integer_setting("vpns_type", 0, &i_vpns_type)'
-          assert ipv6_vpn_gate in ipv6_filter
-          assert ipv6_vpn_type in ipv6_filter
-          assert ipv6_filter.index(ipv6_vpn_gate) < ipv6_filter.index("firewall_open_rule_file(")
-          assert ipv6_filter.index(ipv6_vpn_type) < ipv6_filter.index("firewall_open_rule_file(")
-          ipv6_openvpn = (
-              'firewall_read_integer_setting("vpns_ov_prot", 0, &i_vpns_ov_prot)',
-              'firewall_read_integer_setting("vpns_ov_port", 1194, &i_vpns_ov_port)',
-          )
-          for gate in ipv6_openvpn:
-              assert gate in ipv6_filter, gate
-              assert ipv6_filter.index(gate) < ipv6_filter.index("firewall_open_rule_file("), gate
+          assert "vpn_snapshot->vpns_enabled_flag" in ipv6_filter
+          assert "vpn_snapshot->vpns_type" in ipv6_filter
+          assert "vpn_snapshot->vpns_ov_prot" in ipv6_filter
+          assert "vpn_snapshot->vpns_ov_port" in ipv6_filter
+          for key in ("vpns_enable", "vpns_type", "vpns_ov_prot", "vpns_ov_port"):
+              assert f'firewall_read_enabled_setting("{key}"' not in ipv6_filter
+              assert f'firewall_read_integer_setting("{key}"' not in ipv6_filter
           assert 'nvram_match("vpns_enable", "1")' not in ipv6_filter
           assert 'nvram_get_int("vpns_type")' not in ipv6_filter
           assert 'nvram_get_int("vpns_ov_prot")' not in ipv6_filter
@@ -2119,10 +2111,10 @@ jobs:
           assert 'firewall_read_enabled_setting("wan_nat_x"' not in ipv4_filter_builder
           assert "firewall_ipv4_address_is_safe(dmz_ip)" in nat_builder
           assert "firewall_ipv4_address_is_safe(dmz_ip)" in ipv4_filter_builder
-          assert "int use_man, int wan_proto, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const char *dmz_ip)" in firewall_source_compact
-          assert "int tcp_mss_need, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const char *dmz_ip)" in firewall_source_compact
-          assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, dmz_ip);" in firewall_source_compact
-          assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, dmz_ip);" in firewall_source_compact
+          assert "int use_man, int wan_proto, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const char *dmz_ip)" in firewall_source_compact
+          assert "int tcp_mss_need, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const char *dmz_ip)" in firewall_source_compact
+          assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);" in firewall_source_compact
+          assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);" in firewall_source_compact
           assert "test_optional_ipv4_copy_preserves_present_and_missing_values" in firewall_nvram_test
           assert "test_optional_ipv4_copy_fails_closed_on_backend_and_invalid_results" in firewall_nvram_test
           assert "test_optional_ipv4_copy_disables_oversized_values" in firewall_nvram_test

@@ -51,6 +51,7 @@
 #include "firewall_lan_ipv4_snapshot_policy.h"
 #include "firewall_nat_dmz_snapshot_policy.h"
 #include "firewall_remote_listener_snapshot_policy.h"
+#include "firewall_vpn_snapshot_policy.h"
 #include "firewall_wan_ipv4_snapshot_policy.h"
 #include "wan_ipv4_startup_snapshot_policy.h"
 #include "firewall_vts_lport_policy.h"
@@ -2519,6 +2520,7 @@ ipt_filter_rules(char *man_if, char *wan_if, char *lan_if, char *lan_ip,
                  char *logaccept, char *logdrop, int tcp_mss_need,
                  int is_nat_enabled,
                  const struct firewall_remote_listener_snapshot *remote_snapshot,
+                 const struct firewall_vpn_snapshot *vpn_snapshot,
                  const char *dmz_ip)
 {
 FILE *fp;
@@ -2581,7 +2583,7 @@ FILE *fp;
 
 	ret = 0;
 	i_bfplimit_ref = 0;
-	if (!remote_snapshot)
+	if (!remote_snapshot || !vpn_snapshot)
 		return firewall_restore_transaction_encode_builder_error(EINVAL);
 	is_fw_enabled = remote_snapshot->firewall_enabled;
 	is_udpxy_enabled = remote_snapshot->udpxy_enabled;
@@ -2606,6 +2608,19 @@ FILE *fp;
 #if defined (APP_FTPD)
 	is_ftpd_wopen = remote_snapshot->ftpd_wopen;
 	i_ftpd_wport = remote_snapshot->ftpd_wport;
+#endif
+	i_vpns_enable = vpn_snapshot->vpns_enable;
+	i_vpns_type = vpn_snapshot->vpns_type;
+	i_vpns_actl = vpn_snapshot->vpns_actl;
+	i_vpnc_enable = vpn_snapshot->vpnc_enable;
+	i_vpnc_type = vpn_snapshot->vpnc_type;
+	i_vpnc_sfw = vpn_snapshot->vpnc_sfw;
+#if defined (APP_OPENVPN)
+	i_vpns_ov_mode = vpn_snapshot->vpns_ov_mode;
+	i_vpns_ov_prot = vpn_snapshot->vpns_ov_prot;
+	i_vpns_ov_port = vpn_snapshot->vpns_ov_port;
+	i_vpnc_ov_mode = vpn_snapshot->vpnc_ov_mode;
+	i_vpnc_ov_cnat = vpn_snapshot->vpnc_ov_cnat;
 #endif
 #if defined (USE_IPV6)
 	ipv6_type_status = get_ipv6_type_status(&ipv6_type);
@@ -2690,50 +2705,6 @@ FILE *fp;
 			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 
-	ret = firewall_read_integer_setting("vpns_enable", 0, &i_vpns_enable);
-	if (ret != 0)
-		return firewall_restore_transaction_encode_builder_error(ret);
-	ret = firewall_read_integer_setting("vpns_type", 0, &i_vpns_type);
-	if (ret != 0)
-		return firewall_restore_transaction_encode_builder_error(ret);
-	ret = firewall_read_integer_setting("vpns_actl", 0, &i_vpns_actl);
-	if (ret != 0)
-		return firewall_restore_transaction_encode_builder_error(ret);
-
-	ret = firewall_read_integer_setting("vpnc_enable", 0, &i_vpnc_enable);
-	if (ret != 0)
-		return firewall_restore_transaction_encode_builder_error(ret);
-	ret = firewall_read_integer_setting("vpnc_type", 0, &i_vpnc_type);
-	if (ret != 0)
-		return firewall_restore_transaction_encode_builder_error(ret);
-	ret = firewall_read_integer_setting("vpnc_sfw", 0, &i_vpnc_sfw);
-	if (ret != 0)
-		return firewall_restore_transaction_encode_builder_error(ret);
-
-#if defined (APP_OPENVPN)
-	/* Read OpenVPN-only policy only when the corresponding VPN is enabled. */
-	if (i_vpns_enable && i_vpns_type == 2) {
-		ret = firewall_read_integer_setting("vpns_ov_mode", 0, &i_vpns_ov_mode);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-		ret = firewall_read_integer_setting("vpns_ov_prot", 0, &i_vpns_ov_prot);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-		ret = firewall_read_integer_setting("vpns_ov_port", 1194, &i_vpns_ov_port);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-		if (i_vpns_ov_port < 1 || i_vpns_ov_port > 65535)
-			i_vpns_ov_port = 1194;
-	}
-	if (i_vpnc_enable && i_vpnc_type == 2) {
-		ret = firewall_read_integer_setting("vpnc_ov_mode", 0, &i_vpnc_ov_mode);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-		ret = firewall_read_integer_setting("vpnc_ov_cnat", 0, &i_vpnc_ov_cnat);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-	}
-#endif
 
 	/* Snapshot multicast policy before staging any IPv4 filter rules. */
 	if (is_fw_enabled) {
@@ -3612,7 +3583,8 @@ ipt_raw_rules(void)
 #if defined (USE_IPV6)
 static int
 ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
-                  char *logaccept, char *logdrop, int tcp_mss_need)
+                  char *logaccept, char *logdrop, int tcp_mss_need,
+                  const struct firewall_vpn_snapshot *vpn_snapshot)
 {
 	FILE *fp;
 	char timematch[160], *ftype, *dtype;
@@ -3666,7 +3638,14 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 
 	ret = 0;
 	i_bfplimit_ref = 0;
-
+	if (!vpn_snapshot)
+		return firewall_restore_transaction_encode_builder_error(EINVAL);
+	is_vpns_enabled = vpn_snapshot->vpns_enabled_flag;
+	i_vpns_type = vpn_snapshot->vpns_type;
+#if defined (APP_OPENVPN)
+	i_vpns_ov_prot = vpn_snapshot->vpns_ov_prot;
+	i_vpns_ov_port = vpn_snapshot->vpns_ov_port;
+#endif
 
 	ret = get_ipv6_type_status(&ipv6_type);
 	if (ret != 0) {
@@ -3703,28 +3682,6 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 
-	if (is_fw_enabled) {
-		ret = firewall_read_enabled_setting("vpns_enable", &is_vpns_enabled);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-		if (is_vpns_enabled) {
-			ret = firewall_read_integer_setting("vpns_type", 0, &i_vpns_type);
-			if (ret != 0)
-				return firewall_restore_transaction_encode_builder_error(ret);
-#if defined (APP_OPENVPN)
-			if (i_vpns_type == 2) {
-				ret = firewall_read_integer_setting("vpns_ov_prot", 0, &i_vpns_ov_prot);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-				ret = firewall_read_integer_setting("vpns_ov_port", 1194, &i_vpns_ov_port);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-				if (i_vpns_ov_port < 1 || i_vpns_ov_port > 65535)
-					i_vpns_ov_port = 1194;
-			}
-#endif
-		}
-	}
 
 	/* Resolve inverted IPv6 filter selectors before opening the rule file. */
 	if (is_fw_enabled) {
@@ -4320,6 +4277,7 @@ ipt_nat_rules(char *man_if, char *man_ip,
               char *lan_if, char *lan_ip, char *lan_net,
               int use_man, int wan_proto, int is_nat_enabled,
               const struct firewall_remote_listener_snapshot *remote_snapshot,
+              const struct firewall_vpn_snapshot *vpn_snapshot,
               const char *dmz_ip)
 {
 FILE *fp;
@@ -4379,7 +4337,7 @@ FILE *fp;
 	int i_vpnc_ov_prot = 0, i_vpnc_ov_port = 1194;
 #endif
 
-	if (!remote_snapshot)
+	if (!remote_snapshot || !vpn_snapshot)
 		return firewall_restore_transaction_encode_builder_error(EINVAL);
 	is_fw_enabled = remote_snapshot->firewall_enabled;
 	i_http_proto = remote_snapshot->http_proto;
@@ -4403,6 +4361,23 @@ FILE *fp;
 	is_ftp_enabled = remote_snapshot->ftpd_enabled;
 	is_ftpd_wopen = remote_snapshot->ftpd_wopen;
 	i_ftpd_wport = remote_snapshot->ftpd_wport;
+#endif
+	i_vpns_enable = vpn_snapshot->vpns_enable;
+	i_vpns_type = vpn_snapshot->vpns_type;
+	i_vpns_actl = vpn_snapshot->vpns_actl;
+	i_vpns_vuse = vpn_snapshot->vpns_vuse;
+	memcpy(vpns_vnet, vpn_snapshot->vpns_vnet, sizeof(vpns_vnet));
+	i_vpnc_enable = vpn_snapshot->vpnc_enable;
+	i_vpnc_type = vpn_snapshot->vpnc_type;
+	i_vpnc_sfw = vpn_snapshot->vpnc_sfw;
+#if defined (APP_OPENVPN)
+	i_vpns_ov_mode = vpn_snapshot->vpns_ov_mode;
+	i_vpns_ov_prot = vpn_snapshot->vpns_ov_prot;
+	i_vpns_ov_port = vpn_snapshot->vpns_ov_port;
+	i_vpnc_ov_mode = vpn_snapshot->vpnc_ov_mode;
+	i_vpnc_ov_cnat = vpn_snapshot->vpnc_ov_cnat;
+	i_vpnc_ov_prot = vpn_snapshot->vpnc_ov_prot;
+	i_vpnc_ov_port = vpn_snapshot->vpnc_ov_port;
 #endif
 
 	if (is_nat_enabled) {
@@ -4438,75 +4413,6 @@ FILE *fp;
 			return firewall_restore_transaction_encode_builder_error(firewall_status);
 	}
 
-	firewall_status = firewall_read_integer_setting("vpns_enable", 0, &i_vpns_enable);
-	if (firewall_status != 0)
-		return firewall_restore_transaction_encode_builder_error(firewall_status);
-	firewall_status = firewall_read_integer_setting("vpnc_enable", 0, &i_vpnc_enable);
-	if (firewall_status != 0)
-		return firewall_restore_transaction_encode_builder_error(firewall_status);
-	firewall_status = firewall_read_integer_setting("vpns_type", 0, &i_vpns_type);
-	if (firewall_status != 0)
-		return firewall_restore_transaction_encode_builder_error(firewall_status);
-	firewall_status = firewall_read_integer_setting("vpnc_type", 0, &i_vpnc_type);
-	if (firewall_status != 0)
-		return firewall_restore_transaction_encode_builder_error(firewall_status);
-	firewall_status = firewall_read_integer_setting("vpnc_sfw", 0, &i_vpnc_sfw);
-	if (firewall_status != 0)
-		return firewall_restore_transaction_encode_builder_error(firewall_status);
-
-#if defined (APP_OPENVPN)
-	if (i_vpnc_enable && i_vpnc_type == 2) {
-		firewall_status = firewall_read_integer_setting("vpnc_ov_mode", 0, &i_vpnc_ov_mode);
-		if (firewall_status != 0)
-			return firewall_restore_transaction_encode_builder_error(firewall_status);
-		firewall_status = firewall_read_integer_setting("vpnc_ov_cnat", 0, &i_vpnc_ov_cnat);
-		if (firewall_status != 0)
-			return firewall_restore_transaction_encode_builder_error(firewall_status);
-	}
-	if (is_nat_enabled && i_vpns_enable && i_vpns_type == 2) {
-		firewall_status = firewall_read_integer_setting("vpns_ov_mode", 0, &i_vpns_ov_mode);
-		if (firewall_status != 0)
-			return firewall_restore_transaction_encode_builder_error(firewall_status);
-		firewall_status = firewall_read_integer_setting("vpns_ov_prot", 0, &i_vpns_ov_prot);
-		if (firewall_status != 0)
-			return firewall_restore_transaction_encode_builder_error(firewall_status);
-		firewall_status = firewall_read_integer_setting("vpns_ov_port", 1194, &i_vpns_ov_port);
-		if (firewall_status != 0)
-			return firewall_restore_transaction_encode_builder_error(firewall_status);
-		if (i_vpns_ov_port < 1 || i_vpns_ov_port > 65535)
-			i_vpns_ov_port = 1194;
-	}
-	if (is_nat_enabled && i_vpnc_enable && i_vpnc_type == 2) {
-		firewall_status = firewall_read_integer_setting("vpnc_ov_prot", 0, &i_vpnc_ov_prot);
-		if (firewall_status != 0)
-			return firewall_restore_transaction_encode_builder_error(firewall_status);
-		firewall_status = firewall_read_integer_setting("vpnc_ov_port", 1194, &i_vpnc_ov_port);
-		if (firewall_status != 0)
-			return firewall_restore_transaction_encode_builder_error(firewall_status);
-		if (i_vpnc_ov_port < 1 || i_vpnc_ov_port > 65535)
-			i_vpnc_ov_port = 1194;
-	}
-#endif
-
-	if (is_nat_enabled && i_vpns_enable) {
-		firewall_status = firewall_read_integer_setting("vpns_vuse", 0, &i_vpns_vuse);
-		if (firewall_status != 0)
-			return firewall_restore_transaction_encode_builder_error(firewall_status);
-		firewall_status = firewall_read_integer_setting("vpns_actl", 0, &i_vpns_actl);
-		if (firewall_status != 0)
-			return firewall_restore_transaction_encode_builder_error(firewall_status);
-		/* Do not publish NAT rules from an empty fallback if the VPN pool read failed. */
-		firewall_status = firewall_read_string_setting_copy_status(
-			"vpns_vnet", vpns_vnet, sizeof(vpns_vnet));
-		if (firewall_status != 0)
-			return firewall_restore_transaction_encode_builder_error(firewall_status);
-		if (!firewall_nvram_ipv4_address_is_valid(vpns_vnet)) {
-			logmessage(LOGNAME,
-				   "invalid VPN server subnet address; refusing IPv4 NAT rules");
-			errno = EINVAL;
-			return firewall_restore_transaction_encode_builder_error(EINVAL);
-		}
-	}
 
 
 
@@ -5056,6 +4962,8 @@ start_firewall_ex_locked(void)
 	struct nvram_transaction nat_dmz_transaction;
 	struct firewall_remote_listener_snapshot remote_listener_snapshot;
 	struct nvram_transaction remote_listener_transaction;
+	struct firewall_vpn_snapshot vpn_snapshot;
+	struct nvram_transaction vpn_transaction;
 	struct firewall_wan_ipv4_snapshot wan_ipv4_snapshot;
 	struct nvram_transaction wan_ipv4_transaction;
 	char dmz_ip[16] = {0};
@@ -5237,6 +5145,20 @@ start_firewall_ex_locked(void)
 		return status;
 	}
 
+	/* Capture VPN protocol and access policy for both IPv4 tables together. */
+	status = firewall_vpn_snapshot_read(
+		firewall_nvram_transaction_begin,
+		firewall_nvram_transaction_get,
+		firewall_nvram_transaction_end,
+		&vpn_transaction, is_nat_enabled, &vpn_snapshot);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "Cannot read coherent VPN settings for firewall rebuild (status=%d)",
+			   status);
+		errno = status;
+		return status;
+	}
+
 	/* Read optional PPPoE-MWAN detection before changing host networking. */
 	status = firewall_read_enabled_setting("pppoemwan_enable", &is_pppoemwan_enabled);
 	if (status != 0)
@@ -5364,7 +5286,7 @@ start_firewall_ex_locked(void)
 		goto firewall_restore_complete;
 	errno = 0;
 	builder_result = ipt_nat_rules(man_if, man_ip, wan_if, wan_ip, lan_if, lan_ip, lan_net,
-			       i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, dmz_ip);
+			       i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);
 	builder_errno = errno;
 	builder_error = firewall_restore_transaction_record_builder_status(
 		&firewall_core_restore_transaction, builder_result, builder_errno);
@@ -5377,7 +5299,7 @@ start_firewall_ex_locked(void)
 		goto firewall_restore_complete;
 	errno = 0;
 	builder_result = ipt_filter_rules(man_if, wan_if, lan_if, lan_ip, logaccept, logdrop,
-				  i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, dmz_ip);
+				  i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);
 	builder_errno = errno;
 	builder_error = firewall_restore_transaction_record_builder_status(
 		&firewall_core_restore_transaction, builder_result, builder_errno);
@@ -5397,7 +5319,7 @@ start_firewall_ex_locked(void)
 	if (!firewall_restore_transaction_ok(&firewall_core_restore_transaction))
 		goto firewall_restore_complete;
 	errno = 0;
-	builder_result = ip6t_filter_rules(man_if, wan_if, lan_if, logaccept, logdrop, i_tcp_mss);
+	builder_result = ip6t_filter_rules(man_if, wan_if, lan_if, logaccept, logdrop, i_tcp_mss, &vpn_snapshot);
 	builder_errno = errno;
 	builder_error = firewall_restore_transaction_record_builder_status(
 		&firewall_core_restore_transaction, builder_result, builder_errno);
