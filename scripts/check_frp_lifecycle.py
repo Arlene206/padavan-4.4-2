@@ -716,16 +716,22 @@ for allocator_body, owner in ((cron_allocator, "launcher"), (config_allocator, "
                    "printf '%s"):
         require(marker in allocator_body, f"FRP {owner} allocator omits {marker}")
 cron_stage = function_body(source, "frp_manage_watchdog_cron()")
-require('frp_create_private_stage_dir "$FRP_CRON_ROOT" "frp-crontab"' in cron_stage and
+require("stat -c '%d' \"$FRP_CRON_ROOT\"" in cron_stage and
+        "stat -c '%d' \"$FRP_CRONTAB_DIR\"" in cron_stage and
+        'frp_create_private_stage_dir "$FRP_CRONTAB_DIR" "frp-crontab-target"' in cron_stage and
+        'rmdir "$frp_cron_target_probe_dir"' in cron_stage and
+        'frp_create_private_stage_dir "$FRP_CRON_ROOT" "frp-crontab"' in cron_stage and
         'frp_cron_tmp="$frp_cron_stage_dir/entry"' in cron_stage and
         'rmdir "$frp_cron_stage_dir"' in cron_stage and
         '( set -C; : > "$frp_cron_tmp" )' in cron_stage and
         'mv -fT "$frp_cron_tmp" "$frp_cron_file"' in cron_stage,
-        "managed crontab must use an exclusive private same-filesystem stage and clean it on exit")
+        "managed crontab must prove target writability and same-device atomic staging")
 require('FRP_PROCESS_LIFECYCLE_LIB="$repo_root/trunk/user/shared/scripts/process_lifecycle.sh"' in frp_cron_test,
         "FRP crontab host test must use the checked-out process lifecycle helper")
 require("private crontab stage allocation failure" in frp_cron_test and
         "occupied PID/attempt candidate" in frp_cron_test and
+        "cross-device crontab staging was accepted" in frp_cron_test and
+        "unwritable crontab destination was accepted by preflight" in frp_cron_test and
         "FRP crontab private staging uses bounded exclusive mkdir allocation: PASS" in frp_cron_test,
         "FRP crontab regression must cover allocator collision and fail-closed allocation errors")
 require("Uid:" in test and "frp_effective_uid=${4:-0}" in test and

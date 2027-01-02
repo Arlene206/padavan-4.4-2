@@ -454,6 +454,15 @@ frp_manage_watchdog_cron()
 		frp_validate_cron_directory "$frp_cron_root_parent" || exit 1
 		frp_validate_cron_directory "$FRP_CRON_ROOT" || exit 1
 		frp_validate_cron_directory "$FRP_CRONTAB_DIR" || exit 1
+		frp_cron_root_device=$(stat -c '%d' "$FRP_CRON_ROOT") || exit 1
+		frp_crontab_device=$(stat -c '%d' "$FRP_CRONTAB_DIR") || exit 1
+		case "$frp_cron_root_device:$frp_crontab_device" in
+			''|:*|*:*|*[!0-9:]*) exit 1 ;;
+		esac
+		[ "$frp_cron_root_device" = "$frp_crontab_device" ] || {
+			logger -t "frp" "crontab目录与临时文件目录不在同一文件系统，拒绝非原子更新。"
+			exit 1
+		}
 		frp_cron_file="$FRP_CRONTAB_DIR/$http_username"
 		if [ -L "$frp_cron_file" ] ||
 		   { [ -e "$frp_cron_file" ] && [ ! -f "$frp_cron_file" ]; }; then
@@ -480,10 +489,22 @@ frp_manage_watchdog_cron()
 		fi
 
 		umask 077
+		frp_cron_target_probe_dir=
+		frp_cron_stage_dir=
+		frp_cron_tmp=
+		trap '[ -z "$frp_cron_tmp" ] || rm -f "$frp_cron_tmp"; [ -z "$frp_cron_stage_dir" ] || rmdir "$frp_cron_stage_dir" 2>/dev/null || :; [ -z "$frp_cron_target_probe_dir" ] || rmdir "$frp_cron_target_probe_dir" 2>/dev/null || :' 0
+		trap 'exit 1' HUP INT TERM
+		frp_cron_target_probe_dir=$(frp_create_private_stage_dir "$FRP_CRONTAB_DIR" "frp-crontab-target") || {
+			logger -t "frp" "crontab目标目录不可写，拒绝启动或重启FRP。"
+			exit 1
+		}
+		rmdir "$frp_cron_target_probe_dir" || {
+			logger -t "frp" "无法清理crontab目标目录预检项。"
+			exit 1
+		}
+		frp_cron_target_probe_dir=
 		frp_cron_stage_dir=$(frp_create_private_stage_dir "$FRP_CRON_ROOT" "frp-crontab") || exit 1
 		frp_cron_tmp="$frp_cron_stage_dir/entry"
-		trap 'rm -f "$frp_cron_tmp"; rmdir "$frp_cron_stage_dir" 2>/dev/null || :' 0
-		trap 'exit 1' HUP INT TERM
 		( set -C; : > "$frp_cron_tmp" ) 2>/dev/null || exit 1
 		if [ -f "$frp_cron_file" ]; then
 			awk -v managed="$FRP_WATCHDOG_CRON" '$0 != managed { print }' \

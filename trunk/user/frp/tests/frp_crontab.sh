@@ -121,6 +121,12 @@ expect_no_stage()
 		[ -e "$item" ] && fail "staging file leaked: $item" || :
 	done
 }
+expect_no_target_probe()
+{
+	for item in "$FRP_CRONTAB_DIR"/.frp-crontab-target.*; do
+		[ -e "$item" ] && fail "target-directory probe leaked: $item" || :
+	done
+}
 
 crontab="$FRP_CRONTAB_DIR/root"
 cat > "$crontab" <<'EOF'
@@ -136,7 +142,46 @@ frp_manage_watchdog_cron check || fail "valid watchdog crontab preflight failed"
 [ "$(cat "$crontab")" = "$before" ] ||
 	fail "watchdog preflight changed the published crontab"
 expect_no_stage
+expect_no_target_probe
 echo "FRP crontab preflight validates without publishing changes: PASS"
+
+# The temp file and published crontab must share a device: otherwise mv may
+# degrade into copy/unlink and the update is no longer atomic.
+TEST_STAT_PATH="$FRP_CRONTAB_DIR"
+TEST_STAT_FORMAT="%d"
+stat()
+{
+	if [ "${1:-}" = "-c" ] && [ "${2:-}" = "$TEST_STAT_FORMAT" ] &&
+	   [ "${3:-}" = "$TEST_STAT_PATH" ]; then
+		printf '999999\n'
+		return 0
+	fi
+	command stat "$@"
+}
+if frp_manage_watchdog_cron check; then
+	fail "cross-device crontab staging was accepted"
+fi
+unset -f stat
+expect_no_stage
+expect_no_target_probe
+
+# Simulate a read-only or otherwise unwritable crontabs mount. A target-local
+# exclusive mkdir probe must fail before any root-level staging is allocated.
+mkdir()
+{
+	case "${1:-}" in
+		"$FRP_CRONTAB_DIR"/.frp-crontab-target.*) return 1 ;;
+	esac
+	command mkdir "$@"
+}
+if frp_manage_watchdog_cron check; then
+	fail "unwritable crontab destination was accepted by preflight"
+fi
+unset -f mkdir
+[ "$(cat "$crontab")" = "$before" ] ||
+	fail "failed target-directory preflight changed the published crontab"
+expect_no_stage
+expect_no_target_probe
 
 http_username='../root'
 if frp_manage_watchdog_cron check; then
