@@ -1,3 +1,13 @@
+## 2027-01-02 — Align VPN source checker with the additional auxiliary transaction
+
+- Parent main: `2fce2fcf90f2ece06711aaa07e1fdf485d26681e`; exact Firewall Startup Stability #53251311971 passed the remote-listener source checker and its host regression, then failed at `scripts/check_firewall_vpn_snapshot.py`. Its call-site assertions still expected the old NAT/filter/IPv6 builder signatures without `aux_service_snapshot`.
+- Updated that checker to assert the auxiliary snapshot is declared and captured after the VPN snapshot but before rp_filter/host mutations, and to require the new argument at all three builder call sites.
+- Script-shape checks: PASS. Exact-head Actions for THIS COMMIT: PENDING.
+- Next action: inspect the exact Firewall run, repair any remaining stale script contracts, then resume VTS per-entry NVRAM generation consistency.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. Firmware L3/L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Update remote-listener source checker for auxiliary snapshots
 
 - Parent main: `d919447172fe5a2e2f929f91bf2a7ca83646fff3`; exact Firewall Startup Stability run #53251171500 passed all firewall policy and snapshot host regressions through the remote-listener GNU89/ASan/UBSan test, then failed in `scripts/check_firewall_remote_listener_snapshot.py` because the checker expected pre-auxiliary builder signatures and call arguments.

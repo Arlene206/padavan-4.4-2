@@ -27,16 +27,19 @@ ipv6 = body(source, "ip6t_filter_rules(char *man_if")
 compact = " ".join(source.split())
 
 assert "struct firewall_vpn_snapshot vpn_snapshot;" in startup
+assert "struct firewall_aux_service_snapshot aux_service_snapshot;" in startup
 assert "firewall_vpn_snapshot_read(" in startup
+assert "firewall_aux_service_snapshot_read(" in startup
 snapshot = startup.index("firewall_vpn_snapshot_read(")
+aux_snapshot = startup.index("firewall_aux_service_snapshot_read(")
 first_mutation = startup.index('set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)')
 nat_call = startup.index("ipt_nat_rules(man_if")
 filter_call = startup.index("ipt_filter_rules(man_if")
-assert snapshot < first_mutation < nat_call < filter_call
+assert snapshot < aux_snapshot < first_mutation < nat_call < filter_call
 assert "&vpn_transaction, is_nat_enabled, &vpn_snapshot" in startup
-assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);" in compact
-assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);" in compact
-assert "i_tcp_mss, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot);" in compact
+assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, dmz_ip);" in compact
+assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, dmz_ip);" in compact
+assert "i_tcp_mss, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot);" in compact
 
 common = (
     "vpns_enable", "vpns_type", "vpns_actl",
