@@ -2053,8 +2053,8 @@ jobs:
           assert "storage_media_link_parent_status(" in storage_media_publish
           assert "storage_media_link_destination_at_status(directory_fd,target_name)" in storage_media_publish_compact
           assert "create_mp_link_at_with_target_fd(dest_dir,directory_fd,staged_name,force_first_valid," in storage_media_publish_compact
-          assert "target_directory_fd_out ? &target_directory_fd : NULL" in storage_media_publish_compact
-          assert "*target_directory_fd_out = target_directory_fd" in storage_media_publish_compact
+          assert "target_directory_fd_out?&target_directory_fd:NULL" in storage_media_publish_compact
+          assert "*target_directory_fd_out=target_directory_fd" in storage_media_publish_compact
           assert "storage_media_link_publish_staged_at(directory_fd,staged_name,target_name,&staged_info)" in storage_media_publish_compact
           assert "config_file_sync_fd(directory_fd)" in storage_media_publish_compact
           assert storage_media_publish_compact.index("storage_media_link_publish_staged_at(") < storage_media_publish_compact.index("config_file_sync_fd(directory_fd)")
