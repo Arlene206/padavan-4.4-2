@@ -13778,9 +13778,6 @@ int start_udhcpc_wan(char *wan_ifname, int unit, int wait_lease)
 	struct nvram_transaction option_transaction;
 	struct rc_wan_udhcpc_option_snapshot option_snapshot;
 	int index, is_man, option_status, key_length;
-#if defined (USE_IPV6)
-	int ipv6_type, ipv6_type_status;
-#endif
 
 	char log_prefix[32], pidfile[32] = {0};
 	char hostname_key[32], vendor_class_key[32];
@@ -13840,8 +13837,13 @@ int start_udhcpc_wan(char *wan_ifname, int unit, int wait_lease)
 		return option_status;
 	}
 	option_status = rc_wan_udhcpc_option_snapshot_read_with(
-		hostname_key, vendor_class_key, "dr_enable_x", &option_snapshot,
-		wan_nvram_transaction_begin_callback,
+		hostname_key, vendor_class_key, "dr_enable_x",
+#if defined (USE_IPV6)
+		"ip6_service",
+#else
+		NULL,
+#endif
+		&option_snapshot, wan_nvram_transaction_begin_callback,
 		wan_nvram_transaction_get_callback,
 		wan_nvram_transaction_end_callback, &option_transaction);
 	if (option_status != 0) {
@@ -13871,15 +13873,7 @@ int start_udhcpc_wan(char *wan_ifname, int unit, int wait_lease)
 	}
 
 #if defined (USE_IPV6)
-	ipv6_type_status = get_ipv6_type_status(&ipv6_type);
-	if (ipv6_type_status != 0) {
-		errno = ipv6_type_status;
-		logmessage(LOGNAME,
-			   "cannot determine 6rd DHCP option policy; refusing WAN DHCP start (status=%d)",
-			   ipv6_type_status);
-		return ipv6_type_status;
-	}
-	if (ipv6_type == IPV6_6RD) {
+	if (option_snapshot.request_6rd_options) {
 		dhcp_argv[index++] = "-O212";	/* "6rd" */
 		dhcp_argv[index++] = "-O150";	/* "comcast6rd" */
 	}

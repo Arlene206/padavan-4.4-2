@@ -2604,6 +2604,21 @@ jobs:
           assert irt_snapshot < irt_snapshot_error < irt_disabled_gate < irt_policy
           assert "rc_lan_addr6_lifetime_status(status, is_static, irt)" not in net_lan6
           assert "test_lan_addr6_lifetime_requires_verified_static_mode" in lan6_reload_test
+          udhcpc_start = body(wan, "int start_udhcpc_wan(char *wan_ifname, int unit, int wait_lease)")
+          udhcpc_snapshot_call = udhcpc_start.split(
+              "rc_wan_udhcpc_option_snapshot_read_with(", 1
+          )[1].split(");", 1)[0]
+          assert '"dr_enable_x"' in udhcpc_snapshot_call
+          assert '"ip6_service"' in udhcpc_snapshot_call
+          assert udhcpc_snapshot_call.index('"dr_enable_x"') < udhcpc_snapshot_call.index('"ip6_service"')
+          assert "get_ipv6_type_status(" not in udhcpc_start
+          assert "option_snapshot.request_6rd_options" in udhcpc_start
+          assert "request_6rd_options" in nvram_snapshot_policy
+          for case in (
+              "test_transactional_udhcpc_ipv4_only_snapshot_skips_ipv6_selector",
+              "test_transactional_udhcpc_unknown_ipv6_service_skips_6rd_options",
+          ):
+              assert case in nvram_snapshot_test and case + "();" in nvram_snapshot_test
           print("WAN route result propagation, LAN rollback and cleanup ordering contracts: PASS")
 
           PY

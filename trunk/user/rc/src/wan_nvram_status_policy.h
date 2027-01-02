@@ -720,25 +720,28 @@ struct rc_wan_udhcpc_option_snapshot {
 	char hostname[RC_WAN_UDHCPC_OPTION_TEXT_SIZE];
 	char vendor_class[RC_WAN_UDHCPC_OPTION_TEXT_SIZE];
 	int request_dynamic_routes;
+	int request_6rd_options;
 };
 
 /*
- * Hostname, vendor class and dynamic-route request are one DHCP startup
- * decision. Keep them in one transaction so a concurrent UI update cannot
- * combine values from different NVRAM generations.
+ * Hostname, vendor class, dynamic-route request and optional IPv6 service
+ * selector are one DHCP startup decision. When IPv6 is not built, pass a
+ * NULL selector name and preserve the three-field IPv4-only snapshot.
  */
 static inline int
 rc_wan_udhcpc_option_snapshot_read_with(
 	const char *hostname_param_name, const char *vendor_class_param_name,
-	const char *dynamic_routes_param_name,
+	const char *dynamic_routes_param_name, const char *ipv6_service_param_name,
 	struct rc_wan_udhcpc_option_snapshot *snapshot,
 	rc_wan_nvram_transaction_fn begin_transaction,
 	rc_wan_nvram_get_fn get_value,
 	rc_wan_nvram_transaction_fn end_transaction, void *context)
 {
 	char dynamic_routes_text[RC_WAN_UDHCPC_OPTION_TEXT_SIZE];
-	struct rc_wan_nvram_snapshot_field fields[3];
-	int request_dynamic_routes, status;
+	char ipv6_service_text[RC_WAN_UDHCPC_OPTION_TEXT_SIZE] = {0};
+	struct rc_wan_nvram_snapshot_field fields[4];
+	unsigned int field_count = 3U;
+	int request_dynamic_routes, request_6rd_options = 0, status;
 
 	if (!snapshot)
 		return EINVAL;
@@ -750,6 +753,12 @@ rc_wan_udhcpc_option_snapshot_read_with(
 	    strcmp(hostname_param_name, dynamic_routes_param_name) == 0 ||
 	    strcmp(vendor_class_param_name, dynamic_routes_param_name) == 0)
 		return EINVAL;
+	if (ipv6_service_param_name &&
+	    (!ipv6_service_param_name[0] ||
+	     strcmp(ipv6_service_param_name, hostname_param_name) == 0 ||
+	     strcmp(ipv6_service_param_name, vendor_class_param_name) == 0 ||
+	     strcmp(ipv6_service_param_name, dynamic_routes_param_name) == 0))
+		return EINVAL;
 
 	fields[0].param_name = hostname_param_name;
 	fields[0].destination = snapshot->hostname;
@@ -760,19 +769,29 @@ rc_wan_udhcpc_option_snapshot_read_with(
 	fields[2].param_name = dynamic_routes_param_name;
 	fields[2].destination = dynamic_routes_text;
 	fields[2].destination_size = sizeof(dynamic_routes_text);
+	if (ipv6_service_param_name) {
+		fields[3].param_name = ipv6_service_param_name;
+		fields[3].destination = ipv6_service_text;
+		fields[3].destination_size = sizeof(ipv6_service_text);
+		field_count = 4U;
+	}
 
 	status = rc_wan_nvram_copy_snapshot(
-		fields, 3, begin_transaction, get_value, end_transaction, context);
+		fields, field_count, begin_transaction, get_value, end_transaction, context);
 	if (status != 0)
 		return status;
 
 	status = rc_wan_nvram_match_status(
 		0, dynamic_routes_text, "1", &request_dynamic_routes);
+	if (status == 0 && ipv6_service_param_name)
+		status = rc_wan_nvram_match_status(
+			0, ipv6_service_text, "6rd", &request_6rd_options);
 	if (status != 0) {
 		memset(snapshot, 0, sizeof(*snapshot));
 		return status;
 	}
 	snapshot->request_dynamic_routes = request_dynamic_routes;
+	snapshot->request_6rd_options = request_6rd_options;
 	return 0;
 }
 
