@@ -286,6 +286,9 @@ required_lock_file /tmp/samba-config.lock || exit 1
 required_lock_file /tmp/detect_wan.lock || exit 1
 required_lock_file /tmp/detect_link.lock || exit 1
 required_lock_file /tmp/detect_internet.lock || exit 1
+# MTD storage save/restore uses this root-owned lock and marker namespace.
+# Provision it before mdev can launch any hotplug worker.
+required_dir 700 /tmp/.httpd-private || exit 1
 
 # PID 1 notification queues carry privileged service actions.
 required_dir 700 /tmp/rc_notification || exit 1
@@ -338,7 +341,6 @@ mkdir -p -m 777 /var/state/parport/svr_statue
 mkdir -p -m 777 /tmp/var
 mkdir -p -m 777 /tmp/hashes
 mkdir -p -m 777 /tmp/modem
-required_dir 700 /tmp/.httpd-private || exit 1
 mkdir -p -m 700 /home/root
 mkdir -p -m 700 /home/root/.ssh
 mkdir -p -m 755 /etc/storage

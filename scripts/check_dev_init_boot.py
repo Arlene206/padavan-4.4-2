@@ -238,6 +238,8 @@ detect_link_lock_provision = normalized.index(
     "required_lock_file /tmp/detect_link.lock || exit 1")
 detect_internet_lock_provision = normalized.index(
     "required_lock_file /tmp/detect_internet.lock || exit 1")
+httpd_private_dir_provision = normalized.index(
+    "required_dir 700 /tmp/.httpd-private || exit 1")
 dev_mount = normalized.index(
     "required_mount -t tmpfs tmpfs /dev -o size=8K,mode=0755 || exit 1"
 )
@@ -260,8 +262,8 @@ assert tmp_guard < dhcp_route_state_provision < watchdog_lock_provision < mdev_s
 )
 assert (tmp_guard < watchdog_lock_provision < samba_lock_provision
         < detect_wan_lock_provision < detect_link_lock_provision
-        < detect_internet_lock_provision < mdev_scan), (
-    "watchdog, Samba, WAN, link and Internet monitor locks must be root-owned in sticky /tmp before device coldplug")
+        < detect_internet_lock_provision < httpd_private_dir_provision < mdev_scan), (
+    "watchdog, Samba, WAN, link, Internet and MTD storage lock namespaces must be root-provisioned before device coldplug")
 assert "mkdir -p -m 777 /var/lock" not in normalized
 assert "required_lock_file /var/run/samba-config.lock || exit 1" not in normalized
 assert "required_lock_file /var/run/watchdog.lock || exit 1" not in normalized

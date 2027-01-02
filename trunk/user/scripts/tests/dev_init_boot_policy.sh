@@ -23,6 +23,8 @@ rwfs2ubi_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/rwfs2ubi || exit 1
 detect_wan_lock_line=$(grep -nF 'required_lock_file /tmp/detect_wan.lock || exit 1' "$dev_init_source" | cut -d: -f1)
 detect_link_lock_line=$(grep -nF 'required_lock_file /tmp/detect_link.lock || exit 1' "$dev_init_source" | cut -d: -f1)
 detect_internet_lock_line=$(grep -nF 'required_lock_file /tmp/detect_internet.lock || exit 1' "$dev_init_source" | cut -d: -f1)
+httpd_private_dir_line=$(grep -nF 'required_dir 700 /tmp/.httpd-private || exit 1' "$dev_init_source" | cut -d: -f1)
+tmp_guard_line=$(grep -nF 'required_dir 1777 /tmp || exit 1' "$dev_init_source" | cut -d: -f1)
 mdev_scan_line=$(grep -nF 'mdev -s || exit 1' "$dev_init_source" | cut -d: -f1)
 dev_mount_line=$(grep -nF 'required_mount -t tmpfs tmpfs /dev   -o size=8K,mode=0755 || exit 1' "$dev_init_source" | cut -d: -f1)
 [ -n "$dev_mount_line" ] && [ "$dev_mount_line" -lt "$mdev_scan_line" ] || {
@@ -75,8 +77,10 @@ var_run_line=$(grep -nF 'required_dir 777 /var/run || exit 1' "$dev_init_source"
 }
 [ -n "$detect_wan_lock_line" ] && [ "$detect_wan_lock_line" -lt "$detect_link_lock_line" ] &&
 [ "$detect_link_lock_line" -lt "$detect_internet_lock_line" ] &&
-[ "$detect_internet_lock_line" -lt "$mdev_scan_line" ] || {
-	echo "WAN/link/Internet monitor locks must be root-created in sticky /tmp before mdev" >&2
+[ "$detect_internet_lock_line" -lt "$httpd_private_dir_line" ] &&
+[ "$tmp_guard_line" -lt "$httpd_private_dir_line" ] &&
+[ "$httpd_private_dir_line" -lt "$mdev_scan_line" ] || {
+	echo "WAN/link/Internet locks and private MTD storage namespace must be root-provisioned before mdev" >&2
 	exit 71
 }
 media_mount_line=$(grep -nF 'required_mount -t tmpfs tmpfs /media -o size=8K,mode=0755 || exit 1' "$dev_init_source" | cut -d: -f1)
