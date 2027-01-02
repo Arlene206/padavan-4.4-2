@@ -634,7 +634,8 @@ dual_port_cleanup = "wireless_guest_ap_rollback(ifname_ap,IFNAME_2G_GUEST,IFNAME
 # snapshot. The former immediate mode-read rollback was intentionally merged
 # into that common path when activation began using the same snapshot.
 assert rt_control_compact.count(dual_port_cleanup) == 2
-assert "unsignedintrollback_failures_before=control_status.failure_count;" in rt_control_compact
+assert "unsignedintrollback_failures_before;" in rt_control_compact
+assert "rollback_failures_before=control_status.failure_count;" in rt_control_compact
 assert (
     "wireless_guest_rollback_failure_requires_global_rollback("
     "rollback_failures_before,control_status.failure_count)"
@@ -644,8 +645,11 @@ assert "(void)wireless_guest_restart_fail_closed(control_status.first_status);" 
 mode_status_pos = rt_control.index("ap_mode_status = get_ap_mode_status(&is_ap_mode);")
 mode_status_error_pos = rt_control.index(
     '"verify AP/router mode for iNIC guest bridge"', mode_status_pos)
-mode_cleanup_guard_pos = rt_control_compact.index("if(ap_mode_known){", mode_status_error_pos)
-mode_cleanup_pos = rt_control_compact.index(dual_port_cleanup, mode_cleanup_guard_pos)
+mode_cleanup_guard_pos = rt_control.index(
+    "if (ap_mode_known)", mode_status_error_pos)
+mode_cleanup_pos = rt_control.index(
+    "wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,",
+    mode_cleanup_guard_pos)
 assert mode_status_pos < mode_status_error_pos < mode_cleanup_guard_pos < mode_cleanup_pos
 assert "if (!guest_on)" in rt_control[mode_status_pos - 120:mode_status_pos]
 assert "wireless_guest_rt_ap_rollback(&status)" in boot_rollback
