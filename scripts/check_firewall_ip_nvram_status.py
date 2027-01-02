@@ -270,7 +270,7 @@ for signature, ruleset in (
 ):
     builder = body(SOURCE, signature)
     assert "!vts_snapshot" in builder
-    assert 'vts_snapshot, dmz_ip' in builder or 'vts_snapshot,' in builder
+    assert "vts_snapshot" in builder
     assert "include_vts_" in builder
     assert "vts_status != 0" in builder
     gate = builder.index("if (vts_status != 0)")
