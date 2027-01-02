@@ -55,9 +55,11 @@ on:
       - "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_wan_ipv4_snapshot_policy.h"
       - "trunk/user/rc/src/firewall_remote_listener_snapshot_policy.h"
+      - "trunk/user/rc/src/firewall_aux_service_snapshot_policy.h"
       - "trunk/user/rc/src/firewall_vpn_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c"
       - "trunk/user/rc/src/tests/firewall_remote_listener_snapshot_policy.c"
+      - "trunk/user/rc/src/tests/firewall_aux_service_snapshot_policy.c"
       - "trunk/user/rc/src/tests/firewall_vpn_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_filter_shared_snapshot_policy.h"
       - "trunk/user/rc/src/firewall_filter_entry_policy.h"
@@ -164,9 +166,11 @@ on:
       - "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_wan_ipv4_snapshot_policy.h"
       - "trunk/user/rc/src/firewall_remote_listener_snapshot_policy.h"
+      - "trunk/user/rc/src/firewall_aux_service_snapshot_policy.h"
       - "trunk/user/rc/src/firewall_vpn_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c"
       - "trunk/user/rc/src/tests/firewall_remote_listener_snapshot_policy.c"
+      - "trunk/user/rc/src/tests/firewall_aux_service_snapshot_policy.c"
       - "trunk/user/rc/src/tests/firewall_vpn_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_filter_shared_snapshot_policy.h"
       - "trunk/user/rc/src/firewall_filter_entry_policy.h"
@@ -421,6 +425,12 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/firewall-remote-listener-snapshot"
           python3 scripts/check_firewall_remote_listener_snapshot.py
           python3 -m py_compile scripts/check_firewall_remote_listener_snapshot.py
+
+      - name: Compile and run firewall auxiliary-service NVRAM snapshot regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src trunk/user/rc/src/tests/firewall_aux_service_snapshot_policy.c -o "$RUNNER_TEMP/firewall-aux-service-snapshot"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/firewall-aux-service-snapshot"
 
       - name: Compile and run firewall VPN NVRAM snapshot regression
         run: |
@@ -2179,7 +2189,9 @@ jobs:
               "trunk/user/rc/src/firewall_nat_dmz_snapshot_policy.h",
               "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c",
               "trunk/user/rc/src/firewall_wan_ipv4_snapshot_policy.h",
+              "trunk/user/rc/src/firewall_aux_service_snapshot_policy.h",
               "trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c",
+              "trunk/user/rc/src/tests/firewall_aux_service_snapshot_policy.c",
               "trunk/user/rc/src/firewall_lifecycle_lock.h",
               "trunk/user/rc/src/tests/firewall_lifecycle_lock.c",
               "trunk/user/rc/src/firewall_restore_transaction.h",

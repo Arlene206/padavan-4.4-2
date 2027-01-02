@@ -1,10 +1,11 @@
-## 2027-01-02 — Align MAC filter assertions with shared snapshot ownership
+## 2027-01-02 — Add checked auxiliary firewall service snapshot policy
 
-- Parent main: `3703d63ac626106a2e8002f0392d20485136425b`.
-- Exact Firewall Startup Stability #53249453742 failed because its source checker still required direct MAC mode/drop and count readers inside IPv4/IPv6 filter builders. Production had already moved all three fields into the checked `firewall_filter_shared_snapshot`; both builders copy those snapshot fields before rule-file creation.
-- Replaced the stale direct-reader assertions with checks for all three snapshot fields and their pre-file ordering. No production source changed. Targeted source checks PASS; exact-head Actions for THIS COMMIT are PENDING.
-- Next action: inspect this exact run; after it passes, continue the shared auxiliary-service snapshot for Battlenet/VTS gates and Transmission/Aria listeners.
-- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 remain NOT VERIFIED.
+- Parent main: `1836797c5d6ea1ee5966c417de8d0d3d5bb2b041`.
+- Added a checked transaction snapshot for Battlenet, VTS enable/count and Transmission/Aria feature/listener inputs. Conditional reads preserve disabled-feature behavior; invalid VTS counts fail closed; invalid app ports use legacy defaults; read/close errors discard the candidate and preserve the first error.
+- Added GNU89/ASan/UBSan coverage for generation pinning, exact read order, default/missing keys, conditional reads, port fallback, VTS bounds, every read failure and transaction begin/end failures. Added both files to firewall push/PR filters, inline source dependency list and a dedicated Actions test step.
+- Static source/test/workflow shape checks: PASS. Exact-head Actions for THIS COMMIT: PENDING.
+- Next action: inspect exact Firewall Startup Stability and its new host test. Then integrate into IPv4 NAT/filter and IPv6 filter builders, removing duplicate per-builder reads. VTS row coherence remains separate.
+- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
 
 # Cross-session execution mandate
 

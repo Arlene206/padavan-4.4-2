@@ -1,3 +1,16 @@
+## 2027-01-02 — Add checked auxiliary firewall service snapshot policy
+
+- Parent main: `1836797c5d6ea1ee5966c417de8d0d3d5bb2b041`.
+- Added `firewall_aux_service_snapshot_policy.h` to capture Battlenet, VTS enable/count and Transmission/Aria listener settings in one checked NVRAM transaction. NAT and firewall/package gates suppress irrelevant reads; invalid VTS counts fail closed; invalid app ports retain established defaults; read/close errors discard the candidate and preserve the first errno.
+- Added GNU89/ASan/UBSan tests for cross-generation consistency, exact read order, disabled/missing settings, conditional reads, port fallback, VTS bounds, each read failure, transaction begin/end failures and first-error precedence.
+- Added the new header/test to both firewall push/PR path filters, the inline source-contract dependency list and a dedicated host regression step.
+- Static source/test/workflow shape checks: PASS. Local firmware toolchain is unavailable; exact-head Actions for THIS COMMIT: PENDING.
+- Next action: inspect this exact SHA's Firewall Startup Stability run and new GNU89 regression. Then integrate the snapshot into IPv4 NAT/filter and IPv6 filter builders and remove duplicate readers. VTS row-by-row consistency remains separate.
+- Exact checker-fix SHA `1836797c5d6ea1ee5966c417de8d0d3d5bb2b041`: Firewall Startup Stability #53249811697 was still in progress at this checkpoint.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Align MAC filter assertions with shared snapshot ownership
 
 - Parent main: `3703d63ac626106a2e8002f0392d20485136425b`; exact Firewall Startup Stability run #53249453742 failed at the NAT/filter source-contract step after the earlier GNU89 snapshot regressions and preceding assertions passed.
