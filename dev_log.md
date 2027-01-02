@@ -1,3 +1,10 @@
+# 2027-01-02 — Close BusyBox killall firmware L3 validation
+
+- Production SHA 3805c1c801693a80c51aedcbac8ee31b2857108f fixes killall procfs completeness: the scanner's own name match no longer substitutes for an independent non-init inventory witness. Exact BusyBox procps regression #53298854351 PASS.
+- XY-C1 #53298854452 PASS on that exact SHA: Build, TRX verification and artifact upload; artifact #18466900939 (13,105,221 bytes).
+- Wireless DBDC #53298854264 PASS on the same SHA: JCG-836PRO and JCG-Q10Pro each passed cross-build, DBDC RC/TRX verification and artifact upload. Artifacts #18466203733 (21,694,404 bytes) and #18465869124 (18,560,872 bytes).
+- This closes the combined firmware L3 gate for the BusyBox change and the production source tree. Router hardware L4 remains NOT VERIFIED.
+
 # 2027-01-02 — Keep FRP crontab preflight failure diagnostics in its regression
 
 - Parent `b22d20a700f20eb6d440f1d2c950fa09fe77ea69`; commit `e058f754aa038a63266d466ab553a9d54e6e8962`.

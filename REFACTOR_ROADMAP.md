@@ -1,7 +1,7 @@
 ## 2027-01-02 — RT3352 guest disable cleans both possible bridge ports
 
 - Closed the stale-membership gap in normal guest disable as well as rollback. The current AP/router selector does not identify the port used before an AP/router transition, so a valid RT3352 disable detaches both AP and router candidates.
-- Fail-closed cleanup mask, GNU89 regression, standalone source checker and both embedded wireless workflow contracts are synchronized. Production commit `fe45baf4`; gate-contract follow-up `f92cfc45`. Wireless radio-state regression #53270213170 PASS; current-main XY-C1/DBDC remain release gates. Hardware L4 NOT VERIFIED.
+- Fail-closed cleanup mask, GNU89 regression, standalone source checker and both embedded wireless workflow contracts are synchronized. Production commit `fe45baf4`; gate-contract follow-up `f92cfc45`. Wireless radio-state regression #53270213170 PASS. Exact production SHA 3805c1c801693a80c51aedcbac8ee31b2857108f passed XY-C1 #53298854452 Build/TRX/artifact (#18466900939) and DBDC #53298854264 on JCG-836PRO/Q10Pro, both Build/TRX/artifact (artifacts #18466203733/#18465869124). Firmware L3 CLOSED; hardware L4 NOT VERIFIED.
 
 ## 2027-01-01 — DHCPv6 callback generation ABA fencing
 

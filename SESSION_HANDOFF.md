@@ -1,44 +1,45 @@
 # Session handoff — 2027-01-02
 
 ## Repository state
-- Repository: `Arlene206/padavan-4.4-2`; authorized branch: `main`.
-- Current main before this handoff commit: `e058f754aa038a63266d466ab553a9d54e6e8962`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
-- Startup recovery and branch check were completed once this conversation. Do not repeat the broad audit.
-- Main production tree relevant to the current firmware build is `3805c1c801693a80c51aedcbac8ee31b2857108f`; comparison `3805c1c...e058f754` shows only handoff/dev log plus FRP/autostart shell test changes after that firmware SHA.
+- Repository: Arlene206/padavan-4.4-2; authorized branch: main.
+- Current main before this handoff refresh: 437a6ade93da00f1ea4531493923d36a224ae2df. Fetch the live ref before any next write.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify.
+- Startup recovery and branch verification were completed once this conversation. Do not repeat the broad audit.
+- Firmware production source SHA: 3805c1c801693a80c51aedcbac8ee31b2857108f. Comparing it with current main shows only handoff/dev-log and two shell-test files changed afterward; no production firmware source or build-filter changed.
 
 ## Completed production fix — BusyBox killall procfs completeness
-- Commit: `3805c1c801693a80c51aedcbac8ee31b2857108f`.
-- Removed `matched_self` as a substitute for an independent non-init PID in `procps_killall_inventory_is_complete()`; self-match remains only in final name-result policy.
-- Regression and static source checker added. XY-C1 and DBDC workflow filters now track `kill.c` and `procps_pidlist_policy.h`.
-- Exact SHA BusyBox procps regression #53298854351 PASS.
-- XY-C1 #53298854452 PASS on this SHA, including Build, TRX verification and artifact upload. Artifact #18466900939 (`XY-C1-firmware-3805c1c801693a80c51aedcbac8ee31b2857108f`).
-- Wireless DBDC #53298854264 on the same SHA: JCG-836PRO cross-build, TRX verification and artifact upload PASS; artifact #18466203733 (`JCG-836PRO-mipsel-linux-musl-3805c1c801693a80c51aedcbac8ee31b2857108f`). JCG-Q10Pro job was still compiling at the last poll; its TRX/artifact steps remain pending. Do not claim full DBDC L3 until Q10Pro also completes all three gates.
+- Commit 3805c1c801693a80c51aedcbac8ee31b2857108f: procps_killall_inventory_is_complete() now requires an independent non-init PID and no longer accepts matched_self as proof that procfs is complete. Self-match remains in the final name-result policy.
+- Added the GNU89 policy regression, source-checker guard, XY-C1 input filter and symmetric DBDC push/PR filter coverage.
+- Exact production SHA BusyBox procps regression #53298854351 PASS.
+- XY-C1 #53298854452 PASS on this exact SHA: Build XY-C1, TRX verification and artifact upload. Artifact #18466900939, XY-C1-firmware-3805c1c801693a80c51aedcbac8ee31b2857108f, 13,105,221 bytes.
+- Wireless DBDC #53298854264 PASS on the same SHA for both targets:
+  - JCG-836PRO: cross-build, DBDC RC/TRX verification and artifact upload PASS; artifact #18466203733, 21,694,404 bytes.
+  - JCG-Q10Pro: cross-build, DBDC RC/TRX verification and artifact upload PASS; artifact #18465869124, 18,560,872 bytes.
+- Combined firmware L3 gate is CLOSED for SHA 3805c1c. Hardware L4 remains NOT VERIFIED.
 
 ## Completed production fix — FRP watchdog crontab preflight
-- Commit `72faac6add9ce216736444cdf26b891d8608e6a1` fixed a real fail-closed regression introduced in `f3d32340d68dd7facd0b5b8680b4f49dc790c171`: validating the joined device string with a `*:* ` shell pattern rejected every pair because the pattern matched all strings containing the separator. The code now validates each numeric device ID independently, then compares them for same-filesystem atomic rename safety; the static checker asserts both independent validations.
-- Pre-fix FRP run #53298693335 failed at valid crontab preflight on SHA `f3d32340...`; exact post-fix run #53298730579 PASS on `72faac6...`.
-- Test diagnostics were improved in `e058f754aa038a63266d466ab553a9d54e6e8962` to retain logger output and report the failure status if valid-preflight regresses. Exact FRP lifecycle run #53300065533 PASS on e058.
+- Commit 72faac6add9ce216736444cdf26b891d8608e6a1 fixed a real fail-closed regression in frp_manage_watchdog_cron(): the joined device pattern included *:*, which matched every colon-separated pair and rejected valid crontab preflight. The code now validates each numeric device ID separately, then compares them for same-filesystem rename safety.
+- Pre-fix FRP run #53298693335 failed at valid-crontab preflight on SHA f3d32340; exact post-fix #53298730579 PASS. Diagnostic improvements in e058f754aa038a63266d466ab553a9d54e6e8962 retained logger output; exact FRP lifecycle #53300065533 PASS.
 
 ## FRP atomic selector snapshot regressions
-- `9bbabcd582a36f7e1567d1f0e9792ea6316d5a5e` updated the autostart fixture's NVRAM stub to implement `get_snapshot_checked -- frpc_enable frps_enable`, including failure of either selector.
-- `49a5620d2c5542d9ea2e5a783ef86dc0395d56dc` corrected the expected atomic-snapshot diagnostic. Exact process-lifecycle run #53299482661 PASS on that SHA.
-- `b22d20a700f20eb6d440f1d2c950fa09fe77ea69` added FRPS-only and both-disabled selector cases; exact process/lifecycle regression #53299824874 PASS and inventory upload #53299824843 PASS.
-- Exact e058 process inventory upload #53300065554 PASS.
+- 9bbabcd582a36f7e1567d1f0e9792ea6316d5a5e updated the autostart fixture to implement get_snapshot_checked -- frpc_enable frps_enable, including failure of either selector.
+- 49a5620d2c5542d9ea2e5a783ef86dc0395d56dc corrected the expected atomic-snapshot diagnostic; process-lifecycle #53299482661 PASS.
+- b22d20a700f20eb6d440f1d2c950fa09fe77ea69 added FRPS-only and both-disabled cases; process/lifecycle #53299824874 PASS and inventory #53299824843 PASS.
+- Exact e058 process inventory #53300065554 PASS.
 
-## Other verified CI
-- HTTPD and other triggered host regressions on the test-only descendants completed PASS. No current exact-main host failure is known.
-- Router hardware L4 remains NOT VERIFIED.
+## Other verification
+- Current exact source SHA 3805: BusyBox procps #53298854351, XY-C1 #53298854452 and dual-board DBDC #53298854264 all PASS. The six commits through current main after 3805 touched only documentation and shell fixtures, confirmed by GitHub compare.
+- No known exact-main host regression failure. Hardware/router L4 is NOT VERIFIED.
 
-## Next work
-1. Poll DBDC run #53298854264, exact firmware SHA `3805c1c...`: confirm JCG-Q10Pro cross-build, DBDC RC/TRX verification and artifact upload. If failed, inspect the failed step/log and fix the cause; do not call an in-progress job PASS.
-2. Once both DBDC boards pass, record the combined XY-C1 + dual-board DBDC L3 gate in `REFACTOR_ROADMAP.md`. The current-main production firmware tree equals the tested 3805 source tree; descendants since then changed only test/docs files.
-3. Continue with a distinct caller-backed P1 RC/PID1/service-lifecycle defect. The existing `service_lifecycle_policy.h` stop/preflight paths were reviewed in this pass without finding a confirmed defect; do not repeat that audit or invent a fix.
+## Next tasks
+1. Continue with a distinct caller-backed P1 defect from the current roadmap, avoiding the already completed service-lifecycle and broad procfs audits.
+2. For any production source change, add GNU89/ASan/UBSan regression and semantic source contract; update every dependent workflow path filter; validate Actions by exact SHA.
+3. Keep SESSION_HANDOFF.md and dev_log.md accurate; do not create a docs-only commit solely to record successful CI later.
 
 ## Commit discipline
-- For each logical change: complete blobs -> one full Git tree -> one parented commit -> non-force expected-SHA update to `main`.
-- Match Actions by exact `head_sha` and `push` event. PENDING is not PASS.
-- Preserve GNU89, first-error/errno, fail-closed inventory, process PID/start-time identity and backup-branch immutability.
+- For each logical change: complete blobs -> one full Git tree -> one parented commit -> non-force expected-SHA update to main.
+- Match Actions by exact head_sha and push event. PENDING is not PASS.
+- Preserve GNU89, first-error/errno, fail-closed inventory, PID/start-time identity and backup-branch immutability.
 - Preserve historical continuity below.
 
 ## Continuity
