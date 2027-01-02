@@ -1108,9 +1108,13 @@ jobs:
           startup_compact_for_ipv6 = "".join(startup.split())
           assert "ipv6_boot_policy_enabled_status(0,nvram_ipv6_type,IPV6_DISABLED,&ipv6_enabled)" in startup_compact_for_ipv6
           assert "ipv6_disable_required=(ipv6_boot_type_status!=0||!ipv6_enabled);" in startup_compact_for_ipv6
-          assert "ipv6_init_status=init_ipv6_with_type(nvram_ipv6_type);" in startup_compact_for_ipv6
+          ipv6_forwarding_policy = "ipv6_boot_policy_forwarding_enabled_status(ipv6_enabled,is_ap_mode,&ipv6_forwarding_enabled);"
+          ipv6_init_call = "ipv6_init_status=init_ipv6_with_type_and_forwarding(nvram_ipv6_type,ipv6_forwarding_enabled);"
+          assert ipv6_forwarding_policy in startup_compact_for_ipv6
+          assert ipv6_init_call in startup_compact_for_ipv6
+          assert "ipv6_init_status=init_ipv6_with_type(nvram_ipv6_type);" not in startup_compact_for_ipv6
           assert "ipv6_init_status=init_ipv6();" not in startup_compact_for_ipv6
-          assert startup_compact_for_ipv6.index("ipv6_init_status=init_ipv6_with_type(nvram_ipv6_type);") < startup_compact_for_ipv6.index("firewall_startup_policy_wan_failure_status(")
+          assert startup_compact_for_ipv6.index(ipv6_forwarding_policy) < startup_compact_for_ipv6.index(ipv6_init_call) < startup_compact_for_ipv6.index("firewall_startup_policy_wan_failure_status(")
           assert startup.index("if (firewall_startup_status != 0)") < startup.index("start_wan_with_remote_service_status(")
           assert "set_ipv4_forward(0);" in startup
           # A failed firewall/WAN-readiness preflight must not fall through

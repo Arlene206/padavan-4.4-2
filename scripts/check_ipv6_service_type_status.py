@@ -121,7 +121,7 @@ control_with_forwarding = function_body(
 control_compact = "".join(control_with_forwarding.split())
 assert "enable_operations=forwarding_enabled?enable_ops:enable_host_ops;" in control_compact
 assert "enable_host_ops[]={{\"all\",\"forwarding\",0}" in control_compact
-assert "control_if_ipv6_all_with_forwarding(!!enable,!!enable)" in net6
+assert "control_if_ipv6_all_with_forwarding(!!enable, !!enable)" in net6
 init = function_body(net6, "int init_ipv6(void)")
 ir = init.index("get_ipv6_type_status(&ipv6_type)")
 ie = init.index("if (ipv6_type_status != 0)", ir)
