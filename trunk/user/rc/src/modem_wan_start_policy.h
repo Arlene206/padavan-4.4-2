@@ -319,9 +319,28 @@ modem_wan_start_migration_succeeded(int migration_status)
  * node. Treat a missing per-device node as a hard startup error, not as an
  * optional driver with no userspace control operation.
  */
+/*
+ * A failed USB sysfs parent lookup is UNKNOWN, not an optional missing
+ * control node. Preserve the lookup error, or report EIO when the helper
+ * cannot provide one.
+ */
 static inline int
-modem_ndis_qmi_control_node_status(int node_found)
+modem_ndis_usb_port_lookup_status(int lookup_succeeded, int saved_errno)
 {
+	if (lookup_succeeded)
+		return 0;
+	return saved_errno > 0 ? saved_errno : EIO;
+}
+
+/*
+ * qmi_wwan cannot establish a data session without its matching WDM control
+ * node. Preserve discovery errors instead of flattening them into ENODEV.
+ */
+static inline int
+modem_ndis_qmi_control_node_status(int node_found, int node_status)
+{
+	if (node_status != 0)
+		return node_status;
 	return node_found ? 0 : ENODEV;
 }
 

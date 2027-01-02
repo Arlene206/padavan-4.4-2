@@ -1,3 +1,11 @@
+## 2027-01-02 — Fail closed when NDIS USB-parent identity is unreadable
+
+- Parent main SHA: 53f53ed6f069c7b7083ec3e1b050865001cc3341; resulting commit: THIS COMMIT.
+- In `ndis_control_network()`, failure of `get_usb_port_by_device()` left both WDM and TTY discovery statuses at zero. For Huawei NCM, generic CDC-NCM and Sierra transports this could silently degrade to the optional no-control path, because no interface could be tied to the selected physical USB modem. The USB helper may fail on sysfs realpath errors or incomplete topology without returning a usable port.
+- Preserve and normalize the USB-parent lookup result before scanning control nodes; when topology is unknown, assign the failure to both identity-scoped WDM and TTY discovery paths so supported transports cannot fall back to an unscoped or silently absent control node. Also preserve WDM discovery errors in the QMI status classifier rather than flattening them into ENODEV; confirmed no-node remains ENODEV.
+- Added policy regression coverage for successful lookup, errno preservation, missing errno -> EIO, required-control blocking, and QMI discovery-error preservation. Extended the modem WAN source checker to enforce capture and propagation order. Workflow `USB modem WDM/NDIS physical identity stability` is path-triggered by these files.
+- Validation: policy test and integration checker are queued on the commit's exact Actions SHA; firmware build is not run by this workflow. Previous exact-SHA process lifecycle run #53265251501 on 53f53ed6f069c7b7083ec3e1b050865001cc3341 PASSED; XY-C1 L3 build/TRX/artifact PASS remains for production SHA c7a6bad2de77c07c4ea3125d6442dec7fbee7139. Hardware L4 remains unverified.
+
 ## 2027-01-02 — Scope AP-mode checker assertion to the split-reader caller
 
 - Parent main SHA: e4456a767cf473c835842f8aed85fc85912a654b; resulting commit: THIS COMMIT.

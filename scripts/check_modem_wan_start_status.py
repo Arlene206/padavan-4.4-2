@@ -2221,9 +2221,28 @@ ras_readiness = "".join(compact(body(USB_SOURCE, "is_ready_modem_ras(")).split()
 assert "selection_status_out" in ras_readiness
 assert "get_modem_node_ras(node_name,devnum_out,selection_status_out)" in ras_readiness
 ndis_control = "".join(compact(body(USB_SOURCE, "ndis_control_network(")).split())
+assert "errno=0;" in ndis_control
+assert "port_lookup_result=get_usb_port_by_device(" in ndis_control
+assert "port_lookup_errno=errno;" in ndis_control
+assert (
+    "port_lookup_status=modem_ndis_usb_port_lookup_status("
+    "port_lookup_result,port_lookup_errno)" in ndis_control
+)
+assert "wdm_node_status=port_lookup_status;" in ndis_control
+assert "manual_node_status=port_lookup_status;" in ndis_control
 assert "manual_node_status=errno>0?errno:EIO;" in ndis_control
 assert "returnmanual_node_status;" in ndis_control
 assert "cannotreadmanualNDIScontrol-nodeselection" in ndis_control
+qmi_branch_start = ndis_control.index('if(is_usbnet_has_module(ndis_ifname,"qmi_wwan"))')
+qmi_branch_end = ndis_control.index('if(is_usbnet_has_module(ndis_ifname,"cdc_mbim"))', qmi_branch_start)
+qmi_branch = ndis_control[qmi_branch_start:qmi_branch_end]
+assert (
+    "modem_ndis_qmi_control_node_status(control_node_wdm[0]!='\\0',wdm_node_status)"
+    in qmi_branch
+)
+assert "returncontrol_node_status;" in qmi_branch
+assert "test_ndis_usb_port_lookup_status_fails_closed" in WAN_TEST
+assert "test_ndis_usb_port_lookup_status_fails_closed();" in WAN_TEST
 
 ndis_hotplug = compact(body(HOTPLUG_SOURCE, "int mdev_net_main("))
 tty_hotplug = compact(body(HOTPLUG_SOURCE, "int mdev_tty_main("))

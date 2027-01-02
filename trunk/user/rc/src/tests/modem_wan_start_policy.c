@@ -696,6 +696,24 @@ test_ndis_rollback_only_clears_identity_after_ifdown(void)
 }
 
 static void
+test_ndis_usb_port_lookup_status_fails_closed(void)
+{
+	int wdm_node_status, manual_node_status;
+
+	/* A successful lookup ignores any stale errno left by sysfs internals. */
+	assert(modem_ndis_usb_port_lookup_status(1, EACCES) == 0);
+
+	/* Unknown topology must not be mistaken for an optional missing node. */
+	wdm_node_status = modem_ndis_usb_port_lookup_status(0, EACCES);
+	manual_node_status = modem_ndis_usb_port_lookup_status(0, ENOENT);
+	assert(wdm_node_status == EACCES);
+	assert(manual_node_status == ENOENT);
+	assert(modem_ndis_control_failed(1, wdm_node_status));
+	assert(modem_ndis_control_failed(1, manual_node_status));
+	assert(modem_ndis_usb_port_lookup_status(0, 0) == EIO);
+}
+
+static void
 test_ndis_optional_control_path_does_not_block_dhcp(void)
 {
 	int control_required = 0;
@@ -738,13 +756,14 @@ test_qmi_ndis_missing_control_node_blocks_dhcp(void)
 	int control_status;
 	int dhcp_calls = 0;
 
-	control_status = modem_ndis_qmi_control_node_status(0);
+	control_status = modem_ndis_qmi_control_node_status(0, 0);
 	if (!modem_ndis_control_failed(control_required, control_status))
 		dhcp_calls++;
 
 	assert(control_status == ENODEV);
 	assert(dhcp_calls == 0);
-	assert(modem_ndis_qmi_control_node_status(1) == 0);
+	assert(modem_ndis_qmi_control_node_status(1, 0) == 0);
+	assert(modem_ndis_qmi_control_node_status(0, EACCES) == EACCES);
 }
 
 static void
@@ -1646,6 +1665,7 @@ main(void)
 	test_ndis_rollback_only_clears_identity_after_ifdown();
 	test_ndis_control_failure_cleanup_preserves_primary_error();
 	test_ndis_dhcp_failure_cleanup_stops_required_session();
+	test_ndis_usb_port_lookup_status_fails_closed();
 	test_ndis_optional_control_path_does_not_block_dhcp();
 	test_mbim_control_path_blocks_dhcp_until_supported();
 	test_qmi_ndis_missing_control_node_blocks_dhcp();

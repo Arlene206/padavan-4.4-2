@@ -1440,6 +1440,7 @@ ndis_control_network(char *ndis_ifname, int devnum, int is_start,
 		     int *control_required)
 {
 	int valid_node, manual_node_status = 0, wdm_node_status = 0;
+	int port_lookup_result, port_lookup_errno, port_lookup_status;
 	char control_node_wdm[16] = {0}, control_node_tty[16] = {0};
 	char ndis_port_id[64] = {0};
 
@@ -1450,9 +1451,16 @@ ndis_control_network(char *ndis_ifname, int devnum, int is_start,
 	/*
 	 * A WDM node is usable only when its published physical parent and USB
 	 * address match the selected NDIS interface; never take the first WDM
-	 * device on a multi-modem hub.
+	 * device on a multi-modem hub. A failed parent lookup is UNKNOWN rather
+	 * than proof that optional control can safely be skipped.
 	 */
-	if (get_usb_port_by_device(ndis_ifname, ndis_port_id, sizeof(ndis_port_id))) {
+	errno = 0;
+	port_lookup_result = get_usb_port_by_device(
+		ndis_ifname, ndis_port_id, sizeof(ndis_port_id));
+	port_lookup_errno = errno;
+	port_lookup_status = modem_ndis_usb_port_lookup_status(
+		port_lookup_result, port_lookup_errno);
+	if (port_lookup_status == 0) {
 		ndis_port_id[sizeof(ndis_port_id) - 1] = '\0';
 		valid_node = find_modem_node_by_usb_identity("cdc-wdm",
 						       ndis_port_id, devnum, -1, 0, NULL);
@@ -1472,6 +1480,10 @@ ndis_control_network(char *ndis_ifname, int devnum, int is_start,
 		else if (valid_node >= 0)
 			snprintf(control_node_tty, sizeof(control_node_tty),
 				 "ttyUSB%d", valid_node);
+	} else {
+		/* Never fall back to an unscoped WDM or TTY node on unknown topology. */
+		wdm_node_status = port_lookup_status;
+		manual_node_status = port_lookup_status;
 	}
 
 	/*
@@ -1484,7 +1496,7 @@ ndis_control_network(char *ndis_ifname, int devnum, int is_start,
 
 		*control_required = 1;
 		control_node_status = modem_ndis_qmi_control_node_status(
-			control_node_wdm[0] != '\0');
+			control_node_wdm[0] != '\0', wdm_node_status);
 		if (control_node_status != 0) {
 			logmessage(LOGNAME,
 				   "cannot find matching QMI control node for NDIS interface %s",
