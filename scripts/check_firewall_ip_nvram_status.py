@@ -333,27 +333,22 @@ for marker in (
     assert marker in VTS_LPORT_TEST and marker + "();" in VTS_LPORT_TEST
 
 
-# VPN server subnet data influences MASQUERADE routes and must be snapshotted
-# before opening the NAT rules file; backend errors must not become an empty pool.
+# VPN server subnet data influences MASQUERADE routes. Its complete tuple is
+# captured before host-network side effects and consumed without builder rereads.
+VPN_POLICY = (ROOT / "trunk/user/rc/src/firewall_vpn_snapshot_policy.h").read_text()
+startup = body(SOURCE, "start_firewall_ex_locked(void)")
 nat_builder = body(SOURCE, "ipt_nat_rules(char *man_if")
-vpns_read = nat_builder.index("firewall_read_string_setting_copy_status(")
-vpns_call_end = nat_builder.index(";", vpns_read)
-vpns_call = nat_builder[vpns_read:vpns_call_end]
-assert '"vpns_vnet"' in vpns_call and "vpns_vnet" in vpns_call
+assert "firewall_vpn_snapshot_read(" in startup
+assert "firewall_vpn_snapshot_read(" in VPN_POLICY
+assert "vpn_snapshot->vpns_vnet" in nat_builder
+assert "memcpy(vpns_vnet, vpn_snapshot->vpns_vnet, sizeof(vpns_vnet));" in nat_builder
 assert "char vpns_vnet[16]" in nat_builder
-assert vpns_read < nat_builder.index('firewall_open_rule_file(ipt_file, "IPv4 NAT")')
-vpns_error_gate = nat_builder[vpns_call_end:vpns_call_end + 180]
-assert "if (firewall_status != 0)" in vpns_error_gate
-assert "return firewall_restore_transaction_encode_builder_error(firewall_status);" in vpns_error_gate
+assert 'firewall_read_string_setting_copy_status(\n\t\t"vpns_vnet"' not in nat_builder
 assert 'nvram_safe_get("vpns_vnet")' not in nat_builder
 assert "ip2class(vpns_vnet, VPN_SERVER_SUBNET_MASK, vpn_net, sizeof(vpn_net));" in nat_builder
-vpns_valid_call = "firewall_nvram_ipv4_address_is_valid(vpns_vnet)"
-assert vpns_valid_call in nat_builder
-vpns_valid_at = nat_builder.index(vpns_valid_call)
-vpns_file_open_at = nat_builder.index('firewall_open_rule_file(ipt_file, "IPv4 NAT")')
-vpns_ip2class_at = nat_builder.index("ip2class(vpns_vnet, VPN_SERVER_SUBNET_MASK, vpn_net, sizeof(vpn_net));")
-assert vpns_valid_at < vpns_file_open_at < vpns_ip2class_at
-assert "invalid VPN server subnet address; refusing IPv4 NAT rules" in nat_builder
+assert "firewall_nvram_ipv4_address_is_valid(candidate.vpns_vnet)" in VPN_POLICY
+assert "if (status != 0)" in VPN_POLICY
+assert "end_transaction(context)" in VPN_POLICY
 assert "test_vpns_vnet_requires_strict_ipv4_address" in TEST
 assert "test_vpns_vnet_requires_strict_ipv4_address();" in TEST
 assert ("test_vpns_vnet_snapshot_preserves_missing_and_rejects_read_errors" in TEST

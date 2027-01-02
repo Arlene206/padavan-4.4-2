@@ -3584,6 +3584,7 @@ ipt_raw_rules(void)
 static int
 ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
                   char *logaccept, char *logdrop, int tcp_mss_need,
+                  const struct firewall_remote_listener_snapshot *remote_snapshot,
                   const struct firewall_vpn_snapshot *vpn_snapshot)
 {
 	FILE *fp;
@@ -3638,8 +3639,31 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 
 	ret = 0;
 	i_bfplimit_ref = 0;
-	if (!vpn_snapshot)
+	if (!remote_snapshot || !vpn_snapshot)
 		return firewall_restore_transaction_encode_builder_error(EINVAL);
+	is_fw_enabled = remote_snapshot->firewall_enabled;
+	i_http_proto = remote_snapshot->http_proto;
+	is_misc_http_enabled = remote_snapshot->misc_http_enabled;
+	i_misc_httpport = remote_snapshot->misc_http_port;
+	i_http_lanport = remote_snapshot->http_lan_port;
+	is_udpxy_wopen = remote_snapshot->udpxy_wopen;
+	i_udpxy_port = remote_snapshot->udpxy_port;
+	i_udpxy_wport = remote_snapshot->udpxy_wport;
+#if defined (SUPPORT_HTTPS)
+	is_https_wopen = remote_snapshot->https_wopen;
+	i_https_wport = remote_snapshot->https_wport;
+	i_https_lport = remote_snapshot->https_lport;
+#endif
+#if defined (APP_SSHD)
+	is_sshd_enabled = remote_snapshot->sshd_enabled;
+	is_sshd_wopen = remote_snapshot->sshd_wopen;
+	i_sshd_wport = remote_snapshot->sshd_wport;
+#endif
+#if defined (APP_FTPD)
+	is_ftp_enabled = remote_snapshot->ftpd_enabled;
+	is_ftpd_wopen = remote_snapshot->ftpd_wopen;
+	i_ftpd_wport = remote_snapshot->ftpd_wport;
+#endif
 	is_vpns_enabled = vpn_snapshot->vpns_enabled_flag;
 	i_vpns_type = vpn_snapshot->vpns_type;
 #if defined (APP_OPENVPN)
@@ -3654,9 +3678,6 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 		return firewall_restore_transaction_encode_builder_error(ret);
 	}
 
-	ret = firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled);
-	if (ret != 0)
-		return firewall_restore_transaction_encode_builder_error(ret);
 	ret = firewall_read_enabled_setting("url_enable_x", &is_url_enabled);
 	if (ret != 0)
 		return firewall_restore_transaction_encode_builder_error(ret);
@@ -3691,98 +3712,13 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 		ret = firewall_read_not_zero_setting("misc_ping_x", &is_ping_enabled);
 		if (ret != 0)
 			return firewall_restore_transaction_encode_builder_error(ret);
-#if defined (APP_SSHD)
-		ret = firewall_read_not_zero_setting("sshd_enable", &is_sshd_enabled);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-#endif
-#if defined (APP_FTPD)
-		ret = firewall_read_not_zero_setting("enable_ftp", &is_ftp_enabled);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-#endif
 		ret = firewall_read_not_zero_setting("upnp_enable_x", &is_upnp_enabled);
 		if (ret != 0)
 			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 
-	/* Check remote-listener policy and ports before staging any IPv6 rules. */
+	/* Remote listener fields were captured with the IPv4 NAT/filter policy. */
 	if (is_fw_enabled) {
-		i_http_proto = 0;
-#if defined (SUPPORT_HTTPS)
-		ret = firewall_read_integer_setting("http_proto", 0, &i_http_proto);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-#endif
-		if (i_http_proto == 0 || i_http_proto == 2) {
-			ret = firewall_read_enabled_setting("misc_http_x", &is_misc_http_enabled);
-			if (ret != 0)
-				return firewall_restore_transaction_encode_builder_error(ret);
-			if (is_misc_http_enabled) {
-				ret = firewall_read_integer_setting("misc_httpport_x", 0, &i_misc_httpport);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-				ret = firewall_read_integer_setting("http_lanport", 0, &i_http_lanport);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-			}
-		}
-#if defined (SUPPORT_HTTPS)
-		if (i_http_proto == 1 || i_http_proto == 2) {
-			ret = firewall_read_enabled_setting("https_wopen", &is_https_wopen);
-			if (ret != 0)
-				return firewall_restore_transaction_encode_builder_error(ret);
-			if (is_https_wopen) {
-				ret = firewall_read_integer_setting("https_wport", 0, &i_https_wport);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-				ret = firewall_read_integer_setting("https_lport", 0, &i_https_lport);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-			}
-		}
-#endif
-#if defined (APP_SSHD)
-		if (is_sshd_enabled) {
-			ret = firewall_read_enabled_setting("sshd_wopen", &is_sshd_wopen);
-			if (ret != 0)
-				return firewall_restore_transaction_encode_builder_error(ret);
-			if (is_sshd_wopen) {
-				ret = firewall_read_integer_setting("sshd_wport", 0, &i_sshd_wport);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-				/* A failed BFP mode read must not silently disable SSH protection. */
-				ret = firewall_read_integer_setting("sshd_wbfp", 0, &i_bfp_mode);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-			}
-		}
-#endif
-#if defined (APP_FTPD)
-		if (is_ftp_enabled) {
-			ret = firewall_read_enabled_setting("ftpd_wopen", &is_ftpd_wopen);
-			if (ret != 0)
-				return firewall_restore_transaction_encode_builder_error(ret);
-			if (is_ftpd_wopen) {
-				ret = firewall_read_integer_setting("ftpd_wport", 0, &i_ftpd_wport);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-			}
-		}
-#endif
-		ret = firewall_read_enabled_setting("udpxy_wopen", &is_udpxy_wopen);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-		if (is_udpxy_wopen) {
-			ret = firewall_read_integer_setting("udpxy_enable_x", 0, &i_udpxy_port);
-			if (ret != 0)
-				return firewall_restore_transaction_encode_builder_error(ret);
-			if (firewall_unprivileged_port_is_safe(i_udpxy_port)) {
-				ret = firewall_read_integer_setting("udpxy_wport", 0, &i_udpxy_wport);
-				if (ret != 0)
-					return firewall_restore_transaction_encode_builder_error(ret);
-			}
-		}
 #if defined (APP_TRMD)
 		is_trmd_supported = is_torrent_support();
 		if (is_trmd_supported) {
@@ -5319,7 +5255,7 @@ start_firewall_ex_locked(void)
 	if (!firewall_restore_transaction_ok(&firewall_core_restore_transaction))
 		goto firewall_restore_complete;
 	errno = 0;
-	builder_result = ip6t_filter_rules(man_if, wan_if, lan_if, logaccept, logdrop, i_tcp_mss, &vpn_snapshot);
+	builder_result = ip6t_filter_rules(man_if, wan_if, lan_if, logaccept, logdrop, i_tcp_mss, &remote_listener_snapshot, &vpn_snapshot);
 	builder_errno = errno;
 	builder_error = firewall_restore_transaction_record_builder_status(
 		&firewall_core_restore_transaction, builder_result, builder_errno);

@@ -23,6 +23,7 @@ def body(text, signature):
 startup = body(source, "start_firewall_ex_locked(void)")
 nat = body(source, "ipt_nat_rules(char *man_if")
 filter4 = body(source, "ipt_filter_rules(char *man_if")
+filter6 = body(source, "ip6t_filter_rules(char *man_if")
 compact = " ".join(source.split())
 
 assert "struct firewall_remote_listener_snapshot remote_listener_snapshot;" in startup
@@ -30,12 +31,18 @@ assert "firewall_remote_listener_snapshot_read(" in startup
 snapshot = startup.index("firewall_remote_listener_snapshot_read(")
 rp_filter = startup.index('set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)')
 nat_call = startup.index("ipt_nat_rules(man_if")
-filter_call = startup.index("ipt_filter_rules(man_if")
-assert snapshot < rp_filter < nat_call < filter_call
+filter4_call = startup.index("ipt_filter_rules(man_if")
+filter6_call = startup.index("ip6t_filter_rules(man_if")
+assert snapshot < rp_filter < nat_call < filter4_call < filter6_call
 assert "is_udpxy_disabled = !remote_listener_snapshot.udpxy_enabled;" in startup
 assert 'firewall_read_match_setting("udpxy_enable_x", "0"' not in startup
-assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, dmz_ip);" in compact
-assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, dmz_ip);" in compact
+
+assert "int use_man, int wan_proto, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const char *dmz_ip)" in compact
+assert "int tcp_mss_need, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const char *dmz_ip)" in compact
+assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);" in compact
+assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);" in compact
+assert "char *logaccept, char *logdrop, int tcp_mss_need, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot)" in compact
+assert "i_tcp_mss, &remote_listener_snapshot, &vpn_snapshot);" in compact
 
 shared_fields = (
     "firewall_enabled", "http_proto", "misc_http_enabled", "misc_http_port",
@@ -44,24 +51,29 @@ shared_fields = (
     "ftpd_wopen", "ftpd_wport", "udpxy_enabled", "udpxy_wopen",
     "udpxy_port", "udpxy_wport",
 )
-for builder_name, builder in (("IPv4 NAT", nat), ("IPv4 filter", filter4)):
-    assert "remote_snapshot->firewall_enabled" in builder, builder_name
+remote_keys = (
+    "fw_enable_x", "http_proto", "misc_http_x", "misc_httpport_x",
+    "http_lanport", "https_wopen", "https_wport", "https_lport",
+    "sshd_enable", "sshd_wopen", "sshd_wport", "enable_ftp",
+    "ftpd_wopen", "ftpd_wport", "udpxy_enable_x", "udpxy_wopen",
+    "udpxy_wport",
+)
+for name, builder in (
+    ("IPv4 NAT", nat),
+    ("IPv4 filter", filter4),
+    ("IPv6 filter", filter6),
+):
     for field in shared_fields:
-        if builder_name == "IPv4 NAT" and field == "udpxy_enabled":
+        if field == "udpxy_enabled" and name != "IPv4 filter":
             continue
-        assert f"remote_snapshot->{field}" in builder, (builder_name, field)
-    assert 'firewall_read_enabled_setting("fw_enable_x"' not in builder
-    for key in (
-        "http_proto", "misc_http_x", "misc_httpport_x", "http_lanport",
-        "https_wopen", "https_wport", "https_lport", "sshd_enable",
-        "sshd_wopen", "sshd_wport", "enable_ftp", "ftpd_wopen",
-        "ftpd_wport", "udpxy_enable_x", "udpxy_wopen", "udpxy_wport",
-    ):
+        assert f"remote_snapshot->{field}" in builder, (name, field)
+    for key in remote_keys:
         for reader in (
-            "firewall_read_enabled_setting", "firewall_read_not_zero_setting",
+            "firewall_read_enabled_setting",
+            "firewall_read_not_zero_setting",
             "firewall_read_integer_setting",
         ):
-            assert f'{reader}("{key}"' not in builder, (builder_name, reader, key)
+            assert f'{reader}("{key}"' not in builder, (name, reader, key)
 
 assert "firewall_remote_listener_read_status" in policy
 assert "firewall_remote_listener_write_status" in policy

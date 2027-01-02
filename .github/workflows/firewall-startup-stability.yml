@@ -1739,7 +1739,7 @@ jobs:
                   enabled_gate = "is_fw_enabled != 0 && is_fw_enabled != 1"
                   assert enabled_gate in filter_builder
                   assert filter_builder.index(enabled_gate) < filter_builder.index("firewall_open_rule_file(")
-              elif signature.startswith("ipt_"):
+              elif signature.startswith(("ipt_", "ip6t_")):
                   assert "remote_snapshot->firewall_enabled" in filter_builder, signature
               else:
                   enabled_gate = 'firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled)'
