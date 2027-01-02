@@ -550,9 +550,8 @@ for enabled_role in frpc frps; do
 done
 echo "FRP enabled-role executable preflight preserves live daemons and ignores disabled peers: PASS"
 
-# Restore the full-role NVRAM fixture for the existing restart regression below.
-TEST_FRPC_ENABLE=1
-TEST_FRPS_ENABLE=1
+# Restore the full-role NVRAM snapshot for the existing restart regression below.
+TEST_NVRAM_SNAPSHOT='MQ==:MQ==:cm9vdA=='
 frpc_enable=1
 frps_enable=1
 
