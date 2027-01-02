@@ -795,7 +795,7 @@ test_failed_local_guest_rollback_escalates_globally(void)
 }
 
 static void
-test_rt_rollback_always_cleans_both_bridge_candidates(void)
+test_rt_guest_cleanup_always_cleans_both_bridge_candidates(void)
 {
 	const unsigned int both = WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP |
 		WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER;
@@ -1028,7 +1028,7 @@ main(void)
 	test_guest_bridge_membership_preserves_syscall_errno();
 	test_guest_bridge_detach_preserves_syscall_errno();
 	test_failed_local_guest_rollback_escalates_globally();
-	test_rt_rollback_always_cleans_both_bridge_candidates();
+	test_rt_guest_cleanup_always_cleans_both_bridge_candidates();
 	test_guest_ipv6_input_allows_only_neighbor_and_router_discovery();
 	test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps();
 	test_startup_rollback_tracks_only_interfaces_started_here();

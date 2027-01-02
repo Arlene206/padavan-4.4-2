@@ -6864,6 +6864,8 @@ control_guest_rt(int guest_on, int manual)
 	int activation_policy_status = 0;
 #if defined(USE_RT3352_MII)
 	int is_ap_mode = 0, ap_mode_status, ap_mode_known = 0;
+	int bridge_cleanup_status;
+	unsigned int bridge_cleanup_mask = 0U;
 	const char *bridge_ifname = IFNAME_INIC_GUEST_VLAN;
 #else
 	const char *bridge_ifname = IFNAME_2G_GUEST;
@@ -6922,7 +6924,8 @@ control_guest_rt(int guest_on, int manual)
 #if defined(USE_RT3352_MII)
 	/*
 	 * Guest activation already captured AP/router mode with rt_radio_x and
-	 * rt_mode_x. Only a disable request lacks that activation snapshot.
+	 * rt_mode_x. A disable request can follow a mode transition, so its old
+	 * bridge membership cannot be inferred from the current selector.
 	 */
 	if (!guest_on) {
 		ap_mode_status = get_ap_mode_status(&is_ap_mode);
@@ -6936,6 +6939,16 @@ control_guest_rt(int guest_on, int manual)
 				   ap_mode_status);
 			wireless_guest_isolation_status_record(&control_status,
 				"verify AP/router mode for iNIC guest bridge", ap_mode_status);
+		}
+		bridge_cleanup_status = wireless_guest_rt_bridge_cleanup_mask(
+			ap_mode_status, is_ap_mode, &bridge_cleanup_mask);
+		if (bridge_cleanup_status != 0) {
+			wireless_guest_isolation_status_record(&control_status,
+				"select RT guest bridge cleanup targets", bridge_cleanup_status);
+			/* Invalid selector data must not narrow fail-closed cleanup. */
+			bridge_cleanup_mask =
+				WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP |
+				WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER;
 		}
 	}
 #endif
@@ -7033,20 +7046,18 @@ control_guest_rt(int guest_on, int manual)
 				is_ap_changed = 1;
 		}
 #if defined(USE_RT3352_MII)
-		if (ap_mode_known) {
-			/* The active bridge port differs between AP and router mode. */
-			operation_status = wireless_guest_bridge_membership_record(&control_status,
-				"detach 2.4GHz guest bridge port from LAN bridge",
-				bridge_ifname, 0);
-		} else {
-			/*
-			 * A failed mode read must not leave either possible guest
-			 * membership behind. Bring the VIF down, detach both candidate
-			 * ports, and verify the down postcondition.
-			 */
-			wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,
-						   IFNAME_INIC_GUEST_VLAN, &control_status);
-		}
+		/*
+		 * Mode may have changed since this VIF was attached. Detach both
+		 * possible ports even when the current selector is readable.
+		 */
+		if (bridge_cleanup_mask & WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP)
+			(void)wireless_guest_bridge_membership_record(&control_status,
+				"detach AP-mode 2.4GHz guest bridge port from LAN bridge",
+				IFNAME_2G_GUEST, 0);
+		if (bridge_cleanup_mask & WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER)
+			(void)wireless_guest_bridge_membership_record(&control_status,
+				"detach router-mode iNIC guest VLAN from LAN bridge",
+				IFNAME_INIC_GUEST_VLAN, 0);
 #else
 		operation_status = wireless_guest_bridge_membership_record(&control_status,
 			"detach 2.4GHz guest AP from LAN bridge", ifname_ap, 0);
@@ -7068,12 +7079,12 @@ finish_rt:
 		   (!guest_on || rollback_candidate || rollback_on_unknown)) {
 		rollback_failures_before = control_status.failure_count;
 #if defined(USE_RT3352_MII)
-		if (!ap_mode_known)
-			wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,
-						   IFNAME_INIC_GUEST_VLAN, &control_status);
-		else
+		/* Every RT3352 rollback must account for a stale pre-transition port. */
+		wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,
+					   IFNAME_INIC_GUEST_VLAN, &control_status);
+#else
+		wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);
 #endif
-			wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);
 		isolation_status = restart_guest_lan_isolation();
 		wireless_guest_isolation_record(&control_status,
 			"reconcile guest LAN isolation after 2.4GHz AP rollback", isolation_status);

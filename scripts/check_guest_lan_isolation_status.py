@@ -620,20 +620,23 @@ assert "if (!guest_on)" in rt_control
 assert rt_control.index("wireless_guest_activation_snapshot_status_with_ap_mode(") < rt_control.index("wireless_guest_interface_state_checked(IFNAME_2G_MAIN")
 assert rt_control.index("if (!guest_on)") < rt_control.index("get_ap_mode_status(&is_ap_mode)")
 rt_control_compact = "".join(rt_control.split())
-assert "if(ap_mode_known){" in rt_control_compact
-known_cleanup_pos = rt_control_compact.index("if(ap_mode_known){")
-known_detach_pos = rt_control_compact.index(
-    "operation_status=wireless_guest_bridge_membership_record(&control_status,",
-    known_cleanup_pos)
-known_record_pos = rt_control_compact.index(
-    '"detach2.4GHzguestbridgeportfromLANbridge"', known_detach_pos)
-assert known_cleanup_pos < known_detach_pos < known_record_pos
+assert "wireless_guest_rt_bridge_cleanup_mask(" in rt_control
+assert "bridge_cleanup_mask=WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP|WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER;" in rt_control_compact
+disable_cleanup_ap = (
+    'wireless_guest_bridge_membership_record(&control_status,'
+    '"detachAP-mode2.4GHzguestbridgeportfromLANbridge",IFNAME_2G_GUEST,0);'
+)
+disable_cleanup_router = (
+    'wireless_guest_bridge_membership_record(&control_status,'
+    '"detachrouter-modeiNICguestVLANfromLANbridge",IFNAME_INIC_GUEST_VLAN,0);'
+)
+assert disable_cleanup_ap in rt_control_compact
+assert disable_cleanup_router in rt_control_compact
+assert rt_control_compact.index(disable_cleanup_ap) < rt_control_compact.index(disable_cleanup_router)
+assert "bridge_ifname,0);" not in rt_control_compact
 dual_port_cleanup = "wireless_guest_ap_rollback(ifname_ap,IFNAME_2G_GUEST,IFNAME_INIC_GUEST_VLAN,&control_status);"
-# One dual-port rollback covers unknown mode during guest-disable cleanup;
-# the second is the consolidated finish_rt rollback for a failed activation
-# snapshot. The former immediate mode-read rollback was intentionally merged
-# into that common path when activation began using the same snapshot.
-assert rt_control_compact.count(dual_port_cleanup) == 2
+# The consolidated finish_rt rollback always covers both possible RT3352 ports.
+assert rt_control_compact.count(dual_port_cleanup) == 1
 assert "unsignedintrollback_failures_before;" in rt_control_compact
 assert "rollback_failures_before=control_status.failure_count;" in rt_control_compact
 assert (
@@ -645,12 +648,11 @@ assert "(void)wireless_guest_restart_fail_closed(control_status.first_status);" 
 mode_status_pos = rt_control.index("ap_mode_status = get_ap_mode_status(&is_ap_mode);")
 mode_status_error_pos = rt_control.index(
     '"verify AP/router mode for iNIC guest bridge"', mode_status_pos)
-mode_cleanup_guard_pos = rt_control.index(
-    "if (ap_mode_known)", mode_status_error_pos)
-mode_cleanup_pos = rt_control.index(
-    "wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,",
-    mode_cleanup_guard_pos)
-assert mode_status_pos < mode_status_error_pos < mode_cleanup_guard_pos < mode_cleanup_pos
+mode_cleanup_plan_pos = rt_control.index(
+    "wireless_guest_rt_bridge_cleanup_mask(", mode_status_error_pos)
+mode_cleanup_fallback_pos = rt_control.index(
+    "bridge_cleanup_mask =", mode_cleanup_plan_pos)
+assert mode_status_pos < mode_status_error_pos < mode_cleanup_plan_pos < mode_cleanup_fallback_pos
 assert "if (!guest_on)" in rt_control[mode_status_pos - 120:mode_status_pos]
 assert "wireless_guest_rt_ap_rollback(&status)" in boot_rollback
 assert "restart_guest_lan_isolation()" in boot_rollback
@@ -885,7 +887,7 @@ for test_name in (
     "test_guest_activation_unknown_link_state_requires_rollback",
     "test_guest_vif_must_be_down_when_main_ap_is_down",
     "test_shared_guest_isolation_failure_rolls_back_all_guest_bands",
-    "test_rt_rollback_always_cleans_both_bridge_candidates",
+    "test_rt_guest_cleanup_always_cleans_both_bridge_candidates",
     "test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps",
     "test_unknown_ap_dhcp_state_is_reported_and_dropped",
     "test_null_status_is_fail_safe",

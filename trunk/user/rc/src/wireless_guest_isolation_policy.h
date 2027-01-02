@@ -91,10 +91,10 @@ enum {
 
 /*
  * RT3352 MII moves the guest VIF between different bridge ports in AP and
- * router mode. During rollback, wan_route_x describes the requested/current
- * mode, not necessarily the mode that attached the VIF before a failed
- * transition. Always detach both possible ports; br_add_del_if() treats a
- * confirmed non-membership or absent port as an idempotent success.
+ * router mode. During disable or rollback, wan_route_x describes the
+ * requested/current mode, not necessarily the mode that attached the VIF.
+ * Always detach both possible ports; br_add_del_if() treats a confirmed
+ * non-membership or absent port as an idempotent success.
  */
 static inline int
 wireless_guest_rt_bridge_cleanup_mask(int mode_status, int is_ap_mode,
