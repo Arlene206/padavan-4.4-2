@@ -149,7 +149,7 @@ static int killall_by_name(const char *proc_name, pid_t self, int signo, int qui
 	if (errno != 0)
 		scan_error = errno ? errno : EIO;
 	if (!procps_killall_inventory_is_complete(
-			scan_error, non_init_pid_seen, matched_self))
+			scan_error, non_init_pid_seen))
 		scan_error = errno ? errno : EIO;
 	if (scan_error != 0) {
 		free(pending);

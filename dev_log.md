@@ -1,3 +1,11 @@
+# 2027-01-02 — Require an independent procfs witness for BusyBox killall
+
+- Parent main: `72faac6add9ce216736444cdf26b891d8608e6a1`; resulting commit: THIS COMMIT.
+- `killall_by_name()` previously allowed its own matched BusyBox task to substitute for an independent non-init PID in the procfs completeness gate. An incomplete procfs mount showing only PID 1 and killall itself could therefore pass the gate and miss other daemons. Inventory completeness now requires a distinct non-init task, excluding the scanner; self-match remains only in the final result policy.
+- Added a focused GNU89 policy regression proving that self-match does not establish inventory completeness while preserving the historical self-match success result after a complete scan. Updated the semantic source checker. Added XY-C1 and both-board DBDC production-build path triggers for `kill.c` and its policy header, plus trigger-contract tests.
+- Focused local GNU89/`-Werror`/ASan/UBSan policy harness: PASS. Full checked-in host regression and exact-head Actions are required after publication.
+- Exact-head BusyBox procps, Process inventory, XY-C1, and both DBDC target build/TRX/artifact runs: PENDING at commit creation. No L3/L4 claim for this SHA until those target gates pass; router hardware L4 NOT VERIFIED.
+
 # 2027-01-02 — Persist failed IAPP restart retry in NVRAM fallback
 
 - Parent: `5f0b4056baa347f4e1e2e67f8efdd3d966c8cd32`; commit: `6c0e6146f0b37f54d00e0fc76a2d5b2b2bf1d952`.

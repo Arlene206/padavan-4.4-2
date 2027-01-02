@@ -918,6 +918,16 @@ class FirmwareInputPathTests(unittest.TestCase):
                 self.assertEqual(workflow.count(f'      - "{path}"'), 1)
                 self.assertFalse(is_non_firmware_input(path))
 
+    def test_busybox_killall_inventory_paths_trigger_xy_c1_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        for path in (
+            "trunk/user/busybox/busybox-1.24.x/procps/kill.c",
+            "trunk/user/busybox/busybox-1.24.x/include/procps_pidlist_policy.h",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(f'      - "{path}"', workflow)
+                self.assertFalse(is_non_firmware_input(path))
+
     def test_xl2tpd_production_package_triggers_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         trigger = '      - "trunk/user/xl2tpd/**"'

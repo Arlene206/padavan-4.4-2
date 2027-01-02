@@ -19,6 +19,7 @@ API = (BB / "include/libbb.h").read_text()
 POLICY = (BB / "include/procps_pidlist_policy.h").read_text()
 TEST = (BB / "libbb/tests/procps_pidlist_policy.c").read_text()
 WORKFLOW = (ROOT / ".github/workflows/busybox-procps-stat-regression.yml").read_text()
+DBDC_WORKFLOW = (ROOT / ".github/workflows/wireless-dbdc-build.yml").read_text()
 PGREP = (BB / "procps/pgrep.c").read_text()
 PGREP_POLICY = (BB / "include/pgrep_pid_policy.h").read_text()
 PGREP_POLICY_TEST = (BB / "libbb/tests/pgrep_pid_policy.c").read_text()
@@ -403,14 +404,27 @@ require(name_preflight < name_signal_recheck < name_signal and
         "procps_pid_generation_is_current(" not in killall,
         "killall must revalidate the current process name both before the signal phase and immediately before kill(2)")
 killall_compact = "".join(killall.split())
-require("procps_killall_inventory_is_complete(scan_error,non_init_pid_seen,matched_self)" in killall_compact and
-        "procps_killall_inventory_is_complete(int scan_error, int non_init_pid_seen," in POLICY and
+killall_inventory_policy = body(POLICY, "procps_killall_inventory_is_complete(")
+require("procps_killall_inventory_is_complete(scan_error,non_init_pid_seen)" in killall_compact and
+        "matched_self" not in killall_inventory_policy and
+        "procps_killall_inventory_is_complete(int scan_error, int non_init_pid_seen)" in POLICY and
         "errno = EIO;" in POLICY and
         "procps_killall_name_result(signaled, error_count, matched_self)" in killall and
         killall.count("procps_killall_name_result(0, 0, matched_self)") == 2 and
         "procps_killall_name_result" in POLICY and
+        "test_killall_self_match_does_not_prove_inventory_complete" in TEST and
         "test_killall_self_match_survives_candidate_exit_races" in TEST,
-        "killall must preserve its own matched-name success when all external candidates disappear before signaling")
+        "killall must require an independent procfs witness while preserving self-match result semantics")
+
+dbdc_push, dbdc_rest = DBDC_WORKFLOW.split("  pull_request:", 1)
+dbdc_pr, _dbdc_suffix = dbdc_rest.split("  workflow_dispatch:", 1)
+for path in (
+    "trunk/user/busybox/busybox-1.24.x/procps/kill.c",
+    "trunk/user/busybox/busybox-1.24.x/include/procps_pidlist_policy.h",
+):
+    marker = f'      - "{path}"'
+    require(dbdc_push.count(marker) == 1 and dbdc_pr.count(marker) == 1,
+            f"DBDC must trigger once for {path} on push and pull_request")
 
 pidof = body(PIDOF, "int pidof_main(")
 pidof_scan = pidof.index("find_pid_by_name(*argv)")

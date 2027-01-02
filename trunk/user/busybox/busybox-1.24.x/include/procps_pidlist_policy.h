@@ -82,14 +82,13 @@ procps_pid_generation_decide(int status, int error)
 
 /* A clean empty /proc scan cannot prove absence without an external task. */
 static inline int
-procps_killall_inventory_is_complete(int scan_error, int non_init_pid_seen,
-				     int matched_self)
+procps_killall_inventory_is_complete(int scan_error, int non_init_pid_seen)
 {
 	if (scan_error != 0) {
 		errno = scan_error;
 		return 0;
 	}
-	if (!non_init_pid_seen && !matched_self) {
+	if (!non_init_pid_seen) {
 		errno = EIO;
 		return 0;
 	}

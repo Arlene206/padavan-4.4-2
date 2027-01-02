@@ -144,15 +144,24 @@ static void
 test_killall_rejects_an_empty_procfs_inventory(void)
 {
 	errno = 0;
-	assert(procps_killall_inventory_is_complete(0, 1, 0));
+	assert(procps_killall_inventory_is_complete(0, 1));
 	assert(errno == 0);
-	assert(!procps_killall_inventory_is_complete(0, 0, 0));
+	assert(!procps_killall_inventory_is_complete(0, 0));
 	assert(errno == EIO);
-	assert(procps_killall_inventory_is_complete(0, 0, 1));
-	assert(errno == 0);
 	errno = EACCES;
-	assert(!procps_killall_inventory_is_complete(EACCES, 1, 1));
+	assert(!procps_killall_inventory_is_complete(EACCES, 1));
 	assert(errno == EACCES);
+}
+
+static void
+test_killall_self_match_does_not_prove_inventory_complete(void)
+{
+	/* killall matching itself cannot prove other procfs entries are visible. */
+	errno = 0;
+	assert(!procps_killall_inventory_is_complete(0, 0));
+	assert(errno == EIO);
+	/* Keep the historical self-match result after a complete scan. */
+	assert(procps_killall_name_result(0, 0, 1) == 0);
 }
 
 static void
@@ -290,6 +299,7 @@ main(void)
 	test_inventory_ignores_pid1_and_the_current_process();
 	test_empty_procfs_inventory_is_not_an_empty_match_result();
 	test_killall_rejects_an_empty_procfs_inventory();
+	test_killall_self_match_does_not_prove_inventory_complete();
 	test_killall_self_match_survives_candidate_exit_races();
 	test_pid_generation_decisions();
 	test_timeout_parent_reuse_before_signal_is_skipped();

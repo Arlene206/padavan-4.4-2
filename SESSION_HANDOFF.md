@@ -1,41 +1,37 @@
 # Session handoff — 2027-01-02
 
 ## Verified repository state
-- Repository: Arlene206/padavan-4.4-2.
-- Parent main before this checkpoint: 3aa335667ff28d73193d2884dfdbd9d13a288812; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Latest production C source: `40653ac05f70d6d32e776fec94e7c3250fe03ace`. Current main `3aa335667ff28d73193d2884dfdbd9d13a288812` is a checker-only descendant and does not alter production C.
-- Startup recovery and main/backup inventory were completed once; do not repeat.
-- All writes use a complete tree + parented commit + non-force expected-SHA update.
+- Repository: Arlene206/padavan-4.4-2; authorized development branch: `main`.
+- Parent main for the active slice: `72faac6add9ce216736444cdf26b891d8608e6a1`; resulting source/test/build-contract commit: THIS COMMIT. Fetch live `main` before the next write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Startup recovery, branch inventory and active handoff restoration were completed once for this conversation. Do not repeat the broad recovery/audit.
+- Previous production SHA `40653ac05f70d6d32e776fec94e7c3250fe03ace` is fully L3-validated: XY-C1 #53290827701 built and verified TRX/artifact; DBDC #53290827732 built and verified both JCG-836PRO and JCG-Q10Pro TRX/artifacts. Artifacts: XY #18462284099, DBDC #18462952247 and #18463228056. Hardware L4 remains NOT VERIFIED.
 
-## Completed implementation slices
-- Wireless radio status/errno INT_MIN hardening and GNU89 ASan/UBSan: `9f125cf6618fd326438a12532a5dbeb24d0b6090`; subsequent exact-SHA checker repairs: `820aaef...`, `1f371391...`, `52218036...`, `09e307...`.
-- USB printer group-stop rollback now snapshots legacy `p910nd` into the same port-9100 slot as `p9100d`: `acc7e057134f2878e1f35c69533fc5c1ae688536`.
-- USB printer port-zero startup preflight scans legacy `p910nd` only after current `p9100d` is confirmed ABSENT; UNKNOWN remains fail-closed with errno preserved: `4750a5cc12a6869896bcd4ee3fa034ea7ca16d6f`.
-- USB printer/modem workflow include-path and source-checker follow-ups: `ea1118a9f7edb27aaf7d25504f23293e10de9c0d`, `d52ab27d81c717ec875109494c5a1618df45d55b`, `cdb801189b1d2b49bf4d7dd94a2e55118d692eff`, `5f0b4056baa347f4e1e2e67f8efdd3d966c8cd32`.
-- LAN DHCP ancillary retries now persist to both private queue markers and temporary NVRAM fallback:
-  - IAPP daemon restart retry retention: `6c0e6146f0b37f54d00e0fc76a2d5b2b2bf1d952`.
-  - Networkmap refresh retry retention; generalized dual-marker operation/policy shared with IAPP: `40653ac05f70d6d32e776fec94e7c3250fe03ace`.
-  - Checker variable-scope correction: `3aa335667ff28d73193d2884dfdbd9d13a288812`.
-- Dual-store updates always attempt both records, preserve first errno/status, and read failures/malformed fallback values remain retry-pending. This protects unchanged DHCP renewals from losing ancillary work when the queue marker itself cannot be created or cleared.
+## Active implementation slice — BusyBox killall procfs completeness
+- Production paths: `trunk/user/busybox/busybox-1.24.x/procps/kill.c` and `include/procps_pidlist_policy.h`.
+- Defect: `procps_killall_inventory_is_complete()` accepted `matched_self` as an alternative to seeing any independent non-init task. A partial `/proc` view containing PID 1 and killall itself could therefore be incorrectly treated as a complete inventory; self-match is not evidence that other processes are visible.
+- Fix: inventory completeness now requires a distinct non-init PID other than the scanner itself. `matched_self` remains exclusively in `procps_killall_name_result()`, preserving killall's historical self-match success after a complete scan.
+- Regression: `libbb/tests/procps_pidlist_policy.c` proves a self-match cannot establish completeness and separately verifies the final self-match result. `scripts/check_busybox_pidlist_scan.py` enforces the two-argument gate and test.
+- Build wiring: the BusyBox `kill.c` and policy header are explicit XY-C1 firmware inputs and symmetric push/pull_request triggers for the two-board Wireless DBDC firmware build. Added XY detector unit coverage and a DBDC path-filter contract in the BusyBox checker. The dedicated BusyBox procps workflow already tracks the production/header/test/checker paths.
 
-## Exact-SHA validation checkpoint
-- USB printer rollback run #53289007486 PASS; process inventory #53289007435 PASS.
-- USB printer startup source `4750a5c...`: process lifecycle umbrella #53289260359 PASS (162/162), process inventory #53289260493 PASS. Dedicated printer #53289326159 PASS; USB modem identity #53289402077 PASS (41/41); workflow size/AI handoff/HTTPD checks passed.
-- LAN DHCP production source `40653ac...`: WAN callback run #53290827709 failed only in static checker execution with `NameError: networkmap_retry_pending is not defined`; C policy compile/runtime regression had already passed. Checker-only fix in `3aa335...` moved the assertion after its function-body assignment.
-- Exact `3aa335...`: WAN DHCP callback #53290913666 PASS (40/40), HTTPD #53290913711 PASS (52/52). XY-C1 #53290913674 completed SUCCESS in host-only mode; Build XY-C1, TRX verification and artifact upload were all SKIPPED and no artifact was produced. Do not count that as firmware L3.
-- Exact production-C SHA `40653ac...`: NVRAM transaction audit #53290827649 PASS (25/25); process inventory/lifecycle #53290827656 PASS (162/162); Wireless radio #53290827678 PASS (28/28). XY-C1 #53290827701 and Wireless DBDC #53290827732 were still IN_PROGRESS at the last poll, with no failures; XY build had reached the Build step, DBDC had both board cross-builds in progress, TRX verification and artifacts pending. These are the outstanding firmware L3 gates; re-poll exact head SHA.
-- The earlier product source `9f125cf...` has confirmed firmware L3: XY-C1 #53287267988 Build/TRX/artifact PASS and both DBDC boards #53287267905 Build/TRX/artifact PASS. This does not confer L3 on `40653ac...`.
-- Physical router hardware L4 remains NOT VERIFIED.
+## Validation boundary
+- Focused local GNU89/Werror/ASan/UBSan policy harness: PASS. The exact repository Actions job must still compile/run the full checked-in policy regression.
+- The exact resulting main SHA needs push-event validation for:
+  1. BusyBox procps stat/PID-list regression: full `procps_pidlist_policy.c` and `check_busybox_pidlist_scan.py`.
+  2. XY-C1: Build XY-C1 + TRX verification + artifact upload on the same SHA.
+  3. Wireless DBDC: cross-build, TRX verification and artifact upload for both JCG-836PRO and JCG-Q10Pro on the same SHA.
+  4. Process lifecycle inventory and other relevant source-contract suites.
+- Do not claim L3 on this active SHA until XY-C1 and both DBDC board jobs each complete Build + TRX + artifact on that exact SHA. Hardware L4 is separate and NOT VERIFIED.
 
-## First tasks for next GPT
-1. Recheck #53290827701 (XY-C1) and #53290827732 (both DBDC boards) on exact production source `40653ac...`; confirm Build + TRX verification + artifact upload and list artifacts. The checker-only descendant `3aa335...` is already validated by WAN/HTTPD but its XY workflow is host-only.
-2. Continue a new caller-backed RC/PID 1 or service-lifecycle defect; do not repeat startup recovery or previous broad traces.
-3. Keep each defect atomic with focused GNU89 regression and semantic source contract. Preserve first-error, fail-closed, tri-state inventory, PID/start-time identity and firmware compatibility.
+## First tasks for the next GPT
+1. Fetch live `main`, then inspect exact-head push runs for THIS COMMIT. Triage the first failing BusyBox checker/test/build step; do not weaken assertions. Confirm XY-C1 Build/TRX/artifact and both DBDC board Build/TRX/artifact on the same SHA.
+2. Once those gates close, continue a distinct caller-backed P1 service/PID1/process-lifecycle defect; avoid repeating the completed broad procfs inventory audit.
+3. Preserve GNU89 compatibility, first-error/errno semantics, fail-closed/tri-state inventory, PID/start-time identity, and exact build dependency filters.
 
 ## Verification discipline
-- Match Actions by exact `head_sha` and push event. Pending CI does not block independent work.
-- Firmware L3 requires Build + TRX verification + artifact upload on the same production-C SHA. Hardware L4 is separate.
-- Do not alter frozen backup; never force-push.
+- Match Actions by exact `head_sha` and `push` event; PENDING does not block independent work.
+- Keep each logical fix atomic: complete blobs -> one tree -> one parented commit -> non-force expected-SHA update to `main`.
+- Do not alter the frozen backup; never force-push or use development branches/PRs.
 - Preserve historical continuity below.
 
 ## Continuity

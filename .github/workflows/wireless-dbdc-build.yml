@@ -7,6 +7,8 @@ on:
     paths:
       - "trunk/user/busybox/busybox-1.24.x/libbb/find_pid_by_name.c"
       - "trunk/user/busybox/busybox-1.24.x/include/procps_name_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/include/procps_pidlist_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/procps/kill.c"
       - ".github/workflows/wireless-dbdc-build.yml"
       - "scripts/check_rc_boot_module_loads.py"
       - "trunk/user/rc/src/wireless_module_load_policy.h"
@@ -54,6 +56,8 @@ on:
     paths:
       - "trunk/user/busybox/busybox-1.24.x/libbb/find_pid_by_name.c"
       - "trunk/user/busybox/busybox-1.24.x/include/procps_name_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/include/procps_pidlist_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/procps/kill.c"
       - ".github/workflows/wireless-dbdc-build.yml"
       - "scripts/check_rc_boot_module_loads.py"
       - "trunk/user/rc/src/wireless_module_load_policy.h"
