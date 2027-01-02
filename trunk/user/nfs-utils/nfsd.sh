@@ -459,7 +459,7 @@ func_nfs_state_checksum()
 	case "$checksum" in
 		*[!0-9a-f]*) return 1 ;;
 	esac
-	printf '%s\\n' "$checksum"
+	printf '%s\n' "$checksum"
 }
 
 func_reset_nfs_state_file()

@@ -58,10 +58,10 @@ case "$name" in
 		;;
 	md5sum)
 		hash_output=$(/usr/bin/md5sum "$@") || exit $?
-		printf '%s\\n' "$hash_output"
+		printf '%s\n' "$hash_output"
 		if [ -n "${MUTATE_NFS_STATE_AFTER_HASH:-}" ] &&
 		   [ ! -f "$STATE_DIR/hash-mutation-done" ]; then
-			printf 'newer!\\n' > "$MUTATE_NFS_STATE_AFTER_HASH"
+			printf 'newer!\n' > "$MUTATE_NFS_STATE_AFTER_HASH"
 			: > "$STATE_DIR/hash-mutation-done"
 		fi
 		exit 0
@@ -637,7 +637,7 @@ echo "NFS state reset rejects symlink and hard-link leaves without modifying ali
 reset_fixture
 mark_running_process rpcbind
 : > "$tmp_dir/etc/exports"
-printf 'before\\n' > "$tmp_dir/var/lib/nfs/etab"
+printf 'before\n' > "$tmp_dir/var/lib/nfs/etab"
 status=$(MUTATE_NFS_STATE_AFTER_HASH="$tmp_dir/var/lib/nfs/etab" \\
 	TRUNCATE_NFS_STAT_TIMESTAMPS=1 run_command "" "" start)
 assert_failed "$status" "NFS state target changed within BusyBox stat timestamp precision"
