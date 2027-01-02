@@ -1,4 +1,8 @@
-# 2027-01-02 — Correct legacy radio-flag compatibility assertion
+# 2027-01-02 — Align iNIC signal checker with strict MLME flag parsing
+
+- Exact iNIC signal workflow `#53311639326` on `04b45ca6c84e1ab8244791856f94e524daaab2e2` failed its final source-contract step. Inspection found the stale assertion in `scripts/check_inicd_signals.py` still required `check_inic_mii_rebooted()` to call the legacy truthiness parser. That consumer now intentionally uses the strict binary parser; the checker is updated accordingly. The separate guest-schedule assertion continues to require the legacy parser, preserving its compatibility contract.
+- No production source change in this follow-up. The exact wireless-radio, DBDC and XY-C1 builds for `04b45ca` were still pending/in progress when last queried; this new head must be checked for the iNIC and wireless reruns.
+
 
 - Reviewed the newly queued wireless Actions for `04b45ca6c84e1ab8244791856f94e524daaab2e2` before relying on them and found a mistake in the added Python contract: it rejected the exact generic `"2" => enabled` assertion that must remain for guest/schedule compatibility. Replaced that contradictory negative check with an explicit compacted assertion of the existing legacy test, while keeping strict 0/1 behavior confined to the new binary helper and internal radio-state call sites.
 - No production source changed in this follow-up. The `04b45ca` wireless-radio, DBDC and XY-C1 runs were queued/in progress when this was corrected; the new SHA's exact Actions must be checked.

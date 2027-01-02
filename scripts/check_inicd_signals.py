@@ -338,7 +338,7 @@ assert "iNIC health monitor did not stop" in stop_wifi[stop_daemon:stop_guest]
 assert "int\ncheck_inic_mii_rebooted(void)" in wifi
 inic_check = function_body(wifi, "check_inic_mii_rebooted(void)")
 radio_read_call = 'api_result = nvram_get_checked("mlme_radio_rt", &radio_value);'
-radio_parse_call = "radio_read_status = wireless_radio_nvram_flag_status("
+radio_parse_call = "radio_read_status = wireless_radio_nvram_binary_flag_status("
 radio_error_gate = "if (radio_read_status != 0)"
 disabled_gate = "if (!radio_enabled)"
 radio_context_decl = "wireless_inic_radio_context_t radio_context;"

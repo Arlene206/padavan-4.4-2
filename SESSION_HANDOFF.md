@@ -1,5 +1,11 @@
 # Session handoff — 2027-01-02
 
+## Latest workflow contract repair — iNIC strict MLME state
+- Parent main: `1ed7ac123921a338afc3da3ba72c87a4fa4cefe9`. iNIC signal run `#53311639326` failed its final source-contract check because `scripts/check_inicd_signals.py` still expected the old truthiness helper in `check_inic_mii_rebooted()`. The runtime now correctly uses the strict binary helper; updated that assertion. The guest-schedule contract intentionally still expects the legacy parser.
+- No production C changed in this follow-up. Recheck the new iNIC and wireless-radio workflows for their exact head SHA. The prior wireless run was still executing, while DBDC/XY-C1 cross-build/TRX/artifact were in progress; do not claim completion until confirmed.
+- Next: inspect exact-SHA iNIC, wireless-radio, XY-C1 Build/TRX/artifact and DBDC outcomes. Physical router L4 remains NOT VERIFIED.
+
+
 ## Latest checker correction — retain generic radio flag compatibility
 - Parent main: `04b45ca6c84e1ab8244791856f94e524daaab2e2`. The checker added with `04b45ca6c84e1ab8244791856f94e524daaab2e2` had an inverted/duplicated negative assertion that contradicted the intentionally retained generic `"2" => enabled` test. It now positively asserts the legacy generic contract; the new strict binary helper remains limited to MLME/radio-enable state consumers.
 - No production source changed here. Exact-SHA wireless radio, DBDC and XY-C1 Actions for the new head need verification. Preceding `04b45ca` Actions were queued/in progress at the time of correction.
