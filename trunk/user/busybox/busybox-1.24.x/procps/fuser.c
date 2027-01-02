@@ -49,6 +49,7 @@ struct globals {
 	smallint kill_failed;
 	int killsig;
 	int scan_failed;
+	int non_init_pid_seen;
 	struct fuser_pid_match *matched_pids;
 	unsigned int matched_pid_count;
 	unsigned int matched_pid_capacity;
@@ -61,6 +62,7 @@ struct globals {
 	G.kill_failed = 0; \
 	G.killsig = SIGKILL; \
 	G.scan_failed = 0; \
+	G.non_init_pid_seen = 0; \
 	G.matched_pid_count = 0; \
 	G.matched_pid_capacity = 1; \
 	G.matched_pids = xzalloc(sizeof(*G.matched_pids)); \
@@ -370,7 +372,11 @@ static enum fuser_scan_result scan_recursive(const char *path)
 		switch (G.recursion_depth) {
 		case PROC_DIR:
 			pid = (pid_t)bb_strtou(d_ent->d_name, NULL, 10);
-			if (errno != 0 || pid == G.mypid)
+			if (errno != 0 || pid <= 0)
+				break;
+			if (pid > 1)
+				G.non_init_pid_seen = 1;
+			if (pid == G.mypid)
 				break;
 			start_time = 0;
 			if (option_mask32 & OPT_KILL) {
@@ -641,6 +647,8 @@ int fuser_main(int argc UNUSED_PARAM, char **argv)
 	scan_result = scan_recursive("/proc");
 	if (G.scan_failed)
 		scan_result = FUSER_SCAN_ERROR;
+	scan_result = fuser_scan_require_non_init_inventory(
+		scan_result, G.non_init_pid_seen);
 	if (scan_result == FUSER_SCAN_MATCH && (option_mask32 & OPT_KILL)) {
 		if (validate_staged_pid_generations() != 0 ||
 		    validate_staged_pid_matches() != 0)

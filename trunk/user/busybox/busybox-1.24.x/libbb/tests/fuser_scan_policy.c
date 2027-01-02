@@ -33,6 +33,19 @@ test_signals_require_complete_positive_inventory(void)
 }
 
 static void
+test_empty_or_pid1_only_procfs_inventory_is_incomplete(void)
+{
+	errno = 0;
+	assert(fuser_scan_require_non_init_inventory(FUSER_SCAN_EMPTY, 1) == FUSER_SCAN_EMPTY);
+	assert(fuser_scan_require_non_init_inventory(FUSER_SCAN_MATCH, 1) == FUSER_SCAN_MATCH);
+	assert(fuser_scan_require_non_init_inventory(FUSER_SCAN_EMPTY, 0) == FUSER_SCAN_ERROR);
+	assert(errno == EIO);
+	errno = EACCES;
+	assert(fuser_scan_require_non_init_inventory(FUSER_SCAN_ERROR, 0) == FUSER_SCAN_ERROR);
+	assert(errno == EACCES);
+}
+
+static void
 test_proc_net_socket_identity_failures_are_errors(void)
 {
 	assert(fuser_scan_socket_setup_error(0, 0, 0, 0, 0, 0) == 0);
@@ -166,6 +179,7 @@ main(void)
 	test_errors_override_partial_matches();
 	test_scan_cleanup_preserves_first_error();
 	test_signals_require_complete_positive_inventory();
+	test_empty_or_pid1_only_procfs_inventory_is_incomplete();
 	test_proc_net_socket_identity_failures_are_errors();
 	test_start_time_parser_handles_parentheses_in_comm();
 	test_start_time_parser_rejects_wrong_pid_and_invalid_state();

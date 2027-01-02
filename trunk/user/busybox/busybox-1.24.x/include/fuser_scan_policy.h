@@ -83,6 +83,17 @@ fuser_scan_may_signal(enum fuser_scan_result result)
 	return result == FUSER_SCAN_MATCH;
 }
 
+/* A clean-looking /proc view with no non-init task is not an inventory. */
+static inline enum fuser_scan_result
+fuser_scan_require_non_init_inventory(enum fuser_scan_result result,
+				      int non_init_pid_seen)
+{
+	if (result == FUSER_SCAN_ERROR || non_init_pid_seen)
+		return result;
+	errno = EIO;
+	return FUSER_SCAN_ERROR;
+}
+
 static inline int
 fuser_scan_error_is_gone(int error)
 {

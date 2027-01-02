@@ -937,13 +937,18 @@ require("errno != ENOENT && errno != ESRCH" in fuser_scan,
         "fuser must distinguish vanished procfs entries from permission/I/O failures")
 fuser_pid_case = fuser_scan[fuser_scan.index("case PROC_DIR:"):
                             fuser_scan.index("case PROC_DIR_LINKS:")]
+parse_pid = fuser_pid_case.index("pid = (pid_t)bb_strtou(d_ent->d_name, NULL, 10)")
+non_init_pid = fuser_pid_case.index("if (pid > 1)", parse_pid)
+non_init_mark = fuser_pid_case.index("G.non_init_pid_seen = 1;", non_init_pid)
+self_skip = fuser_pid_case.index("if (pid == G.mypid)", non_init_mark)
 pre_identity = fuser_pid_case.index("read_pid_start_time(pid, &start_time)")
 child_scan = fuser_pid_case.index("child_result = scan_recursive(subpath)")
 post_identity = fuser_pid_case.index("read_pid_start_time(pid, &after_start_time)", child_scan)
 generation_compare = fuser_pid_case.index("after_start_time != start_time", post_identity)
 remember = fuser_pid_case.index("remember_pid(pid, start_time)", generation_compare)
 require("if (option_mask32 & OPT_KILL)" in fuser_pid_case and
-        pre_identity < child_scan < post_identity < generation_compare < remember and
+        parse_pid < non_init_pid < non_init_mark < self_skip < pre_identity <
+        child_scan < post_identity < generation_compare < remember and
         "if (remember_pid(pid, start_time) != 0)" in fuser_pid_case and
         "kill(" not in fuser_pid_case and "printf(" not in fuser_pid_case,
         "fuser -k must fence PID generation around each process subtree and fail on staging errors")
@@ -1058,19 +1063,29 @@ require("fuser_pid_still_matches_target(" in target_validator and
         "G.matched_pids[write_index++]" in target_validator and
         "G.matched_pid_count = write_index;" in target_validator,
         "fuser must preflight and compact only processes still referencing the target")
-preflight = fuser_main.index("validate_staged_pid_generations()")
+root_scan = fuser_main.index('scan_result = scan_recursive("/proc");')
+scan_failed_override = fuser_main.index("if (G.scan_failed)", root_scan)
+inventory_gate = fuser_main.index(
+    "fuser_scan_require_non_init_inventory(", scan_failed_override
+)
+preflight = fuser_main.index("validate_staged_pid_generations()", inventory_gate)
 target_preflight = fuser_main.index("validate_staged_pid_matches()", preflight)
 fuser_error = fuser_main.index("if (scan_result == FUSER_SCAN_ERROR)")
 fuser_commit = fuser_main.index("if (fuser_scan_may_signal(scan_result))")
 fuser_recheck = fuser_main.index("fuser_pid_still_matches_target(", fuser_commit)
 fuser_kill = fuser_main.index("kill(G.matched_pids[i].pid", fuser_recheck)
-require(preflight < target_preflight < fuser_error < fuser_commit < fuser_recheck < fuser_kill and
+require(root_scan < scan_failed_override < inventory_gate < preflight <
+        target_preflight < fuser_error < fuser_commit < fuser_recheck < fuser_kill and
         "if (match_status == 0)" in fuser_main[fuser_recheck:fuser_kill] and
         "if (match_status < 0)" in fuser_main[fuser_recheck:fuser_kill] and
         'printf("%d ", (int)G.matched_pids[i].pid)' in fuser_main and
         "ssize_t length = read(" in reader and
         "process scan incomplete; no processes signalled" in fuser_main,
         "fuser must revalidate target ownership for all candidates before signalling and immediately before each signal")
+require("fuser_scan_require_non_init_inventory" in FUSER_POLICY and
+        "if (result == FUSER_SCAN_ERROR || non_init_pid_seen)" in FUSER_POLICY and
+        "test_empty_or_pid1_only_procfs_inventory_is_incomplete" in FUSER_TEST,
+        "fuser must reject empty and PID-1-only procfs views")
 for token in ("FUSER_SCAN_ERROR = -1", "FUSER_SCAN_EMPTY = 0",
               "FUSER_SCAN_MATCH = 1", "return FUSER_SCAN_ERROR;",
               "result == FUSER_SCAN_MATCH"):
