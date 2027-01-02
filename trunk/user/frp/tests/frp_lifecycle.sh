@@ -506,12 +506,14 @@ for enabled_role in frpc frps; do
 	frps_enable=0
 	case "$enabled_role" in
 		frpc)
-			TEST_FRPC_ENABLE=1; frpc_enable=1
+			TEST_NVRAM_SNAPSHOT='MQ==:MA==:cm9vdA=='
+			frpc_enable=1
 			add_process 301 frpc /tmp/frp/myfrpc.ini
 			chmod 600 "$FRP_TEST_FRPS"
 			;;
 		frps)
-			TEST_FRPS_ENABLE=1; frps_enable=1
+			TEST_NVRAM_SNAPSHOT='MA==:MQ==:cm9vdA=='
+			frps_enable=1
 			add_process 302 frps /tmp/frp/myfrps.ini
 			chmod 600 "$FRP_TEST_FRPC"
 			;;
