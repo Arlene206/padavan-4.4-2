@@ -1,8 +1,8 @@
-## 2027-01-02 — RT3352 scheduled radio wake fallback
+## 2027-01-02 — RT3352 scheduled radio wake fallback (CLOSED — exact XY-C1 + DBDC L3 PASS)
 
-- `mlme_radio_rt_apply()` now prefers an UP VIF but can wake through a registered DOWN VIF after scheduled-off startup; no present VIF still fails closed. This fixes the RT3352 MII wake path.
-- Product `ef08f6f27d1afdf682ac4d87405fdb0491072e71`; caller source contract plus existing GNU89 VIF policy test. Wireless #53302184331 PASS after workflow-only correction `f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b`.
-- XY-C1 #53302076143 and DBDC #53302075994 were pending; L3 not closed, hardware L4 NOT VERIFIED.
+- `mlme_radio_rt_apply()` prefers an UP VIF but can wake through a registered DOWN VIF after scheduled-off startup; no present VIF still fails closed. This fixes the RT3352 MII wake path.
+- Product `ef08f6f27d1afdf682ac4d87405fdb0491072e71`; caller source contract and GNU89 VIF policy test passed. Wireless #53302184331 PASS after workflow-only correction `f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b`.
+- XY-C1 #53302076143 completed Build/TRX/artifact (#18468161273); DBDC #53302075994 completed both JCG-836PRO and Q10Pro Build/TRX/artifact (#18468265386, #18468250360). Firmware L3 CLOSED; hardware L4 NOT VERIFIED.
 
 
 ## 2027-01-02 — RT3352 guest disable cleans both possible bridge ports

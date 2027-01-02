@@ -1,3 +1,13 @@
+## 2027-01-02 — Reconcile exact-SHA validation and session handoff
+
+- Handoff base main: `1981ea83c2276a47f248936375a384f3eed22085`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- SoftEther atomic downloader: initial CI found a test harness bug (`mktemp` made a regular file); `0161fdc0f66aaaab4e68fba956b3a8d9e83d3574` switched to `mktemp -d`. Exact SoftEther #53318840043 and Process inventory #53318840045 passed.
+- DHCPv6 callback ABA fence: GNU89 ASan/UBSan regression passed; exact product SHA `cbc2fd59dbef15b3595f1231e04467f88b2e82e8` had XY-C1 #53237712187 and both DBDC builds #53237712150 complete Build/TRX/artifact success. Integrated WAN DHCP callback #53309154093 passed on descendant `46bdee05e6b64f65b42005471664fee36ae48bea`.
+- PPP IPv6 stale-down owner guard: product SHA `f9da8042885201c7ac0f9e165aefd1c2538a3312`; WAN DHCP callback #53309154093 and route status #53309572790 passed on descendants; f9da DBDC #53307893686 passed both board builds/TRX/artifacts. Its XY #53307893597 failed before Build due to a stale checker; aa20c3 XY #53309572845 was host-only. Latest main XY #53319607738 was pending at last poll.
+- RT3352 scheduled wake fallback `ef08f6f27d1afdf682ac4d87405fdb0491072e71`: XY #53302076143 and DBDC #53302075994 completed Build/TRX/artifact; roadmap L3 closed. Guest dual-port disable cleanup L3 is also closed on `3805c1c801693a80c51aedcbac8ee31b2857108f`.
+- APCLI selector migration and FRP snapshot audit remain complete. Physical hardware L4 remains NOT VERIFIED.
+
+
 # 2027-01-02 会话记录
 
 ## 2027-01-02 — Repair stale WISP / STA-auto selector source contracts
