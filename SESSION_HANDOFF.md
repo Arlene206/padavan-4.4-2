@@ -1,5 +1,21 @@
 # Cross-session execution mandate
 
+## 2027-01-01 Session Handoff
+
+Source checkpoint before this handoff update: `bb485b672e33aa95a5e75c4809f10a9ea0344602`.
+Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (must remain frozen).
+Latest source tree contains the IAPP retry-marker implementation: **NO**.
+
+This session continued the DHCPv6 IA_PD publication lifecycle work. The committed fixes include deferred callback latching across failed kernel prefix deletion, promotion only after deletion succeeds, retry-timer duplicate suppression, and cancellation of stale expiry notifications after a renewed lease has been fully reconciled. The known tested source checkpoint `4b79074e1fa90b18f568cf193c4bdb7808c8602f` passed the DHCPv6 IA publication regression workflow (16/16 steps). At `26a609201a11f354bef6295341c0a46e31c3e91a`, DHCPv6 IA publication, HTTPD security, process lifecycle inventory, and WAN DHCP callback workflows passed; XY-C1, NVRAM, and USB workflows were still pending at the last poll.
+
+IAPP follow-up: the identified failure mode is a failed `iappd.sh restart` after DHCPv4 LAN lease commit being logged but not retried on a later unchanged RENEW. The intended fix is a dedicated marker in PID 1's incomplete-action directory, with conservative retry on probe errors and marker clearing only after successful restart. Current source marker check: **not present in main; this is the next implementation task**. Do not claim it is fixed unless the marker, policy tests, source checker, and exact-SHA Actions run are all present and pass.
+
+Actions for source checkpoint `bb485b672e33aa95a5e75c4809f10a9ea0344602`: XY-C1 Firmware Validation: in_progress/pending (#53229938523); Wireless DBDC production cross-build: in_progress/pending (#53229938738); Process inventory and lifecycle fail-closed regression: in_progress/pending (#53229938783); IPv6 service-type checked-read regression: completed/success (#53229938558); Manual LAN resolver route-failure regression: completed/success (#53229938568); NVRAM transaction boundary audit: in_progress/pending (#53229938547); Switch CLI ioctl failure-status regression: in_progress/pending (#53229938616); LAN bridge and wireless settle wait regression: completed/success (#53229938643); WAN route operation status regression: completed/success (#53229938578); AP/router mode checked-consumer regression: completed/success (#53229938506); watchdog signal lifecycle stability regression: completed/success (#53229938593); Samba share configuration stability regression: completed/success (#53229938483); networkmap signal lifecycle stability regression: completed/success (#53229938497); WAN DHCP callback state stability regression: completed/failure (#53229938505); detect_link signal lifecycle stability regression: completed/success (#53229938522); Process lifecycle inventory - bb485b672e33aa95a5e75c4809f10a9ea0344602: in_progress/pending (#53229938480); detect_internet signal lifecycle stability regression: completed/success (#53229938782); DNSMasq lifecycle stability regression: completed/success (#53229938542); HTTPD Authentication and Security Regression: completed/success (#53229938604); RTL8367C VLAN apply status regression: completed/success (#53229938521); Firewall Startup Stability Regression: completed/success (#53229938545); Router runtime NVRAM reset failure regression: completed/success (#53229938585); Wireless radio state regression: completed/success (#53229938729)
+
+Next task: implement the IAPP durable retry marker in net_lan.c, lan_dhcp_callback_policy.h, lan_dhcp_callback_policy.c tests, and check_lan_dhcp_deconfig.py; commit one complete tree and verify its exact-SHA Actions.
+No full firmware image build was performed in this session; validation claims are limited to the listed GitHub Actions results. Continue with small atomic commits and expected-SHA non-force updates only.
+
+
 ## Current repository state
 
 - Current live `main` before this handoff update: `b9340dee0ced861653c7456e5c8a528171ef425d`. This update is a new atomic child; retrieve the live ref for its resulting SHA. `REFACTOR_ROADMAP.md` is 129,288 UTF-8 bytes, below the 131,072-byte cap.
