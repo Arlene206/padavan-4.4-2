@@ -318,6 +318,8 @@ jobs:
           schedule_snapshot = body(wireless, "wireless_watchdog_schedule_snapshot_status(int is_5g,")
           snapshot_compact = "".join(schedule_snapshot.split())
           assert snapshot_compact.count("watchdog_wireless_schedule_config_error_tag(") == 2
+          assert snapshot_compact.count("wireless_watchdog_schedule_read_value(") == 6
+          assert "wireless_guest_schedule_read_value(" not in snapshot_compact
           assert "test_transaction_einval_preserves_wireless_cache" in test
           assert "watchdog_nvram_read_int_status(reload_key,0,&reload_marker)" in compact
           assert "watchdog_wireless_reload_marker_status(" in compact

@@ -2978,14 +2978,14 @@ wireless_watchdog_schedule_snapshot_status(int is_5g, int *enabled_state,
 			guest_read_status = wireless_radio_nvram_flag_status(
 				1, 0, guest_enabled_value, &guest_enabled);
 		if (guest_read_status == 0 && guest_enabled) {
-			guest_schedule_status = wireless_guest_schedule_read_value(
+			guest_schedule_status = wireless_watchdog_schedule_read_value(
 				&transaction, guest_date_key, guest_date, sizeof(guest_date));
 			if (guest_schedule_status == 0)
-				guest_schedule_status = wireless_guest_schedule_read_value(
+				guest_schedule_status = wireless_watchdog_schedule_read_value(
 					&transaction, guest_weekday_key, guest_weekday_time,
 					sizeof(guest_weekday_time));
 			if (guest_schedule_status == 0)
-				guest_schedule_status = wireless_guest_schedule_read_value(
+				guest_schedule_status = wireless_watchdog_schedule_read_value(
 					&transaction, guest_weekend_key, guest_weekend_time,
 					sizeof(guest_weekend_time));
 			if (guest_schedule_status == 0) {
