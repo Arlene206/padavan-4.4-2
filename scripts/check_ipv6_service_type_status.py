@@ -208,7 +208,7 @@ assert "test_ap_restart_disables_forwarding_before_other_work" in restart_test
 assert "test_ap_restart_disables_forwarding_before_other_work();" in function_body(
     restart_test, "int" + chr(10) + "main(void)"
 )
-assert "forwarding_enabled != 0 && forwarding_enabled != 1" in restart
+assert "forwarding_enabled != 0 && forwarding_enabled != 1" in containment_policy
 assert "control_if_ipv6_all_with_forwarding(1,forwarding_enabled)" in restart_compact
 assert "control_if_ipv6_all(1)" not in restart
 legacy_restart = function_body(
