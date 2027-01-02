@@ -641,7 +641,7 @@ assert "rename(temporary_path, path)" not in minidlna_config_header
 assert "config_file_unlink_staged(" not in minidlna_config_header
 assert "minidlna_config_publish(directory_target, &values)" in minidlna_config_test
 assert "old-incomplete-config" in minidlna_config_test
-assert "0600" in minidlna_config_test
+assert "0644" in minidlna_config_test
 assert "trunk/user/rc/src/minidlna_config_file.h" in process_workflow
 assert "trunk/user/rc/src/tests/minidlna_config_file.c" in process_workflow
 assert "trunk/user/rc/src/minidlna_config_file.h" in xy_workflow
