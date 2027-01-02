@@ -1,29 +1,54 @@
-## 2027-01-02 — Cover unsupported package listener-read suppression
-
-- Parent main: `7fbe6a96db32f7924ae139c7e4b6e89f2ee80437`.
-- Extended the auxiliary snapshot regression to cover both firewall-disabled/no-DMZ and package-unsupported cases. With NAT enabled, only Battlenet/VTS settings are read; absent Transmission/Aria support must suppress all daemon listener reads even when the app-policy gate is set.
-- Test runs in the existing GNU89/ASan/UBSan Actions step. Exact-head Actions for THIS COMMIT: PENDING.
-- First next task: continue the VTS row-level consistency audit. Capture the exact indexed key format and parser contracts; then share one checked row generation across IPv4 NAT and filter without changing missing/invalid row behavior.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
-
 # Cross-session execution mandate
 
 ## Current repository state
 
-- Main parent before this checkpoint: `3703d63ac626106a2e8002f0392d20485136425b`; the live ref is authoritative and must be fetched again on the next takeover.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Historical refs and PR #1 remain untouched.
-- Main-only development. Build every logical slice as complete blobs + one tree + one commit; update `main` non-force with `expected_sha`. Never create partial per-file commits or force-push.
-- No local full firmware toolchain/build environment or physical router is available. Physical hardware L4 is NOT VERIFIED.
+- Live `main` at checkpoint: `d8a19777f83fae0374c4ca23e52dbd40bfcc5a00`. Re-fetch the ref before the next write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must not be modified. Historical refs and PR #1 remain untouched.
+- Main-only development. Build each logical slice as complete blobs + one tree + one commit; update `main` non-force with `expected_sha`. Never create partial per-file commits or force-push.
+- Latest product-source slice is based on `f3eebe6eb15f908dcba0f5ee63247f379ca48c67`; commits `30eee621`, `db29f59a`, `49a79b0c`, `74d73581`, and `d8a19777` after it only changed workflow/checker files.
+- No local full firmware toolchain or physical router is available in this session. Physical hardware L4 is NOT VERIFIED.
 
 ## Active task
 
-### Firewall rule-generation snapshot coherence (P1 stability)
+### Watchdog radio/guest schedule generation consistency (P1 network/wireless)
 
-- The current firewall work is consolidating checked NVRAM inputs into generation-consistent snapshots before generating IPv4/IPv6 rule files. The existing slices already cover shared filter gates (ping/UPnP/XUPNPD), remote listeners (HTTP/HTTPS/SSH/FTP/udpxy), WAN IPv4, NAT/DMZ and VPN selectors. Preserve their checked-read, close-status and fail-closed behavior; do not re-audit completed migrations without new evidence.
-- Exact Firewall run #53249453742 for checker-only commit `3703d63ac626106a2e8002f0392d20485136425b` failed at a stale MAC-filter source assertion: both builders already consume the three fields from `firewall_filter_shared_snapshot`. The current workflow now validates those snapshot assignments and ordering; exact-head retest is pending.
-- After the firewall workflow passes, inspect the remaining Battlenet/VTS auxiliary gates and Transmission/Aria listener configuration. Build one coherent checked snapshot for those settings, preserving conditional reads and cleanup on read/close failure; add GNU89 regression tests for enabled/disabled combinations, partial reads and close failures.
-- VTS's per-entry translation rows are still separately read. Keep that separate audit visible; do not claim full VTS row-generation coherence.
-- Before production edits, inspect the snapshot structs/readers, both IPv4/IPv6/NAT generation callers and all workflow/test consumers. If the current test uncovers a real production mismatch, fix the runtime path rather than weakening the contract.
+- Fixed a real race: watchdog radio scheduling and guest-AP scheduling previously used separate NVRAM transactions. A concurrent WebUI update could let the watchdog combine a radio schedule from one generation with guest settings from another.
+- Added `wireless_watchdog_schedule_snapshot_status()` in `trunk/user/rc/src/net_wifi.c`, declared in `rc.h`; it samples local time once, reads radio and conditionally-needed guest settings under one NVRAM transaction, and resolves independent radio/guest status outputs.
+- Both `watchdog_wireless_band_timecheck()` and `watchdog_update_wireless_cache()` now consume the combined snapshot. Transaction-close failures invalidate requested consumers; an earlier read failure retains precedence; a guest-only failure does not suppress an otherwise valid radio transition.
+- Added `wireless_watchdog_schedule_snapshot_resolve()` and GNU89 policy cases for success, disabled/OFF short-circuiting, radio and guest read failures, transaction-close failures, first-error precedence and invalid output.
+- Source commit `f3eebe6eb15f908dcba0f5ee63247f379ca48c67`; checker/contract follow-ups: `30eee621a70e52f8f936ec94b39f083065b8262e`, `db29f59a9fb48f9c4d5bc15853ca1e15564c73db`, `49a79b0cd9157a2dd58607e7b83297fdfda2eb63`, `74d735812815e1f4345d10cb7af85ded780808c8`, `d8a19777f83fae0374c4ca23e52dbd40bfcc5a00`.
+- The earlier Firewall VTS per-entry snapshot is already complete: immutable indexed rows are read once and shared by IPv4 NAT/filter generation; selector/count are revalidated in the row transaction. Exact Firewall Startup Stability #53254841645 on source `9a2c80f123f9d1320fa0113912dd2dd5722c9a25` passed, including the VTS per-entry GNU89 regression and translation-port regression. Do not reopen this closed item without new evidence.
+
+## Verification boundary
+
+- `NVRAM transaction boundary audit` #53256255851 on exact source SHA `f3eebe6eb15f908dcba0f5ee63247f379ca48c67`: SUCCESS.
+- `Firewall Startup Stability Regression` #53256255460 on the same exact source SHA: SUCCESS.
+- `Wireless radio state regression` #53256329001 on workflow/checker descendant `30eee621a70e52f8f936ec94b39f083065b8262e`: SUCCESS; wireless host policy/source checks passed. The separate XY-C1 workflow #53256329041 on that checker-only descendant explicitly SKIPPED Build XY-C1, TRX verification and artifact upload; it is host-only evidence, not L3.
+- `watchdog signal lifecycle stability regression` #53256783237 and `HTTPD Authentication and Security Regression` #53256783223 on exact current head `d8a19777f83fae0374c4ca23e52dbd40bfcc5a00`: SUCCESS.
+- Direct firmware gates on product source SHA `f3eebe6eb15f908dcba0f5ee63247f379ca48c67` were still IN_PROGRESS at the latest inspection: XY-C1 #53256255910 (Build XY-C1) and Wireless DBDC #53256255865 (both JCG-836PRO/MT7615_DBDC and JCG-Q10Pro/MT7915_DBDC builds). Recheck their jobs, TRX verification and artifact-upload steps before drawing an L3 conclusion.
+- No firmware L3 claim is made while those direct source gates are pending. Physical-router L4 is NOT VERIFIED.
+
+## Exact first action for the next GPT
+
+1. Re-query XY-C1 run #53256255910 and DBDC run #53256255865, both tied to product source SHA `f3eebe6eb15f908dcba0f5ee63247f379ca48c67`. Inspect every job and, on failure, the first causal log; do not treat host-only run #53256329041 as firmware evidence.
+2. If either exact source run remains PENDING, continue an independent P1 network/wireless slice rather than waiting. The next concrete review target is the remaining multi-key WAN startup/runtime decisions in `trunk/user/rc/src/net_wan.c` downstream of the checked WAN IPv4 startup snapshot; verify selectors and dependent values are not re-read across separate NVRAM generations. Implement only a reproducible mismatch, with GNU89 regression and source-contract coverage.
+3. For any new slice, preserve first-error/close semantics, update the matching workflow push/PR filters, and use one complete tree + commit with non-force `expected_sha`; then inspect Actions attached to that exact SHA.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional.
+
+Every session MUST inspect live `main`, the frozen backup and relevant exact-head Actions before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.
+
+## Continuous execution mandate
+
+- Continue across conversations as one developer; recover once, then execute.
+- One logical source slice, one atomic main commit; tests precede commit and exact-SHA Actions follow it.
+- PENDING never blocks independent work; diagnose FAIL from the first causal step.
+- Before context exhaustion, finish the safe current slice and record exact main SHA, tests, CI state and the next first action.
+- Preserve safety, architecture, compatibility, GNU89 constraints and required tests. Do not invent tests, commits, builds, artifacts or hardware results.
+- Do not ask the user what to do next.
+
 
 ## Earlier active work (completed; retained as continuity context)
 ### Firmware-update miscellaneous service shutdown
@@ -86,55 +111,3 @@ Every session MUST inspect the live repository state and relevant exact-head Act
 - Before context exhaustion, complete the safe current slice and record the exact main SHA, relevant tests, CI state and next first action.
 - Keep compatibility, architecture, first-error semantics and GNU89 constraints.
 - Never invent tests, commits, builds, firmware artifacts or hardware results; preserve the frozen backup and historical archives.
-
-
-## 2027-01-01 — VTS row snapshot handoff (latest verified source head: 9a2c80f123f9)
-
-### Completed implementation
-- `firewall_ex.c` now captures the Virtual Server (VTS) indexed rows once and passes one immutable snapshot to both IPv4 NAT and INPUT/FORWARD filter builders. Removed per-builder `proto_conv()`/indexed NVRAM reads.
-- Added `firewall_vts_entry_snapshot_policy.h` and `tests/firewall_vts_entry_snapshot_policy.c`. The transactional reader revalidates `vts_enable_x` and `vts_num_x` in the same transaction as the rows; stale enable/count returns `EAGAIN`. When NAT is disabled, dormant VTS keys are not read.
-- Preserved destination/source row-skip behavior, source wildcard conversion, default-TCP legacy behavior, and OTHER protocol-number handling. OTHER still reads the external-port key in the legacy read order but does not store/use it.
-- Updated the firewall, IP-NVRAM, remote-listener, VPN snapshot and HTTPD workflow contracts for the new shared snapshot ABI. Several stale assertions were migrated as they surfaced in Actions.
-
-### Relevant commits in this session
-- `3013c564f2e457dc2e563d88f5087f834b4402dc` — initial VTS row snapshot, regression test and firewall Actions step.
-- `ed1832bca823b3993d2387c725425697937af50b`, `57ff0213a4595f10b99e2d42c7ad5a5a00755c99`, `f422c1b6b195a19493c295263b1e79101a99232c`, `efed5e0e98cb5b1bff9863c5a4f486b7fe85a76a` — update source checker, bind row count/enable to row transaction, skip dormant reads when NAT is off.
-- `18013646507a5471b18973e9030a49ce56e6ff8b`, `49f52fb8a7ffb530fa70ce81d8dfe514f2a8d70b`, `e127fced850d20b9dbba73f3abe345f9953725a5`, `a3bd26f05783d3996ec792fa6de5cce1a7de00f2`, `25a3c8e4e55bbc5b4b3fad2128bfb199dfb92beb` — bring HTTPD, firewall-startup, remote-listener and source-level CI contracts into line with the new ABI.
-- `c03b83c1bc2979cb6ac802fe0bb30d9568f1116a` — ensure OTHER protocol leaves unused external-port storage empty.
-- `f55629e4f2e58d846a5544959b1f0acc3eea71a0`, `431636f9f42d01b34f6f4ac8a75cada91a86a1c1` — fix HTTPD address-check accounting and VPN checker snapshot arguments/order.
-- `cfdd3696ba63300c07461cd637d6d24ba699f3b3` — define the startup-source extraction before firewall workflow assertions.
-- `9a2c80f123f9d1320fa0113912dd2dd5722c9a25` — replace the obsolete direct `firewall_nvram_read_status` assertion with the checked read-status contract in the VTS transaction policy.
-
-### Verification state — do not overstate
-- Branch write: `main` update to `9a2c80f123f9d1320fa0113912dd2dd5722c9a25` was accepted with non-force update and `expected_sha` equal to the preceding `cfdd3696ba63300c07461cd637d6d24ba699f3b3`.
-- Regression coverage is committed, but the latest exact-SHA Actions result for `9a2c80f123f9d1320fa0113912dd2dd5722c9a25` has not yet been confirmed as terminal PASS in this handoff. The previous relevant Firewall Startup run on `431636f9f42d01b34f6f4ac8a75cada91a86a1c1` failed first on the undefined `startup_source` in the workflow contract; `cfdd...` fixed that. The subsequent run exposed the now-removed stale `firewall_nvram_read_status(...)` assertion; `9a2c80f123f9d1320fa0113912dd2dd5722c9a25` moved that assertion to `firewall_remote_listener_read_status(...)` in the new policy. Re-query Actions for the exact current SHA and inspect every failed job before marking PASS.
-- The VTS regression compiled/executed under the workflow's GNU89 + `-Wall -Wextra -Werror` + ASan/UBSan step in CI; the earlier `25a3c8e...` run specifically failed the OTHER external-port expectation, which `c03b83c...` corrected. Do not claim the later exact-SHA VTS step passed until its job log is checked.
-- A complete router firmware image build has not been independently run in this session.
-
-### First action for the next session
-1. Confirm live `main` still equals `9a2c80f123f9d1320fa0113912dd2dd5722c9a25`; check all Actions runs attached to this exact SHA. Fix any failure and repeat the source → test → atomic commit → exact-SHA Actions loop.
-2. Once the VTS pipeline is green, continue the next still-open item from `REFACTOR_ROADMAP.md`; do not repeat the already completed startup recovery/audit. WINS/vlmcsd generation coupling is a candidate only if still marked open in the current roadmap.
-
-Do not modify the backup branch. No force push was used.
-
-
-## 2027-01-01 — VTS dormant-state edge case and expanded regressions
-
-Latest source SHA: `94dcfeb41bb2f5bc7ef454bf099b3836717dd887`.
-
-- Fixed a configuration edge case in `firewall_vts_entry_snapshot_read()`: with global NAT disabled, the auxiliary snapshot may still legitimately report VTS enabled and a non-zero row count. These settings are dormant and must not prevent firewall startup. The reader now returns an empty snapshot without opening an NVRAM transaction whenever NAT is unavailable, while retaining parameter-range validation. The regression explicitly exercises `settings_available=0, expected_enabled=1, entry_count=1` and verifies zero getter/transaction calls.
-- Expanded VTS regression coverage for an NVRAM row-count overflow (`65` > `FIREWALL_VTS_ENTRY_MAX`) and a checked `vts_protono_x0` failure for OTHER protocol; both must close/discard correctly.
-- These are separate small source/test commits on top of the previous handoff. No force push; `main` was advanced using the expected parent SHA.
-
-### Exact-SHA Actions lookup at handoff time
-- MiniUPnP NFQUEUE SSDP packet framing regression #53255033446: completed/success; NFQUEUE IPv4/UDP framing: completed/success
-- MiniUPnP UDP datagram receive framing regression #53255033468: completed/success; udp-receive: completed/success
-- 802.1x event-loop, descriptor and RADIUS safety #53255033507: completed/success; Signal deferral, FD_SET and RADIUS datagram bounds: completed/success
-- MiniUPnP SSDP M-SEARCH header bounds regression #53255033488: completed/success; ssdp-header: completed/success
-- MiniUPnP select descriptor bounds regression #53255033482: completed/success; bounds: completed/success
-- MiniUPnP network and lease text input safety #53255033504: completed/success; text-policy: completed/success
-- MiniUPnP options parser whitespace and pointer safety #53255033472: completed/success; config-line: completed/success
-- AI handoff documentation contract #53255033469: completed/success; validate-handoff-records: completed/success
-
-### Next action
-Re-query exact-SHA Actions for `94dcfeb41bb2f5bc7ef454bf099b3836717dd887` and diagnose every failed job. After the VTS regression pipeline is green, resume the next open source task in `REFACTOR_ROADMAP.md` without repeating startup recovery.

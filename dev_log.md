@@ -1,3 +1,18 @@
+## 2027-01-02 — Use one NVRAM generation for watchdog radio and guest schedules
+
+- Parent main: `51a8687331c10ae0b63c394bf2621dd30476503c`.
+- Fixed a cross-generation race in watchdog scheduling: radio and guest-AP schedules were previously read in separate NVRAM transactions. A concurrent settings update could pair a radio state from one generation with guest settings from another.
+- Added `wireless_watchdog_schedule_snapshot_status()`: sample local time once, read radio enable/date/weekday/weekend values and (only when the radio schedule is ON) guest enable/date/weekday/weekend values under one NVRAM transaction. Both watchdog scheduler and cache-refresh callers now consume this snapshot.
+- Added a pure resolver with separate radio/guest status channels. Transaction-close failure invalidates all consumers that read the transaction; prior read errors retain precedence; a guest-only failure does not cancel a valid radio state transition. GNU89 tests cover success, disabled/OFF short-circuits, read errors, close errors, precedence and invalid outputs.
+- Atomic commits: `f3eebe6eb15f908dcba0f5ee63247f379ca48c67` (production + test + initial workflow); `30eee621a70e52f8f936ec94b39f083065b8262e` (wireless workflow source variable placement); `db29f59a9fb48f9c4d5bc15853ca1e15564c73db` (watchdog workflow contract); `49a79b0cd9157a2dd58607e7b83297fdfda2eb63` (NTP lifecycle source checker); `74d735812815e1f4345d10cb7af85ded780808c8` (checker syntax); `d8a19777f83fae0374c4ca23e52dbd40bfcc5a00` (distinguish `time()` from `localtime()` in the checker). No product-source changes followed `f3eebe6`.
+- Exact-SHA validation: NVRAM audit #53256255851 and Firewall Startup Stability #53256255460 PASS on `f3eebe6`; Wireless radio state regression #53256329001 PASS on checker descendant `30eee621`; watchdog signal lifecycle #53256783237 and HTTPD authentication #53256783223 PASS on `d8a19777`. The wireless host policy regression ran in the successful Wireless workflow.
+- XY-C1 run #53256329041 on `30eee621` completed SUCCESS but explicitly skipped Build XY-C1, TRX verification and artifact upload because that commit only changed workflow/checker files; it is not L3 evidence. Direct XY-C1 #53256255910 and DBDC #53256255865 on product-source SHA `f3eebe6` were still IN_PROGRESS at last inspection. Do not claim firmware L3 until the direct build/TRX/artifact gates complete; physical-router L4 remains NOT VERIFIED.
+- Intermediate exact-head failures were checker integration issues (watchdog source variable placed in the wrong workflow step, stale expectations for separate readers, an extra parenthesis, then a substring count that also matched `localtime`). Each was corrected in a separate checker-only commit; final watchdog signal run on `d8a19777` passes.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+- Next: poll direct XY-C1/DBDC runs for `f3eebe6`; if still pending, continue the remaining multi-key WAN startup/runtime review in `net_wan.c` after the checked WAN IPv4 startup snapshot. Make only evidence-backed source changes and add regression coverage.
+
+---
+
 ## 2027-01-02 — Cover unsupported package listener-read suppression
 
 - Parent main: `7fbe6a96db32f7924ae139c7e4b6e89f2ee80437`.
