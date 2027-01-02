@@ -250,7 +250,7 @@ for operation in (
     "operation_status=restart_firewall();",
     "dnsmasq_start_status=start_dns_dhcpd_locked(0);",
     "operation_status=set_libc_gai(0);",
-    "operation_status=control_if_ipv6_all(1);",
+    "operation_status=control_if_ipv6_all_with_forwarding(1,forwarding_enabled);",
     "operation_status=ipv6_restart_prepare_lan_address_flush(reset_lan6_vars,clear_all_addr6,&address_clear_status);",
     "operation_status=reload_lan_addr6();",
     "lock_release_status=dnsmasq_lifecycle_lock_release(dnsmasq_lock);",

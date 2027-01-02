@@ -1671,8 +1671,9 @@ lan_reload_diagnostic = lan_start.index(
 assert lan_reload_call < lan_reload_record < lan_reload_diagnostic
 assert "start_status = rc_first_service_start_status(start_status, operation_status);" not in lan_start
 assert "test_lan_start_first_errno_survives_later_diagnostics" in SERVICE_START_STATUS_TEST
-ipv6_restart = compact(body(NET6_SOURCE, "full_restart_ipv6(int ipv6_type_old)"))
+ipv6_restart = compact(body(NET6_SOURCE, "full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled)"))
 assert "operation_status = reload_lan_addr6();" in ipv6_restart
+assert "operation_status = control_if_ipv6_all_with_forwarding(1, forwarding_enabled);" in ipv6_restart
 assert "rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);" in ipv6_restart
 assert "IPv6 enable could not reload LAN address (status=%d)" in ipv6_restart
 
@@ -2595,8 +2596,9 @@ for signature in ("restart_torrent(void)", "restart_aria(void)", "stop_stor_apps
     service_body = compact(body(STORAGE_SOURCE, signature))
     assert "firewall_status = restart_firewall();" in service_body, signature
     assert "rc_first_service_start_status" in service_body
-ipv6_restart = compact(body(NET6_SOURCE, "full_restart_ipv6(int ipv6_type_old)"))
+ipv6_restart = compact(body(NET6_SOURCE, "full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled)"))
 assert "operation_status = restart_firewall();" in ipv6_restart
+assert "operation_status = control_if_ipv6_all_with_forwarding(1, forwarding_enabled);" in ipv6_restart
 assert "rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);" in ipv6_restart
 vpn_restart = compact(body(VPN_SERVER_SOURCE, "restart_vpn_server(void)"))
 assert "firewall_status = restart_firewall_with_upnp_lifecycle_lock_status( &firewall_rules_status);" in vpn_restart
