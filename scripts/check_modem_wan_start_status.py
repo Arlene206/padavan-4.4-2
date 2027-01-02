@@ -472,7 +472,7 @@ assert "modem_wan_ndis_failure_cleanup_status(" in dhcp_failure
 assert "test_ndis_control_failure_cleanup_preserves_primary_error" in WAN_TEST
 assert "test_ndis_dhcp_failure_cleanup_stops_required_session" in WAN_TEST
 
-ndis_stop = compact(body(USB_SOURCE, "stop_wan_usbnet(void)"))
+ndis_stop = compact(ndis_stop_source)
 assert "ndis_control_network(ndis_ifname, modem_devnum, 0, &control_required)" in ndis_stop
 assert "modem_ndis_control_failed(control_required, control_status)" in ndis_stop
 

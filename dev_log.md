@@ -1,3 +1,13 @@
+## 2027-01-02 — Point modem startup checker at the shared NDIS stop core
+
+- Base main SHA: b20f235346ea391123fb742b96acb43a1eddb5eb; resulting commit: THIS COMMIT.
+- On exact SHA b20f235346ea391123fb742b96acb43a1eddb5eb, USB modem identity run #53263611068 passed the previously failing identity-stop preflight contract after the undefined variable repair, then failed at scripts/check_modem_wan_start_status.py:476. A later legacy assertion block re-extracted ndis_stop from stop_wan_usbnet(void), overwriting the earlier shared-core extraction; its control-disconnect assertion therefore inspected the hotplug compatibility wrapper rather than stop_wan_usbnet_interface().
+- Changed that stale extraction to reuse ndis_stop_source, the already-validated shared interface-stop core. This retains the intended assertion that the common implementation performs control disconnect and ifdown, without incorrectly requiring the legacy hotplug wrapper to own that behavior.
+- The same checker caused XY-C1 #53263611237 to stop before firmware build. WAN teardown #53263496573 PASS on exact SHA 60e3497; AI handoff #53263611114 PASS on SHA b20f235346ea391123fb742b96acb43a1eddb5eb. WAN route #53263611256 and WAN DHCP #53263611152 remained in progress at last poll.
+- No C source changed. The exact-head modem/XY-C1 workflows must rerun to establish checker and firmware status. L3 remains NOT VERIFIED; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Fix the USB modem checker’s undefined identity-stop variable
 
 - Base main SHA: 60e3497aafb81f314abd50e86749c59f36915dc6; resulting commit: THIS COMMIT.
