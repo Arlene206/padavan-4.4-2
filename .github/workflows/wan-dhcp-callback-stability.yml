@@ -1780,7 +1780,7 @@ jobs:
           assert stop_kill < generation_guard < generation_advance < invalidate_unlock < invalidate_unlock_log < invalidate_errno
           assert "(void)dhcp6c_callback_session_unlock(session_fd)" not in stop_client
           assert "if (callback_lock_retained)" in stop_client
-          assert "retaining callback session lock: token invalidation failed after client stop" in stop_client
+          assert "retaining callback session lock: callback generation could not be advanced after client stop" in stop_client
           assert "dhcp6c_callback_session_unlock_safe(session_fd)" in stop_client
           assert "dhcp6c_callback_primary_errno" in dhcp6_callback_policy
           assert "test_primary_operation_errno_survives_cleanup_failure" in dhcp6_callback_test
