@@ -4703,7 +4703,7 @@ jobs:
               source, "manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)")
           radio_compact = "".join(radio_manual.split())
           radio_markers = (
-              "wireless_radio_nvram_flag_status(",
+              "wireless_radio_nvram_binary_flag_status(",
               "wireless_radio_manual_change_plan_status(",
               "if(read_status!=0)",
               "return-read_status;",
