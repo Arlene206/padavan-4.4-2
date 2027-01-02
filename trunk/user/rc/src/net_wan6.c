@@ -238,7 +238,7 @@ dhcp6c_callback_session_advance(int fd, unsigned long *generation,
 }
 
 /*
- * Reuse the owner descriptor while a failed invalidation has poisoned the
+ * Reuse the owner descriptor while a failed generation transition has poisoned the
  * session. Opening and closing another descriptor for the same inode can
  * release all process-associated fcntl locks, even when the original owner
  * descriptor is still open.
@@ -260,7 +260,7 @@ dhcp6c_callback_session_unlock_safe(int fd)
 	 * fcntl record locks are process-associated. A callback handled in this
 	 * same RC process could otherwise reacquire its own retained lock and
 	 * accept the old token. Keep refusing local release until a later
-	 * successful generation publication or token removal clears the poison.
+	 * successful generation publication clears the poison.
 	 */
 	int status;
 
@@ -3324,7 +3324,7 @@ start_dhcp6c_with_settings(
 	if (start_status != 0) {
 		if (dhcp6c_callback_session_advance(session_fd, &generation, &callback_lock_retained) != 0)
 			logmessage("DHCPv6 WAN Client",
-				   "cannot invalidate failed client start (errno=%d)", errno ? errno : EIO);
+				   "cannot advance callback generation after client start failure (errno=%d)", errno ? errno : EIO);
 		if (client_stop_required) {
 			(void)dhcp6c_start_failure_recover(
 				start_status, saved_errno, &client_final_presence);
@@ -3373,7 +3373,7 @@ session_failed:
 	if (generation_active &&
 	    dhcp6c_callback_session_advance(session_fd, &generation, &callback_lock_retained) != 0)
 		logmessage("DHCPv6 WAN Client",
-			   "cannot invalidate failed startup generation (errno=%d)", errno ? errno : EIO);
+			   "cannot advance callback generation after startup failure (errno=%d)", errno ? errno : EIO);
 	if (callback_lock_retained) {
 		logmessage("DHCPv6 WAN Client",
 			   "retaining callback session lock: callback generation transition failed during startup rollback");
@@ -3476,7 +3476,7 @@ int stop_dhcp6c(void)
 			}
 		}
 		logmessage("DHCPv6 WAN Client",
-			   "client stopped but callback generation invalidation failed (errno=%d)",
+			   "client stopped but callback generation advance failed (errno=%d)",
 			   saved_errno);
 		errno = dhcp6c_callback_primary_errno(saved_errno, unlock_errno);
 		return -1;

@@ -174,6 +174,9 @@ assert "retaining callback session lock: callback generation transition failed" 
 assert "int callback_lock_retained = 0;" in stop_body
 assert "if (callback_lock_retained)" in stop_body
 assert "retaining callback session lock: callback generation could not be advanced after client stop" in stop_body
+assert "client stopped but callback generation advance failed" in stop_body
+assert "cannot advance callback generation after startup failure" in SOURCE
+assert "cannot advance callback generation after client start failure" in SOURCE
 assert stop_body.index("if (callback_lock_retained)") < stop_body.index(
     "dhcp6c_callback_session_unlock_safe(session_fd)"
 )
