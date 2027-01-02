@@ -1707,13 +1707,19 @@ presence_reader = compact_tokens(body(NET6_SOURCE, "ipv6_interface_presence_read
 assert "get_interface_index(ifname)" in presence_reader
 assert "wan6_interface_presence_status(ifindex,probe_errno,present)" in presence_reader
 assert "errno=status;" in presence_reader
-global_conf = compact_tokens(body(NET6_SOURCE, "control_if_ipv6_all(int enable)"))
-assert "rc_ipv6_conf_apply(enable_ops" in global_conf and "rc_ipv6_conf_apply(disable_ops" in global_conf
+global_conf = compact_tokens(body(
+    NET6_SOURCE,
+    "int control_if_ipv6_all_with_forwarding(int enable, int forwarding_enabled)"
+))
+assert "rc_ipv6_conf_apply(enable_operations" in global_conf
+assert "rc_ipv6_conf_apply(disable_ops" in global_conf
+assert "forwarding_enabled?enable_ops:enable_host_ops;" in global_conf
+assert 'enable_host_ops[]={{"all","forwarding",0}' in global_conf
 assert "write_status=fput_int(path,900);" in global_conf
 assert "write_errno=errno;" in global_conf
 assert "rc_ipv6_conf_operation_status(write_status,write_errno)" in global_conf
 assert "errno=status;" in global_conf
-ipv6_init = compact_tokens(body(NET6_SOURCE, "int init_ipv6_with_type(int ipv6_type)"))
+ipv6_init = compact_tokens(body(NET6_SOURCE, "int init_ipv6_with_type_and_forwarding(int ipv6_type, int forwarding_enabled)"))
 assert "rc_ipv6_conf_operation_status(conf_status,errno)" in ipv6_init
 assert "rc_ipv6_conf_operation_status(gai_status,errno)" in ipv6_init
 assert "rc_ipv6_conf_operation_status(operation_status,errno)" in ipv6_init

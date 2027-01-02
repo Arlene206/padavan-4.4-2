@@ -3685,8 +3685,13 @@ jobs:
           router_boot = "".join(rc_source[router_init_open:router_init_end + 1].split())
           assert "ipv6_boot_policy_enabled_status(0,nvram_ipv6_type,IPV6_DISABLED,&ipv6_enabled)" in router_boot
           assert "ipv6_disable_required=(ipv6_boot_type_status!=0||!ipv6_enabled);" in router_boot
-          assert "ipv6_init_status=init_ipv6_with_type(nvram_ipv6_type);" in router_boot
+          ipv6_forwarding_policy = "ipv6_boot_policy_forwarding_enabled_status(ipv6_enabled,is_ap_mode,&ipv6_forwarding_enabled);"
+          ipv6_init_call = "ipv6_init_status=init_ipv6_with_type_and_forwarding(nvram_ipv6_type,ipv6_forwarding_enabled);"
+          assert ipv6_forwarding_policy in router_boot
+          assert ipv6_init_call in router_boot
+          assert "ipv6_init_status=init_ipv6_with_type(nvram_ipv6_type);" not in router_boot
           assert "ipv6_init_status=init_ipv6();" not in router_boot
+          assert router_boot.index(ipv6_forwarding_policy) < router_boot.index(ipv6_init_call)
           assert "Blocking WAN startup: IPv6 is configured disabled but global disable sysctls could not be verified" in rc_source
           assert "firewall_startup_status =" in boot
           policy_call = boot.index("firewall_startup_policy_wan_failure_status(")
