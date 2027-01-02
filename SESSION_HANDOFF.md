@@ -13,28 +13,30 @@ Before ending a development session or handing work to the next session, perform
 
 ## Current repository state
 
-- Parent main SHA for the current CHNRoute slice: `c3ebd66747e0740a45eda186e839901a8efe0c64`. Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and is read-only. PR #1 is closed and unmerged.
-- The rolling log archive is valid: `docs/dev-log/2027/01/part-103.md` contains 100 oldest records in chronological order (139390 UTF-8 bytes; blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`), indexed by `docs/dev-log/INDEX.md`. Root `dev_log.md` had 22 dated records at this parent and remains below the 120-record rotation threshold.
-- Transmission slice `a69fa4f397636a24dc9a6b59428f515cfeef0be3`: exact Transmission #53321963587 PASS; process inventory #53321963551 PASS; process lifecycle regression #53321963601 PASS; vendor source-download TLS policy #53321963496 PASS. AI handoff #53321963597 FAILED on that SHA for missing checkpoint wording; the mandatory wording was fixed in `c3ebd667`, and exact AI handoff #53322352784 PASS on `c3ebd667`.
-- XY-C1 #53321963687 on `a69fa4f` remains IN_PROGRESS at Build XY-C1. Earlier vendor TLS source SHA `bd57c325`: XY-C1 #53321377166 and both DBDC builds #53321377182 remain IN_PROGRESS at their compile stages. Do not claim L3 unless the exact C-bearing source SHA completes Build, TRX verification and artifact upload.
+- Parent main SHA for the current GFWList slice: `c1f4e569928a8847475a99ce3d42d3f76479140c`. Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and is read-only. PR #1 remains closed and unmerged.
+- The rolling log archive remains valid: `docs/dev-log/2027/01/part-103.md` contains the oldest 100 complete records in chronological order (139390 UTF-8 bytes; blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`), indexed by `docs/dev-log/INDEX.md`. Root `dev_log.md` contained 23 dated records at this parent; this update leaves it at 24, below the 120-record rotation threshold.
+- Exact Actions for CHNRoute commit `c1f4e569`: CHNRoute updater #53322809514 PASS; vendor source TLS policy #53322809522 PASS; process inventory #53322809507 PASS; AI handoff docs #53322809590 PASS. The related MiniUPnP and 802.1x checks listed on that SHA also passed.
+- Prior Transmission slice `a69fa4f397636a24dc9a6b59428f515cfeef0be3`: Transmission lifecycle #53321963587 PASS, process inventory #53321963551 PASS, process lifecycle #53321963601 PASS, source TLS #53321963496 PASS, and later AI handoff validation on `c3ebd667` #53322352784 PASS.
+- Firmware validation: XY-C1 #53321377166 on vendor-TLS SHA `bd57c325` completed Build XY-C1, TRX verification and artifact upload successfully. Both DBDC board jobs in #53321377182 remained in cross-build at last poll. XY-C1 #53321963687 on `a69fa4f` remained in Build XY-C1 at last poll. Do not transfer these outcomes to unrelated SHAs or assert L3 for script-only changes.
 
-## Active task — CHNRoute source transport
+## Active task — GFWList transport and publication
 
-- Source audit found two plaintext APNIC fetches: build-time `trunk/user/chnroute/Makefile` used HTTP, and runtime `scripts/update_chnroute.sh` used HTTP. The runtime helper also accepted arbitrary configured custom URLs and invoked curl without a protocol restriction.
-- This slice changes both APNIC defaults to the APNIC-published HTTPS endpoint `https://ftp.apnic.net/pub/stats/apnic/delegated-apnic-latest`; runtime custom/fallback URLs must be whitespace-free HTTPS, curl is pinned with `--proto '=https'`, and build-time wget uses `--https-only`.
-- Regression coverage now rejects HTTP, FTP and whitespace-bearing custom URLs, rejects an HTTP fallback before curl, and asserts the curl protocol restriction and build-time URL policy.
+- Audit found `trunk/user/shadowsocks/scripts/update_gfwlist.sh` passed NVRAM `ss_gfwlist_url` unquoted to curl, without an HTTPS scheme gate or protocol restriction; curl also lacked `-f`, so HTTP error responses could be consumed as a feed.
+- This slice adds `scripts/gfwlist_download.sh`, requiring a whitespace-free HTTPS URL and pinning both transfer and redirect protocols to HTTPS. Curl uses `-f`; the helper stages to a private same-directory `mktemp` file and only publishes a nonempty response with rename, preserving the last-good output on transport failure.
+- The updater sources the ROMFS-installed helper, quotes the NVRAM URL as one argument, and exits before invoking Lua if retrieval fails. The package Makefile already installs the whole scripts directory into `/usr/bin`.
+- A focused test and workflow cover valid query-string URLs, output paths with spaces, HTTP/FTP/whitespace rejection before curl, HTTPS-only redirect policy, curl failure propagation, last-good preservation and staging cleanup.
 
 ## Verification boundary
 
-- Isolated mock-curl reproduction of the updated CHNRoute regression PASS; shell syntax checks PASS. These were run in a temporary scratch directory from the current source/test content, not a full repository checkout. Exact commit Actions remain the authority and must be checked after publication.
-- This slice changes scripts/Makefile only, not firmware C. Firmware L3 is not applicable to this source-download policy fix. Hardware L4 remains NOT VERIFIED.
-- APNIC's official RIR statistics specification documents HTTPS access using the `ftp.apnic.net/pub/stats/<registry>/delegated-<registry>-latest` path.
+- Local isolated scratch regression PASS: `sh -n` for updater/helper/test plus `sh tests/gfwlist_download.sh`. This ran against copied source/test content in `/tmp`, not a full repository checkout or firmware build.
+- Exact commit Actions for the GFWList workflow are pending until the new commit is pushed. No firmware C changes; L3 is not applicable to this script-only slice. Hardware L4 remains NOT VERIFIED.
+- CHNRoute exact-SHA host regression, vendor Makefile TLS scanner, Process inventory and AI handoff contract all passed on `c1f4e569`; see Actions #53322809514, #53322809522, #53322809507 and #53322809590.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact-head `CHNRoute updater download and fallback regression` workflow. On FAIL, read the first failing step/job log and repair it; do not infer success from the temporary local mock.
-2. Reconcile pending XY-C1 #53321963687 and vendor-source builds #53321377166 / #53321377182. If pending, continue independent work; do not wait idly or report L3 before Build, TRX and artifact upload all pass on one C-bearing SHA.
-3. Continue the non-Makefile transport audit. A concrete next candidate is `trunk/user/shadowsocks/scripts/update_gfwlist.sh`: it passes the NVRAM-configured URL unquoted to curl and has no HTTPS scheme gate. Trace its configuration/default and callers, then add a targeted regression before changing behavior. The general scanner `scripts/check_source_download_tls.py` still only scans top-level package Makefiles.
+1. Fetch live `main` and query exact-SHA push Actions for the GFWList HTTPS workflow; on FAIL, inspect the first causal step/job log and fix it. Also confirm the AI handoff and process inventory workflows on that same commit.
+2. Reconcile pending DBDC #53321377182 and XY-C1 #53321963687; do not wait idly if either is still building. XY-C1 on `bd57c325` completed Build/TRX/artifact upload, but DBDC was pending at the last poll.
+3. Continue the Shadowsocks subscription transport audit: trace `trunk/user/shadowsocks/scripts/update_dlink.sh` into the Lua subscription fetch path, then add a focused transport/argument regression before changing behavior. The generic `scripts/check_source_download_tls.py` still covers top-level package Makefiles only.
 
 ## Mandatory handoff checkpoint
 

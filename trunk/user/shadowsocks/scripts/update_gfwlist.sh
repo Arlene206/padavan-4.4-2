@@ -4,6 +4,7 @@ set -e -o pipefail
 
 NAME=shadowsocksr
 GFWLIST_URL="$(nvram get ss_gfwlist_url)"
+. /usr/bin/gfwlist_download.sh
 
 log() {
 	logger -t "$NAME" "$@"
@@ -14,7 +15,12 @@ log() {
 
 log "GFWList 开始更新..."
 [ ! -d /etc/storage/gfwlist/ ] && mkdir -p /etc/storage/gfwlist/
-curl -s -o /tmp/gfwlist_list_origin.conf --connect-timeout 10 --retry 3 $GFWLIST_URL
+rm -f /tmp/gfwlist_list_origin.conf
+if ! gfwlist_download_https "$GFWLIST_URL" /tmp/gfwlist_list_origin.conf; then
+    rm -f /tmp/gfwlist_list_origin.conf
+    log "GFWList 下载失败：仅允许 HTTPS，或下载请求失败"
+    exit 1
+fi
 lua /etc_ro/ss/gfwupdate.lua
 count=`awk '{print NR}' /tmp/gfwlist_list.conf|tail -n1`
 if [ $count -gt 1000 ]; then

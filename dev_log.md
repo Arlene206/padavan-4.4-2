@@ -1,3 +1,11 @@
+## 2027-01-02 — Harden Shadowsocks GFWList download transport and publication
+
+- Parent main: `c1f4e569928a8847475a99ce3d42d3f76479140c`. Audit found the GFWList updater passed its NVRAM URL unquoted to curl, without HTTPS-only enforcement or HTTP failure handling; redirects were not restricted and the fixed /tmp output was written directly.
+- Added a shared HTTPS downloader that rejects HTTP/FTP/whitespace URLs, pins both curl transfer and redirect protocols to HTTPS, uses `-f`, downloads to a private same-directory temporary file, and atomically publishes only nonempty results. Failed transfers retain the previous output and clean the temporary file.
+- Updated the GFWList updater to quote its URL, use the helper, and stop before Lua on download failure. Added a focused shell regression and GitHub Actions workflow.
+- Isolated scratch regression PASS: `sh -n` on helper/updater/test and `sh tests/gfwlist_download.sh`; this is not a full firmware build. Exact-SHA Actions pending. No firmware C change; L3 not applicable; hardware L4 NOT VERIFIED.
+
+
 ## 2027-01-02 — Enforce HTTPS for CHNRoute updates
 
 - Parent main: `c3ebd66747e0740a45eda186e839901a8efe0c64`. Audit found the APNIC feed downloaded over HTTP in both the CHNRoute package Makefile and runtime updater; custom NVRAM URLs were passed to curl without scheme validation or HTTPS protocol pinning.

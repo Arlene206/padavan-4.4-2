@@ -1,0 +1,32 @@
+name: Shadowsocks GFWList HTTPS download regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/shadowsocks-gfwlist-download.yml"
+      - "trunk/user/shadowsocks/scripts/update_gfwlist.sh"
+      - "trunk/user/shadowsocks/scripts/gfwlist_download.sh"
+      - "trunk/user/shadowsocks/tests/gfwlist_download.sh"
+  pull_request:
+    paths:
+      - ".github/workflows/shadowsocks-gfwlist-download.yml"
+      - "trunk/user/shadowsocks/scripts/update_gfwlist.sh"
+      - "trunk/user/shadowsocks/scripts/gfwlist_download.sh"
+      - "trunk/user/shadowsocks/tests/gfwlist_download.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gfwlist-download:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check GFWList downloader shell syntax
+        run: |
+          sh -n trunk/user/shadowsocks/scripts/update_gfwlist.sh
+          sh -n trunk/user/shadowsocks/scripts/gfwlist_download.sh
+          sh -n trunk/user/shadowsocks/tests/gfwlist_download.sh
+      - name: Run HTTPS-only GFWList download regression
+        run: sh trunk/user/shadowsocks/tests/gfwlist_download.sh
