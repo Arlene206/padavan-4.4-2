@@ -900,7 +900,7 @@ wireless_mlme_radio_get_power(void *opaque, int *is_on)
 	errno = 0;
 	api_result = nvram_get_checked(context->state_name, &state_value);
 	saved_errno = errno;
-	status = wireless_radio_nvram_flag_status(
+	status = wireless_radio_nvram_binary_flag_status(
 		api_result, saved_errno, state_value, &enabled);
 	if (status != 0) {
 		logmessage(LOGNAME,
@@ -2633,7 +2633,7 @@ check_inic_mii_rebooted(void)
 	errno = 0;
 	api_result = nvram_get_checked("mlme_radio_rt", &radio_value);
 	saved_errno = errno;
-	radio_read_status = wireless_radio_nvram_flag_status(
+	radio_read_status = wireless_radio_nvram_binary_flag_status(
 		api_result, saved_errno, radio_value, &radio_enabled);
 	if (radio_read_status != 0) {
 		logmessage(LOGNAME,
@@ -7593,7 +7593,7 @@ wireless_radio_enabled_status(int is_5g, int *enabled)
 	errno = 0;
 	api_result = nvram_get_checked(key, &value);
 	saved_errno = errno;
-	status = wireless_radio_nvram_flag_status(
+	status = wireless_radio_nvram_binary_flag_status(
 		api_result, saved_errno, value, enabled);
 	if (status != 0) {
 		errno = status;
@@ -7751,7 +7751,7 @@ manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)
 	errno = 0;
 	api_result = nvram_get_checked(nvram_key, &nvram_value);
 	saved_errno = errno;
-	read_status = wireless_radio_nvram_flag_status(
+	read_status = wireless_radio_nvram_binary_flag_status(
 		api_result, saved_errno, nvram_value, was_enabled);
 	read_status = wireless_radio_manual_change_plan_status(
 		read_status, *was_enabled, radio_on, &target_radio_on,
@@ -7795,7 +7795,7 @@ manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)
 			errno = 0;
 			api_result = nvram_get_checked(nvram_key, &nvram_value);
 			saved_errno = errno;
-			read_status = wireless_radio_nvram_flag_status(
+			read_status = wireless_radio_nvram_binary_flag_status(
 				api_result, saved_errno, nvram_value,
 				&persisted_radio_on);
 			if (!wireless_radio_nvram_write_allows_runtime_apply(

@@ -2406,6 +2406,62 @@ test_radio_nvram_flag_status_fails_closed(void)
 	return wireless_radio_nvram_flag_status(1, 0, "1", NULL) != EINVAL;
 }
 
+
+static int
+test_radio_nvram_binary_flag_status_rejects_nonbinary_values(void)
+{
+	static const char * const invalid_values[] = {
+		"-1", "2", "256", "-2147483648", "2147483647"
+	};
+	int enabled = 9;
+	unsigned int i;
+
+	if (wireless_radio_nvram_binary_flag_status(0, 0, NULL, &enabled) != 0 ||
+	    enabled != 0)
+		return 1;
+	if (wireless_radio_nvram_binary_flag_status(1, 0, "", &enabled) != 0 ||
+	    enabled != 0)
+		return 1;
+	if (wireless_radio_nvram_binary_flag_status(1, 0, "   ", &enabled) != 0 ||
+	    enabled != 0)
+		return 1;
+	if (wireless_radio_nvram_binary_flag_status(1, 0, "0", &enabled) != 0 ||
+	    enabled != 0)
+		return 1;
+	if (wireless_radio_nvram_binary_flag_status(1, 0, "1", &enabled) != 0 ||
+	    enabled != 1)
+		return 1;
+	if (wireless_radio_nvram_binary_flag_status(1, 0, " 1 ", &enabled) != 0 ||
+	    enabled != 1)
+		return 1;
+
+	for (i = 0; i < sizeof(invalid_values) / sizeof(invalid_values[0]); ++i) {
+		enabled = 9;
+		if (wireless_radio_nvram_binary_flag_status(
+			    1, 0, invalid_values[i], &enabled) != EINVAL ||
+		    enabled != 0)
+			return 1;
+	}
+
+	if (wireless_radio_nvram_binary_flag_status(-1, EACCES, "1",
+						    &enabled) != EACCES ||
+	    enabled != 0)
+		return 1;
+	if (wireless_radio_nvram_binary_flag_status(-1, 0, "1",
+						    &enabled) != EIO ||
+	    enabled != 0)
+		return 1;
+	if (wireless_radio_nvram_binary_flag_status(2, 0, "1",
+						    &enabled) != EIO ||
+	    enabled != 0)
+		return 1;
+	if (wireless_radio_nvram_binary_flag_status(1, 0, "on",
+						    &enabled) != EINVAL ||
+	    enabled != 0)
+		return 1;
+	return wireless_radio_nvram_binary_flag_status(1, 0, "1", NULL) != EINVAL;
+}
+
 static int
 test_manual_flag_target_status_checks_before_toggling(void)
 {
@@ -3188,6 +3244,7 @@ main(void)
     test_8021x_target_follows_radio_schedule() ||
     test_radio_restart_target_resolve_fails_closed() ||
 	    test_radio_nvram_flag_status_fails_closed() ||
+	    test_radio_nvram_binary_flag_status_rejects_nonbinary_values() ||
 	    test_txpower_nvram_read_status_fails_closed() ||
 	    test_gtk_rekey_missing_value_keeps_3600_default() ||
 	    test_inic_start_enable_gate_fails_closed() ||

@@ -1,4 +1,10 @@
-# 2027-01-02 — Validate LAN STP selector before full restart
+# 2027-01-02 — Enforce binary NVRAM values for internal radio state
+
+- The shared `wireless_radio_nvram_flag_status()` intentionally retains historical truthiness for guest/schedule flags (its existing regression explicitly accepts `"2"` as enabled). However, `rt_radio_x`, `wl_radio_x`, and the internally-published `mlme_radio_rt`/band state are WebUI/internal binary selectors. These call sites previously interpreted any nonzero integer as radio-on, allowing corrupt persisted state to suppress a required transition or trigger iNIC recovery.
+- Added `wireless_radio_nvram_binary_flag_status()` on top of the same checked parser, preserving missing/empty defaults and backend/malformed errors while rejecting values outside 0/1. Applied it only to MLME state reads, iNIC MII health checking, manual radio-state reads, and failed-write readback. Guest/schedule consumers remain on the legacy parser.
+- Added boundary regressions for `-1`, `2`, `256`, `INT_MIN`, and `INT_MAX`, including missing/empty, valid 0/1, malformed input, and backend error behavior; the source checker pins all four production consumers and both manual-read paths. Pre-commit structural assertions: pending Actions.
+- Previous exact results: LAN bridge `#53310958918`, WAN route `#53310958803`, WAN DHCP `#53310958687`, wireless radio `#53310958659`, and the LAN follow-up `#53310766985` passed on their recorded SHAs. XY-C1 `#53310959138` and DBDC `#53310958949` were still in progress when last checked; do not claim TRX/artifact completion from them.
+
 
 - `full_restart_lan()` read `lan_stp` using the generic integer parser and later treated every nonzero value as enabled when restoring bridge STP. The WebUI selector exposes only `0`/`1`; corrupt values such as `2` or `-1` were silently accepted. The restart now validates the parsed value with the shared strict boolean policy and aborts preflight on an invalid selector, just as it does on a read failure. Missing values still retain the existing zero default.
 - Extended `check_lan_restart_dhcp_stop_recovery.py` to pin read → parse → strict validation → failure gate, using the existing GNU89 boundary regression for the shared boolean policy. Exact-SHA LAN bridge and XY-C1 Actions remain to be inspected.

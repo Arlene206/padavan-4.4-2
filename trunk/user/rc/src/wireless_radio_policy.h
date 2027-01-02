@@ -96,13 +96,14 @@ wireless_inic_start_enabled(int read_status, int disabled_value,
  * must not become a false "already off" result.
  */
 static inline int
-wireless_radio_nvram_flag_status(int api_result, int saved_errno,
-				 const char *value, int *enabled)
+wireless_radio_nvram_flag_status_impl(int api_result, int saved_errno,
+				      const char *value, int *enabled,
+				      int require_binary)
 {
 	char *end;
 	long parsed;
 
-	if (!enabled)
+	if (!enabled || (require_binary != 0 && require_binary != 1))
 		return EINVAL;
 	*enabled = 0;
 	if (api_result < 0)
@@ -127,9 +128,29 @@ wireless_radio_nvram_flag_status(int api_result, int saved_errno,
 		++end;
 	if (*end)
 		return EINVAL;
+	if (require_binary && parsed != 0 && parsed != 1)
+		return EINVAL;
 
 	*enabled = (parsed != 0);
 	return 0;
+}
+
+/* Preserve compatibility for schedule and guest flags with legacy truthiness. */
+static inline int
+wireless_radio_nvram_flag_status(int api_result, int saved_errno,
+				 const char *value, int *enabled)
+{
+	return wireless_radio_nvram_flag_status_impl(
+		api_result, saved_errno, value, enabled, 0);
+}
+
+/* Radio enable and MLME state flags are persisted strictly as 0 or 1. */
+static inline int
+wireless_radio_nvram_binary_flag_status(int api_result, int saved_errno,
+					const char *value, int *enabled)
+{
+	return wireless_radio_nvram_flag_status_impl(
+		api_result, saved_errno, value, enabled, 1);
 }
 
 /*

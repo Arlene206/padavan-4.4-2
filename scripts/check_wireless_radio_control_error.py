@@ -1295,6 +1295,42 @@ def main() -> None:
     require(rollback_log < apply_restore < apply_return,
             "MLME rollback diagnostics must not replace the original transition errno")
 
+
+    # Radio enable and MLME state flags are strict binary settings. Keep the
+    # generic parser for guest/schedule flags that have an independent ABI.
+    parser_impl = compact(function_body(policy, "wireless_radio_nvram_flag_status_impl("))
+    require(
+        "if(require_binary&&parsed!=0&&parsed!=1)returnEINVAL;" in parser_impl,
+        "binary radio parser must reject every successfully parsed value except 0/1",
+    )
+    require(
+        "wireless_radio_nvram_flag_status_impl(api_result,saved_errno,value,enabled,0)" in
+        compact(function_body(policy, "wireless_radio_nvram_flag_status(")) and
+        "wireless_radio_nvram_flag_status_impl(api_result,saved_errno,value,enabled,1)" in
+        compact(function_body(policy, "wireless_radio_nvram_binary_flag_status(")),
+        "legacy and strict radio flag wrappers must select separate parser modes",
+    )
+    for signature in (
+        "wireless_mlme_radio_get_power(void *opaque, int *is_on)",
+        "check_inic_mii_rebooted(void)",
+        "wireless_radio_enabled_status(int is_5g, int *enabled)",
+    ):
+        body = compact(function_body(source, signature))
+        require("wireless_radio_nvram_binary_flag_status(" in body,
+                f"{signature}: must reject non-binary persisted radio state")
+    manual = compact(function_body(
+        source, "manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)"
+    ))
+    require(manual.count("wireless_radio_nvram_binary_flag_status(") == 2,
+            "manual toggle and failed-write readback must both use strict binary state")
+    require("wireless_radio_nvram_flag_status(" not in manual,
+            "manual radio control must not use legacy truthiness")
+    require("test_radio_nvram_binary_flag_status_rejects_nonbinary_values" in tests,
+            "missing strict binary flag parser regression")
+    require('wireless_radio_nvram_flag_status(1, 0, " 2 ", &enabled) != 0' not in tests and
+            'wireless_radio_nvram_flag_status(1, 0, " 2 ", &enabled) != 0' not in tests,
+            "legacy generic test may not be rewritten to reject 2")
+
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 
 

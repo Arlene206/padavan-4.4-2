@@ -1,5 +1,13 @@
 # Session handoff — 2027-01-02
 
+## Latest production slice — strict radio/MLME NVRAM booleans
+- Parent main: `a3891aabbde6ff109cb306c1af8a4e4cc7c6f301`. The old `wireless_radio_nvram_flag_status()` deliberately retains legacy truthiness for guest/schedule settings. Added a separate strict binary wrapper and applied it only to the internally-published MLME radio state, iNIC MII health check, `rt_radio_x`/`wl_radio_x` state reads, manual toggle preflight, and failed-write readback. Persisted values other than 0/1 now return `EINVAL` rather than being misinterpreted as radio-on.
+- Added unit regressions for `-1`, `2`, `256`, `INT_MIN`, and `INT_MAX`, while preserving the generic helper's existing `"2" => enabled` compatibility test. Updated source checker to enforce strict call-site selection and separate parser modes.
+- Pre-commit structural assertions and exact-SHA Actions: pending for the resulting commit. The source paths are included in the wireless-radio and XY-C1 firmware workflows.
+- Prior confirmed runs: e442 LAN bridge `#53310958918`, WAN route `#53310958803`, WAN DHCP callback `#53310958687`, wireless radio state `#53310958659` all PASS. Earlier LAN bridge `#53310766985` on 6d1 PASS. e442 XY-C1 `#53310959138` and DBDC `#53310958949` remained in progress at last check; no TRX/artifact result is claimed. Current concurrent main `a3891aabbde6ff109cb306c1af8a4e4cc7c6f301` had XY-C1 `#53311021833` in progress at last check.
+- Next: inspect this commit's wireless-radio regression and XY-C1 cross-build/TRX/artifact, then repair actual failures and continue the remaining checked-config consumers. Physical router L4 remains NOT VERIFIED.
+
+
 ## Latest LAN restart hardening — strict STP selector
 - Parent main for this slice: `6d1b22f36769c904a509e813dda08f49ea25701e`. `full_restart_lan()` previously accepted any successfully parsed integer for `lan_stp`, then treated all nonzero values as enabled during bridge STP restoration. The WebUI defines the selector as 0/1. The restart now uses the shared strict boolean validator and stops at preflight on corrupt non-binary values; missing still defaults to disabled.
 - The LAN restart checker now requires read → parse → boolean validation → failure gate. Existing GNU89 boundary tests cover the shared helper. Exact-SHA Actions for this new commit remain to be checked.
