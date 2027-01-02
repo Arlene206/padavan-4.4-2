@@ -256,7 +256,10 @@ jobs:
           viptv_deconfig = function_body(source, "udhcpc_viptv_deconfig(char *man_ifname)")
           assert "multicast_status = stop_igmpproxy(man_ifname);" in viptv_deconfig
           usb_modem = (rc / "usb_modem.c").read_text()
-          usbnet_stop = function_body(usb_modem, "int\nstop_wan_usbnet(void)")
+          usbnet_stop = function_body(usb_modem, "static int\nstop_wan_usbnet_interface(")
+          identity_stop = function_body(usb_modem, "int\nstop_wan_usbnet_for_identity(")
+          identity_resolver = function_body(usb_modem, "static int\nget_modem_ndis_ifname_for_identity(")
+          hotplug_stop = function_body(usb_modem, "int\nstop_wan_usbnet(void)")
           dhcp_client_gate = "operation_status = kill_services_with_pidfiles_argv2("
           wan_daemon_gate = "kill_services(svcs_wan, 3, 1)"
           teardown = "ifdown_status = wan_teardown_ifdown_interfaces("
@@ -293,8 +296,14 @@ jobs:
           assert stop.index(ndis_parse) < stop.index(transport_select)
           assert stop.index(transport_select) < stop.index("pause_status = notify_pause_detect_internet();")
           assert 'nvram_get_int("modem_type")' not in stop
-          assert "modem_stop_status = stop_wan_usbnet();" in stop
-          assert stop.index("modem_stop_status = stop_wan_usbnet();") < stop.index(teardown)
+          snapshot_stop = "modem_stop_status = stop_wan_usbnet_for_identity("
+          assert snapshot_stop in stop
+          assert "if (usbnet_ifname)" in stop
+          assert "modem_stop_status == ENOENT" in stop
+          assert stop.index(dhcp_client_gate) < stop.index(wan_daemon_gate) < stop.index(snapshot_stop) < stop.index(teardown)
+          assert "wan_teardown_ifdown_interfaces(man_ifname,IFNAME_WAN,NULL," in stop_compact
+          assert "ifdown_status = rc_first_service_start_status(ifdown_status, modem_stop_status);" in stop
+          assert stop.index(teardown) < stop.index("ifdown_status = rc_first_service_start_status(") < stop.index("if (wan_teardown_authenticator_stop_allowed(ifdown_status))")
           interface_select = function_body(wan_teardown_policy, "wan_teardown_select_interfaces(")
           assert "*management_uses_transport = 0;" in interface_select
           assert "*usbnet_ifname = NULL;" in interface_select
@@ -309,9 +318,18 @@ jobs:
           assert "modem_ndis_control_failed(control_required, control_status)" in usbnet_stop
           assert "ifdown_status != ENODEV" in usbnet_stop
           assert "return result;" in usbnet_stop
+          assert "get_usb_port_by_device(expected_ifname, ndis_port_id" in " ".join(identity_resolver.split())
+          identity_resolver_compact = "".join(identity_resolver.split())
+          assert 'find_modem_node_by_usb_identity("wwan",ndis_port_id,expected_devnum' in identity_resolver_compact
+          assert 'find_modem_node_by_usb_identity("weth",ndis_port_id,expected_devnum' in identity_resolver_compact
+          assert "usb_modem_wan_ndis_stop_target_status(" in identity_resolver
+          assert "stop_wan_usbnet_interface(ndis_ifname, expected_devnum)" in identity_stop
+          assert "get_modem_ndis_ifname_for_identity(" in identity_stop
+          assert "get_modem_ndis_ifname(" in hotplug_stop
+          assert "stop_wan_usbnet_interface(ndis_ifname, modem_devnum)" in hotplug_stop
           assert stop.index(dhcp_client_gate) < stop.index(wan_daemon_gate) < stop.index("modem_stop_status = stop_wan_usbnet();") < stop.index(teardown)
           teardown_path = stop[stop.index(teardown):stop.index("callback_cleanup_status = remove_cb_links(")]
-          assert "usbnet_ifname" in teardown_path
+          assert "usbnet_ifname" not in teardown_path
           assert stop.index(teardown) < stop.index("callback_cleanup_status = remove_cb_links(")
           auth_gate = "if (wan_teardown_authenticator_stop_allowed(ifdown_status)) {"
           eapol_stop = "eapol_stop_status = stop_auth_eapol();"

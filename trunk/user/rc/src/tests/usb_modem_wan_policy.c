@@ -217,6 +217,36 @@ test_devnum_match_rejects_null_output(void)
 }
 
 static void
+test_ndis_stop_target_requires_the_snapshot_physical_identity(void)
+{
+	assert(usb_modem_wan_ndis_stop_target_status(
+		17, "wwan0", 0, 17, "wwan0") == 0);
+
+	/* A different USB device or a reused interface name is never ours. */
+	assert(usb_modem_wan_ndis_stop_target_status(
+		17, "wwan0", 0, 18, "wwan0") == EXDEV);
+	assert(usb_modem_wan_ndis_stop_target_status(
+		17, "wwan0", 0, 17, "wwan1") == EXDEV);
+	assert(usb_modem_wan_ndis_stop_target_status(
+		17, "wwan0", 0, 17, "weth0") == EXDEV);
+
+	/* A hot-unplug is distinguishable from failed metadata inspection. */
+	assert(usb_modem_wan_ndis_stop_target_status(
+		17, "wwan0", ENOENT, 0, NULL) == ENOENT);
+	assert(usb_modem_wan_ndis_stop_target_status(
+		17, "wwan0", EACCES, 0, NULL) == EACCES);
+	assert(usb_modem_wan_ndis_stop_target_status(
+		17, "wwan0", -1, 0, NULL) == EIO);
+
+	assert(usb_modem_wan_ndis_stop_target_status(
+		0, "wwan0", 0, 0, "wwan0") == EINVAL);
+	assert(usb_modem_wan_ndis_stop_target_status(
+		17, NULL, 0, 17, "wwan0") == EINVAL);
+	assert(usb_modem_wan_ndis_stop_target_status(
+		17, "wwan0", 0, 17, NULL) == EIO);
+}
+
+static void
 test_legacy_boolean_fails_closed_on_identity_read_error(void)
 {
 	assert(usb_modem_wan_legacy_boolean(0, 0) == 0);
@@ -434,6 +464,7 @@ main(void)
 	test_devnum_match_preserves_absent_key_default();
 	test_devnum_match_propagates_backend_errors();
 	test_devnum_match_rejects_null_output();
+	test_ndis_stop_target_requires_the_snapshot_physical_identity();
 	test_legacy_boolean_fails_closed_on_identity_read_error();
 	test_interface_presence_distinguishes_absent_from_unknown();
 	test_debug_flag_uses_checked_integer_parser();

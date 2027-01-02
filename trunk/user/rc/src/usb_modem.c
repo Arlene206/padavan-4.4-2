@@ -508,10 +508,14 @@ find_modem_node_by_usb_identity(const char *pattern,
 				const char *expected_port_id,
 				int expected_devnum,
 				int manual_index,
-				int require_preferred)
+				int require_preferred,
+				int *devnum_out)
 {
 	int i, node_pref, node_devnum, status, read_error, name_length;
 	char node_name[64], node_port_id[64];
+
+	if (devnum_out)
+		*devnum_out = 0;
 
 	if (!pattern || !pattern[0] ||
 	    !modem_node_usb_identity_is_valid(expected_port_id, expected_devnum)) {
@@ -544,8 +548,11 @@ find_modem_node_by_usb_identity(const char *pattern,
 		if (modem_node_usb_identity_node_is_eligible(
 			    expected_port_id, expected_devnum, node_port_id,
 			    node_devnum, i, node_pref, manual_index,
-			    require_preferred))
+			    require_preferred)) {
+			if (devnum_out)
+				*devnum_out = node_devnum;
 			return i;
+		}
 	}
 
 	errno = ENOENT;
@@ -568,17 +575,17 @@ get_modem_node_by_usb_identity(const char *pattern,
 	/* A manual index is a hard pin, but it must belong to this USB device. */
 	if (manual_index >= 0)
 		return find_modem_node_by_usb_identity(pattern, expected_port_id,
-					       expected_devnum, manual_index, 0);
+					       expected_devnum, manual_index, 0, NULL);
 
 	/* Preserve the legacy preferred-control-port selection within this modem. */
 	valid_node = find_modem_node_by_usb_identity(pattern, expected_port_id,
-					     expected_devnum, -1, 1);
+					     expected_devnum, -1, 1, NULL);
 	/* Only confirmed absence permits the non-preferred compatibility pass. */
 	if (valid_node != -1)
 		return valid_node;
 
 	return find_modem_node_by_usb_identity(pattern, expected_port_id,
-					       expected_devnum, -1, 0);
+					       expected_devnum, -1, 0, NULL);
 }
 
 static int
@@ -1448,7 +1455,7 @@ ndis_control_network(char *ndis_ifname, int devnum, int is_start,
 	if (get_usb_port_by_device(ndis_ifname, ndis_port_id, sizeof(ndis_port_id))) {
 		ndis_port_id[sizeof(ndis_port_id) - 1] = '\0';
 		valid_node = find_modem_node_by_usb_identity("cdc-wdm",
-						       ndis_port_id, devnum, -1, 0);
+						       ndis_port_id, devnum, -1, 0, NULL);
 		if (valid_node == -2)
 			wdm_node_status = errno > 0 ? errno : EIO;
 		else if (valid_node >= 0)
@@ -2265,26 +2272,95 @@ launch_wan_usbnet(int unit)
 	return -1;
 }
 
-int
-stop_wan_usbnet(void)
+static int
+get_modem_ndis_ifname_for_identity(const char *expected_ifname,
+				   int expected_devnum,
+				   char ndis_ifname[16])
 {
-	int modem_devnum = 0;
+	int valid_node, selected_devnum = 0, status;
+	char ndis_port_id[64] = {0};
+
+	if (!expected_ifname || !expected_ifname[0] ||
+	    !ndis_ifname || expected_devnum < 1) {
+		errno = EINVAL;
+		return 0;
+	}
+	ndis_ifname[0] = '\0';
+
+	/*
+	 * Resolve the physical USB port from the interface captured in the WAN
+	 * teardown snapshot, then require a modem node for that port and devnum.
+	 */
+	if (!get_usb_port_by_device(expected_ifname, ndis_port_id,
+			    sizeof(ndis_port_id))) {
+		status = errno > 0 ? errno : EIO;
+		if (status == ENODEV)
+			status = ENOENT;
+		errno = status;
+		return 0;
+	}
+	ndis_port_id[sizeof(ndis_port_id) - 1] = '\0';
+
+	valid_node = find_modem_node_by_usb_identity(
+		"wwan", ndis_port_id, expected_devnum, -1, 0, &selected_devnum);
+	if (valid_node == -2) {
+		if (errno <= 0)
+			errno = EIO;
+		return 0;
+	}
+	if (valid_node < 0) {
+		if (errno != ENOENT) {
+			if (errno <= 0)
+				errno = EIO;
+			return 0;
+		}
+		selected_devnum = 0;
+		valid_node = find_modem_node_by_usb_identity(
+			"weth", ndis_port_id, expected_devnum, -1, 0,
+			&selected_devnum);
+		if (valid_node == -2) {
+			if (errno <= 0)
+				errno = EIO;
+			return 0;
+		}
+		if (valid_node < 0) {
+			if (errno <= 0)
+				errno = EIO;
+			return 0;
+		}
+		if (snprintf(ndis_ifname, 16, "weth%d", valid_node) >= 16) {
+			errno = ENAMETOOLONG;
+			return 0;
+		}
+	} else if (snprintf(ndis_ifname, 16, "wwan%d", valid_node) >= 16) {
+		errno = ENAMETOOLONG;
+		return 0;
+	}
+
+	status = usb_modem_wan_ndis_stop_target_status(
+		expected_devnum, expected_ifname, 0, selected_devnum, ndis_ifname);
+	if (status != 0) {
+		ndis_ifname[0] = '\0';
+		errno = status;
+		return 0;
+	}
+
+	errno = 0;
+	return 1;
+}
+
+static int
+stop_wan_usbnet_interface(char *ndis_ifname, int modem_devnum)
+{
 	int interface_flags, interface_probe_errno, interface_probe_status;
 	int interface_present = 0;
 	int control_status = 0, control_required = 0;
 	int ifdown_status;
 	int result = 0;
-	char ndis_ifname[16] = {0};
 
-	if (!get_modem_ndis_ifname(ndis_ifname, &modem_devnum)) {
-		if (errno == ENOENT)
-			return 0;
-		if (errno <= 0)
-			errno = EIO;
-		logmessage(LOGNAME,
-			   "cannot read USB modem NDIS node metadata during stop (status=%d)",
-			   errno);
-		return errno;
+	if (!ndis_ifname || !ndis_ifname[0] || modem_devnum < 0) {
+		errno = EINVAL;
+		return EINVAL;
 	}
 
 	errno = 0;
@@ -2319,6 +2395,45 @@ stop_wan_usbnet(void)
 	}
 
 	return result;
+}
+
+int
+stop_wan_usbnet(void)
+{
+	int modem_devnum = 0;
+	char ndis_ifname[16] = {0};
+
+	if (!get_modem_ndis_ifname(ndis_ifname, &modem_devnum)) {
+		if (errno == ENOENT)
+			return 0;
+		if (errno <= 0)
+			errno = EIO;
+		logmessage(LOGNAME,
+			   "cannot read USB modem NDIS node metadata during stop (status=%d)",
+			   errno);
+		return errno;
+	}
+
+	return stop_wan_usbnet_interface(ndis_ifname, modem_devnum);
+}
+
+/*
+ * Stop only the NDIS interface selected by the coherent WAN teardown
+ * snapshot. The unscoped hotplug wrapper above retains legacy semantics.
+ */
+int
+stop_wan_usbnet_for_identity(const char *expected_ifname, int expected_devnum)
+{
+	char ndis_ifname[16] = {0};
+
+	if (!get_modem_ndis_ifname_for_identity(
+		    expected_ifname, expected_devnum, ndis_ifname)) {
+		if (errno <= 0)
+			errno = EIO;
+		return errno;
+	}
+
+	return stop_wan_usbnet_interface(ndis_ifname, expected_devnum);
 }
 
 static const struct ums_ma_addon_t {

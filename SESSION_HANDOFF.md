@@ -2,11 +2,11 @@
 
 ## Current repository state
 
-- Live `main` at the start of this slice: `04218fbbeca1935d03c06009a597d7571193c936`; fetch it again before every write.
-- Product-source baseline `1a5197d2a005bb51664a1697cd1cad7ce2733775` contains the WAN-down coherent modem/protocol snapshot in `wan_down_internal()`. Descendant `04218fbbeca1935d03c06009a597d7571193c936` repaired the duplicated PPPoE-MWAN and USB modem contracts and the LAN deconfig token normalization; this slice aligns the remaining inline WAN DHCP callback contract with that same snapshot.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Never modify it. PR #1 remains closed/legacy.
-- Main-only: complete blobs → one tree → one parented commit → non-force expected-SHA ref update. No branches, partial commits or force push.
-- No full local source checkout, firmware compiler/toolchain or physical router is available. Only a focused Python reproduction of the LAN checker normalization was run locally; hardware L4 NOT VERIFIED.
+- Live `main` at the start of this slice: `c1726d4f9a51576da4dc54594240e1e2b5aa37e2`; fetch it again before every write.
+- The WAN-down path reads one coherent `wan0_modem_dev/modem_type/ifname_t/proto` transaction snapshot. This slice binds NDIS teardown to that captured USB device number, physical USB port and exact transport interface; a WAN without a snapshot-selected NDIS target no longer triggers a global modem-node scan.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; rechecked at the start of this slice and unchanged. Never modify it. PR #1 remains closed/legacy.
+- Main-only atomic writes: complete blobs → one tree → one parented commit → non-force expected-SHA ref update. No branches, partial commits or force push.
+- No full local firmware checkout/toolchain or physical router is available. Exact-head Actions provide host regression and cross-build evidence; firmware L3 requires XY-C1 Build + TRX + artifact on one product-source SHA. Hardware L4 NOT VERIFIED.
 
 ## Active task
 
@@ -19,26 +19,21 @@
 
 ## Verification boundary
 
-- Exact source SHA `1a5197d2a005bb51664a1697cd1cad7ce2733775`:
-  - WAN DHCP callback #53260692275, WAN route #53260692291 and USB modem identity #53260692143 initially failed on stale integration assertions.
-  - WAN teardown #53260692177 PASS; NVRAM transaction audit #53260692131 PASS; Wireless DBDC #53260692134 PASS (both JCG-Q10Pro and JCG-836PRO firmware cross-build, TRX verification and artifact upload succeeded).
-  - XY-C1 #53260692213 stopped before firmware build at the old PPPoE-MWAN lifecycle contract.
-- Exact descendant `e7cbb4cb6d0dd1d27a1ef286a3cccb56d048feeb`:
-  - WAN route #53261007591 PASS; USB modem identity #53261007476 PASS.
-  - WAN DHCP callback #53261007575 first failed because its LAN deconfig checker expected whitespace-free call tokens, although `compact()` preserves normalized spaces.
-- Exact descendant `04218fbbeca1935d03c06009a597d7571193c936`:
-  - LAN deconfig token assertions are now passed: WAN DHCP callback #53261910700 completed all regression/source steps through #36.
-  - The same callback then failed at step #37 because the workflow's embedded WAN-down assertion still expected the removed `get_wan_unit_proto_checked_status()` call (Python `ValueError: substring not found`). This commit repairs that assertion.
-  - AI handoff #53261910736 PASS; MiniUPnP parser #53261910737 PASS; other triggered MiniUPnP, HTTPD and 802.1x workflows PASS.
-  - XY-C1 #53261910718 was IN_PROGRESS at firmware Build; TRX verification and artifact upload PENDING at last inspection.
-- Focused LAN token-normalization Python reproduction PASS. Full local callback script/host suite NOT RUN. Firmware L3 for the WAN-down slice remains NOT VERIFIED; physical L4 NOT VERIFIED.
+- Exact main SHA `c1726d4f9a51576da4dc54594240e1e2b5aa37e2`:
+  - WAN DHCP callback #53262198984 PASS, including LAN deconfig policy, callback interface-before-lease publication, and LAN runtime gateway generation checks.
+  - AI handoff #53262199003 PASS.
+  - Triggered MiniUPnP/parser, HTTPD/security, 802.1x and workflow-size jobs PASS.
+- Earlier exact-source WAN checks: WAN route #53261007591 PASS and USB modem identity #53261007476 PASS. WAN DHCP stale source-contract failure on `04218fbb` was repaired and passed on `c1726d4f9a51576da4dc54594240e1e2b5aa37e2`.
+- XY-C1 #53261910718 on `04218fbbeca1935d03c06009a597d7571193c936` concluded success as host-only: Build XY-C1, TRX verification and artifact upload were SKIPPED. Do not count it as firmware L3.
+- Prior DBDC workflow #53260692134 passed JCG-Q10Pro and JCG-836PRO cross-builds, TRX checks and artifact uploads on its own SHA; that is not XY-C1 validation for this slice.
+- New identity policy/test/source-contract changes are not CI verified until their exact-head runs finish. Full local host suite NOT RUN; physical L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
 1. Fetch live `main` and verify the frozen backup still points to `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect the WAN DHCP callback push Action for the new exact commit SHA. Confirm the corrected inline WAN-down contract and all later steps pass.
-3. Inspect XY-C1 #53261910718 on its exact head SHA; Build XY-C1, TRX verification and artifact upload must all pass on that same product-source tree before calling L3 verified.
-4. When the WAN-down integration gates close, inspect `stop_wan_locked()` for remaining modem interface discovery that bypasses its initial transaction snapshot; then select the next independent P1 source issue.
+2. Inspect exact-SHA Actions for this commit: WAN teardown stability, USB modem identity stability, WAN DHCP callback, and XY-C1 firmware validation. Fix the first causal regression failure rather than weakening behavior assertions.
+3. For XY-C1, require `Build XY-C1`, `Verify TRX output`, and artifact upload all PASS on the same C-bearing product-source SHA. A host-only run with these stages skipped is not L3.
+4. Once the gates close, inspect other production paths that rediscover or stop NDIS interfaces without binding to a selected USB port/device identity; continue with one source fix + regression per atomic commit.
 
 ## Mandatory handoff checkpoint
 

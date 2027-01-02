@@ -5771,6 +5771,9 @@ stop_wan_locked(void)
 	int operation_errno = 0, resume_errno, abort_errno;
 	int stop_errno = 0, proto_errno = 0, ifdown_errno = 0;
 	int callback_errno = 0;
+#if defined (USE_USB_SUPPORT)
+	int modem_stop_status = 0;
+#endif
 #if defined (USE_IPV6)
 	int ipv6_status = 0, ipv6_type_status, ipv6_is_sit;
 #endif
@@ -6147,21 +6150,34 @@ stop_wan_locked(void)
 		}
 	}
 #if defined (USE_USB_SUPPORT)
-	{
-		int modem_stop_status;
-
+	if (usbnet_ifname) {
 		errno = 0;
-		modem_stop_status = stop_wan_usbnet();
-		if (modem_stop_status != 0)
+		modem_stop_status = stop_wan_usbnet_for_identity(
+			usbnet_ifname, modem_devnum);
+		if (modem_stop_status == ENOENT || modem_stop_status == ENODEV) {
+			/* The selected modem disappeared; never down a possibly reused name. */
+			modem_stop_status = 0;
+		} else if (modem_stop_status != 0) {
 			stop_errno = wan_teardown_first_error_errno(
 				stop_errno, modem_stop_status, errno);
+			logmessage(LOGNAME,
+				   "WAN NDIS teardown could not confirm the selected modem identity (status=%d)",
+				   modem_stop_status);
+		}
 		stop_status = rc_first_service_start_status(stop_status, modem_stop_status);
+		/* The identity-bound helper performed the only authorized NDIS ifdown. */
+		usbnet_ifname = NULL;
 	}
 #endif
 	errno = 0;
 	ifdown_status = wan_teardown_ifdown_interfaces(man_ifname, IFNAME_WAN,
-						       usbnet_ifname,
+						       NULL,
 						       &wan_teardown_ifdown_ops, NULL);
+#if defined (USE_USB_SUPPORT)
+	if (modem_stop_status != 0)
+		ifdown_status = rc_first_service_start_status(
+			ifdown_status, modem_stop_status);
+#endif
 	if (ifdown_status != 0)
 		ifdown_errno = wan_teardown_first_error_errno(
 			ifdown_errno, ifdown_status, errno);

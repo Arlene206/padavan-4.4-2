@@ -1041,6 +1041,7 @@ int  reload_modem_modules(int modem_type, int reload);
 int  launch_wan_modem_ras(int unit);
 int  launch_wan_usbnet(int unit);
 int  stop_wan_usbnet(void);
+int  stop_wan_usbnet_for_identity(const char *expected_ifname, int expected_devnum);
 int  zerocd_main(int argc, char **argv);
 
 /* hotplug_usb.c */

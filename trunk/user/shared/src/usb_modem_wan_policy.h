@@ -66,6 +66,30 @@ usb_modem_wan_parse_devnum_status(int api_result, int saved_errno,
 }
 
 /*
+ * A WAN teardown may stop an NDIS transport only when the runtime node still
+ * belongs to the physical device and interface captured by the WAN snapshot.
+ * ENOENT remains distinct so callers can treat a removed device as an
+ * idempotent no-op without touching a possibly recycled interface name.
+ */
+static inline int
+usb_modem_wan_ndis_stop_target_status(int expected_devnum,
+                                      const char *expected_ifname,
+                                      int node_status, int node_devnum,
+                                      const char *node_ifname)
+{
+	if (expected_devnum < 1 || !expected_ifname || !expected_ifname[0])
+		return EINVAL;
+	if (node_status != 0)
+		return node_status > 0 ? node_status : EIO;
+	if (!node_ifname || !node_ifname[0])
+		return EIO;
+	if (node_devnum != expected_devnum ||
+	    strcmp(node_ifname, expected_ifname) != 0)
+		return EXDEV;
+	return 0;
+}
+
+/*
  * Resolve whether a specific USB device is the modem currently assigned to
  * WAN. A failed NVRAM read is not the same as an absent key or a mismatch.
  */

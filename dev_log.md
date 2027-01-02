@@ -1,3 +1,15 @@
+## 2027-01-02 — Bind WAN NDIS teardown to the captured modem identity
+
+- Base main SHA: `c1726d4f9a51576da4dc54594240e1e2b5aa37e2`; resulting commit: THIS COMMIT.
+- WAN DHCP callback #53262198984 on exact SHA `c1726d4f9a51576da4dc54594240e1e2b5aa37e2` passed, including LAN deconfig policy, WAN callback interface-before-lease publication, and LAN runtime gateway single-generation assertions. AI handoff #53262199003 and the triggered MiniUPnP/parser, HTTPD/security, 802.1x and workflow-size jobs also passed.
+- Review found `stop_wan_locked()` unconditionally called the legacy `stop_wan_usbnet()`, which rescans the first available `wwanX/wethX` modem node without matching the WAN snapshot's `modem_devnum` or `transport_ifname`. This bypassed `wan_teardown_select_interfaces()`: a non-NDIS WAN could stop an unrelated USB NDIS link, and a multi-modem topology could stop the wrong physical device.
+- Factored a shared NDIS stop core, preserved the unscoped wrapper for USB hotplug removal, and added `stop_wan_usbnet_for_identity()`. The snapshot-bound path resolves the selected interface's USB port and requires both the captured USB device number and exact interface name before any control disconnect or ifdown.
+- `stop_wan_locked()` now invokes the NDIS stop only when the coherent snapshot selects an NDIS transport. It removes duplicate raw-name ifdown; confirmed absence is an idempotent no-op, while identity/control errors are propagated into the all-interfaces-down gate so WAN authentication is not stopped prematurely.
+- Added pure-policy regression coverage for exact devnum/interface match, wrong device, wrong interface name, absent node, metadata errors, and invalid inputs. Extended the WAN teardown source-contract workflow to enforce identity-bound stop ordering and forbid a second raw-name NDIS ifdown. No local C test/build was run; exact-head Actions must compile and execute both regressions.
+- XY-C1 run #53261910718 on SHA `04218fbbeca1935d03c06009a597d7571193c936` ended SUCCESS as host-only validation: firmware Build, TRX verification and artifact upload were SKIPPED because that commit changed only tests/docs/workflow. It does not establish firmware L3 for this WAN-down product slice; the current C-bearing commit should trigger a real XY-C1 build. Physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Align WAN DHCP callback workflow with WAN-down identity snapshot
 
 - Base main SHA: `04218fbbeca1935d03c06009a597d7571193c936`; resulting commit: THIS COMMIT.
