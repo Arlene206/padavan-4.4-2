@@ -1,3 +1,11 @@
+# 2027-01-02 — Preserve first IPv6 DAD sysctl failure
+
+- Parent SHA: f2086cfdf0631b41d38a73c0454f790a3cc4b985; resulting commit: THIS COMMIT.
+- Found that `control_if_ipv6_dad()` attempts `accept_dad` and `dad_transmits` but only retains the first raw status. When both sysctl writes fail, errno can be overwritten by the second call, so WAN6 startup logs/restores a mismatched failure cause.
+- Reworked DAD configuration to submit the requested writes to `rc_ipv6_conf_apply()`, which snapshots errno after each operation, normalizes `-1`/errno and `-errno`, tries every requested write, and returns the first failure with matching errno. Added invalid/empty interface validation.
+- Extended `ipv6_global_conf_policy.c` with a DAD-specific regression where both writes fail with distinct errno values and the first cause must win. The IPv6 service-type workflow now compiles/runs this test with GNU89, Werror, ASan and UBSan; the source checker verifies production uses the shared executor and both expected sysctls.
+- On parent `45740ae...`, Firewall Startup #53283907342, HTTPD #53283907349, AI handoff docs #53283907301 and workflow-size #53283907310 passed. New exact-SHA IPv6 workflow validation remains pending after this commit. No local MIPS/uClibc build or hardware test.
+
 # 2027-01-02 — Fix Firewall Startup heredoc indentation
 
 - Parent SHA: 45740aea745dbe9c95f3fde8009efb0a363c9c2f; resulting commit: THIS COMMIT.

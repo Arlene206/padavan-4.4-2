@@ -303,18 +303,36 @@ int control_if_ipv6_radv(const char *ifname, int enable)
 	return set_interface_conf_int("ipv6", ifname, "accept_ra", (enable) ? 2 : 0);
 }
 
+static int
+write_ipv6_dad_conf_operation(void *context, const char *ifname,
+			      const char *param, int value)
+{
+	(void)context;
+	return set_interface_conf_int("ipv6", ifname, param, value);
+}
+
 int control_if_ipv6_dad(const char *ifname, int enable)
 {
-	int status, operation_status;
+	struct rc_ipv6_conf_operation operations[2];
+	size_t operation_count = 1;
 
-	status = set_interface_conf_int("ipv6", ifname, "accept_dad", (enable) ? 1 : 0);
-	if (enable) {
-		operation_status = set_interface_conf_int("ipv6", ifname, "dad_transmits",
-						  (strcmp(ifname, IFNAME_BR) == 0) ? 2 : 1);
-		if (status == 0)
-			status = operation_status;
+	if (!ifname || !ifname[0]) {
+		errno = EINVAL;
+		return EINVAL;
 	}
-	return status;
+
+	operations[0].ifname = ifname;
+	operations[0].param = "accept_dad";
+	operations[0].value = enable ? 1 : 0;
+	if (enable) {
+		operations[1].ifname = ifname;
+		operations[1].param = "dad_transmits";
+		operations[1].value = (strcmp(ifname, IFNAME_BR) == 0) ? 2 : 1;
+		operation_count++;
+	}
+
+	return rc_ipv6_conf_apply(
+		operations, operation_count, write_ipv6_dad_conf_operation, NULL);
 }
 
 int control_if_ipv6_privacy(const char *ifname, int enable)

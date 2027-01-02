@@ -47,6 +47,8 @@ net6 = (ROOT / "trunk/user/rc/src/net6.c").read_text()
 net_core = (ROOT / "trunk/user/rc/src/net.c").read_text()
 ipv6_boot_policy = (ROOT / "trunk/user/rc/src/ipv6_boot_policy.h").read_text()
 ipv6_boot_test = (ROOT / "trunk/user/rc/src/tests/ipv6_boot_policy.c").read_text()
+ipv6_global_conf_policy = (ROOT / "trunk/user/rc/src/ipv6_global_conf_policy.h").read_text()
+ipv6_global_conf_test = (ROOT / "trunk/user/rc/src/tests/ipv6_global_conf_policy.c").read_text()
 wan6 = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text()
 wan6_snapshot_policy = (ROOT / "trunk/user/rc/src/wan6_startup_snapshot_policy.h").read_text()
 wan6_snapshot_test = (ROOT / "trunk/user/rc/src/tests/wan6_startup_snapshot_policy.c").read_text()
@@ -124,6 +126,20 @@ control_compact = "".join(control_with_forwarding.split())
 assert "enable_operations=forwarding_enabled?enable_ops:enable_host_ops;" in control_compact
 assert "enable_host_ops[]={{\"all\",\"forwarding\",0}" in control_compact
 assert "control_if_ipv6_all_with_forwarding(!!enable, !!enable)" in net6
+dad_writer = function_body(
+    net6, "static int" + chr(10) + "write_ipv6_dad_conf_operation("
+)
+dad = function_body(net6, "int control_if_ipv6_dad(const char *ifname, int enable)")
+dad_compact = "".join(dad.split())
+assert 'returnset_interface_conf_int("ipv6",ifname,param,value);' in "".join(dad_writer.split())
+assert "if(!ifname||!ifname[0])" in dad_compact
+assert 'operations[0].param="accept_dad";' in dad_compact
+assert 'operations[1].param="dad_transmits";' in dad_compact
+assert "rc_ipv6_conf_apply(operations,operation_count,write_ipv6_dad_conf_operation,NULL)" in dad_compact
+assert "set_interface_conf_int(" not in dad_compact
+assert "test_dad_configuration_keeps_first_sysctl_errno" in ipv6_global_conf_test
+assert "test_dad_configuration_keeps_first_sysctl_errno();" in ipv6_global_conf_test
+assert "rc_ipv6_conf_operation_status" in ipv6_global_conf_policy
 init = function_body(net6, "int init_ipv6(void)")
 ir = init.index("get_ipv6_type_status(&ipv6_type)")
 ie = init.index("if (ipv6_type_status != 0)", ir)

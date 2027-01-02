@@ -84,6 +84,22 @@ test_errno_survives_later_writes(void)
 }
 
 static void
+test_dad_configuration_keeps_first_sysctl_errno(void)
+{
+	const struct rc_ipv6_conf_operation ops[] = {
+		{ "br0", "accept_dad", 1 },
+		{ "br0", "dad_transmits", 2 }
+	};
+
+	reset_writer();
+	expect(0, "br0", "accept_dad", 1, -1, EACCES);
+	expect(1, "br0", "dad_transmits", 2, -1, EPERM);
+	assert(rc_ipv6_conf_apply(ops, 2, fake_write, NULL) == EACCES);
+	assert(errno == EACCES);
+	assert(calls == 2 && !mismatch);
+}
+
+static void
 test_errno_less_and_extreme_failures_are_normalized(void)
 {
 	assert(rc_ipv6_conf_operation_status(-1, 0) == EIO);
@@ -140,10 +156,12 @@ main(void)
 {
 	test_all_attempted_first_error();
 	test_errno_survives_later_writes();
+	test_dad_configuration_keeps_first_sysctl_errno();
 	test_errno_less_and_extreme_failures_are_normalized();
 	test_success();
 	test_zero_operations();
 	test_invalid_inputs();
 	puts("IPv6 global interface configuration status/errno propagation: PASS");
+	puts("IPv6 DAD first sysctl errno preservation: PASS");
 	return 0;
 }
