@@ -334,7 +334,7 @@ jobs:
           assert "get_modem_ndis_ifname_for_identity(" in identity_stop
           assert "get_modem_ndis_ifname(" in hotplug_stop
           assert "stop_wan_usbnet_interface(ndis_ifname, modem_devnum)" in hotplug_stop
-          assert stop.index(dhcp_client_gate) < stop.index(wan_daemon_gate) < stop.index("modem_stop_status = stop_wan_usbnet();") < stop.index(teardown)
+          assert stop.index(dhcp_client_gate) < stop.index(wan_daemon_gate) < stop.index(snapshot_stop) < stop.index(teardown)
           teardown_path = stop[stop.index(teardown):stop.index("callback_cleanup_status = remove_cb_links(")]
           assert "usbnet_ifname" not in teardown_path
           assert stop.index(teardown) < stop.index("callback_cleanup_status = remove_cb_links(")

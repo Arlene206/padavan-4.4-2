@@ -1,3 +1,14 @@
+## 2027-01-02 — Remove the final stale WAN teardown stop assertion
+
+- Base main SHA: a30acf7e61977f54c33b2a7bda80afdfe2d57008; resulting commit: THIS COMMIT.
+- Exact SHA b0f9f8c7172e819455984ec6301757eebb3f93e0 WAN teardown run #53263019041 first failed at the status-merge assertion; that multiline source call was normalized in the follow-up.
+- On exact follow-up SHA a30acf7e61977f54c33b2a7bda80afdfe2d57008, WAN teardown run #53263265142 passed the replacement assertion for the normalized status merge and all new identity/presence contracts through source check line 242, then failed at line 243 because a second, older ordering assertion still searched for the removed stop_wan_usbnet() call. Replaced that last assertion with the snapshot-bound stop marker.
+- This is a source-contract-only correction; no production C or runtime test behavior changed. The workflow triggers on its own path, so the exact new commit will rerun the full WAN teardown host regression.
+- Exact SHA a30acf7e61977f54c33b2a7bda80afdfe2d57008: workflow-size guard #53263265258 PASS and AI handoff documentation #53263265252 PASS. USB modem identity #53263265173, WAN DHCP #53263265159, XY-C1 #53263265187 and NVRAM transaction audit #53263265259 were still IN_PROGRESS at the last poll. Earlier WAN DHCP #53263019124 PASS on the same product-source base.
+- Firmware L3 remains NOT VERIFIED until a C-bearing XY-C1 run completes Build, TRX verification and artifact upload on that exact SHA. Hardware L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Fail closed when live NDIS identity metadata is unavailable
 
 - Base main SHA: b0f9f8c7172e819455984ec6301757eebb3f93e0; resulting commit: THIS COMMIT.

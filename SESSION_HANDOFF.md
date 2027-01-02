@@ -2,11 +2,11 @@
 
 ## Current repository state
 
-- Live main at the start of this follow-up: b0f9f8c7172e819455984ec6301757eebb3f93e0; fetch it again before every write.
-- WAN-down teardown captures modem devnum/type and transport interface in one NVRAM transaction snapshot. Commit b0f9f8c7172e819455984ec6301757eebb3f93e0 introduced snapshot-bound NDIS stop and common stop core; this follow-up closes an absent-metadata fail-open edge and synchronizes two stale source contracts.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged at the start of this follow-up. Never modify it. PR #1 remains closed/legacy.
+- Live main at the start of this slice: a30acf7e61977f54c33b2a7bda80afdfe2d57008; fetch it again before every write.
+- WAN-down teardown reads one coherent NVRAM modem snapshot. Commit b0f9f8c introduced snapshot-bound NDIS stop; commit a30acf7 adds an interface-presence preflight and fails closed with EXDEV when the live interface exists but port/devnum/node identity is unavailable.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged at the previous atomic write. Never modify it. PR #1 remains closed/legacy.
 - Main-only atomic writes: complete blobs → one tree → one parented commit → non-force expected-SHA ref update. No branches, partial commits or force push.
-- No local firmware checkout/toolchain or physical router. Exact-head Actions are required for host/firmware evidence; firmware L3 requires XY-C1 Build + TRX + artifact on one C-bearing source SHA. Hardware L4 NOT VERIFIED.
+- No local firmware checkout/toolchain or physical router. Firmware L3 requires same-SHA XY-C1 Build + TRX + artifact PASS. Hardware L4 NOT VERIFIED.
 
 ## Active task
 
@@ -19,21 +19,20 @@
 
 ## Verification boundary
 
-- Exact SHA b0f9f8c7172e819455984ec6301757eebb3f93e0:
-  - WAN teardown #53263019041 FAIL at the inline source contract's line 211. PPPoE-MWAN, WAN/VIPTV release-before-stop, LAN IPv6 reload and bridge IPv6 regressions passed; the failing assertion expected a single-line call while the new source intentionally used a multiline status merge.
-  - USB modem identity #53263018765 FAIL at scripts/check_modem_wan_start_status.py:301, because that checker still extracted stop_wan_usbnet() instead of the factored common stop_wan_usbnet_interface() core.
-  - WAN DHCP callback #53263019124 and XY-C1 #53263019093 were QUEUED at the last poll.
-  - The source/test workflow-size and AI handoff jobs also triggered on this SHA; reconcile their exact-head outcomes.
-- Prior exact-source baseline c1726d4f9a51576da4dc54594240e1e2b5aa37e2: WAN DHCP #53262198984 PASS; AI handoff #53262199003 PASS; related MiniUPnP/parser, HTTPD/security and 802.1x workflows PASS.
-- Previous XY-C1 #53261910718 on 04218fbb... was host-only SUCCESS with Build/TRX/artifact SKIPPED; it is not firmware L3. Earlier DBDC two-board build #53260692134 does not substitute for XY-C1.
-- This follow-up's source, pure-policy and checker fixes are NOT YET CI VERIFIED. Full local C test/build NOT RUN; physical L4 NOT VERIFIED.
+- Exact SHA a30acf7e61977f54c33b2a7bda80afdfe2d57008:
+  - WAN teardown #53263265142 FAIL at inline script line 243; preceding identity-bound stop assertions and normalized status-merge assertion passed. The remaining duplicate order assertion still named the legacy stop_wan_usbnet() call; this commit replaces it with the snapshot_stop marker.
+  - Workflow-size guard #53263265258 PASS; AI handoff #53263265252 PASS.
+  - USB modem identity #53263265173, WAN DHCP #53263265159, XY-C1 #53263265187 and NVRAM transaction audit #53263265259 were in progress at last poll. WAN DHCP #53263019124 PASS on this source base.
+- Earlier exact SHA c1726d4f9a51576da4dc54594240e1e2b5aa37e2: WAN DHCP #53262198984 PASS; AI handoff #53262199003 PASS.
+- XY-C1 #53261910718 on 04218fbb... was a host-only SUCCESS with Build/TRX/artifact SKIPPED, so it is not L3. Earlier two-board DBDC run #53260692134 is not a substitute.
+- New NDIS source/policy changes are not yet fully CI verified. Local C suite NOT RUN; hardware L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and verify the frozen backup still points to 72f4f157a084f8184b9597ca5bf334b8080e5807.
-2. Inspect exact-head Actions for the follow-up commit: WAN teardown stability, USB modem identity stability, WAN DHCP callback and XY-C1. Confirm WAN checker line 211 and check_modem_wan_start_status.py both pass.
-3. Verify the critical distinction: if the snapshot-selected interface is absent, return idempotent ENOENT; if it is present but port/devnum/node identity cannot be confirmed, fail closed and keep WAN authentication running.
-4. For firmware L3, require XY-C1 Build XY-C1, Verify TRX output, and artifact upload all PASS on the same C-bearing source SHA. Then inspect other modem start/stop paths that bypass selected USB identity.
+1. Fetch live main and verify the frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+2. Inspect the WAN teardown run triggered by this workflow-only commit; confirm the final old stop_wan_usbnet() order assertion is gone and every host regression step passes.
+3. Reconcile exact a30acf7 USB modem identity, WAN DHCP and XY-C1 runs. Confirm the checker now exercises stop_wan_usbnet_interface(), the interface-presence preflight and the EXDEV fail-closed path.
+4. For firmware L3, require one exact C-bearing SHA to pass XY-C1 Build, TRX verification and artifact upload. Then continue with other modem start/stop identity consumers.
 
 ## Mandatory handoff checkpoint
 
