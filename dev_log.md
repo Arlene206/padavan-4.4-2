@@ -1,3 +1,24 @@
+# 2027-01-02 — Persist failed IAPP restart retry in NVRAM fallback
+
+- Parent: `5f0b4056baa347f4e1e2e67f8efdd3d966c8cd32`; commit: `6c0e6146f0b37f54d00e0fc76a2d5b2b2bf1d952`.
+- The IAPP restart retry used only a private queue marker. If the marker could not be written, a later unchanged DHCP renewal could miss the failed ancillary restart. Added a temporary NVRAM fallback key; the retry reader now checks both records and treats errors/malformed values as pending. Both stores are updated independently, preserving the first failure status/errno.
+- Added GNU89 policy coverage for fallback read/value semantics, update failures, both stores being attempted, clear behavior and first-error retention; static source contract updated.
+- Exact SHA `6c0e...` WAN workflow exposed a stale caller-order assertion; the LAN DHCP policy compile/runtime regression passed before the checker failed. The checker was corrected in the following two commits.
+
+# 2027-01-02 — Persist networkmap refresh retry and share dual-marker policy
+
+- Parent: `6c0e6146f0b37f54d00e0fc76a2d5b2b2bf1d952`; commit: `40653ac05f70d6d32e776fec94e7c3250fe03ace`.
+- Networkmap refresh also relied only on private/event markers. Added temporary NVRAM fallback key `lan_networkmap_retry`; the reader checks both marker names and fallback, fails closed on read/parse errors, and the writer attempts private marker plus NVRAM update independently.
+- Generalized the dual-store callback and pending-state helpers for both networkmap and IAPP; updated GNU89 policy regressions and semantic source checker.
+- Exact #53290827709 failed only because the checker referenced `networkmap_retry_pending` before its function-body assignment. The C regression step passed. Exact-SHA NVRAM audit #53290827649 passed 25/25, process lifecycle #53290827656 passed 162/162, and wireless radio #53290827678 passed 28/28. XY #53290827701 and DBDC #53290827732 remained in progress at last poll with no reported failures.
+
+# 2027-01-02 — Correct LAN DHCP retry checker scope; exact host checks pass
+
+- Parent: `40653ac05f70d6d32e776fec94e7c3250fe03ace`; commit: `3aa335667ff28d73193d2884dfdbd9d13a288812`.
+- Removed the premature reference to `networkmap_retry_pending`; retained the equivalent source assertion after the checker assigns that variable from `c_function_body()`. No production C changes.
+- Exact-SHA WAN DHCP callback #53290913666 PASS (40/40) and HTTPD #53290913711 PASS (52/52).
+- XY-C1 #53290913674 completed SUCCESS in host-only mode, but Build/TRX/artifact were SKIPPED and no artifact was generated. Firmware L3 for the production C SHA `40653ac...` is still pending exact runs #53290827701 (XY-C1) and #53290827732 (DBDC).
+
 # 2027-01-02 — Add legacy p910nd to USB printer group-stop rollback snapshot
 
 - Parent: `57d8d9038304c46b84b92dd17206779db4a05ea4`; commit: `acc7e057134f2878e1f35c69533fc5c1ae688536`.

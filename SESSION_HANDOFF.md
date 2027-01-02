@@ -2,35 +2,40 @@
 
 ## Verified repository state
 - Repository: Arlene206/padavan-4.4-2.
-- Parent main before this checkpoint: d52ab27d81c717ec875109494c5a1618df45d55b; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Latest production C source is `4750a5cc12a6869896bcd4ee3fa034ea7ca16d6f`; descendant commits `ea1118a9f7edb27aaf7d25504f23293e10de9c0d` and `d52ab27d81c717ec875109494c5a1618df45d55b` only adjust workflow compile include paths.
-- Startup recovery and branch inventory completed once; do not repeat.
-- Main-only, complete-tree parented commits and non-force expected-SHA updates.
+- Parent main before this checkpoint: 3aa335667ff28d73193d2884dfdbd9d13a288812; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Latest production C source: `40653ac05f70d6d32e776fec94e7c3250fe03ace`. Current main `3aa335667ff28d73193d2884dfdbd9d13a288812` is a checker-only descendant and does not alter production C.
+- Startup recovery and main/backup inventory were completed once; do not repeat.
+- All writes use a complete tree + parented commit + non-force expected-SHA update.
 
 ## Completed implementation slices
-- Wireless radio status/errno INT_MIN hardening and GNU89 ASan/UBSan: `9f125cf6618fd326438a12532a5dbeb24d0b6090`.
-- Wireless checker repairs: `820aaef5afe214b1630b7f1bca4c3f15fd75b8ab`, `1f3713916da3498cfaf62dcfc175c0db643a6d1e`, `52218036a3cc532e6da5aaf5f091cfdab31bffa7`, `09e3072435ff8b61a911c7b25fac587497e36e82`.
-- USB printer rollback snapshot now accounts for legacy `p910nd` in the same port-9100 rollback slot as `p9100d`: `acc7e057134f2878e1f35c69533fc5c1ae688536`.
-- USB printer port-zero startup preflight now scans current `p9100d` and, only after confirmed ABSENT, legacy `p910nd`; UNKNOWN inventory remains fail-closed and retains its errno: `4750a5cc12a6869896bcd4ee3fa034ea7ca16d6f`.
-- CI include-path follow-ups: dedicated printer workflow `ea1118a9f7edb27aaf7d25504f23293e10de9c0d`; USB modem identity workflow `d52ab27d81c717ec875109494c5a1618df45d55b`.
+- Wireless radio status/errno INT_MIN hardening and GNU89 ASan/UBSan: `9f125cf6618fd326438a12532a5dbeb24d0b6090`; subsequent exact-SHA checker repairs: `820aaef...`, `1f371391...`, `52218036...`, `09e307...`.
+- USB printer group-stop rollback now snapshots legacy `p910nd` into the same port-9100 slot as `p9100d`: `acc7e057134f2878e1f35c69533fc5c1ae688536`.
+- USB printer port-zero startup preflight scans legacy `p910nd` only after current `p9100d` is confirmed ABSENT; UNKNOWN remains fail-closed with errno preserved: `4750a5cc12a6869896bcd4ee3fa034ea7ca16d6f`.
+- USB printer/modem workflow include-path and source-checker follow-ups: `ea1118a9f7edb27aaf7d25504f23293e10de9c0d`, `d52ab27d81c717ec875109494c5a1618df45d55b`, `cdb801189b1d2b49bf4d7dd94a2e55118d692eff`, `5f0b4056baa347f4e1e2e67f8efdd3d966c8cd32`.
+- LAN DHCP ancillary retries now persist to both private queue markers and temporary NVRAM fallback:
+  - IAPP daemon restart retry retention: `6c0e6146f0b37f54d00e0fc76a2d5b2b2bf1d952`.
+  - Networkmap refresh retry retention; generalized dual-marker operation/policy shared with IAPP: `40653ac05f70d6d32e776fec94e7c3250fe03ace`.
+  - Checker variable-scope correction: `3aa335667ff28d73193d2884dfdbd9d13a288812`.
+- Dual-store updates always attempt both records, preserve first errno/status, and read failures/malformed fallback values remain retry-pending. This protects unchanged DHCP renewals from losing ancillary work when the queue marker itself cannot be created or cleared.
 
 ## Exact-SHA validation checkpoint
-- `acc7e057...`: USB printer group-stop rollback workflow #53289007486 PASS (source contract + GNU89 ASan/UBSan rollback policy regression); process inventory #53289007435 PASS.
-- `4750a5c...`: process lifecycle umbrella #53289260359 PASS, 162/162 steps, including USB printer post-exec readiness, child reaping, executable-bound stop filter and transient inventory retry. Process inventory #53289260493 PASS. The first dedicated printer run #53289260413 and USB modem identity run #53289260343 failed only because the new header included `process_inventory.h` but those compile commands lacked `-I trunk/user/shared/src`; no C assertion failed.
-- `ea1118a...`: dedicated USB printer workflow #53289326159 PASS; both source-contract check and GNU89 ASan/UBSan group-stop and p910nd alias policy tests passed. Workflow size guard #53289326193, AI handoff #53289326154 and HTTPD #53289326259 PASS.
-- `d52ab27...`: USB modem identity #53289402077 PASS (41/41; p910nd alias policy, executable identity, startup preflight, lifecycle lock and printer NVRAM checks all PASS). AI handoff #53289402061, workflow size guard #53289402108 and HTTPD #53289402078 PASS (HTTPD 52/52).
-- Firmware L3 for the new production source SHA `4750a5c...` is NOT YET VERIFIED: XY-C1 #53289260420 was still IN_PROGRESS at last poll (59/66; Build XY-C1, TRX verification and artifact upload pending); Wireless DBDC #53289260342 was still IN_PROGRESS on both boards (8/14 each; cross-build and artifact steps pending). No failure had been reported on either run at that poll. Recheck exact head SHA and all three required steps.
-- Earlier firmware L3 for source SHA `9f125cf...` remains confirmed: XY-C1 #53287267988 passed Build/TRX/artifact; DBDC #53287267905 passed both JCG-836PRO and JCG-Q10Pro board builds/TRX/artifact. Physical router hardware L4 remains NOT VERIFIED.
+- USB printer rollback run #53289007486 PASS; process inventory #53289007435 PASS.
+- USB printer startup source `4750a5c...`: process lifecycle umbrella #53289260359 PASS (162/162), process inventory #53289260493 PASS. Dedicated printer #53289326159 PASS; USB modem identity #53289402077 PASS (41/41); workflow size/AI handoff/HTTPD checks passed.
+- LAN DHCP production source `40653ac...`: WAN callback run #53290827709 failed only in static checker execution with `NameError: networkmap_retry_pending is not defined`; C policy compile/runtime regression had already passed. Checker-only fix in `3aa335...` moved the assertion after its function-body assignment.
+- Exact `3aa335...`: WAN DHCP callback #53290913666 PASS (40/40), HTTPD #53290913711 PASS (52/52). XY-C1 #53290913674 completed SUCCESS in host-only mode; Build XY-C1, TRX verification and artifact upload were all SKIPPED and no artifact was produced. Do not count that as firmware L3.
+- Exact production-C SHA `40653ac...`: NVRAM transaction audit #53290827649 PASS (25/25); process inventory/lifecycle #53290827656 PASS (162/162); Wireless radio #53290827678 PASS (28/28). XY-C1 #53290827701 and Wireless DBDC #53290827732 were still IN_PROGRESS at the last poll, with no failures; XY build had reached the Build step, DBDC had both board cross-builds in progress, TRX verification and artifacts pending. These are the outstanding firmware L3 gates; re-poll exact head SHA.
+- The earlier product source `9f125cf...` has confirmed firmware L3: XY-C1 #53287267988 Build/TRX/artifact PASS and both DBDC boards #53287267905 Build/TRX/artifact PASS. This does not confer L3 on `40653ac...`.
+- Physical router hardware L4 remains NOT VERIFIED.
 
 ## First tasks for next GPT
-1. Poll XY-C1 #53289260420 and DBDC #53289260342 on exact product source `4750a5c...`; inspect Build, TRX and upload steps/artifacts. This is the only open validation gate for the new printer production C changes.
-2. Continue a distinct caller-backed P1 RC/PID 1 or service-lifecycle defect. The broad startup recovery and traces of init_main_loop(), init_router(), start_services_once(), stop_misc() and firmware rollback were already completed; do not repeat.
-3. Keep the next fix atomic with focused GNU89 regression + semantic source contract. Preserve first-error, tri-state inventory, PID/start-time identity, fail-closed and firmware compatibility.
+1. Recheck #53290827701 (XY-C1) and #53290827732 (both DBDC boards) on exact production source `40653ac...`; confirm Build + TRX verification + artifact upload and list artifacts. The checker-only descendant `3aa335...` is already validated by WAN/HTTPD but its XY workflow is host-only.
+2. Continue a new caller-backed RC/PID 1 or service-lifecycle defect; do not repeat startup recovery or previous broad traces.
+3. Keep each defect atomic with focused GNU89 regression and semantic source contract. Preserve first-error, fail-closed, tri-state inventory, PID/start-time identity and firmware compatibility.
 
 ## Verification discipline
 - Match Actions by exact `head_sha` and push event. Pending CI does not block independent work.
-- Firmware L3 requires Build + TRX verification + artifact upload on one production C SHA. Hardware L4 is separate.
-- Do not modify the frozen backup or force-push.
+- Firmware L3 requires Build + TRX verification + artifact upload on the same production-C SHA. Hardware L4 is separate.
+- Do not alter frozen backup; never force-push.
 - Preserve historical continuity below.
 
 ## Continuity
