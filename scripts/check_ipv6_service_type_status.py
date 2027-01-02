@@ -902,7 +902,7 @@ for key in (
     "vpns_enable", "vpns_vuse", "vpns_vnet", "vpns_type", "vpns_ov_mode",
 ):
     assert '"' + key + '"' in nfs_snapshot, key
-assert "ipv6_service_type_parse_status" in nfs_export_policy
+assert "ipv6_service_type_parse_value_status" in nfs_export_policy
 assert "storage_nfs_export_ipv6_service_type_status(" in nfs_exports
 assert "get_ipv6_type_status(" not in nfs_exports
 assert "goto acl_nvram_error;" in nfs_exports
