@@ -2712,6 +2712,17 @@ check_inic_mii_rebooted(void)
 }
 #endif
 
+/* Read a radio schedule value from the caller's checked NVRAM snapshot. */
+static int
+wireless_radio_schedule_read_value(struct nvram_transaction *transaction,
+                                   const char *name, char *buffer,
+                                   size_t buffer_size)
+{
+	return wireless_guest_schedule_read_value(
+		transaction, name, buffer, buffer_size);
+}
+
+
 /*
  * The watchdog must distinguish an overlong stored schedule from a failed
  * NVRAM transaction. rc_wan_nvram_copy_value() intentionally collapses both
@@ -2746,17 +2757,6 @@ wireless_watchdog_schedule_read_value(struct nvram_transaction *transaction,
 		return watchdog_wireless_schedule_config_error_tag(ENAMETOOLONG);
 	return status;
 }
-
-/* Read a radio schedule value from the caller's checked NVRAM snapshot. */
-static int
-wireless_radio_schedule_read_value(struct nvram_transaction *transaction,
-                                   const char *name, char *buffer,
-                                   size_t buffer_size)
-{
-	return wireless_guest_schedule_read_value(
-		transaction, name, buffer, buffer_size);
-}
-
 /*
  * Read the radio enable flag and all schedule fields from one NVRAM generation.
  * The separate enabled output preserves watchdog semantics when a schedule
