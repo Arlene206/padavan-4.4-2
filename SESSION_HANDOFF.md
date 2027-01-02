@@ -2,13 +2,30 @@
 
 ## Current repository state
 
-- Latest code-bearing main baseline (no firmware-source or source-checker changes after it): `118a38aeba0f21ebd67972d0abc31a73f7e20899`. The production-source change is `90bebddb1fc6c493583f005caf0896e02d76e11a`; checker descendants `e086378`, `7d34685`, `bd992c5` and `118a38a` only update source-contract checks/workflow filters. Documentation-only descendants: `33481326c9f0a57a0d7136e665e43b73f597fd22` (handoff/dev log/roadmap), `7f0b3d673440fd39c0ffdc202c1f0caf122895a4` (validator-compatible heading), and `a3456c5c26e66d7e2b4d8ae478d73d43dd02cb1f` (records successful docs validation). AI handoff Actions #53234449226 on `7f0b3d6` and #53234764475 on `a3456c5` both PASS; no workflow-size Action was triggered because no workflow file changed. This final handoff-only update is also a documentation descendant of `a3456c5`; re-read the live ref before every write.
+- Current code-bearing main head: `61dcd74775a786a1ba8e6b1df683fde16022c087` (`fix(wan): revalidate ZeroConf before address apply`). This extends the ZeroConf WAN callback's lease snapshot with current `wan%d_ifname`, `wan%d_ifname_t`, `wan%d_proto`, `wan%d_pppoe_man` and `wan%d_man_ipaddr`; mode and logical/transport identity are checked before interface mutation. Parent: `d5e63ce18cdb3b70954fa302d57925b7efcb452a`.
+- Recent WAN DHCP callback source fixes/checker synchronization: `a76d262c63f6e5e702cc8b68f56db1d04324fa0e`, `38cabac30e7746c8558020f41a20815f626d23d5`, `b38591ec3b92fe68cd7186067ad161fd4ce3f5ca`, `b5824a532ef24d47b1505bdc3eef9f896198fd71`, `d5e63ce18cdb3b70954fa302d57925b7efcb452a`. This session also created workflow-checker commits `9491ddc66028e52ea10273a4a93b58a1e5a0fc3d` and `6a48dba02535a365137adfd0d1c8a9252f49eba5`. Earlier source fixes by other sessions include iNIC mode snapshot `7665e0ffd877a7b8a49c517fa37a07e258483b52` and DHCPv6 callback-generation ABA fix `cbc2fd59dbef15b3595f1231e04467f88b2e82e8`.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify it. Historical refs and PR #1 remain untouched.
+- Main-only development. Build complete blobs and one tree/commit per logical slice, then non-force update with `expected_sha`. No force-push or partial per-file commits.
+- No local full firmware checkout/toolchain or physical router is available. Exact Actions establish firmware L3; physical hardware L4 is NOT VERIFIED.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify it. Historical refs and PR #1 remain untouched.
 - Main-only development. Build complete blobs and one tree/commit per logical slice, then non-force update with `expected_sha`. No force-push or partial per-file commits.
 - No local full firmware checkout/toolchain or physical router is available. Exact Actions establish firmware L3; physical hardware L4 is NOT VERIFIED.
 
 ## Active task
 
+### WAN ZeroConf callback stale-mode/interface fence (latest source slice)
+
+- `zcip_main()` validated current ZeroConf mode/interface at callback entry, but `zcip_bound()` later snapshotted only the previous `wanx_*` lease tuple. A detached config event could pass the entry check, then apply a link-local address after WAN mode/interface changed.
+- Commit `61dcd74775a786a1ba8e6b1df683fde16022c087` extends the same transaction as the previous ZeroConf lease tuple with current logical/transport interface, protocol, PPPoE MAN selector and MAN address. It requires ZeroConf mode and a callback-interface match before previous-route preflight or `dhcp_wan_interface_apply()`. Added GNU89 policy regression coverage and source-contract ordering checks.
+- Exact-head Actions were QUEUED/IN_PROGRESS at last poll. Do not claim this slice is CI-verified until #53239186792 and the relevant build/validation jobs complete.
+
+### WAN DHCP callback stale-mode/interface fence (source + checker complete)
+
+- `udhcpc_main()` fenced detached clients at entry, but `udhcpc_bound()`/`udhcpc_renew()` later took another identity snapshot without revalidating current DHCP/manual mode and logical/transport interface. A same-ifname DHCP→static/PPPoE-MAN reconfiguration could leave a stale callback authorized to apply a lease.
+- Commits `a76d262`, `38cabac`, `b38591e`, `b5824a5` add protocol/manual/interface checks to the lease-handler identity transaction. The extra interface reads are scoped to protocol-aware lease handlers; the legacy resolver-only path retains its behavior. Regression and source checker verify same-transaction ordering.
+- Exact WAN DHCP callback run #53238721264 on `d5e63ce18cdb3b70954fa302d57925b7efcb452a` completed SUCCESS; AI handoff contract #53238721241 also completed SUCCESS. Intermediate #53238636440 on `b5824a5` failed only because the USB checker still expected the old combined guard string; its GNU89 ASan/UBSan policy executable passed. The checker was updated in `d5e63ce`, after which the exact descendant callback run passed.
+
+### Earlier active work (completed; retained as continuity context)
 ### Firmware-update miscellaneous service shutdown
 
 - Production commit `90bebddb1fc6c493583f005caf0896e02d76e11a` fixes a teardown race: watchdog callbacks can spawn a one-shot `ntpd -qt` process while watchdog termination is deferred. A single combined `kill_services(ntpd, detect_wan, watchdog, gpio_btn)` inventory could then report a changed process set and abort firmware update spuriously.
@@ -35,6 +52,9 @@
 
 ## Verification boundary
 
+- WAN DHCP callback follow-up SHA `d5e63ce18cdb3b70954fa302d57925b7efcb452a`: callback regression #53238721264 SUCCESS; AI handoff #53238721241 SUCCESS. This verifies the DHCP mode/interface snapshot and corrected USB identity source contract, not hardware L4.
+- Current ZeroConf source SHA `61dcd74775a786a1ba8e6b1df683fde16022c087`: WAN DHCP callback #53239186792 QUEUED; AI handoff #53239186865 QUEUED; XY-C1 #53239186689 QUEUED; Wireless DBDC #53239187099 QUEUED; radio-state #53239187056 QUEUED; USB modem WDM/NDIS #53239186603 IN_PROGRESS (last status read 2027-01-02 03:02 UTC). On the same SHA, WAN interface teardown #53239186430 and DNSMasq lifecycle #53239186691 completed SUCCESS. Queued/in-progress runs are not PASS.
+- Intermediate WAN callback #53238636440 on `b5824a532ef24d47b1505bdc3eef9f896198fd71` failed at a stale USB checker token `if (status == 0 && require_protocol && *modem_unit_id == 0)`; the preceding GNU89 ASan/UBSan policy executable passed. Checker synchronization in `d5e63ce` fixed the stale expectation, and exact descendant run #53238721264 passed.
 - Production source SHA `90bebddb1fc6c493583f005caf0896e02d76e11a`:
   - XY-C1 #53233006623 completed SUCCESS: Build XY-C1, TRX verification and artifact upload all PASS. Artifact #18439511323, `XY-C1-firmware-90bebddb1fc6c493583f005caf0896e02d76e11a`, 13,101,870 bytes.
   - Wireless DBDC #53233006688 completed SUCCESS on both boards. JCG-Q10Pro/MT7915 Build, binary/TRX verification and upload PASS; artifact #18438354905 (18,557,687 bytes). JCG-836PRO/MT7615 Build, binary/TRX verification and upload PASS; artifact #18439438127 (21,690,370 bytes).
@@ -48,11 +68,12 @@
 
 ## Exact first action for the next GPT
 
-1. Read the live `main` and confirm frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. The source/checker baseline remains `118a38a`; production source remains `90bebdd`. Docs validators #53234449226 (`7f0b3d6`) and #53234764475 (`a3456c5`) both PASS. Inspect the exact-head AI handoff Action for this final handoff-only descendant, then continue development.
-2. Do not repeat the firmware stop_misc race, DHCPv6 withdrawal/expiry, IAPP retry, strict SYN-cookie parser or early TCP errno fixes; their source and relevant regressions/builds are complete.
-3. Continue with a distinct, proven network/WAN/wireless or RC/PID 1 lifecycle defect. Trace the complete caller/state/error/rollback path before changing code; add focused GNU89 regression coverage and a source contract.
-4. Keep each logical change atomic, update `main` using expected-SHA and force=false, and inspect Actions for the exact resulting SHA. PENDING never blocks independent work.
-5. Never claim physical L4 without device evidence.
+1. Read the live `main` ref and confirm the frozen backup is still `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not assume this handoff commit remains the head if another session has advanced it.
+2. Poll exact-head WAN callback #53239186792, AI handoff #53239186865, XY-C1 #53239186689, Wireless DBDC #53239187099, radio-state #53239187056 and USB modem #53239186603 for `61dcd74775a786a1ba8e6b1df683fde16022c087`. Diagnose any failure from the first causal job step; do not call queued/in-progress jobs PASS.
+3. Next source investigation: trace `udhcpc_viptv_main()`→`udhcpc_viptv_bound()` and `zcip_viptv_main()`→`zcip_viptv_bound()` to determine whether `viptv_mode`/`viptv_ifname` are revalidated in the same NVRAM transaction as the `manv_*` lease snapshot. Do not assume the VLAN snapshot API is interchangeable with the general WAN transaction; inspect its begin/get/end callbacks before editing.
+4. Continue one logical source slice per atomic tree/commit; use `update_ref(force=false, expected_sha=<live main>)`; add GNU89 regression and source-contract checks; inspect Actions for the exact source SHA. PENDING does not block independent work.
+5. Earlier completed work includes the firmware stop_misc race, DHCPv6 withdrawal/expiry, IAPP retry, strict SYN-cookie parser, early TCP errno, iNIC bridge-mode snapshot, DHCPv6 callback-generation ABA fix, and WAN DHCP callback mode/interface fence. Do not repeat those audits.
+6. Never claim physical L4 without device evidence.
 
 ## Mandatory handoff checkpoint
 
