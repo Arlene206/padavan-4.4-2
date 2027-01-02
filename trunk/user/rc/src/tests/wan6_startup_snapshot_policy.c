@@ -109,6 +109,32 @@ end(void *ctx)
 	return 0;
 }
 static int
+read_dhcp_startup_values(struct fake *f,
+			 struct wan6_dhcp_startup_values *snapshot)
+{
+	int api_result, saved_errno, status, end_status;
+
+	memset(snapshot, 0, sizeof(*snapshot));
+	errno = 0;
+	api_result = begin(f);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0)
+		return status;
+
+	status = wan6_dhcp_startup_values_read_with(get, f, snapshot);
+	errno = 0;
+	api_result = end(f);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status == 0)
+		status = end_status;
+	if (status != 0)
+		memset(snapshot, 0, sizeof(*snapshot));
+	return status;
+}
+
+static int
 read_snapshot(struct fake *f,struct wan6_startup_snapshot *s)
 {
 	static const char *const names[]={"static","dhcp6","6in4","6to4","6rd"};
@@ -245,6 +271,66 @@ test_dhcp_flags_share_service_transaction(void)
 	assert(s.dns6_auto==0&&s.lan6_auto==0);
 }
 static void
+test_exported_startup_reader_keeps_flags_and_mac_in_one_generation(void)
+{
+	struct fake f;
+	struct wan6_dhcp_startup_values snapshot;
+
+	memset(&f, 0, sizeof(f));
+	f.active = 2;
+	f.flip = 1;
+	f.next = 1;
+	assert(read_dhcp_startup_values(&f, &snapshot) == 0);
+	assert(f.active == 1 && f.locked == 2);
+	assert(f.begins == 1 && f.ends == 1 && f.gets == 4 && f.outside == 0);
+	assert(snapshot.wan_dhcp_enabled == 0);
+	assert(snapshot.dns6_auto == 1 && snapshot.lan6_auto == 0);
+	assert(snapshot.dns_auto_is_manual == 0);
+	assert(strcmp(snapshot.wan_hwaddr, "001122334455") == 0);
+}
+
+static void
+test_exported_startup_reader_invalidates_failed_mac_read(void)
+{
+	struct fake f;
+	struct wan6_dhcp_startup_values snapshot;
+
+	memset(&f, 0, sizeof(f));
+	f.active = 2;
+	f.fail_key = "wan_hwaddr";
+	f.fail_errno = EACCES;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_dhcp_startup_values(&f, &snapshot) == EACCES);
+	assert(f.begins == 1 && f.ends == 1 && !f.open);
+	assert(snapshot.wan_dhcp_enabled == 0 && snapshot.dns6_auto == 0);
+	assert(snapshot.lan6_auto == 0 && snapshot.dns_auto_is_manual == 0);
+	assert(snapshot.wan_hwaddr[0] == '\0');
+}
+
+static void
+test_exported_startup_reader_preserves_exact_dns_mode_and_skips_unused_mac(void)
+{
+	struct fake f;
+	struct wan6_dhcp_startup_values snapshot;
+
+	memset(&f, 0, sizeof(f));
+	f.active = 10;
+	assert(read_dhcp_startup_values(&f, &snapshot) == 0);
+	assert(f.gets == 4);
+	assert(snapshot.dns6_auto == 0 && snapshot.lan6_auto == 1);
+	assert(snapshot.dns_auto_is_manual == 0);
+	assert(strcmp(snapshot.wan_hwaddr, "00aabbccddee") == 0);
+
+	memset(&f, 0, sizeof(f));
+	f.active = 9;
+	f.fail_key = "wan_hwaddr";
+	f.fail_errno = EACCES;
+	assert(read_dhcp_startup_values(&f, &snapshot) == 0);
+	assert(f.gets == 3 && snapshot.wan_hwaddr[0] == '\0');
+	assert(snapshot.dns_auto_is_manual == 1);
+}
+
+static void
 test_dhcp_identity_uses_the_same_startup_generation(void)
 {
 	struct fake f;
@@ -355,6 +441,9 @@ main(void)
 	test_6rd_snapshot_is_coherent_across_generation_change();
 	test_native_static_address_pair_is_snapshotted_atomically();
 	test_dhcp_flags_share_service_transaction();
+	test_exported_startup_reader_keeps_flags_and_mac_in_one_generation();
+	test_exported_startup_reader_invalidates_failed_mac_read();
+	test_exported_startup_reader_preserves_exact_dns_mode_and_skips_unused_mac();
 	test_dhcp_identity_uses_the_same_startup_generation();
 	test_dhcp_identity_read_failure_invalidates_startup();
 	test_dhcp_manual_dns_is_snapshotted_with_the_service_selector();

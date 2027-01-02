@@ -114,6 +114,75 @@ wan6_startup_snapshot_read_match(
 }
 
 /*
+ * Read the DHCPv6 client flags and DUID/IAID hardware identity from the
+ * caller's already-open NVRAM transaction. Keep the exact textual DNS-mode
+ * test separate from integer parsing: legacy "00" means disabled, but is
+ * not the explicit manual-DNS selector "0".
+ */
+struct wan6_dhcp_startup_values {
+	int wan_dhcp_enabled;
+	int dns6_auto;
+	int lan6_auto;
+	int dns_auto_is_manual;
+	char wan_hwaddr[WAN6_STARTUP_HWADDR_SIZE];
+};
+
+static inline int
+wan6_dhcp_startup_values_read_with(
+	rc_wan_nvram_get_fn get_value, void *context,
+	struct wan6_dhcp_startup_values *snapshot)
+{
+	struct wan6_dhcp_startup_values candidate;
+	char dns_auto_value[WAN6_STARTUP_INTEGER_TEXT_SIZE] = {0};
+	int dhcp_flags[3];
+	int status;
+
+	if (!snapshot || !get_value)
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+	memset(&candidate, 0, sizeof(candidate));
+
+	status = wan6_startup_snapshot_read_integer(
+		get_value, context, "ip6_wan_dhcp", &dhcp_flags[0]);
+	if (status != 0)
+		return status;
+	status = wan6_startup_snapshot_read_value(
+		get_value, context, "ip6_dns_auto",
+		dns_auto_value, sizeof(dns_auto_value));
+	if (status != 0)
+		return status;
+	status = rc_wan_nvram_parse_int_value(dns_auto_value, &dhcp_flags[1]);
+	if (status != 0)
+		return status;
+	status = rc_wan_nvram_match_status(
+		0, dns_auto_value, "0", &candidate.dns_auto_is_manual);
+	if (status != 0)
+		return status;
+	status = wan6_startup_snapshot_read_integer(
+		get_value, context, "ip6_lan_auto", &dhcp_flags[2]);
+	if (status != 0)
+		return status;
+	status = wan6_dhcp_flags_validate(dhcp_flags, 3U);
+	if (status != 0)
+		return status;
+
+	candidate.wan_dhcp_enabled = dhcp_flags[0];
+	candidate.dns6_auto = dhcp_flags[1];
+	candidate.lan6_auto = dhcp_flags[2];
+	if (candidate.wan_dhcp_enabled || candidate.dns6_auto ||
+	    candidate.lan6_auto) {
+		status = wan6_startup_snapshot_read_value(
+			get_value, context, "wan_hwaddr", candidate.wan_hwaddr,
+			sizeof(candidate.wan_hwaddr));
+		if (status != 0)
+			return status;
+	}
+
+	*snapshot = candidate;
+	return 0;
+}
+
+/*
  * Read the service selector and all mode-dependent activation inputs while a
  * single NVRAM generation is pinned. An incomplete candidate is never
  * published; a failed close also invalidates an otherwise complete read.
@@ -131,14 +200,13 @@ wan6_startup_snapshot_read_with(
 {
 	struct wan6_startup_snapshot candidate;
 	char *service_value = NULL;
-	char dns_auto_value[WAN6_STARTUP_INTEGER_TEXT_SIZE] = {0};
+	struct wan6_dhcp_startup_values dhcp_values;
 	static const char *const dns_names[WAN6_STARTUP_DNS_VALUE_COUNT] = {
 		"ip6_dns1", "ip6_dns2", "ip6_dns3"
 	};
 	unsigned int dns_index;
 	int dns_auto_is_manual = 0;
 	int api_result, saved_errno, status, end_status;
-	int dhcp_flags[3];
 
 	if (!snapshot)
 		return EINVAL;
@@ -165,41 +233,16 @@ wan6_startup_snapshot_read_with(
 		goto close_transaction;
 
 	if (candidate.ipv6_type == native_dhcp_type) {
-		status = wan6_startup_snapshot_read_integer(
-			get_value, context, "ip6_wan_dhcp", &dhcp_flags[0]);
+		status = wan6_dhcp_startup_values_read_with(
+			get_value, context, &dhcp_values);
 		if (status != 0)
 			goto close_transaction;
-		status = wan6_startup_snapshot_read_value(
-			get_value, context, "ip6_dns_auto",
-			dns_auto_value, sizeof(dns_auto_value));
-		if (status != 0)
-			goto close_transaction;
-		status = rc_wan_nvram_parse_int_value(
-			dns_auto_value, &dhcp_flags[1]);
-		if (status != 0)
-			goto close_transaction;
-		status = rc_wan_nvram_match_status(
-			0, dns_auto_value, "0", &dns_auto_is_manual);
-		if (status != 0)
-			goto close_transaction;
-		status = wan6_startup_snapshot_read_integer(
-			get_value, context, "ip6_lan_auto", &dhcp_flags[2]);
-		if (status != 0)
-			goto close_transaction;
-		status = wan6_dhcp_flags_validate(dhcp_flags, 3U);
-		if (status != 0)
-			goto close_transaction;
-		candidate.wan_dhcp_enabled = dhcp_flags[0];
-		candidate.dns6_auto = dhcp_flags[1];
-		candidate.lan6_auto = dhcp_flags[2];
-		/* Keep DUID/IAID identity in the same activation generation. */
-		if (candidate.wan_dhcp_enabled || candidate.dns6_auto || candidate.lan6_auto) {
-			status = wan6_startup_snapshot_read_value(
-				get_value, context, "wan_hwaddr", candidate.wan_hwaddr,
-				sizeof(candidate.wan_hwaddr));
-			if (status != 0)
-				goto close_transaction;
-		}
+		candidate.wan_dhcp_enabled = dhcp_values.wan_dhcp_enabled;
+		candidate.dns6_auto = dhcp_values.dns6_auto;
+		candidate.lan6_auto = dhcp_values.lan6_auto;
+		memcpy(candidate.wan_hwaddr, dhcp_values.wan_hwaddr,
+		       sizeof(candidate.wan_hwaddr));
+		dns_auto_is_manual = dhcp_values.dns_auto_is_manual;
 		candidate.allow_ra = !candidate.wan_dhcp_enabled;
 		if (candidate.allow_ra) {
 			status = wan6_startup_snapshot_read_match(

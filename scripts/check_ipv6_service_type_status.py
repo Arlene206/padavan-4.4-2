@@ -389,10 +389,12 @@ assert native_partial_stop < native_stop_capture < native_stop_log < native_stop
 dhcp_start_helper = function_body(
     wan6, "static int\nstart_dhcp6c_with_settings("
 )
-assert "wan6_dhcp_flags_validate(dhcp_flags, 3U)" in dhcp_start_helper
+assert "wan6_dhcp_startup_values_read_with(" not in dhcp_start_helper
 assert "wan6_read_dhcp_integer_snapshot(" not in dhcp_start_helper
 assert "if (!wan_hwaddr_snapshot)" in dhcp_start_helper
-assert "rc_wan_nvram_copy_snapshot(" in dhcp_start_helper
+assert "errno = EINVAL;" in dhcp_start_helper
+assert "return EINVAL;" in dhcp_start_helper
+assert "rc_wan_nvram_copy_snapshot(" not in dhcp_start_helper
 assert "ether_atoe(wan_hwaddr_snapshot, ea)" in dhcp_start_helper
 assert "ip6_wan_dhcp" not in dhcp_start_helper
 assert "ip6_dns_auto" not in dhcp_start_helper
@@ -400,9 +402,17 @@ assert "ip6_lan_auto" not in dhcp_start_helper
 dhcp_start_wrapper = function_body(
     wan6, "int start_dhcp6c(char *wan_ifname, int *client_started)"
 )
-assert "wan6_read_dhcp_integer_snapshot(" in dhcp_start_wrapper
+assert "wan6_read_dhcp_startup_values_snapshot(" in dhcp_start_wrapper
+assert "settings_snapshot.wan_hwaddr" in dhcp_start_wrapper
 assert "start_dhcp6c_with_settings(" in dhcp_start_wrapper
 
+dhcp_startup_reader = function_body(wan6, "wan6_read_dhcp_startup_values_snapshot(")
+reader_begin = dhcp_startup_reader.index("wan6_snapshot_transaction_begin(&transaction)")
+reader_values = dhcp_startup_reader.index("wan6_dhcp_startup_values_read_with(")
+reader_end = dhcp_startup_reader.index("wan6_snapshot_transaction_end(&transaction)")
+reader_close_status = dhcp_startup_reader.index("if (status == 0)", reader_end)
+reader_invalidate = dhcp_startup_reader.index("memset(snapshot, 0, sizeof(*snapshot))", reader_close_status)
+assert reader_begin < reader_values < reader_end < reader_close_status < reader_invalidate
 startup_reader = function_body(wan6, "wan6_read_startup_snapshot(int unit, struct wan6_startup_snapshot *snapshot)")
 assert "wan6_startup_snapshot_read_with(" in startup_reader
 sit_impl = function_body(wan6, "start_sit_tunnel_with_snapshot(")
@@ -426,23 +436,32 @@ for activation_key in (
 
 snapshot_reader = function_body(wan6_snapshot_policy, "wan6_startup_snapshot_read_with(")
 service_read = snapshot_reader.index('get_value(context, "ip6_service", &service_value)')
-native_flags = snapshot_reader.index('"ip6_wan_dhcp"')
-dns_flag = snapshot_reader.index('"ip6_dns_auto"')
-lan_flag = snapshot_reader.index('"ip6_lan_auto"')
+dhcp_values_read = snapshot_reader.index("wan6_dhcp_startup_values_read_with(")
 address_branch = snapshot_reader.index("candidate.ipv6_type == sixin4_type")
 transaction_close = snapshot_reader.index("end_transaction(context)")
 dns_static_decision = snapshot_reader.index("wan_ipv6_service_dns_static_status(")
 dns_first_value = snapshot_reader.index("dns_names[dns_index]")
-hwaddr_read = snapshot_reader.index('"wan_hwaddr"')
-assert service_read < native_flags < dns_flag < lan_flag < hwaddr_read < address_branch
+assert service_read < dhcp_values_read < address_branch
 assert address_branch < dns_static_decision < dns_first_value < transaction_close
-assert "wan6_dhcp_flags_validate(dhcp_flags, 3U)" in snapshot_reader
-assert "candidate.dns6_auto = dhcp_flags[1]" in snapshot_reader
-assert "candidate.lan6_auto = dhcp_flags[2]" in snapshot_reader
-assert 'rc_wan_nvram_match_status(0,dns_auto_value,"0",&dns_auto_is_manual)' in "".join(snapshot_reader.split())
-assert "candidate.dns_servers[dns_index]" in snapshot_reader
 assert "candidate.wan_hwaddr" in snapshot_reader
-assert '"wan_hwaddr"' in snapshot_reader
+assert "candidate.dns6_auto = dhcp_values.dns6_auto" in snapshot_reader
+assert "candidate.lan6_auto = dhcp_values.lan6_auto" in snapshot_reader
+assert "dns_auto_is_manual = dhcp_values.dns_auto_is_manual" in snapshot_reader
+
+dhcp_values_reader = function_body(
+    wan6_snapshot_policy, "wan6_dhcp_startup_values_read_with("
+)
+dhcp_wan = dhcp_values_reader.index('"ip6_wan_dhcp"')
+dhcp_dns = dhcp_values_reader.index('"ip6_dns_auto"')
+dhcp_lan = dhcp_values_reader.index('"ip6_lan_auto"')
+dhcp_mac = dhcp_values_reader.index('"wan_hwaddr"')
+assert dhcp_wan < dhcp_dns < dhcp_lan < dhcp_mac
+assert "wan6_dhcp_flags_validate(dhcp_flags, 3U)" in dhcp_values_reader
+assert 'rc_wan_nvram_match_status(0,dns_auto_value,"0",&candidate.dns_auto_is_manual)' in "".join(dhcp_values_reader.split())
+assert "candidate.wan_hwaddr" in dhcp_values_reader
+assert "test_exported_startup_reader_keeps_flags_and_mac_in_one_generation" in wan6_snapshot_test
+assert "test_exported_startup_reader_invalidates_failed_mac_read" in wan6_snapshot_test
+assert "test_exported_startup_reader_preserves_exact_dns_mode_and_skips_unused_mac" in wan6_snapshot_test
 assert "test_dhcp_identity_uses_the_same_startup_generation" in wan6_snapshot_test
 assert "test_dhcp_identity_read_failure_invalidates_startup" in wan6_snapshot_test
 assert "test_dhcp_flags_share_service_transaction" in wan6_snapshot_test

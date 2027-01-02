@@ -80,9 +80,6 @@ static int dhcp6c_callback_session_poisoned;
 static int dhcp6c_callback_session_retained_fd = -1;
 static unsigned long dhcp6c_callback_session_retained_generation;
 
-#define WAN6_DHCP_INTEGER_SNAPSHOT_MAX 3
-#define WAN6_DHCP_INTEGER_VALUE_SIZE 32
-
 static int
 wan6_snapshot_transaction_begin(void *context)
 {
@@ -108,48 +105,39 @@ wan6_snapshot_transaction_end(void *context)
 }
 
 /*
- * DHCPv6 startup and lease callbacks must not interpret an NVRAM ioctl/read/
- * close error as a disabled flag. Copy the complete set under one lock,
- * preserve the legacy zero value for absent keys, then parse all members
- * before making any configuration or lease-state decision.
+ * The exported DHCPv6 start API uses the same transaction boundary as
+ * wan6_up(): the service flags, exact DNS selector and DUID/IAID MAC must
+ * belong to one NVRAM generation. Always close the transaction and discard
+ * the candidate if either the read or close fails.
  */
 static int
-wan6_read_dhcp_integer_snapshot(const char *const *param_names,
-				unsigned int count, int *values)
+wan6_read_dhcp_startup_values_snapshot(
+	struct wan6_dhcp_startup_values *snapshot)
 {
 	struct nvram_transaction transaction;
-	struct rc_wan_nvram_snapshot_field fields[WAN6_DHCP_INTEGER_SNAPSHOT_MAX];
-	char text_values[WAN6_DHCP_INTEGER_SNAPSHOT_MAX][WAN6_DHCP_INTEGER_VALUE_SIZE];
-	const char *text_pointers[WAN6_DHCP_INTEGER_SNAPSHOT_MAX];
-	unsigned int i;
-	int status;
+	int api_result, saved_errno, status, end_status;
 
-	if (!values || !param_names || count == 0 ||
-	    count > WAN6_DHCP_INTEGER_SNAPSHOT_MAX)
+	if (!snapshot)
 		return EINVAL;
-	for (i = 0; i < count; ++i)
-		values[i] = 0;
-	for (i = 0; i < count; ++i) {
-		if (!param_names[i] || !param_names[i][0])
-			return EINVAL;
-		fields[i].param_name = param_names[i];
-		fields[i].destination = text_values[i];
-		fields[i].destination_size = sizeof(text_values[i]);
-		text_pointers[i] = text_values[i];
-	}
-
-	status = rc_wan_nvram_copy_snapshot(
-		fields, count, wan6_snapshot_transaction_begin,
-		wan6_snapshot_transaction_get, wan6_snapshot_transaction_end,
-		&transaction);
+	memset(snapshot, 0, sizeof(*snapshot));
+	errno = 0;
+	api_result = wan6_snapshot_transaction_begin(&transaction);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
 	if (status != 0)
 		return status;
 
-	status = rc_wan_nvram_parse_int_snapshot(text_pointers, count, values);
+	status = wan6_dhcp_startup_values_read_with(
+		wan6_snapshot_transaction_get, &transaction, snapshot);
+	errno = 0;
+	api_result = wan6_snapshot_transaction_end(&transaction);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status == 0)
+		status = end_status;
 	if (status != 0)
-		return status;
-
-	return wan6_dhcp_flags_validate(values, count);
+		memset(snapshot, 0, sizeof(*snapshot));
+	return status;
 }
 
 static int
@@ -2993,10 +2981,6 @@ start_dhcp6c_with_settings(
 	int wan6_dhcp, int dns6_auto, int lan6_auto,
 	const char *wan_hwaddr_snapshot)
 {
-	char wan6_hwaddr_fallback[32] = {0};
-	struct nvram_transaction wan6_hwaddr_transaction;
-	struct rc_wan_nvram_snapshot_field wan6_hwaddr_field;
-	int wan6_hwaddr_status;
 	FILE *fp;
 	int duid_fd, session_fd, start_status, unlock_status;
 	int client_stop_required;
@@ -3067,20 +3051,9 @@ start_dhcp6c_with_settings(
 	if (!wan6_dhcp && !dns6_auto && !lan6_auto)
 		return 0; /* No DHCPv6 client work is configured. */
 
-	/* The normal WAN activation supplies the address from its pinned snapshot.
-	 * Retain the checked late-read fallback for the legacy exported entry point.
-	 */
 	if (!wan_hwaddr_snapshot) {
-		wan6_hwaddr_field.param_name = "wan_hwaddr";
-		wan6_hwaddr_field.destination = wan6_hwaddr_fallback;
-		wan6_hwaddr_field.destination_size = sizeof(wan6_hwaddr_fallback);
-		wan6_hwaddr_status = rc_wan_nvram_copy_snapshot(
-			&wan6_hwaddr_field, 1, wan6_snapshot_transaction_begin,
-			wan6_snapshot_transaction_get, wan6_snapshot_transaction_end,
-			&wan6_hwaddr_transaction);
-		if (wan6_hwaddr_status != 0)
-			return wan6_hwaddr_status;
-		wan_hwaddr_snapshot = wan6_hwaddr_fallback;
+		errno = EINVAL;
+		return EINVAL;
 	}
 
 	
@@ -3399,11 +3372,9 @@ session_failed:
 
 int start_dhcp6c(char *wan_ifname, int *client_started)
 {
-	static const char *const setting_names[] = {
-		"ip6_wan_dhcp", "ip6_dns_auto", "ip6_lan_auto"
-	};
+	struct wan6_dhcp_startup_values settings_snapshot;
 	char validated_ifname[IFNAMSIZ];
-	int setting_values[3], settings_status, ifname_status, saved_errno;
+	int settings_status, ifname_status, saved_errno;
 
 	if (!client_started) {
 		errno = EINVAL;
@@ -3425,8 +3396,8 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 		errno = saved_errno;
 		return -1;
 	}
-	settings_status = wan6_read_dhcp_integer_snapshot(
-		setting_names, 3, setting_values);
+	settings_status = wan6_read_dhcp_startup_values_snapshot(
+		&settings_snapshot);
 	if (settings_status != 0) {
 		saved_errno = settings_status > 0 ? settings_status : EIO;
 		errno = saved_errno;
@@ -3438,7 +3409,9 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 	}
 	return start_dhcp6c_with_settings(
 		validated_ifname, client_started,
-		setting_values[0], setting_values[1], setting_values[2], NULL);
+		settings_snapshot.wan_dhcp_enabled,
+		settings_snapshot.dns6_auto, settings_snapshot.lan6_auto,
+		settings_snapshot.wan_hwaddr);
 }
 
 int stop_dhcp6c(void)
