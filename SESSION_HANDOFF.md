@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Live `main` at checkpoint: `d8a19777f83fae0374c4ca23e52dbd40bfcc5a00`. Re-fetch the ref before the next write.
+- Product-source checkpoint: `d8a19777f83fae0374c4ca23e52dbd40bfcc5a00`; the docs checkpoint itself is commit `36bdffd018bf769dadf5ddb5900e9a1d22291c96`. Re-fetch live `main` before the next write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must not be modified. Historical refs and PR #1 remain untouched.
 - Main-only development. Build each logical slice as complete blobs + one tree + one commit; update `main` non-force with `expected_sha`. Never create partial per-file commits or force-push.
 - Latest product-source slice is based on `f3eebe6eb15f908dcba0f5ee63247f379ca48c67`; commits `30eee621`, `db29f59a`, `49a79b0c`, `74d73581`, and `d8a19777` after it only changed workflow/checker files.
