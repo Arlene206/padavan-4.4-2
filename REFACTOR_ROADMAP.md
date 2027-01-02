@@ -1,19 +1,16 @@
-## 2027-01-02 — Transmission source archive download atomicity (HOST CI PENDING)
+## 2027-01-02 — Transmission source archive atomicity (HOST CI RETEST PENDING)
 
-- The HTTPS wget change removed `--no-check-certificate`, but left wget writing straight to the final `.tar.xz` and treated any existing file as a cache hit. An interrupted transfer could poison all subsequent builds.
-- Added HTTPS-only private staging, xz + tar integrity validation, same-directory atomic publication, and mock-wget failure/cache/symlink/HTTP regressions. Exact-SHA Transmission workflow is the L2 release gate; firmware L3 is not applicable to this build-script-only change and hardware L4 is NOT VERIFIED.
+- `8233fa8` now rejects xz streams with zero tar members; this commit pins the listing guard and empty-tar regression. Exact-SHA host CI pending; firmware L3 N/A, L4 NOT VERIFIED.
 
-## 2027-01-02 — RT3352 scheduled radio wake fallback (CLOSED — exact XY-C1 + DBDC L3 PASS)
+## 2027-01-02 — RT3352 scheduled radio wake fallback (CLOSED — XY-C1 + DBDC L3 PASS)
 
-- `mlme_radio_rt_apply()` prefers an UP VIF but can wake through a registered DOWN VIF after scheduled-off startup; no present VIF still fails closed. This fixes the RT3352 MII wake path.
-- Product `ef08f6f27d1afdf682ac4d87405fdb0491072e71`; caller source contract and GNU89 VIF policy test passed. Wireless #53302184331 PASS after workflow-only correction `f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b`.
-- XY-C1 #53302076143 completed Build/TRX/artifact (#18468161273); DBDC #53302075994 completed both JCG-836PRO and Q10Pro Build/TRX/artifact (#18468265386, #18468250360). Firmware L3 CLOSED; hardware L4 NOT VERIFIED.
+- `mlme_radio_rt_apply()` falls back to a registered DOWN VIF when scheduled-off startup leaves no UP VIF; it fails closed if none exists.
+- Product `ef08f6f27d1afdf682ac4d87405fdb0491072e71`; XY #53302076143 Build/TRX/artifact #18468161273; DBDC #53302075994 both-board Build/TRX/artifacts #18468265386/#18468250360; Wireless #53302184331 PASS. L3 CLOSED; L4 NOT VERIFIED.
 
+## 2027-01-02 — RT3352 guest disable cleans both bridge candidates (CLOSED — XY/DBDC L3 PASS)
 
-## 2027-01-02 — RT3352 guest disable cleans both possible bridge ports
-
-- Closed the stale-membership gap in normal guest disable as well as rollback. The current AP/router selector does not identify the port used before an AP/router transition, so a valid RT3352 disable detaches both AP and router candidates.
-- Fail-closed cleanup mask, GNU89 regression, standalone source checker and both embedded wireless workflow contracts are synchronized. Production commit `fe45baf4`; gate-contract follow-up `f92cfc45`. Wireless radio-state regression #53270213170 PASS. Exact production SHA 3805c1c801693a80c51aedcbac8ee31b2857108f passed XY-C1 #53298854452 Build/TRX/artifact (#18466900939) and DBDC #53298854264 on JCG-836PRO/Q10Pro, both Build/TRX/artifact (artifacts #18466203733/#18465869124). Firmware L3 CLOSED; hardware L4 NOT VERIFIED.
+- Disable/rollback detaches both AP/router bridge candidates when the previous attachment cannot be inferred after mode transitions. Fail-closed mask, GNU89 regression, source contracts and Wireless #53270213170 PASS.
+- Product `3805c1c801693a80c51aedcbac8ee31b2857108f`; XY #53298854452 Build/TRX/artifact #18466900939; DBDC #53298854264 both-board artifacts #18466203733/#18465869124. L3 CLOSED; L4 NOT VERIFIED.
 
 ## 2027-01-01 — DHCPv6 callback generation ABA fencing
 

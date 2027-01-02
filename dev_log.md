@@ -1,3 +1,11 @@
+# 2027-01-02 — Pin non-empty Transmission tar validation in tests
+
+- Parent main `8233fa85ca7a5920e5454f9bed3df8740f9a9596` added a full tar member-list temporary file and rejects zero-byte listings. The exact Transmission run #53320854703 then failed only because `tls_verification.sh` still expected the prior `tar -tJf "$temporary_archive"` command.
+- Updated the TLS source contract to require a checked full listing and nonempty listing file. Extended `source_download.sh` with a structurally valid zero-member tar.xz fixture, expected rejection/preservation of the previous destination, and cleanup assertions for both `.download.*` and `.listing.*` files.
+- The preceding AI handoff run #53320599675 failed because `REFACTOR_ROADMAP.md` was 131800 UTF-8 bytes against a 131072-byte cap. Condensed three already-closed entries while retaining product SHAs and firmware artifact IDs.
+- Exact-SHA Actions are the validation gate; no local repo checkout or test execution is claimed. L3 is not applicable to this script/test-only change; hardware L4 remains NOT VERIFIED.
+
+
 # 2027-01-02 — Make Transmission source downloads atomic and archive-validated
 
 - Parent main: `c62c3844ae635654261ec7146d3cc44763f52a43`. The new Makefile change that restored certificate-verified HTTPS wget still wrote directly to the final `.tar.xz` and skipped any existing file. A partial or non-tar cache could therefore poison later builds.

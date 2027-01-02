@@ -25,8 +25,10 @@ grep -Fq '$(THISDIR)/download_source.sh "$(SRC_NAME).tar.xz" "$(SRC_URL)"' "$MAK
     fail "Transmission source download does not use the atomic verified downloader"
 grep -Fq 'wget -t5 --timeout=20 -O "$temporary_archive" "$url"' "$FETCHER" ||
     fail "Transmission downloader no longer uses certificate-verified wget"
-grep -Fq 'tar -tJf "$temporary_archive"' "$FETCHER" ||
-    fail "Transmission downloader no longer validates the tar.xz payload"
+grep -Fq 'tar -tJf "$candidate" > "$validation_listing" 2>/dev/null' "$FETCHER" ||
+    fail "Transmission downloader no longer fully reads the tar.xz member listing"
+grep -Fq '[ -s "$validation_listing" ]' "$FETCHER" ||
+    fail "Transmission downloader accepts a tar.xz archive with no members"
 if grep -Fq -- '--no-check-certificate' "$FETCHER"; then
     fail "Transmission downloader disables TLS certificate validation"
 fi

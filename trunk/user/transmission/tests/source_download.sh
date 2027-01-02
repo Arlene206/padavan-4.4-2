@@ -16,6 +16,7 @@ WORK="$TMP/work"
 BIN="$TMP/bin"
 FIXTURE="$TMP/valid.tar.xz"
 INVALID_FIXTURE="$TMP/invalid-tar.xz"
+EMPTY_FIXTURE="$TMP/empty.tar.xz"
 CALLS="$TMP/wget.calls"
 ARCHIVE="transmission-test.tar.xz"
 URL="https://example.invalid/transmission-test.tar.xz"
@@ -23,6 +24,7 @@ mkdir -p "$WORK" "$BIN" "$TMP/payload"
 printf 'verified Transmission source fixture\n' > "$TMP/payload/README"
 tar -cJf "$FIXTURE" -C "$TMP/payload" README
 printf 'valid xz stream, invalid tar payload\n' | xz -c > "$INVALID_FIXTURE"
+tar -cJf "$EMPTY_FIXTURE" -T /dev/null
 : > "$CALLS"
 
 cat > "$BIN/wget" <<'WGET'
@@ -53,6 +55,9 @@ case "${FETCH_MODE:-good}" in
 	invalid)
 		cat "$FETCH_INVALID_FIXTURE" > "$destination"
 		;;
+	empty)
+		cat "$FETCH_EMPTY_FIXTURE" > "$destination"
+		;;
 	no-call)
 		exit 74
 		;;
@@ -73,6 +78,7 @@ fetch()
 		FETCH_MODE="$mode" \
 		FETCH_FIXTURE="$FIXTURE" \
 		FETCH_INVALID_FIXTURE="$INVALID_FIXTURE" \
+		FETCH_EMPTY_FIXTURE="$EMPTY_FIXTURE" \
 		FETCH_CALLS="$CALLS" \
 		"$FETCHER" "$ARCHIVE" "$url"
 	)
@@ -85,8 +91,8 @@ calls()
 
 assert_no_stage()
 {
-	if find "$WORK" -maxdepth 1 -name "$ARCHIVE.download.*" -print | grep -q .; then
-		fail "download staging file leaked"
+	if find "$WORK" -maxdepth 1 \( -name "$ARCHIVE.download.*" -o -name "$ARCHIVE.listing.*" \) -print | grep -q .; then
+		fail "download or validation staging file leaked"
 	fi
 }
 
@@ -119,10 +125,18 @@ fi
 [ "$(calls)" -eq 3 ] || fail "invalid response did not invoke wget exactly once"
 assert_no_stage
 
+# A valid xz stream with a zero-member tar listing is also unusable.
+if fetch empty; then
+	fail "accepted an empty tar archive"
+fi
+[ "$(cat "$WORK/$ARCHIVE")" = "last-good-corrupt-cache-bytes" ] || fail "empty tar response replaced the prior archive"
+[ "$(calls)" -eq 4 ] || fail "empty tar response did not invoke wget exactly once"
+assert_no_stage
+
 # A later verified response atomically replaces the corrupt cache.
 fetch good || fail "valid retry did not replace a corrupt cache"
 xz -t "$WORK/$ARCHIVE" || fail "retry did not publish a valid xz archive"
-[ "$(calls)" -eq 4 ] || fail "valid retry did not invoke wget exactly once"
+[ "$(calls)" -eq 5 ] || fail "valid retry did not invoke wget exactly once"
 assert_no_stage
 
 # A symlink destination is rejected without touching its victim.
@@ -134,7 +148,7 @@ if fetch good; then
 fi
 [ -L "$WORK/$ARCHIVE" ] || fail "source archive symlink was replaced"
 [ "$(cat "$TMP/victim")" = "symlink-victim" ] || fail "source archive symlink victim was modified"
-[ "$(calls)" -eq 4 ] || fail "symlink path invoked wget"
+[ "$(calls)" -eq 5 ] || fail "symlink path invoked wget"
 rm -f "$WORK/$ARCHIVE"
 
 # A first failed download leaves no final archive and cleans the stage.
@@ -142,14 +156,14 @@ if fetch partial; then
 	fail "accepted a first partial download"
 fi
 [ ! -e "$WORK/$ARCHIVE" ] || fail "failed first download left a final archive"
-[ "$(calls)" -eq 5 ] || fail "first download failure did not invoke wget"
+[ "$(calls)" -eq 6 ] || fail "first download failure did not invoke wget"
 assert_no_stage
 
 # A non-HTTPS URL is rejected before wget can run.
 if fetch good "http://example.invalid/transmission-test.tar.xz"; then
 	fail "accepted a non-HTTPS source URL"
 fi
-[ "$(calls)" -eq 5 ] || fail "non-HTTPS URL invoked wget"
+[ "$(calls)" -eq 6 ] || fail "non-HTTPS URL invoked wget"
 assert_no_stage
 
 echo "Transmission atomic source download and archive validation: PASS"

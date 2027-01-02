@@ -1,15 +1,14 @@
-## 2027-01-02 会话接力（持续开发）
+## 2027-01-02 会话接力（最新工作状态）
 
-- 本次任务父提交：`c62c3844ae635654261ec7146d3cc44763f52a43`；备份分支 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，只读未动；PR #1 已关闭未合并。
-- 新发现 Transmission 下载器缺陷：Makefile 直接让 wget 写最终 `.tar.xz`，只检查文件是否存在；中断产生的部分文件会被后续构建当成缓存永久复用。本提交新增 HTTPS-only 的私有暂存下载器，要求 xz stream + tar payload 双重验证后同目录原子 rename；不合格缓存会被重新下载，失败保留旧目标。mock-wget 回归覆盖有效缓存、部分失败、完整 xz 非 tar、重试、symlink 保护、HTTP 拒绝和临时文件清理。提交后必须核验 Transmission exact-SHA Actions。
-- SoftEther 类似问题已由 `4303da90dbc7668ba5eafa6f88796ccc73a4c7fc` 修复，夹具修复 `0161fdc0f66aaaab4e68fba956b3a8d9e83d3574` 的 exact SoftEther #53318840043 与 Process inventory #53318840045 PASS。注意新发现的是 Transmission 的独立 Makefile 路径，不能误以为 SoftEther 修复覆盖它。
-- APCLI WISP/STA-auto 五处二值选择器与 checker 已完成，Wireless #53317131077 PASS；DBDC #53314560783 双板 L3 PASS，XY #53317131125 仅 host-only。DHCPv6 ABA generation 修复 `cbc2fd59dbef15b3595f1231e04467f88b2e82e8` exact XY #53237712187、DBDC #53237712150 Build/TRX/artifact PASS；后续集成回归 #53309154093 PASS。
-- PPP IPv6 stale-down owner guard `f9da8042885201c7ac0f9e165aefd1c2538a3312` 的 WAN DHCP callback #53309154093、WAN route #53309572790 PASS，DBDC #53307893686 双板 L3 PASS；XY #53307893597 旧 checker fail、#53309572845 host-only。最新 main 的 XY #53319607738 尚待最终结论。
-- RT3352 scheduled radio wake fallback `ef08f6f27d1afdf682ac4d87405fdb0491072e71` 的 XY #53302076143 与 DBDC #53302075994 L3 PASS；Guest dual-port cleanup 亦已 L3 PASS。FRP snapshot audit 完成，不要重复。
-- 本次不声称本地脚本运行：容器不含 repository checkout。Shell 回归将由新增 exact-SHA workflow 执行。固件 Build/TRX 与硬件 L4 分开记录；硬件 L4 NOT VERIFIED。
+- main 基线：`8233fa85ca7a5920e5454f9bed3df8740f9a9596`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，只读；PR #1 关闭未合并。
+- `1ab4fe4` 的 Transmission exact-SHA #53320599572 暴露 GNU tar 对空 member listing 返回成功；后续 `8233fa8` 已在生产 helper 引入完整 listing 暂存文件及非空检查，但其 exact-SHA #53320854703 又被过期的 TLS source checker 拦截（期待旧的 tar 命令形式）。本提交同步 checker，并补充合法零成员 tar fixture 与 listing 临时文件清理断言。
+- `1ab4fe4` 的 AI handoff #53320599675 因 roadmap UTF-8 大小 131800 > 131072 FAIL；本提交压缩三个已关闭历史段，保留源 SHA 与 L3 artifact 证据。以上两个 exact-SHA 工作流需在本提交后重新核验。
+- `8233fa8` exact XY-C1 #53320854674 最近查询仍 IN_PROGRESS；Process inventory #53320854804 PASS。此前 `1ab4fe4` 的 HTTPD、MiniUPnP options/select/text/NFQUEUE/UDP/header、workflow-size 与 inventory 均 PASS。
+- SoftEther staging #53318840043、inventory #53318840045 PASS；APCLI、FRP、DHCPv6 ABA、PPP stale-down、RT3352 radio wake 与 guest bridge 的已完成状态见下方历史记录，不要重复审计。
+- 本切片只改 Transmission 下载脚本测试与文档；无固件生产 C 改动，L3 不适用，硬件 L4 NOT VERIFIED。没有本地 checkout，不声称本地脚本执行。
 
 ### 下一项
-先查看本提交 exact-SHA Transmission workflow（源下载 mock regression、TLS source contract、existing process identity regressions）。FAIL 读取日志首个失败点并修复；PASS 后继续检查最新 main 的 XY-C1 #53320145865 和其他仍 pending 的 independent workflow。不要重复 SoftEther、APCLI、FRP 或已完成的 RT3352 L3 审计。
+先检查本提交 exact-SHA Transmission process identity、AI handoff、XY-C1 与 process inventory。若 source test 或文档大小仍失败，读取首个失败日志并修复；通过后继续下一个未闭合 roadmap 缺陷。不要重做 FRP/APCLI/SoftEther 审计。
 
 # Session handoff — 2027-01-02
 
