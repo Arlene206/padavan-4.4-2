@@ -738,7 +738,7 @@ assert "dhcp6c_callback_primary_errno(0, EIO)" in TEST
 # WAN-specific MAC override is available, so clearing that override cannot
 # silently keep the old client identifier.
 duid_reset = body.index("if (config_file_unlink_staged(duid_file) != 0)")
-duid_override = body.index("if (ether_atoe(wan6_hwaddr_snapshot, ea))")
+duid_override = body.index("if (ether_atoe(wan_hwaddr_snapshot, ea))")
 assert duid_reset < duid_override
 assert body.count("if (config_file_unlink_staged(duid_file) != 0)") == 1
 assert "test_duid_reset_removes_previous_identity_and_accepts_missing_file" in Path(
