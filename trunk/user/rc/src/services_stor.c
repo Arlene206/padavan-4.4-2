@@ -5208,6 +5208,12 @@ storage_minidlna_prepare_database_directory(int directory_fd)
 	memset(&options, 0, sizeof(options));
 	options.owner = owner;
 	options.set_owner = 1;
+	/* The daemon must be able to create and update its database after
+	 * dropping privileges; keep directories searchable and files private. */
+	options.directory_mode = 0700;
+	options.file_mode = 0600;
+	options.set_directory_mode = 1;
+	options.set_file_mode = 1;
 	if (storage_tree_permissions_apply(directory_fd, &options) == 0)
 		return 0;
 

@@ -11,8 +11,12 @@
 struct storage_tree_permissions_options {
 	uid_t owner;
 	mode_t mode;
+	mode_t directory_mode;
+	mode_t file_mode;
 	int set_owner;
 	int set_mode;
+	int set_directory_mode;
+	int set_file_mode;
 };
 #ifdef STORAGE_TREE_PERMISSIONS_TEST
 extern void storage_tree_permissions_test_before_open(int parent_fd, const char *name);
@@ -21,11 +25,17 @@ extern void storage_tree_permissions_test_before_open(int parent_fd, const char 
 #define STORAGE_TREE_PERMISSIONS_BEFORE_OPEN(fd, name) ((void)0)
 #endif
 static int
-storage_tree_permissions_apply_metadata(int fd, const struct storage_tree_permissions_options *options)
+storage_tree_permissions_apply_metadata(int fd, const struct storage_tree_permissions_options *options, int is_directory)
 {
 	if (options->set_owner && fchown(fd, options->owner, (gid_t)-1) != 0)
 		return -1;
 	if (options->set_mode && fchmod(fd, options->mode) != 0)
+		return -1;
+	if (is_directory && options->set_directory_mode &&
+	    fchmod(fd, options->directory_mode) != 0)
+		return -1;
+	if (!is_directory && options->set_file_mode &&
+	    fchmod(fd, options->file_mode) != 0)
 		return -1;
 	return 0;
 }
@@ -159,7 +169,7 @@ storage_tree_permissions_walk(int directory_fd, dev_t root_device, const struct 
 			result = -1;
 			break;
 		}
-		if ((!reject_unsafe && storage_tree_permissions_apply_metadata(child_fd, options) != 0) ||
+		if ((!reject_unsafe && storage_tree_permissions_apply_metadata(child_fd, options, is_directory) != 0) ||
 		    (is_directory && storage_tree_permissions_walk(child_fd, root_device, options, reject_unsafe, require_other_writable, depth + 1U) != 0)) {
 			saved_errno = errno ? errno : EIO;
 			close(child_fd);
@@ -268,7 +278,8 @@ storage_tree_permissions_apply(int root_fd, const struct storage_tree_permission
 	int pinned_fd;
 	int result;
 	int saved_errno;
-	if (root_fd < 0 || !options || (!options->set_owner && !options->set_mode)) {
+	if (root_fd < 0 || !options || (!options->set_owner && !options->set_mode &&
+	   !options->set_directory_mode && !options->set_file_mode)) {
 		errno = EINVAL;
 		return -1;
 	}
@@ -281,7 +292,7 @@ storage_tree_permissions_apply(int root_fd, const struct storage_tree_permission
 		errno = saved_errno;
 		return -1;
 	}
-	if (storage_tree_permissions_apply_metadata(pinned_fd, options) != 0) {
+	if (storage_tree_permissions_apply_metadata(pinned_fd, options, 1) != 0) {
 		saved_errno = errno;
 		close(pinned_fd);
 		errno = saved_errno;

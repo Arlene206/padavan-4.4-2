@@ -1663,13 +1663,20 @@ require("storage_media_link_publish_with_target_fd" in minidlna_start and
         "storage_tree_permissions_validate" in minidlna_prepare and
         "storage_tree_permissions_apply" in minidlna_prepare and
         "storage_tree_permissions_validate_other_writable" in minidlna_prepare and
+        "options.directory_mode = 0700" in minidlna_prepare and
+        "options.file_mode = 0600" in minidlna_prepare and
+        "options.set_directory_mode = 1" in minidlna_prepare and
+        "options.set_file_mode = 1" in minidlna_prepare and
         '"/sbin/start-stop-daemon"' in minidlna_start and
         '"-c", "nobody"' in minidlna_start and
         '"/usr/bin/minidlnad"' in minidlna_start,
         "MiniDLNA must pin and prepare its media database before starting entirely as nobody")
 require("storage_tree_permissions_validate_other_writable" in tree_permissions and
         "S_IWOTH | S_IXOTH" in tree_permissions and
-        "storage_tree_permissions_validate_other_writable(writable_fd)" in tree_permissions_test,
+        "storage_tree_permissions_validate_other_writable(writable_fd)" in tree_permissions_test and
+        "check_mode(writable_root,0700)" in tree_permissions_test and
+        "check_mode(writable_nested,0700)" in tree_permissions_test and
+        "check_mode(writable_file,0600)" in tree_permissions_test,
         "MiniDLNA fixed-ownership filesystems need strict descriptor-safe write-access validation")
 
 for daemon in ("torrent", "aria"):

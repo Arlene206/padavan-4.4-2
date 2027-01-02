@@ -110,6 +110,19 @@ int main(void)
 	if (chmod(writable_nested,0777)!=0 ||
 	    storage_tree_permissions_validate_other_writable(writable_fd)!=0)
 		goto out;
+
+	memset(&options,0,sizeof(options));
+	options.owner=getuid();
+	options.set_owner=1;
+	options.directory_mode=0700;
+	options.file_mode=0600;
+	options.set_directory_mode=1;
+	options.set_file_mode=1;
+	if (storage_tree_permissions_apply(writable_fd,&options)!=0 ||
+	    check_mode(writable_root,0700) ||
+	    check_mode(writable_nested,0700) ||
+	    check_mode(writable_file,0600))
+		goto out;
 	root_fd=open(root,O_RDONLY|O_DIRECTORY);
 	if (root_fd<0) goto out;
 	memset(&options,0,sizeof(options)); options.owner=getuid(); options.set_owner=1; options.mode=0777; options.set_mode=1;
