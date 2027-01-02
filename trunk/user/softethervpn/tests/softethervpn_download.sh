@@ -2,7 +2,7 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
 FETCHER="$ROOT/trunk/user/softethervpn/download_source.sh"
-TMP=$(mktemp "${TMPDIR:-/tmp}/softethervpn-download.XXXXXX")
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/softethervpn-download.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 fail(){ echo "SoftEther source download regression: FAIL: $*" >&2; exit 1; }
 WORK="$TMP/work"
