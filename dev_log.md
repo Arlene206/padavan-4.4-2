@@ -1,3 +1,31 @@
+# 2027-01-02 — Add legacy p910nd to USB printer group-stop rollback snapshot
+
+- Parent: `57d8d9038304c46b84b92dd17206779db4a05ea4`; commit: `acc7e057134f2878e1f35c69533fc5c1ae688536`.
+- `stop_p910nd()` owns legacy argv[0] `p910nd` and current per-port `p9100d`…`p9109d`, but the group-stop rollback snapshot captured only per-port names. A partial group stop could therefore remove the legacy default port-9100 daemon without recording it for compensation.
+- Snapshot now checks executable-bound `p910nd` and maps it to the same port-zero rollback bit as `p9100d`. Added GNU89 rollback policy coverage, semantic source assertions and a dedicated Actions workflow.
+- Exact run #53289007486 passed source contract and rollback policy test; process inventory #53289007435 passed. Later exact build gate belongs to the subsequent combined product source SHA.
+
+# 2027-01-02 — Include legacy p910nd in port-zero startup preflight
+
+- Parent: `acc7e057134f2878e1f35c69533fc5c1ae688536`; commit: `4750a5cc12a6869896bcd4ee3fa034ea7ca16d6f`.
+- The port-zero launcher previously preflighted only current argv[0] `p9100d`, although the group stop path also owns legacy `p910nd`. A legacy daemon could be classified as absent and a duplicate TCP/9100 launch attempted.
+- Added an alias-aware process-presence callback: current RUNNING wins; only current ABSENT permits scanning legacy `p910nd`; UNKNOWN/invalid observations fail closed with the original scan errno. Added GNU89 tests for RUNNING/ABSENT/UNKNOWN precedence, invalid states and errno retention, plus semantic source checks and Actions wiring.
+- Pre-commit semantic review passed. First exact run #53289260413 failed only because its standalone test compile lacked the shared-header include path; dedicated repair is recorded in `ea1118a...` below. USB modem run #53289260343 exposed the same missing include path, repaired separately.
+- Process lifecycle umbrella #53289260359 and inventory #53289260493 passed on this exact product source. XY-C1 #53289260420 (59/66) and DBDC #53289260342 (8/14 per board) were IN_PROGRESS at last poll; no firmware L3 claim.
+
+# 2027-01-02 — Repair shared-header include path in USB printer regression workflow
+
+- Parent: `4750a5cc12a6869896bcd4ee3fa034ea7ca16d6f`; commit: `ea1118a9f7edb27aaf7d25504f23293e10de9c0d`.
+- Exact printer run #53289260413 showed the p910nd policy test could not find `process_inventory.h`; it resides in `trunk/user/shared/src`. Added that directory to the new dedicated USB printer test compile command.
+- Exact run #53289326159 passed all steps: source contract, GNU89 ASan/UBSan group-stop policy test and p910nd alias identity/merge test. AI handoff #53289326154, workflow-size guard #53289326193 and HTTPD #53289326259 passed.
+
+# 2027-01-02 — Repair shared-header include path in USB modem identity workflow
+
+- Parent: `ea1118a9f7edb27aaf7d25504f23293e10de9c0d`; commit: `d52ab27d81c717ec875109494c5a1618df45d55b`.
+- USB modem identity run #53289260343 failed at its p910nd policy test for the same missing `process_inventory.h` include path. Added `-I trunk/user/shared/src` to that workflow's existing p910nd test compile command.
+- Exact run #53289402077 passed 41/41 with p910nd identity, USB printer executable identity, startup preflight and lifecycle tests passing. AI handoff #53289402061, workflow-size #53289402108 and HTTPD #53289402078 (52/52) passed.
+- This commit changes only workflow configuration; the production C source is `4750a5c...`, whose exact XY-C1/DBDC builds remain the current L3 gate.
+
 # 2027-01-02 — Confirm XY-C1 and dual-board DBDC firmware L3
 
 - Parent main: bb1c54446f47bf6f7edbf031bfb1a3b49ac22e3d; result: THIS COMMIT (handoff/status checkpoint only).

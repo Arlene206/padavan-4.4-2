@@ -2,38 +2,35 @@
 
 ## Verified repository state
 - Repository: Arlene206/padavan-4.4-2.
-- Parent main before this firmware-validation checkpoint: bb1c54446f47bf6f7edbf031bfb1a3b49ac22e3d; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Product firmware source input: `9f125cf6618fd326438a12532a5dbeb24d0b6090`. Compare to current main shows only CI workflow, source-checker, tests and handoff/dev-log changes after that input; no production C source changes in this slice.
+- Parent main before this checkpoint: d52ab27d81c717ec875109494c5a1618df45d55b; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Latest production C source is `4750a5cc12a6869896bcd4ee3fa034ea7ca16d6f`; descendant commits `ea1118a9f7edb27aaf7d25504f23293e10de9c0d` and `d52ab27d81c717ec875109494c5a1618df45d55b` only adjust workflow compile include paths.
 - Startup recovery and branch inventory completed once; do not repeat.
 - Main-only, complete-tree parented commits and non-force expected-SHA updates.
 
-## Completed source slices
-- WAN DHCP DAD CI contract: `179dbf25fb1a5754d972b742bbe14fe04a01e0ab`.
-- Network sysctl first-status/errno retention: `7981e76f7a856899873c8420feabe25f8836f821`.
-- TCP tweak first-errno retention: `30563f09fd7aa38034f488d019e66bad9eae1f7a`.
-- USB modem module probe INT_MIN hardening: `e255c498e94d1a004f0d47aa9fb6289d66555c46`.
-- Wireless restart status INT_MIN hardening: `fb6bffe7a97a578bb1de301f5dadb57e0baf1c40`.
-- Wireless radio status/errno INT_MIN hardening and GNU89 ASan/UBSan coverage: `9f125cf6618fd326438a12532a5dbeb24d0b6090`.
-- Workflow/checker repairs: `820aaef5afe214b1630b7f1bca4c3f15fd75b8ab`, `1f3713916da3498cfaf62dcfc175c0db643a6d1e`, `52218036a3cc532e6da5aaf5f091cfdab31bffa7`, `09e3072435ff8b61a911c7b25fac587497e36e82`.
+## Completed implementation slices
+- Wireless radio status/errno INT_MIN hardening and GNU89 ASan/UBSan: `9f125cf6618fd326438a12532a5dbeb24d0b6090`.
+- Wireless checker repairs: `820aaef5afe214b1630b7f1bca4c3f15fd75b8ab`, `1f3713916da3498cfaf62dcfc175c0db643a6d1e`, `52218036a3cc532e6da5aaf5f091cfdab31bffa7`, `09e3072435ff8b61a911c7b25fac587497e36e82`.
+- USB printer rollback snapshot now accounts for legacy `p910nd` in the same port-9100 rollback slot as `p9100d`: `acc7e057134f2878e1f35c69533fc5c1ae688536`.
+- USB printer port-zero startup preflight now scans current `p9100d` and, only after confirmed ABSENT, legacy `p910nd`; UNKNOWN inventory remains fail-closed and retains its errno: `4750a5cc12a6869896bcd4ee3fa034ea7ca16d6f`.
+- CI include-path follow-ups: dedicated printer workflow `ea1118a9f7edb27aaf7d25504f23293e10de9c0d`; USB modem identity workflow `d52ab27d81c717ec875109494c5a1618df45d55b`.
 
 ## Exact-SHA validation checkpoint
-- Firmware L3 PASS on source SHA `9f125cf6618fd326438a12532a5dbeb24d0b6090`:
-  - XY-C1 Firmware Validation #53287267988: job SUCCESS (67/67 steps); Build XY-C1, Verify TRX output and upload-artifact all SUCCESS. Artifact `XY-C1-firmware-9f125cf6618fd326438a12532a5dbeb24d0b6090` (13,104,962 bytes).
-  - Wireless DBDC production cross-build #53287267905: both JCG-836PRO / BOARD_MT7615_DBDC and JCG-Q10Pro / BOARD_MT7915_DBDC jobs SUCCESS; cross-build, DBDC RC binary/TRX verification and artifact upload all SUCCESS. Artifacts: 21,693,886 and 18,560,208 bytes.
-  - Process lifecycle inventory #53287267874 PASS; its source audit includes USB-printer daemon readiness and firmware rollback contracts.
-- Checker/test CI on descendant `09e3072435ff8b61a911c7b25fac587497e36e82`: all 10 push-triggered Actions SUCCESS. Wireless radio #53288097550 passed all 28 steps without failures/skips; GNU89/ASan/UBSan radio-policy regression, APCLI/WDS errno contracts, HW-NAT rollback and 802.1X checks passed. AI handoff #53288097652 and the other eight MiniUPnP, 802.1X and HTTPD Actions also passed.
-- Historical failures were in checker/workflow text, not production firmware build: #53287267799 exposed malformed embedded Python syntax; #53287702863 exposed stale WDS errno expectation; #53287875133 exposed the missing parenthesis in the compacted WDS check. Subsequent checker fixes culminated in the passing exact-SHA run #53288097550.
-- Firmware L3 is confirmed for XY-C1 and both DBDC boards. Physical router hardware L4 remains NOT VERIFIED. NVRAM audit #53287267947 was CANCELLED; a later audit #53287501208 on checker-only descendant `820aaef...` passed.
+- `acc7e057...`: USB printer group-stop rollback workflow #53289007486 PASS (source contract + GNU89 ASan/UBSan rollback policy regression); process inventory #53289007435 PASS.
+- `4750a5c...`: process lifecycle umbrella #53289260359 PASS, 162/162 steps, including USB printer post-exec readiness, child reaping, executable-bound stop filter and transient inventory retry. Process inventory #53289260493 PASS. The first dedicated printer run #53289260413 and USB modem identity run #53289260343 failed only because the new header included `process_inventory.h` but those compile commands lacked `-I trunk/user/shared/src`; no C assertion failed.
+- `ea1118a...`: dedicated USB printer workflow #53289326159 PASS; both source-contract check and GNU89 ASan/UBSan group-stop and p910nd alias policy tests passed. Workflow size guard #53289326193, AI handoff #53289326154 and HTTPD #53289326259 PASS.
+- `d52ab27...`: USB modem identity #53289402077 PASS (41/41; p910nd alias policy, executable identity, startup preflight, lifecycle lock and printer NVRAM checks all PASS). AI handoff #53289402061, workflow size guard #53289402108 and HTTPD #53289402078 PASS (HTTPD 52/52).
+- Firmware L3 for the new production source SHA `4750a5c...` is NOT YET VERIFIED: XY-C1 #53289260420 was still IN_PROGRESS at last poll (59/66; Build XY-C1, TRX verification and artifact upload pending); Wireless DBDC #53289260342 was still IN_PROGRESS on both boards (8/14 each; cross-build and artifact steps pending). No failure had been reported on either run at that poll. Recheck exact head SHA and all three required steps.
+- Earlier firmware L3 for source SHA `9f125cf...` remains confirmed: XY-C1 #53287267988 passed Build/TRX/artifact; DBDC #53287267905 passed both JCG-836PRO and JCG-Q10Pro board builds/TRX/artifact. Physical router hardware L4 remains NOT VERIFIED.
 
 ## First tasks for next GPT
-1. Continue the roadmap P1 RC/PID 1 startup-result propagation only from a new, caller-backed defect; the startup recovery and traced init_main_loop(), init_router(), start_services_once(), stop_misc() and firmware rollback review were already completed. Do not repeat the broad audit.
-2. Continue the next independently reproducible service-lifecycle or USB-printer defect; preserve caller semantics, rollback, errno provenance and PID/start-time identity.
-3. Keep each logical fix small: implementation + focused GNU89 regression + relevant semantic source contract, then exact-SHA Actions. Preserve first-error and fail-closed semantics.
+1. Poll XY-C1 #53289260420 and DBDC #53289260342 on exact product source `4750a5c...`; inspect Build, TRX and upload steps/artifacts. This is the only open validation gate for the new printer production C changes.
+2. Continue a distinct caller-backed P1 RC/PID 1 or service-lifecycle defect. The broad startup recovery and traces of init_main_loop(), init_router(), start_services_once(), stop_misc() and firmware rollback were already completed; do not repeat.
+3. Keep the next fix atomic with focused GNU89 regression + semantic source contract. Preserve first-error, tri-state inventory, PID/start-time identity, fail-closed and firmware compatibility.
 
 ## Verification discipline
-- Preserve GNU89, firmware compatibility, fail-closed behavior and first-error semantics.
-- Match Actions by exact head_sha and push event; PENDING does not block independent work.
-- Do not infer physical hardware results from firmware cross-builds.
+- Match Actions by exact `head_sha` and push event. Pending CI does not block independent work.
+- Firmware L3 requires Build + TRX verification + artifact upload on one production C SHA. Hardware L4 is separate.
+- Do not modify the frozen backup or force-push.
 - Preserve historical continuity below.
 
 ## Continuity
