@@ -24,20 +24,42 @@ sed \
 
 cat > "$TMP_DIR/bin/nvram" <<'STUB'
 #!/bin/sh
-[ "$1" = get_checked ] || exit 1
-if [ "${NVRAM_FAIL_KEY:-}" = "$2" ]; then
-	exit "${NVRAM_FAIL_STATUS:-9}"
-fi
-case "$2" in
-	adg_enable) echo "${ENABLE_ADG:-1}" ;;
-	ss_enable) echo "${ENABLE_SS:-0}" ;;
-	ddnsto_enable) echo "${ENABLE_DDNSTO:-1}" ;;
-	sdns_enable) echo "${ENABLE_SMARTDNS:-0}" ;;
-	sdns_port) echo "${SMARTDNS_PORT:-6053}" ;;
-	frpc_enable) echo "${ENABLE_FRPC:-1}" ;;
-	aliddns_enable) echo "${ENABLE_ALIDDNS:-0}" ;;
-	frps_enable) echo 0 ;;
-	*) echo 0 ;;
+case "${1:-}" in
+	get_checked)
+		[ "$#" -eq 2 ] || exit 1
+		if [ "${NVRAM_FAIL_KEY:-}" = "$2" ]; then
+			exit "${NVRAM_FAIL_STATUS:-9}"
+		fi
+		case "$2" in
+			adg_enable) echo "${ENABLE_ADG:-1}" ;;
+			ss_enable) echo "${ENABLE_SS:-0}" ;;
+			ddnsto_enable) echo "${ENABLE_DDNSTO:-1}" ;;
+			sdns_enable) echo "${ENABLE_SMARTDNS:-0}" ;;
+			sdns_port) echo "${SMARTDNS_PORT:-6053}" ;;
+			frpc_enable) echo "${ENABLE_FRPC:-1}" ;;
+			aliddns_enable) echo "${ENABLE_ALIDDNS:-0}" ;;
+			frps_enable) echo "${ENABLE_FRPS:-0}" ;;
+			*) echo 0 ;;
+		esac
+		;;
+	get_snapshot_checked)
+		[ "$#" -eq 4 ] &&
+		[ "$2" = "--" ] &&
+		[ "$3" = frpc_enable ] &&
+		[ "$4" = frps_enable ] || exit 1
+		if [ "${NVRAM_FAIL_KEY:-}" = "$3" ] ||
+		   [ "${NVRAM_FAIL_KEY:-}" = "$4" ]; then
+			exit "${NVRAM_FAIL_STATUS:-9}"
+		fi
+		case "${ENABLE_FRPC:-1}:${ENABLE_FRPS:-0}" in
+			1:1) echo 'MQ==:MQ==' ;;
+			1:0) echo 'MQ==:MA==' ;;
+			0:1) echo 'MA==:MQ==' ;;
+			0:0) echo 'MA==:MA==' ;;
+			*) exit 1 ;;
+		esac
+		;;
+	*) exit 1 ;;
 esac
 STUB
 cat > "$TMP_DIR/bin/ping" <<'STUB'
@@ -501,6 +523,17 @@ if grep -Fxq 'frp-notify' "$AUTOSTART_CALLS"; then fail "FRP launched after NVRA
 grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS" || fail "FRP read failure blocked DDNSTO"
 grep -Fq 'NVRAM read failed for frpc_enable (status=9)' "$AUTOSTART_LOG" || fail "FRP NVRAM failure was not logged"
 grep -Fq 'FRP autostart failed (status=9)' "$AUTOSTART_LOG" || fail "FRP did not preserve NVRAM failure status"
+
+# The two FRP selectors are an atomic snapshot: failure reading either one
+# must prevent dispatch, even when the other selector alone enables a client.
+: > "$AUTOSTART_LOG"
+: > "$AUTOSTART_CALLS"
+NVRAM_FAIL_KEY=frps_enable
+export NVRAM_FAIL_KEY
+sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || fail "autostart aborted on frps_enable snapshot failure"
+if grep -Fxq 'frp-notify' "$AUTOSTART_CALLS"; then fail "FRP launched with an incomplete enable snapshot"; fi
+grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS" || fail "FRPS snapshot read failure blocked DDNSTO"
+grep -Fq 'FRP autostart failed (status=9)' "$AUTOSTART_LOG" || fail "FRPS snapshot failure was not preserved"
 unset NVRAM_FAIL_KEY NVRAM_FAIL_STATUS
 
 
