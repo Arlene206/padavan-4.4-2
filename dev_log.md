@@ -1,3 +1,15 @@
+## 2027-01-02 — Align WAN-down integration contracts and repair LAN checker tokenization
+
+- Base main SHA: `1a5197d2a005bb51664a1697cd1cad7ce2733775`; resulting commit: THIS COMMIT.
+- USB modem identity run #53260692143 on `1a5197d2a005bb51664a1697cd1cad7ce2733775` reached the WAN teardown source contract and failed because it still expected `status = route_status_accumulate(status, modem_status);`. The WAN-down implementation now accumulates the shared `identity_status` once and aliases it to both legacy status variables; the workflow assertion now checks that behavior and both aliases.
+- WAN route run #53260692291 failed in `check_pppoe_mwan_status.py`: two duplicated lifecycle contracts still required the removed standalone `get_wan_unit_proto_checked_status()` call and its old protocol-status accumulator. Both now require the coherent `USB_MODEM_WAN_IDENTITY_RUNTIME` snapshot, the shared status aliases, and continued IPv4 cleanup after IPv6 failure.
+- WAN DHCP run #53260692275 failed in `check_lan_dhcp_deconfig.py` before reaching WAN assertions. The checker compacted `stop_udhcpc_lan()` whitespace, but its expected call strings still contained spaces, making the first `.index()` deterministically fail despite the source containing both expected calls. Corrected both expected tokens to compact form.
+- These are source-contract/test harness fixes; no product C or C regression source changes in THIS COMMIT. The actual LAN stop implementation includes the checked SIGUSR2, deconfig grace wait, and PID-scoped SIGKILL sequence.
+- Local test execution is unavailable (no local checkout/compiler). Exact-head Actions after this checker commit are required; firmware Build/TRX/artifact status and hardware L4 remain NOT VERIFIED.
+- Next: inspect exact-head WAN DHCP, WAN route and USB modem workflows for these fixes, then check XY-C1/DBDC Build/TRX/artifact outputs before claiming L3.
+
+---
+
 ## 2027-01-02 — Use one modem/protocol snapshot during WAN-down teardown
 
 - Base main SHA: `ddb8bc00da8e879d77efb511e61ffea00b6f7a6b`; resulting commit: THIS COMMIT.

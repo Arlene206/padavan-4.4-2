@@ -1102,14 +1102,8 @@ assert "return ap_dhcp_stop_status;" not in router_branch
 assert router_branch.index("if (ap_dhcp_stop_status != 0)") < router_branch.index("flush_conntrack_table(lan_ip)")
 
 lan_pidfile_stop = compact(c_function_body(lan, "stop_udhcpc_lan(void)"))
-lan_release_signal = (
-    'signal_services_with_pidfiles_argv2( pidfiles, "udhcpc", '
-    'IFNAME_BR, SIGUSR2)'
-)
-lan_release_stop = (
-    'kill_services_with_pidfiles_argv2( NULL, pidfiles, "udhcpc", '
-    'IFNAME_BR, 0, 30, 0)'
-)
+lan_release_signal = 'signal_services_with_pidfiles_argv2(pidfiles,"udhcpc",IFNAME_BR,SIGUSR2)'
+lan_release_stop = 'kill_services_with_pidfiles_argv2(NULL,pidfiles,"udhcpc",IFNAME_BR,0,30,0)'
 assert lan_release_signal in lan_pidfile_stop
 assert lan_release_stop in lan_pidfile_stop
 assert "process_pidfile_signal(" not in lan_pidfile_stop

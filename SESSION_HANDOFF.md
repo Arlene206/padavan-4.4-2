@@ -2,36 +2,38 @@
 
 ## Current repository state
 
-- Live `main` immediately before this checkpoint: `ddb8bc00da8e879d77efb511e61ffea00b6f7a6b`; fetch again before every write.
-- Product commit `2d0aeeac28901b276c7f51265310e8cd59d614c5` adds coherent link-restored DHCP renew selector sampling. Test fixture correction `372911960b4c4e19688849bddfe7f5e6b2527716` fixes the GNU89 fake backend. Checker commits `80991d4e3c7a170dc65cf86c64e291e0e2e21e8b` and `ddb8bc00da8e879d77efb511e61ffea00b6f7a6b` repaired first and duplicate link-restored contracts.
-- On `ddb8bc...`, WAN route #53260367704 failed because `check_wan_detect_wan_status.py` still expected standalone `get_ap_mode_status()` even though manual disconnect uses the coherent snapshot. This commit fixes that contract and changes product behavior: `wan_down_internal()` now captures modem identity and wired-WAN protocol in one runtime snapshot.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Never touch it. PR #1 stays closed/legacy.
-- Main-only. Complete blob set → tree → one parented commit → non-force expected-SHA update. No branches, partial commits or force push.
-- No local checkout/compiler/toolchain/router. Local tests NOT RUN; hardware L4 NOT VERIFIED.
+- Live `main` immediately before this checkpoint: `1a5197d2a005bb51664a1697cd1cad7ce2733775`; fetch it again before every write.
+- Product commit `1a5197d2a005bb51664a1697cd1cad7ce2733775` changed `wan_down_internal()` to capture modem identity and wired-WAN protocol through one `USB_MODEM_WAN_IDENTITY_RUNTIME` NVRAM snapshot. This commit only repairs integration contracts.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Never modify it. PR #1 remains closed/legacy.
+- Main-only: complete blobs → one tree → one parented commit → non-force expected-SHA ref update. No branches, partial commits or force push.
+- No local checkout, compiler/toolchain or physical router. Local tests NOT RUN; hardware L4 NOT VERIFIED.
 
 ## Active task
 
-### WAN-down modem/protocol generation consistency (P1 network)
+### WAN-down snapshot integration and CI contract repair
 
-- `wan_down_internal()` previously read `wanN_proto` and modem identity using separate NVRAM transactions, then used potentially mixed values to choose lease-route deletion and authenticator cleanup.
-- It now invokes `wan_modem_identity_snapshot_status(wan_ifname, unit, USB_MODEM_WAN_IDENTITY_RUNTIME, ...)` once. The runtime helper captures modem selector, interface identity and protocol (only for wired/non-modem WAN) in one transaction.
-- Both prior defensive status variables inherit the same snapshot result. Any read failure still conservatively cleans lease-derived routes and auth state and contributes to returned status; modem paths never require the protocol value they do not use.
-- Existing GNU89 `test_runtime_snapshot_reads_protocol_only_for_non_modem_wan()` verifies runtime mode semantics. Source contracts now bind the WAN-down callsite to the runtime snapshot and preserve route/auth cleanup ordering.
-- Manual WAN disconnect and link-restored DHCP snapshot fixes remain intact.
+- `wan_down_internal()` now calls `wan_modem_identity_snapshot_status(..., USB_MODEM_WAN_IDENTITY_RUNTIME, ...)` once and aliases the result to `proto_status` and `modem_status`. This prevents protocol/modem identity decisions from crossing NVRAM generations while retaining conservative lease-route/auth cleanup.
+- This commit updates two duplicate PPPoE-MWAN contracts to expect the runtime snapshot and shared status accumulation.
+- USB modem workflow source assertion now expects accumulation of `identity_status`, not a second accumulation of `modem_status`.
+- LAN DHCP checker token expectations now match the whitespace-compacted function body; the source already contains both PID-scoped SIGUSR2 and SIGKILL calls.
 
 ## Verification boundary
 
-- Exact SHA `372911960b4c4e19688849bddfe7f5e6b2527716`: XY-C1 host-only validation #53259943201 PASS; WAN IPv4 startup snapshot regression and source checker passed GNU89 + ASan/UBSan. Firmware Build, TRX verification and artifact upload were SKIPPED, so L3 is NOT VERIFIED.
-- Exact SHA `80991d4e3c7a170dc65cf86c64e291e0e2e21e8b`: AI handoff #53260126244 PASS; WAN route #53260126144 failed on duplicate stale link-restored getter contract. On child `ddb8bc...`, WAN route #53260367704 failed on a separate stale manual-disconnect AP-mode getter assertion; this commit repairs it.
-- Earlier SHA `01b868ee43da2904d545d33eddbc78ca89894bc1`: WAN DHCP #53259402419, WAN DNS #53259402209, WAN teardown #53259402528, AI docs #53259402211, HTTPD #53259402482 and process inventory #53259402443 PASS, but these predate later link-restored / WAN-down changes.
-- New source/checker/workflow changes have not yet run in Actions. No local build/test run. Firmware Build/TRX/artifact and physical-router L4 remain NOT VERIFIED.
+- Exact source SHA `1a5197d2a005bb51664a1697cd1cad7ce2733775`:
+  - USB modem identity #53260692143 FAIL: stale WAN-down accumulator assertion.
+  - WAN route #53260692291 FAIL: duplicate PPPoE-MWAN lifecycle contracts still expected the old standalone protocol getter.
+  - WAN DHCP callback #53260692275 FAIL: LAN stop checker compared spaced expected strings against a compacted function body.
+  - AI handoff docs #53260692141 PASS; workflow-size guard #53260692171 PASS; WAN DNS static-mode snapshot #53260692293 PASS; numerous other lifecycle/HTTPD/MiniUPnP checks passed.
+  - XY-C1 #53260692213, Wireless DBDC #53260692134, NVRAM audit #53260692131 and WAN teardown #53260692177 were still running at the last exact-head query. Firmware L3 not verified.
+- Older SHA `372911960b4c4e19688849bddfe7f5e6b2527716`: XY-C1 host validation passed the WAN IPv4 startup snapshot GNU89 + ASan/UBSan test, but firmware Build/TRX/artifact steps were skipped; that does not validate current WAN-down source.
+- This commit only changes checkers/workflow/docs; fresh exact-head Actions are required. No local tests were executed.
 
 ## Exact first action for the next GPT
 
 1. Fetch live `main` and verify frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact-head WAN route, WAN DNS and AI handoff Actions. Route tests must pass both coherent manual-disconnect and WAN-down runtime snapshot contracts. Read first causal job log for any failure.
-3. Check XY-C1/USB modem actions for GNU89 + ASan/UBSan identity policy test. Confirm Build, TRX and artifact upload before any L3 claim.
-4. After this slice passes, inspect `stop_wan_locked()` for a separate-generation modem/protocol decision. Preserve conservative cleanup/error aggregation, and update handoff with exact SHA/tests/CI states.
+2. Inspect exact-head WAN DHCP callback #, WAN route, and USB modem identity Actions. Confirm the LAN stop checker, both PPPoE-MWAN snapshot contracts and USB WAN-down assertion all pass.
+3. Recheck XY-C1 and Wireless DBDC by exact `head_sha`; inspect build, TRX validation and artifact-upload steps. Also inspect WAN teardown, NVRAM audit and source guard Actions.
+4. Fix the first causal new failure atomically; do not treat PENDING or older-SHA results as current validation. Keep firmware L3 and physical L4 claims bounded by actual evidence.
 
 ## Mandatory handoff checkpoint
 

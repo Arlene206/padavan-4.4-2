@@ -896,14 +896,18 @@ wan_down_lifecycle = function_body(
 ipv6_call = "ipv6_status = wan6_down(wan_ifname, unit);"
 ipv6_merge = "status = route_status_accumulate(status, ipv6_status);"
 ipv6_error_check = "if (ipv6_status != 0)"
-ipv4_teardown = "proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);"
-protocol_error = "if (proto_status != 0)"
+ipv4_teardown = "identity_status = wan_modem_identity_snapshot_status("
+protocol_error = "if (identity_status != 0)"
 ipv4_lease_cleanup = "del_dhcp_routes_by_prefix(prefix, wan_ifname, 0)"
 require(
     ipv6_call in wan_down_lifecycle
     and ipv6_merge in wan_down_lifecycle
     and ipv6_error_check in wan_down_lifecycle
     and ipv4_teardown in wan_down_lifecycle
+    and "proto_status = identity_status;" in wan_down_lifecycle
+    and "modem_status = identity_status;" in wan_down_lifecycle
+    and "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in wan_down_lifecycle
+    and "is_ifunit_modem_status(wan_ifname, unit, &modem_unit_id)" not in wan_down_lifecycle
     and wan_down_lifecycle.index(ipv6_call)
         < wan_down_lifecycle.index(ipv6_merge)
         < wan_down_lifecycle.index(ipv6_error_check)
@@ -913,7 +917,7 @@ require(
     "WAN-down must retain IPv6/protocol errors and continue to independent IPv4 cleanup",
 )
 require(
-    "status = route_status_accumulate(status, proto_status);" in wan_down_lifecycle,
+    "status = route_status_accumulate(status, identity_status);" in wan_down_lifecycle,
     "WAN-down must report a checked protocol read failure",
 )
 require(
@@ -1504,14 +1508,18 @@ wan_down_lifecycle = function_body(
 ipv6_call = "ipv6_status = wan6_down(wan_ifname, unit);"
 ipv6_merge = "status = route_status_accumulate(status, ipv6_status);"
 ipv6_error_check = "if (ipv6_status != 0)"
-ipv4_teardown = "proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);"
-protocol_error = "if (proto_status != 0)"
+ipv4_teardown = "identity_status = wan_modem_identity_snapshot_status("
+protocol_error = "if (identity_status != 0)"
 ipv4_lease_cleanup = "del_dhcp_routes_by_prefix(prefix, wan_ifname, 0)"
 require(
     ipv6_call in wan_down_lifecycle
     and ipv6_merge in wan_down_lifecycle
     and ipv6_error_check in wan_down_lifecycle
     and ipv4_teardown in wan_down_lifecycle
+    and "proto_status = identity_status;" in wan_down_lifecycle
+    and "modem_status = identity_status;" in wan_down_lifecycle
+    and "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in wan_down_lifecycle
+    and "is_ifunit_modem_status(wan_ifname, unit, &modem_unit_id)" not in wan_down_lifecycle
     and wan_down_lifecycle.index(ipv6_call)
         < wan_down_lifecycle.index(ipv6_merge)
         < wan_down_lifecycle.index(ipv6_error_check)
@@ -1521,7 +1529,7 @@ require(
     "WAN-down must retain IPv6/protocol errors and continue to independent IPv4 cleanup",
 )
 require(
-    "status = route_status_accumulate(status, proto_status);" in wan_down_lifecycle,
+    "status = route_status_accumulate(status, identity_status);" in wan_down_lifecycle,
     "WAN-down must report a checked protocol read failure",
 )
 require(
