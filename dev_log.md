@@ -8,6 +8,15 @@
 - Next: verify all exact-head push checks for the checker repair, then continue AP-client/WISP consumer audit without redoing the completed FRP snapshot audit.
 
 
+# 2027-01-02 — Make SoftEther source downloads atomic and self-validating
+
+- Parent main: `db392c9b41a3b8e0c41df5449aab1cf4741b9c90`. The old Makefile downloader wrote wget output directly to final `SRC_NAME.tar.gz` and skipped downloads whenever any file existed. An interrupted transfer could leave a truncated cache entry that all later builds skipped.
+- Added `download_source.sh`: require HTTPS, reject symlink/non-regular destinations, reuse only files passing `gzip -t` and `tar -tzf`, download to a same-directory private mktemp path, validate before atomic rename, and remove temporary data on failure.
+- Added mock-wget regression for valid cache reuse, partial-transfer failure, malformed successful response, prior-target preservation, verified retry, symlink victim protection, cleanup, and HTTP URL rejection. Updated Makefile, staging source contract, workflow path filters/commands.
+- No local checkout/build environment was available. Host regression and exact-source CI must establish L2; no firmware L3 or hardware L4 claim.
+
+
+
 - main 起点/接力点：`8f2fbe11d5654a16a37a1510ee045fcbd08fe0e5`；备份分支：`72f4f157a084f8184b9597ca5bf334b8080e5807`。
 - FRP：`a3891aabbde6ff109cb306c1af8a4e4cc7c6f301` 调整 watchdog cron 只读预检先于 config prepare 发布；回归测试覆盖 cron 失败不发布配置、prepare 失败不 teardown、成功路径顺序。
 - Wireless: `5a93b2b9ef6858b78637e79cd9271a3c1066b29b` 修正 checker 的 compact 字符串匹配（空白压缩会作用于字符串字面量）；更早提交包括 schedule 读取错误分类和 guest schedule 七字段快照读取。

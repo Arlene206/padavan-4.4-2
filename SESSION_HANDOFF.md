@@ -1,14 +1,14 @@
-## 2027-01-02 会话接力（本轮持续开发）
+## 2027-01-02 会话接力（持续开发）
 
-- live main 起点：`2d735b4655385a1bd59e9e792c48e86874d74d1b`（checker 修复提交）；本提交只修 workflow 内嵌源代码契约，不改生产 C。
-- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`，保持只读、未修改。PR #1 已关闭且未合并，不作为开发分支。
-- FRP 跨字段快照审计已完成，FRPC/FRPS 角色标志与 `http_username` 由同一 checked snapshot 读取；FRP run #53311021772 PASS，不要重复审计。
-- 生产提交 `bcb2f4a1949befa25e19a50be511e5bff764a517` 将五处 AP-client WISP/STA-auto 选择器迁移为同一事务内严格二值读取；多值 `mode_x` 保持通用整数读取。后续 checker-only 提交 `2d735b4655385a1bd59e9e792c48e86874d74d1b` 已修复三个独立 Python checker，但遗漏了 wireless-radio-state.yml 两处较早的内嵌快照断言。
-- `2d735b4` 精确 push Actions：Wireless radio #53316845767 FAIL，相关 C/policy、EEPROM/LED、Ralink config、bridge、guest-LAN 聚合回归均已 PASS，随后在内嵌 AP-client snapshot source contract 失败；本提交改正该 workflow 断言并加入旧解析调用负向断言。AI handoff #53316845778 PASS，多个 MiniUPnP 检查 PASS。Process lifecycle #53316845840、USB modem #53316845726、XY-C1 #53316845895、Wireless restart marker #53316845748 在本轮最后检查时仍在运行，须以新 SHA Actions 更新结论。
-- bcb2f4 的 DBDC #53314560783 已完成双板构建、RC/TRX 与 artifact upload，DBDC L3 PASS；但 XY-C1 #53314560932 在 checker 失败后未进入 Build/TRX/artifact，XY-C1 L3 仍未验证。硬件 L4 未验证。
+- 当前基线 main：`db392c9b41a3b8e0c41df5449aab1cf4741b9c90`；冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 仍为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未修改；PR #1 已关闭未合并。
+- AP-client WISP/STA-auto 五处二值 selector 源码迁移与 checker 对齐已完成：生产 SHA `bcb2f4a1949befa25e19a50be511e5bff764a517`、checker SHA `2d735b4655385a1bd59e9e792c48e86874d74d1b`、inline contract SHA `82f1241358386a4c84a15b7f23c56540b09c9c7e`。无线 host regression #53317131077 PASS；XY-C1 #53317131125 为 host-only SUCCESS（无 Build/TRX/artifact），所以该 APCLI 切片 XY L3 NOT VERIFIED；DBDC #53314560783 在 bcb2f4 上双板 Build/TRX/artifact PASS。其余 RC C 消费点审计完成，ralink STA-auto 已是事务内严格布尔解析，未发现其他调用点缺陷。
+- WAN IPv6 PPP stale-down callback 有 owner-aware 生产修复 `f9da8042885201c7ac0f9e165aefd1c2538a3312` 和后续 checker 对齐提交；首轮 f9da 有 stale source-contract failures，不可误判为产品运行故障。相关 exact-SHA 与 L3 证据须按生产树核实。硬件 L4 未验证。
+- FRP 跨字段 NVRAM snapshot 审计已完成（FRPC/FRPS role 与 http_username 同一 checked snapshot；FRP lifecycle #53311021772 PASS），不要重复。
+- SoftEther 新发现下载可靠性缺陷：旧 Makefile 让 wget 直接写最终 tar.gz，仅按文件存在跳过下载；中断留下的部分文件会造成后续构建持续失败。本提交用私有临时文件、HTTPS-only、gzip/tar 完整性验证和同目录原子 rename；mock-wget 回归覆盖 partial/invalid response、旧文件保留、缓存复用、symlink 与 HTTP 拒绝。exact-SHA CI 尚待核实。
+- 基线 `db392c9` 的 SoftEther runtime staging #53317986990、AI handoff #53317987193、workflow size #53317987017、Process inventory #53317987004、HTTPD auth #53317987029 均 PASS。无本地固件构建或硬件验证声明。
 
-### 下一个明确任务
-核验本次内嵌 checker 修复提交的 exact-SHA push Actions，特别是 Wireless radio、Process lifecycle、USB modem、Wireless restart marker、XY-C1。若仍有失败，按日志首个真实失败点继续修复。之后继续审计剩余 AP-client/WISP 配置消费点；如需 XY-C1 L3，必须由包含相关生产 C 变更的 SHA 完成 Build、TRX 检查与 artifact 上传。不要重复 FRP 审计。硬件 L4 始终标记 NOT VERIFIED。
+### 下一项
+检查本次 SoftEther 下载修复 SHA 的 SoftEther、AI handoff、workflow-size Actions；若 mock wget / gzip-tar 校验 / Makefile 接线失败，依据日志修正。然后继续 P1 网络与服务生命周期审查，优先 WAN/IPv6 teardown ownership 和精确固件验证；不要重复 FRP、APCLI 消费点审计。所有 L3/L4 声明必须由同一生产源码 SHA 支撑；硬件 L4 NOT VERIFIED。
 
 # Session handoff — 2027-01-02
 

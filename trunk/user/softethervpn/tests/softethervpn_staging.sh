@@ -496,8 +496,8 @@ if grep -F -- '--no-check-certificate' "$MAKEFILE" >/dev/null; then
 fi
 grep -F 'SRC_URL = https://' "$MAKEFILE" >/dev/null ||
   fail "SoftEther source archive is not fetched over HTTPS"
-grep -F 'wget -t5 --timeout=20 -O $(SRC_NAME).tar.gz $(SRC_URL);' "$MAKEFILE" >/dev/null ||
-  fail "SoftEther source download no longer uses certificate-verified wget"
+grep -F '$(THISDIR)/download_source.sh "$(SRC_NAME).tar.gz" "$(SRC_URL)"' "$MAKEFILE" >/dev/null ||
+  fail "SoftEther source download no longer uses the atomic verified downloader"
 
 sh -n "$SOURCE"
 echo "SoftEther per-service config isolation, vpncmd independence, runtime staging, atomic publication and verified source download regression: PASS"

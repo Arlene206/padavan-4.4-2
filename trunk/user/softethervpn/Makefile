@@ -13,9 +13,7 @@ all: download_test extract_test put_hamcore
 	$(MAKE) -j$(HOST_NCPU) -C $(SRC_VER) -f src/makefiles/linux_32bit.mak
 
 download_test:
-	( if [ ! -f $(SRC_NAME).tar.gz ]; then \
-		wget -t5 --timeout=20 -O $(SRC_NAME).tar.gz $(SRC_URL); \
-	fi )
+	$(THISDIR)/download_source.sh "$(SRC_NAME).tar.gz" "$(SRC_URL)"
 
 extract_test:
 	( if [ ! -d $(SRC_VER) ]; then \

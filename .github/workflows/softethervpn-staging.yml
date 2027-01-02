@@ -5,12 +5,16 @@ on:
     paths:
       - ".github/workflows/softethervpn-staging.yml"
       - "trunk/user/softethervpn/Makefile"
+      - "trunk/user/softethervpn/download_source.sh"
+      - "trunk/user/softethervpn/tests/softethervpn_download.sh"
       - "trunk/user/softethervpn/softethervpn.sh"
       - "trunk/user/softethervpn/tests/softethervpn_staging.sh"
   pull_request:
     paths:
       - ".github/workflows/softethervpn-staging.yml"
       - "trunk/user/softethervpn/Makefile"
+      - "trunk/user/softethervpn/download_source.sh"
+      - "trunk/user/softethervpn/tests/softethervpn_download.sh"
       - "trunk/user/softethervpn/softethervpn.sh"
       - "trunk/user/softethervpn/tests/softethervpn_staging.sh"
 
@@ -26,5 +30,8 @@ jobs:
         run: |
           set -eu
           sh -n trunk/user/softethervpn/softethervpn.sh
+          sh -n trunk/user/softethervpn/download_source.sh
           sh -n trunk/user/softethervpn/tests/softethervpn_staging.sh
+          sh -n trunk/user/softethervpn/tests/softethervpn_download.sh
           sh trunk/user/softethervpn/tests/softethervpn_staging.sh
+          sh trunk/user/softethervpn/tests/softethervpn_download.sh
