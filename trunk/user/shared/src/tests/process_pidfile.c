@@ -1357,6 +1357,12 @@ test_process_pidfile_pid_reuse_generation_change_is_unknown(const char *argv0)
 	 */
 	pidfile_identity_fake_init(&fake, recorded_pid, process_name, argv0,
 				   recorded_start_time + 1ULL);
+	/* Keep one unrelated task visible so the scan tests PID reuse, not a
+	 * synthetic /proc view containing only PID 1 and the scanner itself. */
+	fake.expose_extra_process = 1;
+	pidfile_identity_fake_process_init(&fake.extra_process, recorded_pid + 1000,
+					   "inventory-witness",
+					   "/usr/bin/inventory-witness", 9999ULL);
 	pidfile_paths[0] = pidfile_path;
 	scan_error = 0;
 	errno = 0;
