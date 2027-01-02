@@ -1,3 +1,15 @@
+## 2027-01-02 — Correct firewall listener snapshot assertion boundary
+
+- Parent main: `bcf3679b0d3f75bf78113877823f5bab463d24fc`; exact Firewall Startup Stability push run #53248565342 failed at step 23, “Verify required NAT restore gates WAN startup”. Its earlier shared-filter, remote-listener snapshot and policy regressions passed.
+- The failing assertion incorrectly required a direct `firewall_read_integer_setting("udpxy_wport", ...)` inside `ipt_filter_rules()`. The production builder already copies `remote_snapshot->udpxy_wport` before opening its rule file. The workflow's `listener_ports` tuple accidentally listed `http_lanport` twice, shifting the `[9:]` local-listener slice to include the already-migrated udpxy port.
+- Removed only the duplicated source-contract tuple entry. The Transmission/Aria local-read checks remain at the existing slice boundary; no firmware source or runtime policy changed.
+- Targeted structural check against the live source and corrected workflow tuple: PASS. No local full checkout is available, so the workflow regression itself is validated by exact-head Actions.
+- Exact push Actions for THIS COMMIT: PENDING.
+- Next action: inspect this commit's exact-head Firewall Startup Stability run. Fix the first subsequent failing assertion if present; after PASS, continue the remaining checked snapshot work for Battlenet/VTS auxiliary gates and Transmission/Aria listeners. Do not claim VTS per-entry generation coherence.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Align remote listener source assertions with snapshot ownership
 
 - Base main `cae77efa9a855b5188eca6caee659ed2baff5415`; exact Firewall Startup Stability run `#53247748273` failed at the source-contract stage because listener checks still searched for direct misc HTTP/HTTPS/SSH/FTP/udpxy reads inside the IPv6 builder.

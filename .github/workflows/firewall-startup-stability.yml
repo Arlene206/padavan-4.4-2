@@ -1522,7 +1522,6 @@ jobs:
               'firewall_read_integer_setting("http_proto", 0, &i_http_proto)',
               'firewall_read_integer_setting("misc_httpport_x", 0, &i_misc_httpport)',
               'firewall_read_integer_setting("http_lanport", 0, &i_http_lanport)',
-              'firewall_read_integer_setting("http_lanport", 0, &i_http_lanport)',
               'firewall_read_integer_setting("https_wport", 0, &i_https_wport)',
               'firewall_read_integer_setting("https_lport", 0, &i_https_lport)',
               'firewall_read_integer_setting("sshd_wport", 0, &i_sshd_wport)',

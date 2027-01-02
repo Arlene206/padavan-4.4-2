@@ -1,36 +1,31 @@
-## 2027-01-02 — Align listener assertions with remote snapshot ownership
+## 2027-01-02 — Correct firewall listener snapshot assertion boundary
 
-- Base main: `cae77efa9a855b5188eca6caee659ed2baff5415`.
-- Exact Firewall Startup Stability run `#53247748273` failed at source-contract step `Verify required NAT restore gates WAN startup`. The inline contract still demanded direct reads of misc HTTP, HTTPS, SSH, FTP and udpxy flags/ports from each table builder, while current `firewall_ex.c` has already moved those fields to `firewall_remote_listener_snapshot`.
-- IPv4 and IPv6 builders now consume the shared remote snapshot fields before opening their rule files. IPv6 intentionally has no separate `udpxy_enabled` assignment (the IPv4 builder sets the shared state); the checker excludes only that one IPv6 field. Transmission/Aria gate and port reads remain per-table in this base and are still explicitly asserted, so no premature runtime refactor is made.
-- Updated the workflow contract to require remote snapshot field consumption and forbid duplicated direct reads for these remote fields, while retaining the Transmission/Aria read-order checks.
-- Targeted source-contract comparison against the current production builders: PASS. Exact-head Actions for this workflow-only fix are PENDING.
-- Next action: inspect the exact-head Firewall Startup Stability run and continue from the first failing step. Keep the separate NAT/VTS and Transmission/Aria shared-generation work deferred until this validation is green; the attempted draft source refactor was not committed.
+- Parent main: `bcf3679b0d3f75bf78113877823f5bab463d24fc`.
+- Exact Firewall Startup Stability push run #53248565342 failed at step 23, “Verify required NAT restore gates WAN startup”. Earlier steps, including the shared-filter and remote-listener snapshot regressions, passed.
+- Root cause was a workflow contract indexing error, not a production defect: `listener_ports` contained `http_lanport` twice, so `listener_ports[9:]` incorrectly included `udpxy_wport` among the remaining local Transmission/Aria settings. Production `ipt_filter_rules()` already consumes `remote_snapshot->udpxy_wport` before opening the rule file.
+- Removed the duplicate workflow marker while retaining Transmission/Aria read-order checks. No production source or runtime policy changed.
+- Targeted structural check against the current production builder and corrected workflow tuple: PASS. Exact-head Actions for THIS COMMIT: PENDING.
+- Next action: inspect the exact push run for this commit and fix its first subsequent failure, if any. Once Firewall Startup Stability passes, continue the checked shared-generation work for Battlenet/VTS auxiliary gates and Transmission/Aria listeners; keep VTS per-entry row consistency as a separate unaudited item.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. Firmware L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 
 ## Current repository state
 
-- Live `main`: `cae77efa9a855b5188eca6caee659ed2baff5415` (parent of the current workflow-contract checkpoint).
+- Main parent before this checkpoint: `bcf3679b0d3f75bf78113877823f5bab463d24fc`; the live ref is authoritative and must be fetched again on the next takeover.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Historical refs and PR #1 remain untouched.
 - Main-only development. Build every logical slice as complete blobs + one tree + one commit; update `main` non-force with `expected_sha`. Never create partial per-file commits or force-push.
 - No local full firmware toolchain/build environment or physical router is available. Physical hardware L4 is NOT VERIFIED.
 
 ## Active task
 
-### WAN/IPTV DHCP and ZeroConf stale callback teardown fencing
+### Firewall rule-generation snapshot coherence (P1 stability)
 
-Two destructive callback windows were closed:
-
-- `e867d4a4e5ddfeed3237435af386d9e525346562` — `fix(wan): fence stale IPTV deconfig callbacks`. Both `udhcpc_viptv_deconfig()` and `zcip_viptv_deconfig()` now revalidate the published IPTV mode/interface immediately before address, route, metadata and multicast teardown. Added source-order checker coverage, registered policy regression coverage, and workflow path filters.
-- `b2a7354f31fe1fa86608bf54a70430dd1603d96c` — `fix(wan): fence stale WAN deconfig callbacks`. `udhcpc_deconfig(wan_ifname, is_zcip)` now revalidates current WAN protocol/manual mode and logical/transport interface before any destructive deconfig. Added source contract and same-interface DHCP-to-static/PPPoE-MAN regression.
-- The added forward declarations exposed a checker bug: `check_wan_ifname_bounds.py` selected prototypes instead of function definitions. Checker-only intermediate commits `68ef3eef`, `02c648ff`, and `786f2950` each failed their own exact-SHA run due to prototype/newline-anchor selection errors. Final correction `81e340439c3fd83cead53c7dacb90552ece8729c` uses `rindex("\\nstatic int\\n...")` to locate the actual definitions. The final exact-source run passes.
-- Do not repeat the WAN callback teardown audits unless a new test or code change exposes a concrete defect.
-
-### Next implementation priority
-
-Continue with a new, independent source slice only after inspecting its production call chain and existing tests. The LAN-bound daemon paths (`infosvr`, `lld2d`, `networkmap`) were reviewed at their helper and restart boundaries: each has a helper-level LAN readiness check, with restart paths checking readiness before stopping the current daemon. No new defect was established in that pass. Do not manufacture a change; look for another concrete race or error-propagation defect, then add a regression before committing.
+- The current firewall work is consolidating checked NVRAM inputs into generation-consistent snapshots before generating IPv4/IPv6 rule files. The existing slices already cover shared filter gates (ping/UPnP/XUPNPD), remote listeners (HTTP/HTTPS/SSH/FTP/udpxy), WAN IPv4, NAT/DMZ and VPN selectors. Preserve their checked-read, close-status and fail-closed behavior; do not re-audit completed migrations without new evidence.
+- The latest source-contract run #53248565342 failed only because the workflow duplicated the `http_lanport` marker in its `listener_ports` tuple, which shifted the `[9:]` slice and treated remote-snapshot-owned `udpxy_wport` as a direct per-builder read. The duplicate marker has been removed in the current main checkpoint; exact-head push Actions are pending.
+- After the firewall workflow passes, inspect the remaining Battlenet/VTS auxiliary gates and Transmission/Aria listener configuration. Build one coherent checked snapshot for those settings, preserving conditional reads and cleanup on read/close failure; add GNU89 regression tests for enabled/disabled combinations, partial reads and close failures.
+- VTS's per-entry translation rows are still separately read. Keep that separate audit visible; do not claim full VTS row-generation coherence.
+- Before production edits, inspect the snapshot structs/readers, both IPv4/IPv6/NAT generation callers and all workflow/test consumers. If the current test uncovers a real production mismatch, fix the runtime path rather than weakening the contract.
 
 ## Earlier active work (completed; retained as continuity context)
 ### Firmware-update miscellaneous service shutdown
