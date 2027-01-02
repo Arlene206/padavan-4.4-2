@@ -478,7 +478,7 @@ jobs:
                       "sw_mode", "vpns_enable", "vpns_vuse", "vpns_vnet",
                       "vpns_type", "vpns_ov_mode"):
               assert '"' + key + '"' in snapshot_reader
-          assert "ipv6_service_type_parse_status" in policy
+          assert "ipv6_service_type_parse_value_status" in policy
           assert "storage_nfs_export_ipv6_service_type_status(" in export_writer
           assert "get_ipv6_type_status(" not in export_writer
           assert "storage_nfs_export_read_acl_snapshot(" in export_writer
