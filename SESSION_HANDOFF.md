@@ -1,3 +1,29 @@
+# Current session handoff — 2027-01-02
+
+## Verified repository state
+- Main parent at this slice: f92cfc458be253770e0b6a4ec80d15b087f46da1; fetch the live ref before every subsequent write because concurrent sessions are active.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve unchanged.
+- This session's ZeroTier production fix is `3fc401828418f5a5147a6ea07cf173f4e2905f71`: quarantine-rename and revalidate the consumed Planet upload rather than check-then-`rm`. Exact ZeroTier lifecycle run #53269530223 PASS.
+- On main descendant `246b7d0dbb4da639a8c7fa4600a3bde9519cbd61`, HTTPD Security #53269574842 and IPv6 service-type #53269574826 PASS. XY-C1 #53269574843 was host-only; Build/TRX/artifact skipped, so it is not L3 evidence.
+- XY-C1 run #53269530236 was still building on source SHA `3fc4018...` when last inspected (host prerequisites passed; Build in progress, TRX/artifact pending). Reconcile exact run #53269530236; don't block independent work.
+- Last inspected exact-main run batch on `fe45baf44234c9f387767909f08d5e9b2570a645`: Process #53270088877 PASS, USB modem #53270088934 PASS, HTTPD #53270088899 PASS, AI handoff #53270089001 PASS; firmware/transaction checks still running; Wireless radio state #53270088897 failed and needs first-failure diagnosis on the current descendant.
+- No local full firmware toolchain or physical router is available. Hardware L4 is NOT VERIFIED.
+
+## Source slice in progress at checkpoint
+- Updated `trunk/user/rc/src/hotplug_usb.c` so all four printer/modem add/remove event notifications reuse `storage_hotplug_notify_with_retry()`: first attempt `notify_rc_status()`, then `rc_notify_schedule_deferred_hotplug_retry()` on failure. This closes the lost-event window when mdev ignores configured helper exit status.
+- Added regression coverage for all four event names, and updated the USB modem workflow source contract and path filters. The commit SHA and exact-SHA CI result are recorded after ref update.
+
+## Exact first action
+1. Verify this source commit and inspect the exact SHA USB modem WDM/NDIS workflow; confirm the new retry-policy test and source contract pass.
+2. Diagnose Wireless radio state #53270088897 from its first failed step/log; change production source only if it reveals a real defect.
+3. Reconcile XY-C1 run #53269530236 for source SHA `3fc4018...`; only claim L3 if Build XY-C1, TRX verification and artifact upload pass on that same C-bearing SHA.
+4. Continue one source fix per atomic commit, tests before commit, exact-SHA Actions after commit. Update this handoff with current main and exact run states before ending.
+
+## Continuity
+The older handoff material below is historical and is superseded by this current section. Preserve the frozen backup and archives. No force-push; construct complete trees and update `main` with a non-force expected-SHA lease.
+
+---
+
 # Cross-session execution mandate
 
 ## Current repository state

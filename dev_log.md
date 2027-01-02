@@ -1,3 +1,11 @@
+## 2027-01-02 — Retry failed USB printer/modem event notifications before mdev drops them
+
+- Parent main SHA: f92cfc458be253770e0b6a4ec80d15b087f46da1; resulting commit: THIS COMMIT.
+- The USB printer and modem mdev paths called `notify_rc_status()` only once. A failed queue write/signal was returned to mdev, but mdev does not propagate helper exit status; unlike mass-storage hotplug, no alarm-backed/deferred queue retry was attempted, so the physical event could disappear before PID 1 handled it.
+- Reused the existing `storage_hotplug_notify_with_retry()` policy for all four printer/modem add/remove notifications. A failed first queue attempt now invokes `rc_notify_schedule_deferred_hotplug_retry()`; PID 1 persists the retry bit and schedules an alarm, while short-lived mdev callers get the existing bounded second queue attempt.
+- Added GNU89 policy regression coverage for all four USB printer/modem event names and exact workflow source-contract checks proving the production notifier invokes the retry policy rather than discarding its initial error.
+- No local checkout/compiler or physical router is available. Exact-SHA USB modem workflow must pass before this slice is considered validated; hardware L4 remains NOT VERIFIED.
+
 ## 2027-01-02 — Atomically consume ZeroTier planet uploads without a final-check unlink race
 
 - Parent main SHA: aac8ea2542965ac3678970ec8298691de16aaefa; resulting commit: THIS COMMIT.

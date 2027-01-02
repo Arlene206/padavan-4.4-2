@@ -11,6 +11,8 @@ on:
       - "trunk/user/libdisk/src/usb_inventory_policy.h"
       - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
       - "trunk/user/rc/src/hotplug_usb.c"
+      - "trunk/user/rc/src/storage_hotplug_notify_policy.h"
+      - "trunk/user/rc/src/tests/storage_hotplug_notify_policy.c"
       - "trunk/user/rc/src/common_ex.c"
       - "trunk/user/rc/src/file_presence_policy.h"
       - "trunk/user/rc/src/tests/file_presence_policy.c"
@@ -122,6 +124,8 @@ on:
       - "trunk/user/libdisk/src/usb_inventory_policy.h"
       - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
       - "trunk/user/rc/src/hotplug_usb.c"
+      - "trunk/user/rc/src/storage_hotplug_notify_policy.h"
+      - "trunk/user/rc/src/tests/storage_hotplug_notify_policy.c"
       - "trunk/user/rc/src/common_ex.c"
       - "trunk/user/rc/src/file_presence_policy.h"
       - "trunk/user/rc/src/tests/file_presence_policy.c"
@@ -574,9 +578,20 @@ jobs:
           assert_identity_rejection_fails(
               tty, "if (!modem_node_usb_identity_is_valid(usb_port_id, devnum))"
           )
+          modem_notify_once = body(hotplug, "static int\nusb_hotplug_notify_once(")
+          modem_notify_retry = body(hotplug, "static int\nusb_hotplug_schedule_retry(")
           modem_notify = body(hotplug, "static int\nnotify_usb_hotplug_event(")
-          assert "notify_rc_status(event_name)" in modem_notify
-          assert "errno > 0 ? errno : EIO" in modem_notify
+          assert "notify_rc_status(event_name)" in modem_notify_once
+          assert "rc_notify_schedule_deferred_hotplug_retry(event_name)" in modem_notify_retry
+          assert "storage_hotplug_notify_with_retry(" in modem_notify
+          assert "usb_hotplug_notify_once" in modem_notify
+          assert "usb_hotplug_schedule_retry" in modem_notify
+          assert "result.retry_attempted" in modem_notify
+          assert "errno > 0 ? errno" in modem_notify
+          assert "notify_rc_status(event_name)" not in modem_notify
+          retry_policy_test = (rc / "tests/storage_hotplug_notify_policy.c").read_text()
+          assert "test_usb_printer_and_modem_events_retry_failed_queue_once" in retry_policy_test
+          assert "test_usb_printer_and_modem_events_retry_failed_queue_once();" in retry_policy_test
           assert "modem_wan_hotplug_notification_result" in (
               (rc / "modem_wan_start_policy.h").read_text()
           )

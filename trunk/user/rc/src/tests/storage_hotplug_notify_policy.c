@@ -87,6 +87,35 @@ test_transient_queue_failure_is_retried_once(void)
 }
 
 static void
+test_usb_printer_and_modem_events_retry_failed_queue_once(void)
+{
+	static const char *const event_names[] = {
+		"on_hotplug_usb_printer",
+		"on_unplug_usb_printer",
+		"on_hotplug_usb_modem",
+		"on_unplug_usb_modem",
+		NULL
+	};
+	unsigned int i;
+
+	for (i = 0; event_names[i] != NULL; ++i) {
+		notify_mock_t mock = { -EIO, 0, 0, 0, NULL };
+		storage_hotplug_notification_result_t result = { 0, 0, 0 };
+
+		assert(storage_hotplug_notify_with_retry(
+			event_names[i], mock_notify_once,
+			mock_schedule_retry, &mock, &result) == 0);
+		assert(mock.notify_calls == 1);
+		assert(mock.retry_calls == 1);
+		assert(result.initial_status == -EIO);
+		assert(result.retry_attempted == 1);
+		assert(result.retry_status == 0);
+		assert(strcmp(mock.last_event, event_names[i]) == 0);
+	}
+}
+
+
+static void
 test_retry_failure_is_reported(void)
 {
 	notify_mock_t mock = { -EIO, -EACCES, 0, 0, NULL };
@@ -156,6 +185,7 @@ main(void)
 	test_notification_errors_never_become_success();
 	test_initial_queue_success_does_not_retry();
 	test_transient_queue_failure_is_retried_once();
+	test_usb_printer_and_modem_events_retry_failed_queue_once();
 	test_retry_failure_is_reported();
 	test_failed_restore_does_not_queue_storage_start_event();
 	test_successful_restore_queues_storage_start_event_without_add();
