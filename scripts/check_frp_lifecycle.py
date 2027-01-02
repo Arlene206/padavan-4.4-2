@@ -191,11 +191,13 @@ for marker in ("client-only configuration", "server-only configuration",
     require(marker in autostart_test, f"FRP autostart regression omits {marker}")
 
 cron = function_body(source, "frp_manage_watchdog_cron()")
-for marker in ("add|remove", "A-Za-z0-9_.-", "FRP_CRONTAB_DIR", "FRP_CRON_ROOT",
+for marker in ("add|remove|check", "A-Za-z0-9_.-", "FRP_CRONTAB_DIR", "FRP_CRON_ROOT",
                "frp_create_private_stage_dir", "frp_cron_stage_dir", "set -C", "umask 077",
                "awk -v managed=", "chmod 0600", 'mv -fT "$frp_cron_tmp" "$frp_cron_file"', "rmdir",
                "frp_validate_cron_directory", "stat -c '%u %a'",
                "stat -c '%u %a %h'", "frp_cron_uid", "0022",
+               'if [ "$frp_cron_action" = "check" ]; then',
+               'frp_manage_watchdog_cron check',
                '[ "$3" = 1 ]'):
     require(marker in cron, f"managed FRP crontab transaction omits {marker}")
 require("sed -i '/frp/d'" not in source and "cat >> /etc/storage/cron/crontabs/" not in source,
@@ -211,6 +213,11 @@ require(disabled_guard in start and
         "a start request with both FRP roles disabled must clean up without running user code")
 prepare_start = function_body(source, "frp_prepare_start_config()")
 prepare_executables = function_body(source, "frp_preflight_enabled_executables()")
+require(prepare_start.index("frp_run_script prepare") <
+        prepare_start.index("frp_manage_watchdog_cron check") and
+        'return "$frp_prepare_status"' in
+        prepare_start[prepare_start.index("frp_manage_watchdog_cron check"):],
+        "FRP must validate watchdog account and staged crontab before daemon teardown")
 require('frp_service_executable_path "$frp_executable_service"' in
         function_body(source, "frp_require_service_executable()") and
         '[ -L "$frp_executable_path" ]' in
@@ -258,7 +265,10 @@ require('FRP_TEST_FRPC="$test_root/frpc"' in cron_test and
         'frp_service_executable_path()' in cron_test,
         "FRP crontab lifecycle fixture must provide executable client/server image fixtures")
 require("FRP launcher failure rolls back partially started roles and preserves exit status: PASS" in test and
-        "FRP restart preflight preserves healthy daemons and watchdog on config failure: PASS" in test and
+        "FRP restart preflight preserves healthy daemons on config and watchdog failures: PASS" in test and
+        "restart ignored a failed watchdog crontab preflight" in test and
+        "WATCHDOG_CHECK_STATUS=73" in test and
+        "FRP crontab preflight validates without publishing changes: PASS" in cron_test and
         "FRP enabled-role executable preflight preserves live daemons and ignores disabled peers: PASS" in test and
         'chmod 600 "$FRP_TEST_FRPC"' in test and 'chmod 600 "$FRP_TEST_FRPS"' in test and
         'unavailable_action in start restart' in test and

@@ -131,6 +131,19 @@ SHELL=/bin/sh
 */1 * * * * /bin/sh /usr/bin/frp.sh C >/dev/null 2>&1
 */1 * * * * /bin/sh /usr/bin/frp.sh C >/dev/null 2>&1
 EOF
+before=$(cat "$crontab")
+frp_manage_watchdog_cron check || fail "valid watchdog crontab preflight failed"
+[ "$(cat "$crontab")" = "$before" ] ||
+	fail "watchdog preflight changed the published crontab"
+expect_no_stage
+echo "FRP crontab preflight validates without publishing changes: PASS"
+
+http_username='../root'
+if frp_manage_watchdog_cron check; then
+	fail "unsafe watchdog account was accepted by preflight"
+fi
+http_username=root
+
 frp_start || fail "start rejected a valid crontab"
 [ "$FRP_RUN_CALLS" -eq 2 ] &&
 	[ "$FRP_RUN_PREPARE_CALLS" -eq 1 ] &&

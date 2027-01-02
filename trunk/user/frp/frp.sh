@@ -421,7 +421,7 @@ frp_manage_watchdog_cron()
 	(
 		frp_cron_action="$1"
 		case "$frp_cron_action" in
-			add|remove) ;;
+			add|remove|check) ;;
 			*) logger -t "frp" "拒绝未知的crontab操作。"; exit 1 ;;
 		esac
 
@@ -491,10 +491,14 @@ frp_manage_watchdog_cron()
 		else
 			: > "$frp_cron_tmp" || exit 1
 		fi
-		if [ "$frp_cron_action" = "add" ]; then
+		if [ "$frp_cron_action" = "add" ] || [ "$frp_cron_action" = "check" ]; then
 			printf '%s\n' "$FRP_WATCHDOG_CRON" >> "$frp_cron_tmp" || exit 1
 		fi
 		chmod 0600 "$frp_cron_tmp" || exit 1
+		if [ "$frp_cron_action" = "check" ]; then
+			# Validate the complete staged replacement without publishing it.
+			exit 0
+		fi
 		mv -fT "$frp_cron_tmp" "$frp_cron_file" || {
 			logger -t "frp" "原子更新FRP crontab失败。"
 			exit 1
@@ -569,12 +573,19 @@ frp_prepare_start_config()
 		return "$frp_executable_status"
 	fi
 	if frp_run_script prepare "$frpc_enable" "$frps_enable"; then
+		:
+	else
+		frp_prepare_status=$?
+		logger -t "frp" "FRP启动配置预检失败(status=$frp_prepare_status)，保留现有守护进程和watchdog。"
+		return "$frp_prepare_status"
+	fi
+	if frp_manage_watchdog_cron check; then
 		return 0
 	else
 		frp_prepare_status=$?
+		logger -t "frp" "FRP watchdog crontab预检失败(status=$frp_prepare_status)，保留现有守护进程和watchdog。"
+		return "$frp_prepare_status"
 	fi
-	logger -t "frp" "FRP启动配置预检失败(status=$frp_prepare_status)，保留现有守护进程和watchdog。"
-	return "$frp_prepare_status"
 }
 
 frp_launch_prepared()

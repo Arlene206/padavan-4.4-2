@@ -141,6 +141,8 @@ NOTIFY_CALLS=0
 NOTIFY_STATUS=0
 WATCHDOG_ADDS=0
 WATCHDOG_REMOVES=0
+WATCHDOG_CHECKS=0
+WATCHDOG_CHECK_STATUS=0
 SLEEP_CALLS=0
 TEST_LAUNCH_MODE=immediate
 CLIENT_TERM=1
@@ -265,6 +267,11 @@ frp_run_script()
 frp_manage_watchdog_cron()
 {
 	case "$1" in
+		check)
+			WATCHDOG_CHECKS=$((WATCHDOG_CHECKS + 1))
+			printf 'watchdog-check\n' >> "$ACTION_LOG"
+			return "$WATCHDOG_CHECK_STATUS"
+			;;
 		add)
 			WATCHDOG_ADDS=$((WATCHDOG_ADDS + 1))
 			printf 'watchdog-add\n' >> "$ACTION_LOG"
@@ -610,16 +617,48 @@ fi
 [ -d "$FRP_PROC_ROOT/301" ] && [ -d "$FRP_PROC_ROOT/302" ] || fail "failed restart preflight stopped a healthy FRP role"
 [ "$(cat "$ACTION_LOG")" = prepare ] || fail "failed restart preflight performed work beyond config validation"
 
+# Check watchdog account, existing target and the actual private staging write
+# before a restart removes supervision or stops either healthy daemon.
+TEST_PREPARE_STATUS=0
+WATCHDOG_CHECK_STATUS=73
+clear_processes
+add_process 301 frpc /tmp/frp/myfrpc.ini
+add_process 302 frps /tmp/frp/myfrps.ini
+PREPARE_CALLS=0
+LAUNCH_CALLS=0
+WATCHDOG_CHECKS=0
+WATCHDOG_REMOVES=0
+WATCHDOG_ADDS=0
+: > "$ACTION_LOG"
+if frp_lifecycle_locked_action restart; then
+	fail "restart ignored a failed watchdog crontab preflight"
+else
+	restart_status=$?
+fi
+[ "$restart_status" -eq 73 ] || fail "restart changed watchdog preflight status"
+[ "$PREPARE_CALLS" -eq 1 ] && [ "$LAUNCH_CALLS" -eq 0 ] ||
+	fail "restart reached launch after watchdog preflight failure"
+[ "$WATCHDOG_CHECKS" -eq 1 ] && [ "$WATCHDOG_REMOVES" -eq 0 ] &&
+	[ "$WATCHDOG_ADDS" -eq 0 ] ||
+	fail "restart mutated watchdog supervision after failed preflight"
+[ -d "$FRP_PROC_ROOT/301" ] && [ -d "$FRP_PROC_ROOT/302" ] ||
+	fail "restart stopped healthy roles after watchdog preflight failure"
+[ "$(cat "$ACTION_LOG")" = "$(printf 'prepare\nwatchdog-check')" ] ||
+	fail "watchdog preflight did not complete before restart teardown"
+
+WATCHDOG_CHECK_STATUS=0
 TEST_PREPARE_STATUS=0
 TEST_REQUIRE_OLD_PROCESSES_STOPPED=1
 PREPARE_CALLS=0
 LAUNCH_CALLS=0
 WATCHDOG_REMOVES=0
 WATCHDOG_ADDS=0
+WATCHDOG_CHECKS=0
 : > "$ACTION_LOG"
 frp_lifecycle_locked_action restart || fail "restart with valid preflight did not complete"
 [ "$PREPARE_CALLS" -eq 1 ] && [ "$LAUNCH_CALLS" -eq 1 ] || fail "valid restart did not use exactly one prepare and launch phase"
-[ "$WATCHDOG_REMOVES" -eq 1 ] && [ "$WATCHDOG_ADDS" -eq 1 ] || fail "valid restart did not replace watchdog supervision once"
+[ "$WATCHDOG_CHECKS" -eq 1 ] && [ "$WATCHDOG_REMOVES" -eq 1 ] &&
+	[ "$WATCHDOG_ADDS" -eq 1 ] || fail "valid restart did not preflight and replace watchdog supervision once"
 frp_service_running frpc || fail "valid restart did not relaunch FRPC"
 frp_service_running frps || fail "valid restart did not relaunch FRPS"
 [ "$(sed -n '1p' "$ACTION_LOG")" = prepare ] || fail "restart did not preflight before teardown"
@@ -669,6 +708,6 @@ grep -Eq '^-TERM:(301|302)$' "$ACTION_LOG" ||
 
 TEST_NVRAM_FAIL_KEY=
 echo "FRP explicit stop cleans owned daemons despite unreadable NVRAM selectors: PASS"
-echo "FRP restart preflight preserves healthy daemons and watchdog on config failure: PASS"
+echo "FRP restart preflight preserves healthy daemons on config and watchdog failures: PASS"
 echo "FRP watchdog detects missing roles and queues one PID1 notification: PASS"
 echo "FRP asynchronous daemon startup uses bounded readiness and fail-closed cleanup: PASS"
