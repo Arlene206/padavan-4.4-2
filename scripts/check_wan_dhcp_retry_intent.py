@@ -151,8 +151,13 @@ require(
     mode_snapshot_address < mode_snapshot_selector < mode_snapshot_selector_read <
     mode_snapshot_selector_parse < mode_snapshot_call < mode_snapshot_close and
     "dhcp_wan_manual_endpoint_address_is_valid(manual_address)" in identity_compact and
-    "dhcp_wan_callback_manual_selector_required(proto_text)" in identity_compact,
-    "WAN DHCP lease identity revalidates protocol/manual mode and interface address in the same NVRAM transaction",
+    "dhcp_wan_callback_manual_selector_required(proto_text)" in identity_compact and
+    'snprintf(configured_ifname_key,sizeof(configured_ifname_key),"wan%d_ifname",unit)' in identity_compact and
+    'snprintf(ifname_key,sizeof(ifname_key),"wan%d_ifname_t",unit)' in identity_compact and
+    "status=rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,configured_ifname_key,configured_ifname,sizeof(configured_ifname));" in identity_compact and
+    "status=rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,ifname_key,configured_transport_ifname,sizeof(configured_transport_ifname));" in identity_compact and
+    "if(status==0&&!dhcp_wan_callback_interface_matches(wan_ifname,configured_ifname,configured_transport_ifname))status=ENODEV;" in identity_compact,
+    "WAN DHCP lease identity revalidates protocol/manual mode and both logical/transport interfaces in the same NVRAM transaction",
 )
 
 # An unchanged DHCP lease must still be checked against the *current* LAN

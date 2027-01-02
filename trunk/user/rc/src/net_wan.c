@@ -6396,9 +6396,11 @@ wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,
 				   int *wan_proto, int *is_manual)
 {
 	struct nvram_transaction transaction;
-	char modem_key[32], ifname_key[64], proto_key[64];
+	char modem_key[32], configured_ifname_key[64];
+	char ifname_key[64], proto_key[64];
 	char manual_mode_key[32], manual_address_key[32];
 	char modem_dev_text[32], ifname_text[IFNAMSIZ], proto_text[32];
+	char configured_ifname[IFNAMSIZ], configured_transport_ifname[IFNAMSIZ];
 	char manual_mode_text[16], manual_address[16];
 	int length, api_result, saved_errno, status, end_status;
 	int modem_devnum = 0, interface_index, is_usbnet;
@@ -6417,12 +6419,24 @@ wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,
 	modem_dev_text[0] = '\0';
 	ifname_text[0] = '\0';
 	proto_text[0] = '\0';
+	configured_ifname[0] = '\0';
+	configured_transport_ifname[0] = '\0';
 	manual_mode_text[0] = '\0';
 	manual_address[0] = '\0';
 
 	status = usb_modem_wan_format_nvram_key(unit, modem_key, sizeof(modem_key));
 	if (status != 0)
 		goto failed;
+	length = snprintf(configured_ifname_key, sizeof(configured_ifname_key),
+			  "wan%d_ifname", unit);
+	if (length < 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+	if ((size_t)length >= sizeof(configured_ifname_key)) {
+		status = ENAMETOOLONG;
+		goto failed;
+	}
 	length = snprintf(ifname_key, sizeof(ifname_key), "wan%d_ifname_t", unit);
 	if (length < 0) {
 		status = errno > 0 ? errno : EIO;
@@ -6476,6 +6490,16 @@ wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,
 	if (status == 0)
 		status = usb_modem_wan_parse_devnum_status(
 			1, 0, modem_dev_text, &modem_devnum);
+	if (status == 0)
+		status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			configured_ifname_key, configured_ifname,
+			sizeof(configured_ifname));
+	if (status == 0)
+		status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			ifname_key, configured_transport_ifname,
+			sizeof(configured_transport_ifname));
 
 	interface_index = ppp_ifindex(wan_ifname);
 	is_usbnet = is_usbnet_interface(wan_ifname);
@@ -6542,6 +6566,11 @@ wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,
 				    manual_address_valid, 0))
 				status = ENODEV;
 		}
+		if (status == 0 &&
+		    !dhcp_wan_callback_interface_matches(
+			    wan_ifname, configured_ifname,
+			    configured_transport_ifname))
+			status = ENODEV;
 	}
 
 	errno = 0;
