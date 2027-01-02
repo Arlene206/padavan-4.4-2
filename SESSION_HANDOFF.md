@@ -1,12 +1,12 @@
-## 2027-01-02 — Correct shared-snapshot checker signature/body boundary
+## 2027-01-02 — Align firewall startup assertions with shared filter snapshots
 
-- Current main before this checkpoint: `be8280d0cf53dffe68397eb2c90e3f892f6aca7e`.
-- Exact Firewall Startup Stability Regression `#53246895661` failed at step 16 after the GNU89 ASan/UBSan shared-filter snapshot test itself printed `Firewall shared filter snapshot: PASS`.
-- Root cause: `check_firewall_filter_shared_snapshot.py` extracted only the function body with `body(...)`, but then searched that body for the C function's parameter declaration. The production signature does include `const struct firewall_filter_shared_snapshot *shared_snapshot`; it is outside the extracted body. This was a checker bug, not a C/test failure.
-- Fix moves the signature assertion to a bounded source slice from the function name through its opening brace; the body assertion remains separate and still requires `shared_snapshot->multicast_enabled`. Targeted signature/body boundary check against fetched C: PASS.
-- On exact SHA `be8280d...`, Firewall steps 1–15 passed, including the previously failing NAT/DMZ contract and the shared-filter GNU89/ASan/UBSan test. Only the source checker at step 16 failed; subsequent firewall steps were skipped. AI handoff contract `#53246895631`, workflow size guard `#53246895379`, process lifecycle inventory `#53246895664`, AP/router consumer regression `#53246895517`, HTTPD `#53246895348`, and the listed MiniUPnP/802.1x checks passed. NVRAM audit `#53246895412`, XY-C1 `#53246895686` and Wireless DBDC `#53246895584` were still IN_PROGRESS at last read.
-- Next action: inspect exact-main Firewall Startup Stability for the checker repair and complete steps after 16. If the whole firewall suite passes, resume the cross-table settings audit (Transmission/Aria and VTS gates) and make the next production/test slice.
-- Firmware L3 and physical-router L4 are not claimed here; the exact SHA firmware checks above were still running at last poll.
+- Base main: `f2147d5099e46b5d72525d66ccda79a6ba891951`.
+- Exact Firewall Startup Stability Regression `#53247096420` failed at step 23, `Verify required NAT restore gates WAN startup`, with `AssertionError: firewall_read_not_zero_setting("misc_ping_x", &is_ping_enabled)`.
+- Production builders already consume checked values from `firewall_filter_shared_snapshot` (ping/UPnP/XUPNPD) and `firewall_remote_listener_snapshot` (SSH/FTP). The workflow still asserted direct reads inside individual IPv4/IPv6 builders, so it no longer described the current snapshot design. Earlier on the same SHA, the GNU89 ASan/UBSan shared-filter snapshot regression and the other firewall policy tests passed.
+- Fixed the inline contracts to assert the shared/remote snapshot fields and explicitly forbid the obsolete direct reads. No production code or policy behaviour changed in this checkpoint.
+- Targeted contract check against fetched `firewall_ex.c`: PASS. Exact-main Actions for this workflow-only correction are PENDING.
+- Next action: complete the coherent multi-table snapshot for NAT auxiliary gates (Battlenet/VTS) and Transmission/Aria listeners, with conditional-read and failure-cleanup tests. VTS per-entry rows remain separately read and require a later audit; do not claim full VTS row generation coherence.
+- Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Firmware L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 

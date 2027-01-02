@@ -1427,14 +1427,10 @@ jobs:
           assert 'nvram_safe_get_int("vpns_ov_port"' not in ipv4_filter
           assert 'nvram_get_int("vpnc_ov_mode")' not in ipv4_filter
           assert 'nvram_get_int("vpnc_ov_cnat")' not in ipv4_filter
-          inverted_gates = (
-              'firewall_read_not_zero_setting("misc_ping_x", &is_ping_enabled)',
-              'firewall_read_not_zero_setting("upnp_enable_x", &is_upnp_enabled)',
-              'firewall_read_not_zero_setting("xupnpd_enable_x", &is_xupnpd_enabled)',
-          )
-          for gate in inverted_gates:
-              assert gate in ipv4_filter, gate
-              assert ipv4_filter.index(gate) < ipv4_filter.index("firewall_open_rule_file("), gate
+          for field in ("ping_enabled", "upnp_enabled", "xupnpd_enabled"):
+              assert f"shared_snapshot->{field}" in ipv4_filter, field
+          for key in ("misc_ping_x", "upnp_enable_x", "xupnpd_enable_x"):
+              assert f'firewall_read_not_zero_setting("{key}"' not in ipv4_filter, key
           for key in ("misc_ping_x", "udpxy_enable_x", "sshd_enable",
                       "enable_ftp", "upnp_enable_x", "xupnpd_enable_x"):
               assert f'nvram_invmatch("{key}", "0")' not in ipv4_filter
@@ -1456,12 +1452,8 @@ jobs:
                       "vpnc_ov_cnat", "vpnc_ov_prot", "vpnc_ov_port"):
               assert f'firewall_read_integer_setting("{key}"' not in nat_builder, key
           assert 'firewall_read_string_setting_copy_status(\n\t\t"vpns_vnet"' not in nat_builder
-          nat_inverted = (
-              'firewall_read_not_zero_setting("upnp_enable_x", &is_upnp_enabled)',
-          )
-          for gate in nat_inverted:
-              assert gate in nat_builder, gate
-              assert nat_builder.index(gate) < nat_builder.index("firewall_open_rule_file("), gate
+          assert "shared_snapshot->upnp_enabled" in nat_builder
+          assert 'firewall_read_not_zero_setting("upnp_enable_x"' not in nat_builder
           shared_remote_listener_fields = (
               "firewall_enabled", "http_proto", "misc_http_enabled",
               "misc_http_port", "http_lan_port", "https_wopen", "https_wport",
@@ -1496,16 +1488,12 @@ jobs:
           assert 'nvram_safe_get_int("vpns_ov_port"' not in nat_builder
           assert 'nvram_safe_get_int("vpnc_ov_port"' not in nat_builder
           ipv6_filter = body(firewall_source, "ip6t_filter_rules(char *man_if")
-          ipv6_inverted = (
-              'firewall_read_not_zero_setting("misc_ping_x", &is_ping_enabled)',
-              'firewall_read_not_zero_setting("sshd_enable", &is_sshd_enabled)',
-              'firewall_read_not_zero_setting("enable_ftp", &is_ftp_enabled)',
-              'firewall_read_not_zero_setting("upnp_enable_x", &is_upnp_enabled)',
-          )
-          for gate in ipv6_inverted:
-              assert gate in ipv6_filter, gate
-              assert ipv6_filter.index(gate) < ipv6_filter.index("firewall_open_rule_file("), gate
+          assert "shared_snapshot->ping_enabled" in ipv6_filter
+          assert "shared_snapshot->upnp_enabled" in ipv6_filter
+          assert "remote_snapshot->sshd_enabled" in ipv6_filter
+          assert "remote_snapshot->ftpd_enabled" in ipv6_filter
           for key in ("misc_ping_x", "sshd_enable", "enable_ftp", "upnp_enable_x"):
+              assert f'firewall_read_not_zero_setting("{key}"' not in ipv6_filter
               assert f'nvram_invmatch("{key}", "0")' not in ipv6_filter
           assert "vpn_snapshot->vpns_enabled_flag" in ipv6_filter
           assert "vpn_snapshot->vpns_type" in ipv6_filter

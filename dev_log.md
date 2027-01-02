@@ -1,3 +1,11 @@
+## 2027-01-02 — Align firewall gate assertions with snapshot ownership
+
+- Base main `f2147d5099e46b5d72525d66ccda79a6ba891951`; exact Firewall Startup Stability run `#53247096420` failed at step 23 because the inline workflow still expected direct ping/UPnP/XUPNPD reads in individual builders.
+- Current production uses `shared_snapshot` for ping/UPnP/XUPNPD and `remote_snapshot` for IPv6 SSH/FTP state. Replaced obsolete direct-read assertions with snapshot-field assertions and explicit absence checks. No production changes.
+- Targeted comparison against current `firewall_ex.c`: PASS. New exact-main workflow result: PENDING.
+- Commit: THIS COMMIT. Firmware L3 / hardware L4: NOT VERIFIED.
+
+---
 ## 2027-01-02 — Fix shared-firewall checker signature extraction
 
 - Base main `be8280d0cf53dffe68397eb2c90e3f892f6aca7e`; exact Firewall Startup Stability run `#53246895661` passed steps 1–15, including the firewall shared-filter GNU89 ASan/UBSan regression (`Firewall shared filter snapshot: PASS`), then failed in `check_firewall_filter_shared_snapshot.py:79`.
