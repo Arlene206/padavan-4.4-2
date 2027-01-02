@@ -17,7 +17,8 @@ nvram()
 		*) printf '\n' ;;
 	esac
 }
-logger() { :; }
+FRP_TEST_LOG="$test_root/frp-logger.log"
+logger() { printf '%s\n' "$*" >> "$FRP_TEST_LOG"; }
 set -- __test_source__
 . "$repo_root/trunk/user/frp/frp.sh" __test_source__
 
@@ -138,7 +139,14 @@ SHELL=/bin/sh
 */1 * * * * /bin/sh /usr/bin/frp.sh C >/dev/null 2>&1
 EOF
 before=$(cat "$crontab")
-frp_manage_watchdog_cron check || fail "valid watchdog crontab preflight failed"
+: > "$FRP_TEST_LOG"
+if frp_manage_watchdog_cron check; then
+	:
+else
+	frp_cron_check_status=$?
+	cat "$FRP_TEST_LOG" >&2
+	fail "valid watchdog crontab preflight failed (status=$frp_cron_check_status)"
+fi
 [ "$(cat "$crontab")" = "$before" ] ||
 	fail "watchdog preflight changed the published crontab"
 expect_no_stage
