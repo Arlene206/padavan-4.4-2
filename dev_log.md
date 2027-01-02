@@ -1,3 +1,12 @@
+## 2027-01-02 — Align firewall IP checker with shared mangle snapshot
+
+- Base main `edb074f4899a903d575fe4fbb87fdfe3e32f85e8`; product-source baseline `276e686106a0135966212f89530826fca83ac36e`.
+- Firewall Startup Stability Regression `#53245901001` (push, exact head `276e686106a0135966212f89530826fca83ac36e`) failed at step 6 because `check_firewall_ip_nvram_status.py` still searched for a direct `mr_enable_x` read in `ipt_mangle_rules()` and the old three-argument caller.
+- Updated the checker to require `shared_snapshot->multicast_enabled`, forbid a duplicate multicast NVRAM read in mangle, and verify the caller's shared-snapshot read/error gate → four-argument mangle call → restore transaction gate → NAT order. No production C, policy test, or workflow behavior changed.
+- Targeted source-contract self-check against the fetched production source: PASS. Full firewall checker/C workflow has not yet rerun on this follow-up SHA; new exact-head Actions: PENDING.
+- Commit: THIS COMMIT. Firmware L3 and physical-router L4: NOT VERIFIED.
+
+---
 ## 2027-01-01 — Complete firmware L3 validation for WAN deconfig callback fixes
 
 - Exact C-bearing SHA `b2a7354f31fe1fa86608bf54a70430dd1603d96c` passed XY-C1 run #53240202669 end-to-end: Build XY-C1, TRX verification and artifact upload (artifact #18443325347, 13,102,304 bytes).

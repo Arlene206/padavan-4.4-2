@@ -197,13 +197,18 @@ mangle_compact = "".join(mangle_snapshot.split())
 for read_call, setting in (
     ('firewall_read_integer_setting("wan_ttl_fix",0,&i_wan_ttl_fix)', "wan_ttl_fix"),
     ('firewall_read_integer_setting("wan_ttl_value",0,&i_wan_ttl_value)', "wan_ttl_value"),
-    ('firewall_read_match_setting("mr_enable_x","1",0,&is_multicast_enabled)', "mr_enable_x"),
     ('firewall_read_string_setting_copy_status("viptv_ifname",viptv_iflast,sizeof(viptv_iflast))', "viptv_ifname"),
 ):
     read_at = mangle_compact.index(read_call)
     gate_at = mangle_compact.index(
         f'if(firewall_mangle_snapshot_check("{setting}",status)!=0)return;', read_at)
     assert read_at < gate_at
+
+# Multicast is captured by the caller's shared NVRAM transaction, not reread
+# inside this builder. Keep the contract aligned with that single generation.
+assert "shared_snapshot->multicast_enabled" in mangle_compact
+assert 'firewall_read_match_setting("mr_enable_x","1",0,&is_multicast_enabled)' not in mangle_compact
+assert '"mr_enable_x"' not in mangle_compact
 assert "firewall_mangle_snapshot_failure_status" in MANGLE_POLICY
 for marker in (
     "test_snapshot_success_preserves_transaction_state",
@@ -213,11 +218,17 @@ for marker in (
 assert "firewall_mangle_snapshot_failure_status(EACCES,&failed)==EACCES" in "".join(MANGLE_TEST.split())
 assert "firewall_mangle_snapshot_failure_status(-1,&failed)==EIO" in "".join(MANGLE_TEST.split())
 mangle_caller = body(SOURCE, "start_firewall_ex_locked(void)")
-mangle_call_at = mangle_caller.index("ipt_mangle_rules(man_if, wan_if, i_use_man)")
-mangle_gate_at = mangle_caller.index(
-    "if (!firewall_restore_transaction_ok(&firewall_core_restore_transaction))", mangle_call_at)
-mangle_nat_at = mangle_caller.index("ipt_nat_rules(", mangle_call_at)
-assert mangle_call_at < mangle_gate_at < mangle_nat_at
+mangle_caller_compact = "".join(mangle_caller.split())
+shared_snapshot_at = mangle_caller_compact.index("firewall_filter_shared_snapshot_read(")
+shared_snapshot_gate_at = mangle_caller_compact.index("if(status!=0)", shared_snapshot_at)
+mangle_call_at = mangle_caller_compact.index(
+    "ipt_mangle_rules(man_if,wan_if,i_use_man,&filter_shared_snapshot)")
+mangle_gate_at = mangle_caller_compact.index(
+    "if(!firewall_restore_transaction_ok(&firewall_core_restore_transaction))",
+    mangle_call_at)
+mangle_nat_at = mangle_caller_compact.index("ipt_nat_rules(", mangle_call_at)
+assert (shared_snapshot_at < shared_snapshot_gate_at < mangle_call_at <
+        mangle_gate_at < mangle_nat_at)
 
 
 # Virtual-server destination addresses must not turn NVRAM backend failures
