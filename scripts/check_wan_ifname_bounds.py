@@ -182,7 +182,7 @@ assert "test_dhcp_callback_requires_current_wan_interface_identity();" in callba
 
 # A forward declaration precedes this helper; inspect the implementation.
 identity_start = net_wan.index(
-    "\\nstatic int\\nwan_interface_callback_status("
+    "\nstatic int\nwan_interface_callback_status("
 ) + 1
 identity_end = net_wan.index("\n}\n", identity_start) + 2
 identity_body = " ".join(net_wan[identity_start:identity_end].split())
@@ -262,7 +262,7 @@ assert "test_iptv_callback_requires_current_dynamic_mode();" in callback_test
 # The helper has a forward declaration near the top of net_wan.c.
 # Select its definition, not the earlier prototype, before inspecting its body.
 iptv_identity_start = net_wan.index(
-    "\\nstatic int\\nwan_viptv_callback_interface_status("
+    "\nstatic int\nwan_viptv_callback_interface_status("
 ) + 1
 iptv_identity_end = net_wan.index("\n}\n", iptv_identity_start) + 2
 iptv_identity_body = " ".join(net_wan[iptv_identity_start:iptv_identity_end].split())
