@@ -1,4 +1,10 @@
 # Session handoff — 2027-01-02
+
+## CI follow-up — callback-aware IPv6-down caller assertion
+- Fixed the remaining stale contract in `scripts/check_ipv6_service_type_status.py`: it previously expected `ipv6down_main()` to call generic `wan6_down()`, but the production fix deliberately routes PPP notifications through `wan6_down_for_ppp_callback()`.
+- The prior exact SHA `32457b6dd0648dfc11d2375428587d4fc0d14e31` passed all compile/sanitizer and PPPoE-MWAN tests; final source contract failed solely on this old call-site assertion. Other WAN/DHCP checker boundary updates are present on main at `bc3765a910c59dfcce995b6a716183217dfc4e4d`; verify their new runs independently.
+- Current first next task: inspect the exact-SHA IPv6 contract after this correction and triage the unrelated HTTPD/DNSMasq inline contract failure; do not re-audit startup protocol or historical slices.
+
 ## IPv6 teardown checker follow-up
 - The first callback-owner refactor moved shared teardown into `wan6_down_internal()`. Updated the existing checker to inspect that core and distinguish the callback preflight snapshot from the administrative path's historical stop-before-snapshot ordering; no production change.
 - Exact-SHA IPv6 service-type workflow #53307898010 was queued on the preceding source SHA when this follow-up was made; verify the new head independently.

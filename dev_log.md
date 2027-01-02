@@ -1,3 +1,10 @@
+# 2027-01-02 — Update PPP IPv6-down caller contract for owner-aware teardown
+
+- The exact-SHA IPv6 checked-read run `#53308053208` on `32457b6dd0648dfc11d2375428587d4fc0d14e31` passed all ten compiled sanitizer regressions and the PPPoE-MWAN integration tests; its final Python source contract failed only on the legacy assertion that `ipv6down_main()` call `wan6_down(ppp_ifname, unit)`. The production callback now correctly calls `wan6_down_for_ppp_callback()`; updated the assertion to pin that owner-aware wrapper.
+- On the subsequent head, DHCPv6 IA and WAN DHCP runs also exposed stale source-boundary checks from the internal refactor. Those were independently aligned to `wan6_down_internal()` in checker follow-up commits `003adb7e3afaf74c3165dda7315b3f9f4e210295` and `bc3765a910c59dfcce995b6a716183217dfc4e4d`; recheck their new exact-SHA runs.
+- HTTPD security workflow's DNSMasq inline source contract failed later in its step (all prior steps passed); it is an independent checker failure and is not being attributed to the WAN teardown fix. Root-cause it separately.
+- No production source changed in this commit. Exact-SHA Actions are pending on the next main SHA.
+
 # 2027-01-02 — Keep IPv6 teardown source checks aligned with callback-aware core
 
 - Corrected the legacy teardown checker to inspect `wan6_down_internal()` after the refactor and to anchor the administrative stop-before-snapshot assertion to the generic path after `stop_dhcp6c()`. This preserves the old generic teardown contract while separately checking the callback-specific pre-stop owner gate.
