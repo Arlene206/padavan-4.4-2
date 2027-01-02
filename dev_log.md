@@ -1,3 +1,10 @@
+## 2027-01-02 — Update USB modem workflow contract for checked topology lookup
+
+- Parent main SHA: 23b638ccb1d25e75ff5bdcb01bf8556a56f472c9; resulting commit: THIS COMMIT.
+- Exact-SHA USB modem workflow run #53265769718 failed in step 19, `Verify WDM discovery, hotplug identity publication and NDIS matching`, at its legacy string assertion requiring the one-line call `get_usb_port_by_device(ndis_ifname`. The production fix intentionally captures result and errno across a multi-line call, then routes failed topology lookup into both WDM and TTY status paths; the failure was a stale workflow contract, not a compiler or unit-test failure.
+- Reworked the workflow assertion to normalize source whitespace and verify the new lookup-result → status-normalization → physical WDM/TTY identity ordering, both fail-closed status assignments, QMI error propagation, and the new regression invocation. No production behavior changed.
+- Exact-SHA XY-C1 firmware run #53265769886 on parent 23b638ccb1d25e75ff5bdcb01bf8556a56f472c9 was still building when polled; its final Build/TRX/artifact result remains pending. Hardware L4 is not verified. Previous XY-C1 L3 PASS #53264042349 applies only to unchanged production source SHA c7a6bad2de77c07c4ea3125d6442dec7fbee7139.
+
 ## 2027-01-02 — Fail closed when NDIS USB-parent identity is unreadable
 
 - Parent main SHA: 53f53ed6f069c7b7083ec3e1b050865001cc3341; resulting commit: THIS COMMIT.
