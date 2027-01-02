@@ -1863,8 +1863,14 @@ jobs:
           samba_start = storage_start_compact.index("service_status=run_samba();", nmbd_before)
           nmbd_after = storage_start_compact.index('nmbd_after_presence=process_inventory_scan("nmbd"', samba_start)
           wins_change = storage_start_compact.index("if(samba_nmbd_dhcp_refresh_required(", nmbd_after)
-          wins_selector = storage_start_compact.index('wins_selector_status=samba_read_boolean_status("wins_enable",1,&wins_enabled);', wins_change)
-          assert "nmbd_before_presence,nmbd_after_presence,service_status)" in storage_start_compact[wins_change:wins_selector]
+          wins_before = storage_start_compact.index(
+              'wins_before_read_status=samba_read_boolean_status("wins_enable",1,&wins_before_enabled);'
+          )
+          wins_after = storage_start_compact.index(
+              'wins_after_read_status=samba_read_boolean_status("wins_enable",1,&wins_after_enabled);',
+              wins_change,
+          )
+          assert "nmbd_before_presence,nmbd_after_presence,service_status)" in storage_start_compact[wins_change:wins_after]
           assert "samba_nmbd_dhcp_refresh_required" in samba_process_policy
           assert "return after == PROCESS_PRESENCE_ABSENT && samba_start_status != 0;" in samba_process_policy
           for marker in (
@@ -1874,12 +1880,26 @@ jobs:
               "PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_UNKNOWN, 0) == 1",
           ):
               assert marker in samba_process_test, marker
-          wins_refresh = storage_start_compact.index("wins_refresh_status=notify_rc_status(RCN_RESTART_DHCPD);", wins_selector)
-          wins_aggregate = storage_start_compact.index("start_status=rc_first_service_start_status(", wins_refresh)
-          assert nmbd_before < samba_start < nmbd_after < wins_change < wins_selector < wins_refresh < wins_aggregate
+          wins_refresh_policy = storage_start_compact.index(
+              "samba_wins_dhcp_refresh_required_for_restart("
+              "wins_before_enabled,wins_before_state_known,"
+              "wins_after_enabled,wins_after_state_known,1)",
+              wins_after,
+          )
+          wins_refresh = storage_start_compact.index(
+              "wins_refresh_status=notify_rc_status(RCN_RESTART_DHCPD);",
+              wins_refresh_policy,
+          )
+          wins_aggregate = storage_start_compact.index(
+              "start_status=rc_first_service_start_status(",
+              wins_refresh,
+          )
+          assert nmbd_before < wins_before < samba_start < nmbd_after < wins_change
+          assert wins_change < wins_after < wins_refresh_policy < wins_refresh < wins_aggregate
           assert "start_status,wins_refresh_status);" in storage_start_compact[wins_aggregate:]
           assert "process_snapshot_release(&nmbd_before_snapshot);" in storage_start_compact[wins_refresh:]
           assert "process_snapshot_release(&nmbd_after_snapshot);" in storage_start_compact[wins_refresh:]
+          assert "wins_selector_status=samba_read_boolean_status(" not in storage_start_compact
           assert "firewall_status = restart_firewall();" in storage_start
           assert "start_status = rc_first_service_start_status(start_status, firewall_status);" in storage_start
           assert storage_start.index("firewall_status = restart_firewall();") < storage_start.index("return start_status;")

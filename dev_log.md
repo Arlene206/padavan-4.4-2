@@ -1,3 +1,10 @@
+## 2027-01-02 — Align storage hotplug workflow with WINS before/after policy
+
+- Exact USB storage hotplug run `#53221904894` on `b0f36811b7a8052a301e289f684d21d582728153` passed the other 68 steps and failed in the inline whole-caller-graph assertion at Python line 899. It still searched for the removed single post-state `wins_selector_status` read from the pre-fix implementation.
+- Updated `.github/workflows/storage-hotplug-stability.yml` to require pre-start and post-start WINS snapshots, then the shared transition policy and queued DHCP refresh in order. Existing nmbd presence and first-error assertions remain. Checker-only; production source unchanged.
+
+---
+
 ## 2027-01-02 — Correct Samba inline checker for wrapped WINS reads
 
 - Exact Samba run `#53222173744` on `618970e7d81424da2bcea7a0e1f2aba246bdb0f5` failed at Python line 593 with `ValueError: substring not found`. The inline checker expected the pre/post `samba_read_boolean_status()` calls on one physical line, but the C source correctly wraps the arguments across lines.
