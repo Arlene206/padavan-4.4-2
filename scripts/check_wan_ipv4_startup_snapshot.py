@@ -49,8 +49,12 @@ mode_abort_at = start_compact.index(
     "returnwan_start_abort_with_remote_service_status(EAGAIN,remote_service_status_out)",
     mode_gate_at)
 reset_gate_at = start_compact.index("if(wan_vars_reset_status!=0)")
-security_read_at = start_compact.index('get_nvram_int_checked_status("fw_syn_cook"')
-assert snapshot_read_at < mode_gate_at < mode_abort_at < reset_gate_at < security_read_at
+security_read_at = start_compact.index('syncookies_read_result=nvram_get_checked("fw_syn_cook",&syncookies_value);')
+security_parse_at = start_compact.index(
+    "rc_network_sysctl_parse_syncookies_status(syncookies_read_result,syncookies_read_errno,syncookies_value,&tcp_syncookies_enabled)",
+    security_read_at)
+assert snapshot_read_at < mode_gate_at < mode_abort_at < reset_gate_at < security_read_at < security_parse_at
+assert 'get_nvram_int_checked_status("fw_syn_cook"' not in start_compact
 assert "test_ap_mode_snapshot_skips_wan_only_values" in test
 assert "test_route_selector_read_failure_closes_and_clears" in test
 assert "startup_snapshot.proto" in start and "startup_snapshot.ifname" in start
