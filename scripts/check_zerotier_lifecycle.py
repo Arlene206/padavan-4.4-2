@@ -1345,9 +1345,15 @@ require('mv -f "' not in script and 'ln -f "' not in script,
         "all ZeroTier staged-file publications and rollback hard links must use direct-target -T mode")
 require('mv -fT "$zt_planet_tmp" "$zt_planet_target"' in planet_body and
         'mv -fT "$zt_planet_stage" "$zt_planet_target"' in planet_import_body and
+        'mv -fT "$zt_planet_original_source" "$zt_planet_consume_file"' in planet_import_body and
+        'mv -nT "$zt_planet_consume_file" "$zt_planet_original_source"' in planet_import_body and
+        'zerotier_cleanup_private_stage_file "$zt_planet_consume_file" "$zt_planet_consume_dir"' in planet_import_body and
+        'if ! rm -f "$zt_planet_source"' not in planet_import_body and
+        'planet-upload-consume-race' in test and
+        'replacement at consume boundary' in test and
         'mv -fT "$zt_state_tmp" "$zt_state_file"' in state_save_body and
         'mv -fT "$zt_route_state_tmp" "$zt_route_state_file"' in route_state_owned_body and
         'mv -fT "$zt_route_state_tmp" "$zt_route_state_file"' in route_state_pending_body,
-        "planet and durable network-state publishers must all replace only the validated destination leaf")
+        "planet upload consumption must quarantine and revalidate the renamed leaf, never unlink a pathname after a check")
 
 print("ZeroTier bounded lifecycle, persistent-config and RC integration contracts: PASS")

@@ -1,3 +1,11 @@
+## 2027-01-02 — Atomically consume ZeroTier planet uploads without a final-check unlink race
+
+- Parent main SHA: aac8ea2542965ac3678970ec8298691de16aaefa; resulting commit: THIS COMMIT.
+- Found a final pathname TOCTOU in `zerotier_import_planet_file()`: after the post-commit identity/checksum check, a separate `rm -f "$zt_planet_source"` could delete a newer upload atomically replacing that path in the intervening window.
+- Replaced check-then-unlink with a same-filesystem private quarantine rename. The exact moved leaf is rechecked by device/inode/link-count/owner and checksum before deletion; if it is a newer upload, it is restored with atomic no-clobber `mv -nT`, or retained in the private quarantine if a later upload already occupies the source name.
+- Added an injected replacement exactly between the final source check and quarantine rename. The regression requires the current import to retain the original file/NVRAM snapshot, restore the replacement upload, and remove the empty quarantine directory. Updated the ZeroTier source contract to forbid direct source unlink.
+- Exact-SHA ZeroTier lifecycle Actions will validate shell syntax, the bounded regression and source contracts on this commit. No local firmware toolchain or physical router is available; L3/L4 are not claimed.
+
 ## 2027-01-02 — Read NFS IPv6 service mode from the ACL transaction snapshot
 
 - Parent main SHA: 9879e738ff368f2be06ee5a66cbcdf876552dc70; resulting commit: THIS COMMIT.

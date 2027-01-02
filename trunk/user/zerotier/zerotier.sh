@@ -514,16 +514,54 @@ zerotier_import_planet_file() {
 		fi
 
 		zt_planet_transaction_active=0
-		# A newer upload can arrive while NVRAM commits. Preserve that leaf
-		# after this snapshot has committed instead of deleting its pathname.
-		if zerotier_planet_source_snapshot_is_unchanged; then
-			if ! rm -f "$zt_planet_source"; then
-				logger -t "zerotier" "planet已导入，但无法删除上传暂存文件: $zt_planet_source"
-			fi
+		# A check followed by rm -f still has a pathname race: a newer upload
+		# can replace the leaf between those two operations and be unlinked.
+		# Move the candidate into a private directory on the same filesystem,
+		# then verify the object that was actually moved before consuming it.
+		zt_planet_original_source="$zt_planet_source"
+		case "$zt_planet_original_source" in
+			*/*)
+				zt_planet_source_parent=${zt_planet_original_source%/*}
+				[ -n "$zt_planet_source_parent" ] || zt_planet_source_parent=/
+				;;
+			*) zt_planet_source_parent=. ;;
+		esac
+		if ! zerotier_planet_source_snapshot_is_unchanged; then
+			# A later upload or same-inode update already exists at the source.
+			logger -t "zerotier" "planet已导入；上传源在快照后发生变化，保留后续上传: $zt_planet_original_source"
+		elif ! zerotier_create_private_stage_dir "$zt_planet_source_parent" planet-consume; then
+			logger -t "zerotier" "planet已导入，但无法创建上传消费隔离目录，保留上传: $zt_planet_original_source"
 		else
-			# A new same-inode write or replacement may arrive after the
-			# snapshot. Preserve it for the next import instead of unlinking.
-			logger -t "zerotier" "planet已导入；上传源在快照后发生变化，保留后续上传: $zt_planet_source"
+			zt_planet_consume_dir="$ZT_PRIVATE_STAGE_DIR"
+			zt_planet_consume_file="$zt_planet_consume_dir/planet.upload"
+			if ! mv -fT "$zt_planet_original_source" "$zt_planet_consume_file"; then
+				logger -t "zerotier" "planet已导入，但无法原子隔离已消费的上传: $zt_planet_original_source"
+				if ! rmdir "$zt_planet_consume_dir"; then
+					logger -t "zerotier" "planet上传隔离目录需要人工检查: $zt_planet_consume_dir"
+				fi
+			else
+				zt_planet_source="$zt_planet_consume_file"
+				if zerotier_planet_source_snapshot_is_unchanged; then
+					if ! zerotier_cleanup_private_stage_file "$zt_planet_consume_file" "$zt_planet_consume_dir"; then
+						logger -t "zerotier" "planet已导入，但已消费上传的隔离副本清理失败: $zt_planet_consume_dir"
+					fi
+				else
+					# The source leaf was replaced after the pathname check. Restore
+					# the moved object only if no newer upload now owns that name.
+					zt_planet_source="$zt_planet_original_source"
+					if mv -nT "$zt_planet_consume_file" "$zt_planet_original_source" &&
+					   [ ! -e "$zt_planet_consume_file" ] &&
+					   [ ! -L "$zt_planet_consume_file" ]; then
+						if ! rmdir "$zt_planet_consume_dir"; then
+							logger -t "zerotier" "planet上传已恢复，但隔离目录清理失败: $zt_planet_consume_dir"
+						fi
+					else
+						# -nT must never overwrite a newer upload. Keep the moved
+						# object in its private directory if the source is occupied.
+					logger -t "zerotier" "planet已导入；检测到并发上传，旧上传已保留在隔离目录: $zt_planet_consume_dir"
+				fi
+				fi
+			fi
 		fi
 		exit 0
 	)

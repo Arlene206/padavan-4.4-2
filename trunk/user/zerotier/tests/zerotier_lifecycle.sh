@@ -2277,6 +2277,38 @@ zerotier_import_planet_file "$TEST_TMP/planet-upload-commit-race" ||
 	fail "planet import NVRAM did not match the committed upload snapshot"
 [ "$(cat "$TEST_TMP/planet-upload-commit-race")" = "new upload after commit" ] ||
 	fail "planet import deleted a later upload that replaced the source pathname"
+TEST_PLANET_REPLACE_UPLOAD_ON_COMMIT=""
+
+# Replace the upload after the final pathname/checksum check but immediately
+# before the atomic consume rename. The replacement must be restored, not lost.
+printf 'consume-boundary-snapshot\n' > "$TEST_TMP/planet-upload-consume-race"
+printf 'prior-consume-race-planet\n' > "$TEST_CONFIG/planet"
+printf 'prior-consume-race-nvram' > "$TEST_NVRAM_PLANET_STATE"
+expected_consume_race_nvram="$(command base64 "$TEST_TMP/planet-upload-consume-race")"
+TEST_PLANET_CONSUME_RACE_SOURCE="$TEST_TMP/planet-upload-consume-race"
+mv() {
+	if [ "$1" = "-fT" ] &&
+	   [ "$2" = "$TEST_PLANET_CONSUME_RACE_SOURCE" ]; then
+		case "$3" in
+			"$TEST_TMP"/.planet-consume.*/planet.upload)
+				printf '%s\n' 'replacement at consume boundary' > "$TEST_PLANET_CONSUME_RACE_SOURCE.replacement"
+				/bin/mv -f "$TEST_PLANET_CONSUME_RACE_SOURCE.replacement" "$TEST_PLANET_CONSUME_RACE_SOURCE"
+				;;
+		esac
+	fi
+	command mv "$@"
+}
+zerotier_import_planet_file "$TEST_PLANET_CONSUME_RACE_SOURCE" ||
+	fail "planet import failed while a newer upload replaced the consume candidate"
+unset -f mv
+[ "$(cat "$TEST_CONFIG/planet")" = "consume-boundary-snapshot" ] ||
+	fail "consume-boundary race published bytes other than the original snapshot"
+[ "$(cat "$TEST_NVRAM_PLANET_STATE")" = "$expected_consume_race_nvram" ] ||
+	fail "consume-boundary race changed the snapshotted NVRAM payload"
+[ "$(cat "$TEST_PLANET_CONSUME_RACE_SOURCE")" = "replacement at consume boundary" ] ||
+	fail "atomic planet upload consumption deleted the replacement at the final check/rename boundary"
+set -- "$TEST_TMP"/.planet-consume.*
+[ ! -e "$1" ] || fail "restored consume-boundary upload leaked its quarantine directory"
 
 # Empty uploads clear both the disk file and the NVRAM value.
 : > "$TEST_TMP/planet-upload-empty"
