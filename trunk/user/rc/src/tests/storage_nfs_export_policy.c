@@ -516,6 +516,32 @@ main(void)
 	assert(storage_nfs_export_override_state(0, 0, 0, 1, 0, 0) == -1);
 	assert(storage_nfs_export_override_state(0, 0, 0, 0, -1, 0) == -1);
 
+	/* Reject absolute and relative symlink targets that alias the file replaced. */
+	{
+		int matches = 0;
+
+		assert(storage_nfs_export_link_target_matches_destination(
+			"/etc/exports", "/etc/storage/exports", "/etc/exports",
+			&matches) == 0);
+		assert(matches == 1);
+		assert(storage_nfs_export_link_target_matches_destination(
+			"../exports", "/etc/storage/exports", "/etc/exports",
+			&matches) == 0);
+		assert(matches == 1);
+		assert(storage_nfs_export_link_target_matches_destination(
+			"./.././exports", "/etc/storage/exports", "/etc/exports",
+			&matches) == 0);
+		assert(matches == 1);
+		assert(storage_nfs_export_link_target_matches_destination(
+			"/etc/storage/exports", "/etc/storage/exports", "/etc/exports",
+			&matches) == 0);
+		assert(matches == 0);
+		assert(storage_nfs_export_link_target_matches_destination(
+			NULL, "/etc/storage/exports", "/etc/exports", &matches) == EINVAL);
+		assert(storage_nfs_export_link_target_matches_destination(
+			"../exports", "/etc/storage/exports", "/etc/exports", NULL) == EINVAL);
+	}
+
 	/* Canonical IPv4 ACLs must preserve valid CIDR scope exactly. */
 	assert(storage_nfs_export_format_ipv4_acl(
 		"192.168.1.42", "255.255.255.0",

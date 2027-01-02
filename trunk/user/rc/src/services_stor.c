@@ -3840,6 +3840,7 @@ write_nfsd_exports(void)
 	FILE *procpt = NULL, *fp = NULL;
 	struct stat exports_link_info, exports_target_info;
 	char line[512], devname[32], mpname[256], fstype[32], fsmode[256];
+	char exports_link_target[STORAGE_NFS_EXPORT_PATH_MAX];
 	char acl_lan[32], acl_vpn[32], staged_path[] = "/etc/.exports.XXXXXX";
 	char acl_lan_addr[32], acl_lan_mask[32];
 	char acl_vpn_addr[32];
@@ -3851,7 +3852,8 @@ write_nfsd_exports(void)
 	int close_status, output_error = 0, saved_errno = 0;
 	int exports_link_lstat_status, exports_link_stat_status = -1;
 	int exports_link_errno = 0, exports_target_errno = 0;
-	int exports_override_state;
+	int exports_override_state, exports_alias_status, exports_alias_matches = 0;
+	ssize_t exports_link_target_length;
 	int acl_ipv4_status, acl_vpn_status = 0, acl_nvram_status;
 #if defined (USE_IPV6)
 	int ipv6_type, acl_ipv6_status = 0;
@@ -3899,6 +3901,38 @@ write_nfsd_exports(void)
 	 * the old NFS configuration intact.
 	 */
 	if (exports_override_state == 1) {
+		/*
+		 * A symlink back to /etc/exports would become a loop when the
+		 * destination is atomically replaced by a link to this override.
+		 */
+		if (S_ISLNK(exports_link_info.st_mode)) {
+			exports_link_target_length = readlink(
+				exports_link, exports_link_target,
+				sizeof(exports_link_target) - 1);
+			if (exports_link_target_length < 0) {
+				saved_errno = errno > 0 ? errno : EIO;
+			} else if ((size_t)exports_link_target_length >=
+				   sizeof(exports_link_target) - 1) {
+				saved_errno = ENAMETOOLONG;
+			} else {
+				exports_link_target[exports_link_target_length] = '\0';
+				exports_alias_status =
+					storage_nfs_export_link_target_matches_destination(
+						exports_link_target, exports_link, exports_file,
+						&exports_alias_matches);
+				saved_errno = exports_alias_status;
+				if (saved_errno == 0 && exports_alias_matches)
+					saved_errno = ELOOP;
+			}
+			if (saved_errno != 0) {
+				logmessage("Storage",
+					   "refusing custom NFS exports link to destination %s (errno %d)",
+					   exports_file, saved_errno);
+				errno = saved_errno;
+				return -1;
+			}
+		}
+
 		fd = mkstemp(staged_path);
 		if (fd < 0)
 			return -1;

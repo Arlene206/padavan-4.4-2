@@ -135,6 +135,94 @@ storage_nfs_export_override_state(int lstat_status, int lstat_errno,
 	return -1;
 }
 
+#define STORAGE_NFS_EXPORT_PATH_MAX 1024U
+
+/*
+ * A custom exports symlink must not point back at /etc/exports: publishing
+ * /etc/exports as a symlink to that override would replace the file it refers
+ * to and create a self-referential symlink loop. Normalize dot segments and
+ * relative targets before comparing with the canonical destination path.
+ *
+ * Return 0 and set *matches, or a positive errno-style validation error.
+ */
+static inline int
+storage_nfs_export_link_target_matches_destination(
+	const char *link_target, const char *link_path,
+	const char *destination_path, int *matches)
+{
+	char target_path[STORAGE_NFS_EXPORT_PATH_MAX];
+	const char *slash;
+	size_t directory_length, read_position, write_length, segment_start;
+	size_t segment_length;
+	int length;
+
+	if (!link_target || !link_target[0] || !link_path || !link_path[0] ||
+	    !destination_path || destination_path[0] != '/' || !matches)
+		return EINVAL;
+	*matches = 0;
+
+	if (link_target[0] == '/') {
+		length = snprintf(target_path, sizeof(target_path), "%s", link_target);
+	} else {
+		slash = strrchr(link_path, '/');
+		if (!slash)
+			return EINVAL;
+		directory_length = (size_t)(slash - link_path);
+		if (directory_length == 0)
+			length = snprintf(target_path, sizeof(target_path),
+					  "/%s", link_target);
+		else
+			length = snprintf(target_path, sizeof(target_path),
+					  "%.*s/%s", (int)directory_length,
+					  link_path, link_target);
+	}
+	if (length < 0)
+		return EIO;
+	if ((size_t)length >= sizeof(target_path))
+		return ENAMETOOLONG;
+	if (target_path[0] != '/')
+		return EINVAL;
+
+	/* Lexically collapse repeated separators, "." and ".." in place. */
+	read_position = 0;
+	write_length = 1;
+	while (target_path[read_position] == '/')
+		++read_position;
+	while (target_path[read_position]) {
+		segment_start = read_position;
+		while (target_path[read_position] &&
+		       target_path[read_position] != '/')
+			++read_position;
+		segment_length = read_position - segment_start;
+		if (segment_length == 1 &&
+		    target_path[segment_start] == '.') {
+			/* Ignore the current-directory component. */
+		} else if (segment_length == 2 &&
+			   target_path[segment_start] == '.' &&
+			   target_path[segment_start + 1] == '.') {
+			while (write_length > 1 &&
+			       target_path[write_length - 1] != '/')
+				--write_length;
+			if (write_length > 1)
+				--write_length;
+		} else if (segment_length > 0) {
+			if (write_length > 1)
+				target_path[write_length++] = '/';
+			memmove(target_path + write_length,
+				 target_path + segment_start, segment_length);
+			write_length += segment_length;
+		}
+		target_path[write_length] = '\0';
+		while (target_path[read_position] == '/')
+			++read_position;
+	}
+	target_path[write_length] = '\0';
+	*matches = strcmp(target_path, destination_path) == 0;
+	return 0;
+}
+
+
+
 /*
  * Build a canonical IPv4 client network for an NFS export. The legacy
  * ip2class() helper accepts unchecked inet_addr() results and counts every
