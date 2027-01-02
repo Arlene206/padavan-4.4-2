@@ -1,5 +1,13 @@
 # 2027-01-02 会话记录
 
+## 2027-01-02 — Repair stale WISP / STA-auto selector source contracts
+
+- The production selectors in `bcb2f4a1949befa25e19a50be511e5bff764a517` now use `wireless_apcli_snapshot_binary_flag()` under their existing NVRAM transaction. Exact push runs exposed stale consumers in `check_guest_lan_isolation_status.py`, `check_modem_wan_start_status.py`, and `check_wireless_wisp_identity.py`; the C/policy regressions preceding those assertions passed.
+- Updated each source contract to require the strict binary helper for WISP and STA-auto, and explicitly pin the active WISP reader to the same strict helper. Product C source is unchanged in this checker-only follow-up; exact Actions for its new SHA are the validation gate.
+- On `bcb2f4a1949befa25e19a50be511e5bff764a517`, DBDC #53314560783 passed both board builds, RC/TRX verification and artifact upload. XY-C1 #53314560932 stopped at the stale source assertion before firmware build/TRX/artifact; XY-C1 L3 is not established. Physical L4 remains NOT VERIFIED.
+- Next: verify all exact-head push checks for the checker repair, then continue AP-client/WISP consumer audit without redoing the completed FRP snapshot audit.
+
+
 - main 起点/接力点：`8f2fbe11d5654a16a37a1510ee045fcbd08fe0e5`；备份分支：`72f4f157a084f8184b9597ca5bf334b8080e5807`。
 - FRP：`a3891aabbde6ff109cb306c1af8a4e4cc7c6f301` 调整 watchdog cron 只读预检先于 config prepare 发布；回归测试覆盖 cron 失败不发布配置、prepare 失败不 teardown、成功路径顺序。
 - Wireless: `5a93b2b9ef6858b78637e79cd9271a3c1066b29b` 修正 checker 的 compact 字符串匹配（空白压缩会作用于字符串字面量）；更早提交包括 schedule 读取错误分类和 guest schedule 七字段快照读取。

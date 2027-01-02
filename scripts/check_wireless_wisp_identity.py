@@ -36,7 +36,7 @@ assert "radio_status" not in identity_reader
 assert "radio_enabled" not in identity_reader
 assert 'mode_key=is_5g?"wl_mode_x":"rt_mode_x";' in identity_compact
 assert 'wisp_key=is_5g?"wl_sta_wisp":"rt_sta_wisp";' in identity_compact
-assert "wireless_apcli_snapshot_int(transaction,wisp_key,&wisp_enabled)" in identity_compact
+assert "wireless_apcli_snapshot_binary_flag(transaction,wisp_key,&wisp_enabled)" in identity_compact
 assert "wireless_apcli_snapshot_text(transaction,ssid_key,ssid,sizeof(ssid))" in identity_compact
 assert "wireless_apcli_wisp_config_resolve(" in identity_reader
 
@@ -56,6 +56,8 @@ active_band = function_body(
     "wireless_apcli_wisp_active_band_status(struct nvram_transaction *transaction,",
 )
 active_band_compact = "".join(active_band.split())
+assert "wireless_apcli_snapshot_binary_flag(transaction,wisp_key,&wisp_enabled)" in active_band_compact
+assert "wireless_apcli_snapshot_int(transaction,wisp_key,&wisp_enabled)" not in active_band_compact
 for key in ("rt_mode_x", "rt_radio_x", "rt_sta_wisp", "rt_sta_ssid",
             "wl_mode_x", "wl_radio_x", "wl_sta_wisp", "wl_sta_ssid"):
     assert key in active_band
