@@ -502,6 +502,7 @@ for path in paths:
     assert pr_filters.count(quoted) == 1, "pull_request path count: " + path
 
 misc_stop_source = (ROOT / "trunk/user/rc/src/services.c").read_text()
+lifecycle_policy = (ROOT / "trunk/user/rc/src/service_lifecycle_policy.h").read_text()
 gpio_source = (ROOT / "trunk/user/rc/src/gpio_btn.c").read_text()
 dispatcher_source = (ROOT / "trunk/user/rc/src/rc.c").read_text()
 
@@ -510,13 +511,27 @@ misc_stop = function_body(misc_stop_source, "stop_misc(void)")
 shutdown = function_body(dispatcher_source, "shutdown_router(int level)")
 button_signal_handler = function_body(gpio_source, "static void sig_handle(int signum)")
 
-assert 'char *svcs[] = { "ntpd", "detect_wan", "watchdog", "gpio_btn", NULL };' in misc_stop
-assert "int stop_status;" in misc_stop
+assert 'char *supervisor_svcs[] = { "gpio_btn", "watchdog", NULL };' in misc_stop
+assert 'char *dependent_svcs[] = { "ntpd", "detect_wan", NULL };' in misc_stop
+assert "int supervision_stop_status;" in misc_stop
+assert "int stop_status = 0;" in misc_stop
+assert "int stop_errno = 0;" in misc_stop
 assert "errno = 0;" in misc_stop
-assert "stop_status = kill_services(svcs, 4, 1);" in misc_stop
+assert "supervision_stop_status = kill_services(supervisor_svcs, 4, 1);" in misc_stop
+assert "record_service_stop_status(&stop_status, &stop_errno," in misc_stop
+assert "service_lifecycle_dependent_stop_allowed(supervision_stop_status)" in misc_stop
+assert "service_lifecycle_dependent_stop_allowed(int prerequisite_stop_status)" in lifecycle_policy
+assert "return prerequisite_stop_status == SERVICE_LIFECYCLE_STOPPED;" in lifecycle_policy
+_allow_gate = misc_stop.index("service_lifecycle_dependent_stop_allowed(supervision_stop_status)")
+_else_gate = misc_stop.index("} else {", _allow_gate)
+_skipdb_gate = misc_stop.index("#if defined(APP_SKIPDBV2)", _else_gate)
+_allow_stop = misc_stop[_allow_gate:_else_gate]
+_deferred_stop = misc_stop[_else_gate:_skipdb_gate]
+assert "kill_services(dependent_svcs, 4, 1)" in _allow_stop
+assert "kill_services(detect_wan_svcs, 4, 1)" in _deferred_stop
+assert "kill_services(dependent_svcs, 4, 1)" not in _deferred_stop
+assert misc_stop.index("record_service_stop_status(&stop_status, &stop_errno,") < _allow_gate
 assert 'RECORD_SERVICE_STOP(&stop_status, &stop_errno, "SkipDBv2", stop_skipdbv2())' in misc_stop
-assert misc_stop.index("kill_services(svcs, 4, 1)") < misc_stop.index("stop_skipdbv2()")
-assert "stop_errno = rc_service_stop_failure_errno(stop_status, errno);" in misc_stop
 assert "errno = stop_errno;" in misc_stop
 assert "return stop_status;" in misc_stop
 assert '#if defined(APP_SKIPDBV2)\nint start_skipdbv2(void);\n#endif' in header

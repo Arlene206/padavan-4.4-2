@@ -610,6 +610,7 @@ assert "nvram_" not in _wifi5_dispatch
 _ntp_services = read("trunk/user/rc/src/services.c")
 _ntpd_source = read("trunk/user/busybox/busybox-1.24.x/networking/ntpd.c")
 _ntp_stop_misc = function_body(_ntp_services, "stop_misc(void)")
+_ntp_lifecycle_policy = read("trunk/user/rc/src/service_lifecycle_policy.h")
 _ntp_refresh = function_body(_ntp_watchdog, "refresh_ntp(void)")
 _ntp_handler = function_body(_ntp_watchdog, "ntpc_handler(void)")
 _ntp_inet = function_body(_ntp_watchdog, "inet_handler(int is_ap_mode)")
@@ -620,8 +621,24 @@ _ntp_restore_misc = function_body(
 )
 _ntpd_compact = " ".join(_ntpd_source.split())
 
-assert 'char *svcs[] = { "ntpd", "detect_wan", "watchdog", "gpio_btn", NULL };' in _ntp_stop_misc
-assert _ntp_stop_misc.index('"ntpd"') < _ntp_stop_misc.index('"watchdog"')
+assert 'char *supervisor_svcs[] = { "gpio_btn", "watchdog", NULL };' in _ntp_stop_misc
+assert 'char *dependent_svcs[] = { "ntpd", "detect_wan", NULL };' in _ntp_stop_misc
+assert "service_lifecycle_dependent_stop_allowed(int prerequisite_stop_status)" in _ntp_lifecycle_policy
+assert "return prerequisite_stop_status == SERVICE_LIFECYCLE_STOPPED;" in _ntp_lifecycle_policy
+_ntp_supervisor_call = "supervision_stop_status = kill_services(supervisor_svcs, 4, 1);"
+_ntp_dependency_gate = "if (service_lifecycle_dependent_stop_allowed(supervision_stop_status))"
+assert _ntp_supervisor_call in _ntp_stop_misc
+assert _ntp_dependency_gate in _ntp_stop_misc
+assert _ntp_stop_misc.index(_ntp_supervisor_call) < _ntp_stop_misc.index(_ntp_dependency_gate)
+_ntp_allow_start = _ntp_stop_misc.index(_ntp_dependency_gate)
+_ntp_else_start = _ntp_stop_misc.index("} else {", _ntp_allow_start)
+_ntp_skipdb_start = _ntp_stop_misc.index("#if defined(APP_SKIPDBV2)", _ntp_else_start)
+_ntp_allow_branch = _ntp_stop_misc[_ntp_allow_start:_ntp_else_start]
+_ntp_deferred_branch = _ntp_stop_misc[_ntp_else_start:_ntp_skipdb_start]
+assert "kill_services(dependent_svcs, 4, 1)" in _ntp_allow_branch
+assert "kill_services(detect_wan_svcs, 4, 1)" in _ntp_deferred_branch
+assert "kill_services(dependent_svcs, 4, 1)" not in _ntp_deferred_branch
+assert _ntp_stop_misc.index("record_service_stop_status(&stop_status, &stop_errno,") < _ntp_allow_start
 assert 'result = eval("/usr/sbin/ntpd", "-qt", "-S", NTPC_DONE_SCRIPT, "-p", ntp_server);' in _ntp_refresh
 assert _ntp_watchdog.count('eval("/usr/sbin/ntpd"') == 1
 assert "Quit after clock is set" in _ntpd_source
