@@ -1,5 +1,11 @@
 # Session handoff — 2027-01-02
 
+## Latest wireless inline checker fix — avoid a shadowed helper
+- Parent main: `5c9a1f11f0f9f050fe3bdcb7025d55ede22fd49c`. Wireless run `#53312755298` passed the schedule snapshot step and preceding policy tests, then failed in step 8 due to `TypeError: 'str' object is not callable`: an earlier assignment shadowed the inline convenience helper `body()` with a string. New strict-radio snapshot assertions now use the stable `function_body()` parser, including all four migrated consumer checks.
+- Watchdog exact run `#53312755231` on `5c9a1f1` PASS after the watchdog parser assertion fix. XY-C1 `#53312755299` is still building; Build XY-C1, TRX verification and artifact upload have not yet been confirmed.
+- Next: verify wireless rerun on this SHA, continue XY-C1 build/TRX/artifact and DBDC results, then continue strict selector audits. Physical router L4 remains NOT VERIFIED.
+
+
 ## Latest checker correction — watchdog radio schedule snapshot
 - Parent main: `5a93b2b9ef6858b78637e79cd9271a3c1066b29b`. Wireless run `#53312544713` failed step 5 at the inline combined-watchdog assertion (line 95), which still expected generic `wireless_apcli_snapshot_int()` on `radio_key`. Watchdog run `#53312544671` failed step 14 because `scripts/check_watchdog_ntp_lifecycle.py` contained the same stale expectation. Both now require `wireless_apcli_snapshot_binary_flag()`.
 - The strict transactional radio-reader production slice remains `f1c70d74bafc0099c7d52a8fe34c02da18b1e558`; this commit only changes checker expectations and session notes.

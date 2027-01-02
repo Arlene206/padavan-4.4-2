@@ -1,4 +1,8 @@
-# 2027-01-02 — Align watchdog snapshot contracts with strict binary radio reader
+# 2027-01-02 — Fix wireless inline checker helper shadowing
+
+- Exact wireless run `#53312755298` on `5c9a1f11f0f9f050fe3bdcb7025d55ede22fd49c` passed its earlier radio/guest schedule snapshot step and all preceding policy regressions, then failed in step 8 at the newly added strict-snapshot source assertion with `TypeError: 'str' object is not callable`. The embedded checker had previously assigned a local string named `body`, shadowing its convenience function `body()`.
+- Changed only the new strict-snapshot assertions to call the unshadowed `function_body()` helper, including the four-consumer loop. The watchdog exact run `#53312755231` passed after its stale parser assertion was corrected. XY-C1 `#53312755299` remains in progress; Build/TRX/artifact are still pending.
+
 
 - Exact wireless workflow `#53312544713` on `5288528795821aefecded5755f615690acdff28f` failed at step 5, embedded assertion line 95: the combined `wireless_watchdog_schedule_snapshot_status()` contract still expected generic `wireless_apcli_snapshot_int()` for its `radio_key`. The separate radio-schedule assertion already expected the strict reader. Updated the combined watchdog assertion too.
 - Exact watchdog workflow `#53312544671` failed at step 14 after all preceding scheduler/NTP tests printed PASS. `scripts/check_watchdog_ntp_lifecycle.py` also had a stale assertion at line 564 requiring the generic parser. It now expects `wireless_apcli_snapshot_binary_flag()`.
