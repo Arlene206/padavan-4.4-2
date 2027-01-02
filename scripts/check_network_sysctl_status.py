@@ -222,16 +222,24 @@ require("test_wan_start_sysctl_errno_survives_diagnostics" in
         (RC / "tests/service_start_status.c").read_text(),
         "WAN sysctl first-errno preservation needs a caller-specific regression")
 wan_start_compact = "".join(wan_start.split())
-syncookie_read = 'nvram_status=get_nvram_int_checked_status("fw_syn_cook",&tcp_syncookies_enabled);'
+syncookie_read = 'syncookies_read_result=nvram_get_checked("fw_syn_cook",&syncookies_value);'
+syncookie_parse = "nvram_status=rc_network_sysctl_parse_syncookies_status(syncookies_read_result,syncookies_read_errno,syncookies_value,&tcp_syncookies_enabled);"
 syncookie_write = "sysctl_status=set_tcp_syncookies(tcp_syncookies_enabled,&tcp_syncookies_status);"
-require(syncookie_read in wan_start_compact and syncookie_write in wan_start_compact,
-        "WAN startup must use checked SYN-cookie reads and capture exact write status")
+require(syncookie_read in wan_start_compact and syncookie_parse in wan_start_compact and
+        syncookie_write in wan_start_compact,
+        "WAN startup must use the strict checked SYN-cookie parser and capture exact write status")
 syncookie_read_pos = wan_start_compact.index(syncookie_read)
-syncookie_error_pos = wan_start_compact.index("if(nvram_status!=0)", syncookie_read_pos)
-syncookie_return_pos = wan_start_compact.index("returnwan_start_abort_with_remote_service_status(nvram_status,remote_service_status_out);", syncookie_error_pos)
-syncookie_write_pos = wan_start_compact.index(syncookie_write, syncookie_read_pos)
-require(syncookie_read_pos < syncookie_error_pos < syncookie_return_pos < syncookie_write_pos,
-        "WAN startup must abort on SYN-cookie NVRAM read errors before applying sysctls")
+syncookie_parse_pos = wan_start_compact.index(syncookie_parse, syncookie_read_pos)
+syncookie_error_pos = wan_start_compact.index("if(nvram_status!=0)", syncookie_parse_pos)
+syncookie_abort_pos = wan_start_compact.index("wan_start_abort_with_remote_service_status(", syncookie_error_pos)
+syncookie_errno_restore_pos = wan_start_compact.index("errno=nvram_status;", syncookie_abort_pos)
+syncookie_write_pos = wan_start_compact.index(syncookie_write, syncookie_errno_restore_pos)
+require(syncookie_read_pos < syncookie_parse_pos < syncookie_error_pos <
+        syncookie_abort_pos < syncookie_errno_restore_pos < syncookie_write_pos,
+        "WAN startup must reject malformed SYN-cookie values and abort before applying sysctls")
+require('get_nvram_int_checked_status("fw_syn_cook"' not in wan_start_compact and
+        "tcp_syncookies_enabled=tcp_syncookies_enabled?1:0;" not in wan_start_compact,
+        "WAN startup must not coerce noncanonical SYN-cookie values into a boolean")
 require("int tcp_syncookies_status = 0;" in wan_start,
         "WAN startup must initialize dedicated SYN-cookie status")
 wan_compact=" ".join(wan_start.split())

@@ -4610,7 +4610,9 @@ start_wan_internal(int *remote_service_status_out)
 	int wan_interface_configured = 0;
 	int tcp_syncookies_enabled = 0;
 	int tcp_syncookies_status = 0;
+	int syncookies_read_result, syncookies_read_errno;
 	int nvram_status, ifname_status;
+	char *syncookies_value = NULL;
 	struct wan_ipv4_startup_snapshot startup_snapshot;
 	int wan_start_failure_errno = 0;
 #if defined (USE_IPV6)
@@ -4647,16 +4649,22 @@ start_wan_internal(int *remote_service_status_out)
 		return wan_start_abort_with_remote_service_status(wan_start_status, remote_service_status_out);
 	}
 
-	/* Read the security policy before any WAN setup side effects. */
-	nvram_status = get_nvram_int_checked_status(
-		"fw_syn_cook", &tcp_syncookies_enabled);
+	/* Read and validate the security policy before any WAN setup side effects. */
+	errno = 0;
+	syncookies_read_result = nvram_get_checked("fw_syn_cook", &syncookies_value);
+	syncookies_read_errno = errno;
+	nvram_status = rc_network_sysctl_parse_syncookies_status(
+		syncookies_read_result, syncookies_read_errno,
+		syncookies_value, &tcp_syncookies_enabled);
 	if (nvram_status != 0) {
 		logmessage(LOGNAME,
-			   "aborting WAN startup: cannot read TCP SYN-cookie setting (status=%d)",
+			   "aborting WAN startup: TCP SYN-cookie setting is invalid or unavailable (status=%d)",
 			   nvram_status);
-		return wan_start_abort_with_remote_service_status(nvram_status, remote_service_status_out);
+		abort_status = wan_start_abort_with_remote_service_status(
+			nvram_status, remote_service_status_out);
+		errno = nvram_status;
+		return abort_status;
 	}
-	tcp_syncookies_enabled = tcp_syncookies_enabled ? 1 : 0;
 	errno = 0;
 	sysctl_status = set_tcp_syncookies(tcp_syncookies_enabled, &tcp_syncookies_status);
 	wan_start_failure_errno = rc_service_start_first_negative_errno(
