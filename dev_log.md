@@ -1,3 +1,11 @@
+# 2027-01-02 — Require forwarding containment before bridge setup for every unauthorized mode
+
+- Parent main SHA: `62e21af37ac8371d97d202974709c9276fc72fb0`; resulting commit: THIS COMMIT.
+- Follow-up review of the AP preflight exposed the same window for router mode with IPv6 configured disabled: the router-only WAN gate correctly blocks WAN after IPv6 init failure, but the initial global forwarding-disable write was still delayed until after `init_bridge()`.
+- Moved the IPv6 service-type and forwarding decision to immediately after the checked AP/router-mode snapshot and before loopback/bridge setup. Whenever that decision does not authorize forwarding (AP mode, IPv6 disabled, or invalid/unknown policy state), `ipv6/all/forwarding=0` must be confirmed before bridge creation. The write captures/normalizes errno and returns fatal if containment cannot be verified.
+- IPv6 host-stack initialization remains after bridge creation and reuses the precomputed snapshot/policy; no second NVRAM read or divergent policy was introduced. Router mode with IPv6 enabled keeps the normal forwarding path.
+- Expanded the GNU89 policy regression and source-order/error-propagation checks in the IPv6 service-type and Firewall Startup contracts. The prior 62e21 exact-SHA Firewall Startup, WAN route, handoff docs and workflow-size runs passed; its IPv6 and HTTPD runs were queued while XY-C1 was in progress and DBDC queued. Exact-SHA Actions for THIS COMMIT must be checked separately. No new firmware L3 claim; hardware L4 NOT VERIFIED.
+
 # 2027-01-02 — AP-mode IPv6 forwarding is contained before bridge setup
 
 - Parent main SHA: `eeb83a089cd24e439932fe1edb651335c842f2b1`; resulting commit: THIS COMMIT.

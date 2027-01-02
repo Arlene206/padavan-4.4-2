@@ -4691,28 +4691,47 @@ init_router(void)
 
 #if defined (USE_IPV6)
 	/*
-	 * AP mode bypasses the router WAN/firewall gate. Disable global IPv6
-	 * forwarding before bridge setup; an unreadable mode is AP-safe above.
+	 * Resolve forwarding authorization from the checked NVRAM boot snapshot
+	 * before bridge creation. AP mode, disabled IPv6 and unknown policy must
+	 * prove global forwarding is disabled before LAN interfaces are brought up.
 	 */
-	if (ipv6_boot_policy_ap_mode_requires_forwarding_containment(is_ap_mode)) {
-		int ap_forwarding_disable_status, ap_forwarding_disable_errno;
-		int ap_forwarding_disable_failure_errno;
+	ipv6_boot_type_status = ipv6_boot_policy_enabled_status(
+		0, nvram_ipv6_type, IPV6_DISABLED, &ipv6_enabled);
+	ipv6_disable_required = (ipv6_boot_type_status != 0 || !ipv6_enabled);
+	if (ipv6_boot_type_status != 0) {
+		ipv6_init_status = ipv6_boot_type_status;
+		logmessage(LOGNAME,
+			   "IPv6 boot snapshot could not be resolved; blocking WAN startup (status=%d)",
+			   ipv6_boot_type_status);
+	} else {
+		ipv6_forwarding_status = ipv6_boot_policy_forwarding_enabled_status(
+			ipv6_enabled, is_ap_mode, &ipv6_forwarding_enabled);
+		if (ipv6_forwarding_status != 0) {
+			ipv6_init_status = ipv6_forwarding_status;
+			logmessage(LOGNAME,
+				   "IPv6 boot forwarding policy could not be resolved; keeping forwarding disabled (status=%d)",
+				   ipv6_forwarding_status);
+		}
+	}
+	if (ipv6_boot_policy_forwarding_containment_required(ipv6_forwarding_enabled)) {
+		int early_forwarding_disable_status, early_forwarding_disable_errno;
+		int early_forwarding_disable_failure_errno;
 
 		errno = 0;
-		ap_forwarding_disable_status = set_interface_conf_int(
+		early_forwarding_disable_status = set_interface_conf_int(
 			"ipv6", "all", "forwarding", 0);
-		ap_forwarding_disable_errno = errno;
-		ap_forwarding_disable_status = rc_service_start_status_with_errno(
-			0, ap_forwarding_disable_status, ap_forwarding_disable_errno);
-		if (ap_forwarding_disable_status != 0) {
-			ap_forwarding_disable_failure_errno = rc_service_start_status_errno(
-				ap_forwarding_disable_status, ap_forwarding_disable_errno);
+		early_forwarding_disable_errno = errno;
+		early_forwarding_disable_status = rc_service_start_status_with_errno(
+			0, early_forwarding_disable_status, early_forwarding_disable_errno);
+		if (early_forwarding_disable_status != 0) {
+			early_forwarding_disable_failure_errno = rc_service_start_status_errno(
+				early_forwarding_disable_status, early_forwarding_disable_errno);
 			logmessage(LOGNAME,
-				   "Router initialization stopped: AP-safe IPv6 forwarding could not be disabled before bridge setup (status=%d errno=%d)",
-				   ap_forwarding_disable_status,
-				   ap_forwarding_disable_failure_errno);
+				   "Router initialization stopped: global IPv6 forwarding could not be contained before bridge setup (status=%d errno=%d)",
+				   early_forwarding_disable_status,
+				   early_forwarding_disable_failure_errno);
 			rc_service_lifecycle_restore_errno(
-				ap_forwarding_disable_failure_errno);
+				early_forwarding_disable_failure_errno);
 			return INIT_ROUTER_RESULT_FATAL;
 		}
 	}
@@ -4734,34 +4753,12 @@ init_router(void)
 			boot_services_status, bridge_start_status);
 	}
 #if defined (USE_IPV6)
-	/*
-	 * nvram_restore_defaults() already validated this boot snapshot. Use that
-	 * exact service type for both global IPv6 setup and the WAN disable gate;
-	 * a second NVRAM read here could make those decisions disagree.
-	 */
-	ipv6_boot_type_status = ipv6_boot_policy_enabled_status(
-		0, nvram_ipv6_type, IPV6_DISABLED, &ipv6_enabled);
-	ipv6_disable_required = (ipv6_boot_type_status != 0 || !ipv6_enabled);
-	if (ipv6_boot_type_status != 0) {
-		ipv6_init_status = ipv6_boot_type_status;
-		logmessage(LOGNAME,
-			   "IPv6 boot snapshot could not be resolved; blocking WAN startup (status=%d)",
-			   ipv6_boot_type_status);
-	} else {
-		ipv6_forwarding_status = ipv6_boot_policy_forwarding_enabled_status(
-			ipv6_enabled, is_ap_mode, &ipv6_forwarding_enabled);
-		if (ipv6_forwarding_status != 0) {
-			ipv6_init_status = ipv6_forwarding_status;
+	if (ipv6_init_status == 0) {
+		if (ipv6_enabled && !ipv6_forwarding_enabled)
 			logmessage(LOGNAME,
-				   "IPv6 boot forwarding policy could not be resolved; keeping forwarding disabled (status=%d)",
-				   ipv6_forwarding_status);
-		} else {
-			if (ipv6_enabled && !ipv6_forwarding_enabled)
-				logmessage(LOGNAME,
-					   "IPv6 host stack enabled without global forwarding in AP-safe mode");
-			ipv6_init_status = init_ipv6_with_type_and_forwarding(
-				nvram_ipv6_type, ipv6_forwarding_enabled);
-		}
+				   "IPv6 host stack enabled without global forwarding in AP-safe mode");
+		ipv6_init_status = init_ipv6_with_type_and_forwarding(
+			nvram_ipv6_type, ipv6_forwarding_enabled);
 	}
 	boot_services_status = rc_first_service_start_status(
 		boot_services_status, ipv6_init_status);

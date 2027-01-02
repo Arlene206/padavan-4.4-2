@@ -90,12 +90,13 @@ test_unverified_disabled_forwarding_blocks_wan_startup(void)
 }
 
 static void
-test_ap_mode_requires_early_forwarding_containment(void)
+test_unauthorized_forwarding_requires_early_containment(void)
 {
-	assert(ipv6_boot_policy_ap_mode_requires_forwarding_containment(1));
-	assert(!ipv6_boot_policy_ap_mode_requires_forwarding_containment(0));
-	/* Unknown mode is normalized to AP-safe, and any nonzero is fail-closed. */
-	assert(ipv6_boot_policy_ap_mode_requires_forwarding_containment(-1));
+	assert(ipv6_boot_policy_forwarding_containment_required(1) == 0);
+	assert(ipv6_boot_policy_forwarding_containment_required(0) == 1);
+	/* AP mode, disabled IPv6 and unreadable mode all resolve to forwarding=0. */
+	assert(ipv6_boot_policy_forwarding_containment_required(-1) == 1);
+	assert(ipv6_boot_policy_forwarding_containment_required(2) == 1);
 }
 
 int
@@ -104,8 +105,8 @@ main(void)
 	test_ipv6_boot_snapshot_drives_both_sysctl_and_wan_policy();
 	test_ap_mode_never_enables_ipv6_forwarding();
 	test_unverified_disabled_forwarding_blocks_wan_startup();
-	test_ap_mode_requires_early_forwarding_containment();
+	test_unauthorized_forwarding_requires_early_containment();
 	puts("IPv6 boot snapshot policy: PASS");
-	puts("AP early forwarding containment policy: PASS");
+	puts("Unauthorized forwarding early containment policy: PASS");
 	return 0;
 }

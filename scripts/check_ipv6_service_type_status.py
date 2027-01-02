@@ -153,46 +153,48 @@ assert "is_ap_mode" in router_init_compact[forwarding_policy:boot_apply]
 ap_mode_read = router_init_compact.index(
     "ap_mode_status=get_ap_mode_status(&is_ap_mode);"
 )
-ap_containment_gate = router_init_compact.index(
-    "if(ipv6_boot_policy_ap_mode_requires_forwarding_containment(is_ap_mode)){",
-    ap_mode_read,
+assert ap_mode_read < boot_decision
+containment_gate = router_init_compact.index(
+    "if(ipv6_boot_policy_forwarding_containment_required(ipv6_forwarding_enabled)){",
+    forwarding_policy,
 )
-ap_containment_write = router_init_compact.index(
-    'ap_forwarding_disable_status=set_interface_conf_int("ipv6","all","forwarding",0);',
-    ap_containment_gate,
+containment_write = router_init_compact.index(
+    'early_forwarding_disable_status=set_interface_conf_int("ipv6","all","forwarding",0);',
+    containment_gate,
 )
-ap_containment_capture = router_init_compact.index(
-    "ap_forwarding_disable_errno=errno;", ap_containment_write
+containment_capture = router_init_compact.index(
+    "early_forwarding_disable_errno=errno;", containment_write
 )
-ap_containment_normalize = router_init_compact.index(
-    "ap_forwarding_disable_status=rc_service_start_status_with_errno(",
-    ap_containment_capture,
+containment_normalize = router_init_compact.index(
+    "early_forwarding_disable_status=rc_service_start_status_with_errno(",
+    containment_capture,
 )
-ap_containment_failure = router_init_compact.index(
-    "if(ap_forwarding_disable_status!=0){", ap_containment_normalize
+containment_failure = router_init_compact.index(
+    "if(early_forwarding_disable_status!=0){", containment_normalize
 )
-ap_containment_restore = router_init_compact.index(
-    "rc_service_lifecycle_restore_errno(ap_forwarding_disable_failure_errno);",
-    ap_containment_failure,
+containment_restore = router_init_compact.index(
+    "rc_service_lifecycle_restore_errno(early_forwarding_disable_failure_errno);",
+    containment_failure,
 )
-ap_containment_fatal = router_init_compact.index(
-    "returnINIT_ROUTER_RESULT_FATAL;", ap_containment_restore
+containment_fatal = router_init_compact.index(
+    "returnINIT_ROUTER_RESULT_FATAL;", containment_restore
 )
 loopback_start = router_init_compact.index(
-    "intloopback_start_status=init_loopback();", ap_containment_fatal
+    "intloopback_start_status=init_loopback();", containment_fatal
 )
 bridge_start = router_init_compact.index(
     "intbridge_start_status=init_bridge(is_ap_mode,&switch_wan_status);",
     loopback_start,
 )
 assert (
-    ap_mode_read < ap_containment_gate < ap_containment_write
-    < ap_containment_capture < ap_containment_normalize
-    < ap_containment_failure < ap_containment_restore
-    < ap_containment_fatal < loopback_start < bridge_start
+    ap_mode_read < boot_decision < boot_gate < forwarding_policy
+    < containment_gate < containment_write < containment_capture
+    < containment_normalize < containment_failure < containment_restore
+    < containment_fatal < loopback_start < bridge_start < boot_apply
 )
-assert "test_ap_mode_requires_early_forwarding_containment" in ipv6_boot_test
-assert "test_ap_mode_requires_early_forwarding_containment();" in ipv6_boot_test
+assert "test_unauthorized_forwarding_requires_early_containment" in ipv6_boot_test
+assert "test_unauthorized_forwarding_requires_early_containment();" in ipv6_boot_test
+assert "ipv6_boot_policy_forwarding_containment_required" in ipv6_boot_policy
 firewall_policy_call = router_init_compact.index(
     "firewall_startup_policy_wan_failure_status(", boot_apply
 )
