@@ -2,7 +2,7 @@
 
 ## Repository state
 - Repository: Arlene206/padavan-4.4-2; authorized branch: main.
-- Main immediately before this CI/handoff refresh: b16e6ca45bee08a93e6462f56408087f448245da.
+- Main immediately before this target-profile/handoff refresh: 6eb34de1a6b05bb3b629eb72242679832a8886d8.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
 - Startup recovery, protocol and branch-state verification were completed once this session. Do not repeat the broad audit.
 - This session's production-source commit is `ef08f6f27d1afdf682ac4d87405fdb0491072e71`; the workflow-contract follow-up is `f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b`.
@@ -29,11 +29,12 @@
 - Documentation checkpoint:
   - Initial AI handoff run #53302844233 failed because REFACTOR_ROADMAP.md was 131247 bytes (175 bytes above its 131072-byte cap).
   - The roadmap entry was compacted in `b16e6ca45bee08a93e6462f56408087f448245da`; exact AI handoff validation #53303027999 PASS. MiniUPnP text-policy #53303028055 and SSDP-header #53303027985 also PASS on this docs SHA.
+  - Latest handoff-only refresh `6eb34de1a6b05bb3b629eb72242679832a8886d8` passed AI handoff validation #53303277289.
 - The exact XY-C1 and dual-DBDC L3 evidence above belongs only to production source SHA `ef08f6f`. Hardware L4 remains NOT VERIFIED.
 
 ## First task for the next session
-1. Determine whether any supported board profile actually defines `USE_RT3352_MII`. The shared source and caller test are covered, and the repository-standard XY-C1/DBDC L3 gate passed, but those builds do not prove an RT3352/MII target configuration compiled or ran this conditional path. Add a targeted compile/test gate if a supported profile exists; otherwise record the configuration gap without inventing a target.
-2. Continue with a distinct caller-backed P1 defect in the network/wireless/router-state queue. Do not repeat the completed service-lifecycle, broad procfs or RT3352 radio-wake audit.
+1. RT3352 MII profile survey is complete: all 55 in-tree board `kernel-4.4.x.config` files inspected contained no `CONFIG_RT3352_INIC_MII`; `trunk/user/cflags.mk` still maps that optional kernel symbol to `USE_RT3352_MII`. Therefore no current in-tree board-specific MII build is available; treat this branch as legacy/custom-profile support and keep that specific compile/runtime coverage NOT VERIFIED. Do not invent a board target.
+2. Continue with a distinct caller-backed P1 defect in the network/wireless/router-state queue; do not repeat completed service-lifecycle, broad procfs or RT3352 radio-wake reviews.
 3. Keep exact-SHA CI states and this handoff current; PENDING is not PASS.
 
 ## Commit and compatibility rules
