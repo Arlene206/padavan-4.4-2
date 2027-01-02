@@ -3845,6 +3845,7 @@ write_nfsd_exports(void)
 	FILE *procpt = NULL, *fp = NULL;
 	struct stat exports_link_info, exports_target_info;
 	char line[512], devname[32], mpname[256], fstype[32], fsmode[256];
+	char exports_mountpoint[STORAGE_NFS_EXPORT_PATH_MAX];
 	char exports_link_target[STORAGE_NFS_EXPORT_PATH_MAX];
 	char exports_resolved_link[PATH_MAX], exports_resolved_directory[PATH_MAX];
 	char exports_resolved_destination[PATH_MAX];
@@ -3856,7 +3857,7 @@ write_nfsd_exports(void)
 	const char *exports_rule = STORAGE_NFS_EXPORT_DEFAULT_OPTIONS;
 	const char *nfsmm;
 	int fd = -1, read_error, close_error, parse_error = 0;
-	int close_status, output_error = 0, saved_errno = 0;
+	int close_status, output_error = 0, saved_errno = 0, mountpoint_error = 0;
 	int exports_link_lstat_status, exports_link_stat_status = -1;
 	int exports_link_errno = 0, exports_target_errno = 0;
 	int exports_override_state, exports_alias_status, exports_alias_matches = 0;
@@ -4173,7 +4174,17 @@ write_nfsd_exports(void)
 				parse_error = 1;
 				break;
 			}
-			fprintf(fp, "%s\t", mpname);
+			if (storage_nfs_export_format_mountpoint(
+				    mpname, exports_mountpoint,
+				    sizeof(exports_mountpoint)) != 0) {
+				mountpoint_error = errno ? errno : EINVAL;
+				logmessage("Storage",
+					   "refusing to export invalid media mountpoint %s (errno %d)",
+					   mpname, mountpoint_error);
+				parse_error = 1;
+				break;
+			}
+			fprintf(fp, "%s\t", exports_mountpoint);
 			fprintf(fp, " %s(%s,%s)", acl_lan, nfsmm, exports_rule);
 #if defined (USE_IPV6)
 			if ((ipv6_type != IPV6_DISABLED) && acl_ipv6_status > 0)
@@ -4189,6 +4200,8 @@ write_nfsd_exports(void)
 	close_status = fclose(procpt);
 	procpt = NULL;
 	close_error = (close_status != 0);
+	if (mountpoint_error != 0)
+		errno = mountpoint_error;
 	if (!storage_nfs_export_may_publish(1, read_error, close_error, parse_error)) {
 		saved_errno = errno ? errno : EIO;
 		logmessage("Storage", "refusing to publish incomplete %s while generating NFS exports (read error=%d, close error=%d, malformed/truncated row=%d)",

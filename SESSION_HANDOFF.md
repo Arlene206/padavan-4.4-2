@@ -13,30 +13,30 @@ Before ending a development session or handing work to the next session, perform
 
 ## Current repository state
 
-- Parent main SHA for this BusyBox compatibility correction: `189f12ce472bc2a1bda49f78fd17cf7075bf5e5b`; this commit is the next atomic main-only update. Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and read-only. PR #1 remains closed and unmerged.
-- The immutable rolling archive `docs/dev-log/2027/01/part-103.md` still contains 100 oldest complete records (139390 UTF-8 bytes; blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`), indexed by `docs/dev-log/INDEX.md`. Root `dev_log.md` had 25 dated records at parent main; this milestone adds record 26, below the 120-record rotation threshold.
-- Exact push SHA `189f12ce472bc2a1bda49f78fd17cf7075bf5e5b`: DLink subscription regression #53324715492 PASS; AI handoff documentation #53324715515 PASS; Process lifecycle inventory #53324715530 PASS. Process inventory/lifecycle fail-closed regression #53324715644 and XY-C1 Firmware Validation #53324715604 were still IN_PROGRESS at the last check.
-- The DLink source change from `a8e81c9` is now present on main: URL/metadata shell quoting, HTTP(S) curl policy, checked fetch exit status, abort-before-diff on failed feeds, and corrected DBus removal key. Do not repeat that task; its exact-head DLink workflow passed on `189f12ce`.
-- The earlier `a8e81c9` XY-C1 run #53323347980 passed Build, TRX verification and artifact upload, but does not validate a later descendant. Hardware L4 remains NOT VERIFIED.
+- Parent main SHA for the NFS export-path correction: `cec864816bd76cb585ad1d857d4c164726c9f861`; this commit is the next atomic main-only update. Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and read-only. PR #1 remains closed and unmerged.
+- The immutable archive `docs/dev-log/2027/01/part-103.md` remains 100 oldest complete records (139390 UTF-8 bytes; blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`), indexed by `docs/dev-log/INDEX.md`. Root `dev_log.md` has 26 dated records at parent main; this correction adds record 27 (below the 120-record rotation threshold and 384 KiB early target).
+- Parent exact-push SHA `cec864816bd76cb585ad1d857d4c164726c9f861`: GFWList regression #53325053800 PASS; AI handoff documentation #53325054387 PASS; Process inventory #53325053848 PASS; Process inventory/lifecycle fail-closed #53325053875 PASS; XY-C1 Firmware Validation #53325053852 PASS including Build XY-C1, TRX validation and artifact upload.
+- The DLink subscription transport hardening is complete on ancestor `189f12ce472bc2a1bda49f78fd17cf7075bf5e5b`; its exact-head DLink regression passed. The GFWList BusyBox `mktemp` compatibility correction is complete on ancestor `cec864816bd76cb585ad1d857d4c164726c9f861`; its exact-head GFWList, process, fail-closed, AI handoff and XY-C1 workflows passed.
+- Hardware L4 remains NOT VERIFIED. Neither parent CI result validates this new NFS source change until the current commit's own run completes.
 
-## Active task — GFWList BusyBox runtime compatibility
+## Active task — NFS export pathname escaping
 
-- The target configuration `trunk/configs/boards/busybox.config` contains `# CONFIG_MKTEMP is not set`; the GFWList helper currently calls `mktemp`, so the updater fails on firmware despite passing Ubuntu-host tests.
-- This correction removes that unavailable applet dependency. The helper creates a private same-directory staging directory with `umask 077` and bounded atomic `mkdir` retries, stores curl's payload within it, publishes only a nonempty successful response with `mv`, and removes staging through exit/signal traps. Same-directory rename preserves last-good data on failure and replaces a destination symlink without truncating its target.
-- Regression coverage checks the target config, disables host `mktemp` via PATH stub during helper execution, tests HTTPS policy, rejects HTTP/FTP/whitespace and missing arguments, simulates partial failed transfer and empty success, verifies last-good preservation and staging cleanup, and checks symlink replacement.
-- The GFWList workflow watches `trunk/configs/boards/busybox.config` in both push and pull_request path lists because its test reads that file. The package's existing ROMFS rule installs all scripts; no Makefile update is needed.
+- `write_nfsd_exports()` previously copied raw `/proc/mounts` mountpoint tokens into `/etc/exports`. Procfs's token escaping is not a complete exports-file encoding: syntax characters such as `#`, parentheses and quotes may be reinterpreted. Linux `exports(5)` allows unusual pathname bytes to be encoded as backslash plus three octal digits.
+- This slice adds `storage_nfs_export_format_mountpoint()`: decode procfs's supported escapes; require a non-empty, non-dot path below `/media/`; preserve alphanumeric, slash, underscore, hyphen and period; encode every other byte as three octal digits. Malformed procfs escapes, path traversal/empty components, non-media paths and output truncation fail closed.
+- The NFS export writer now publishes only the formatted path. Formatter failure marks the whole mount inventory invalid and prevents publishing a partial exports file. Regression coverage and the existing NFS lifecycle workflow source contract assert metacharacter encoding and that raw `mpname` is never written.
+- The NFS workflow already watches `services_stor.c`, `storage_nfs_export_policy.h` and `tests/storage_nfs_export_policy.c` on push and pull_request; XY-C1 already watches the production policy/test files.
 
 ## Verification boundary
 
-- Isolated scratch mirror: `sh -n` for updater/helper/test and `sh trunk/user/shadowsocks/tests/gfwlist_download.sh` PASS. The test ran against copied source/test files and a fixture containing the target BusyBox applet setting, not a full repository checkout; no local firmware build is claimed.
-- Exact-SHA Actions for THIS COMMIT are pending until push. DLink regression, AI handoff and Process inventory are green on parent `189f12ce`; the separate fail-closed regression and XY-C1 run on that parent were still pending at last check. Do not transfer parent results to the new commit.
-- This correction changes a ROMFS-installed shell helper plus regression/workflow/docs, not firmware C. Wait for the exact-SHA XY-C1 workflow before making an L3 claim for the corrected image. Hardware L4 remains NOT VERIFIED.
+- Parent `cec864816bd76cb585ad1d857d4c164726c9f861` has exact-SHA PASS for GFWList, AI handoff, Process inventory, Process fail-closed and XY-C1 Build/TRX/artifact. These are not evidence for the child NFS source change.
+- No local full checkout/compiler run is claimed for this new slice. The `nfsd-start-stability.yml` job compiles `storage_nfs_export_policy.c` as GNU89 with `-Wall -Wextra -Werror -DUSE_IPV6` and executes the test; it also checks source ordering and the new no-raw-path contract. Exact-child Actions are pending until push.
+- The change is production C included by the XY-C1 build. L3 requires the exact child commit's Build XY-C1, TRX validation and artifact upload all PASS. Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head `push` Actions for THIS COMMIT: `Shadowsocks GFWList HTTPS download regression`, `AI handoff documentation contract`, `Process lifecycle inventory`, and `XY-C1 Firmware Validation`. On any FAIL, inspect the first causal job/step log and repair it atomically on main. Record Build/TRX/artifact separately.
-2. Reconcile the parent `189f12ce` Process inventory/lifecycle fail-closed regression #53324715644 and XY-C1 run #53324715604; do not wait idly if either stays pending, and never transfer their result to the new SHA.
-3. Once the GFWList compatibility slice is validated, use `REFACTOR_ROADMAP.md` to select the next highest-risk unfinished userland stability item. The DLink subscription transport task has already been completed and its exact-SHA workflow passed; do not repeat it.
+1. Fetch live `main`, frozen backup, and exact-child push Actions. Inspect `NFS daemon start and reload lifecycle regression`, `XY-C1 Firmware Validation`, AI handoff and relevant Process workflows. On any FAIL, inspect the first failing step and job log, fix the source/test and commit atomically on main. Record Build, TRX and artifact separately.
+2. If NFS policy regression passes, continue the P2 privileged-storage audit on a distinct publication surface, tracing Samba config or media-link path serialization end-to-end. Do not repeat the NFS mountpoint escaping or existing alias/race guards.
+3. Keep `backup/pre-plugin-overhaul-2026-11-14` frozen. Continue independent safe work while exact-SHA Actions are pending; never infer L3 from parent SHA or L4 from CI.
 
 ## Mandatory handoff checkpoint
 

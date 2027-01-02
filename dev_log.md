@@ -1,3 +1,11 @@
+## 2027-01-02 — Escape removable-media mountpoints before writing NFS exports
+
+- Parent main: `cec864816bd76cb585ad1d857d4c164726c9f861`. `write_nfsd_exports()` copied the `/proc/mounts` token directly into `/etc/exports`. Procfs escapes whitespace and backslashes, but leaves exports-file syntax characters such as `#`, parentheses and quotes untouched; Linux `exports(5)` specifies backslash plus three octal digits for spaces and unusual pathname characters.
+- Added `storage_nfs_export_format_mountpoint()`: decode the four supported procfs escapes, require a normalized non-dot path below `/media/`, and re-encode every non-path-safe byte using three octal digits. Invalid escapes, dot/empty components, non-media paths and undersized outputs fail closed.
+- `write_nfsd_exports()` now stages the formatted path and aborts the complete export publication on invalid mountpoint input; no partial/ambiguous exports file is published. Added GNU89 policy regression for #, parentheses, semicolon, quote, backslash, whitespace/control escapes, malformed octal, path-boundary/dot segments and output truncation, plus an exact source contract rejecting raw `mpname` output.
+- Exact-parent Actions on `cec864816bd76cb585ad1d857d4c164726c9f861`: GFWList regression #53325053800 PASS; AI handoff #53325054387 PASS; Process inventory #53325053848 PASS; Process fail-closed #53325053875 PASS; XY-C1 #53325053852 PASS including Build, TRX validation and artifact upload. This is parent evidence only. Exact-head Actions for this source change are pending. Hardware L4 NOT VERIFIED.
+
+
 ## 2027-01-02 — Remove the unavailable BusyBox mktemp dependency from GFWList downloads
 
 - Parent main: `189f12ce472bc2a1bda49f78fd17cf7075bf5e5b`. The target BusyBox configuration at `trunk/configs/boards/busybox.config` explicitly disables `CONFIG_MKTEMP`, but the GFWList downloader invoked `mktemp`; the host-only regression had missed this target-runtime incompatibility.

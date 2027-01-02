@@ -537,6 +537,11 @@ jobs:
           assert 'invalid IPv4 VPN ACL' in export_writer
           assert "storage_nfs_export_format_ipv6_acl" in export_writer
           assert "acl_ipv6_status < 0" in export_writer
+          assert "storage_nfs_export_format_mountpoint(mpname, exports_mountpoint," in export_writer
+          assert 'fprintf(fp, "%s\\t", exports_mountpoint);' in export_writer
+          assert 'fprintf(fp, "%s\\t", mpname);' not in export_writer
+          assert "storage_nfs_export_format_mountpoint" in policy
+          assert "test_nfs_export_mountpoint_escapes_path_metacharacters" in policy_test
           assert "storage_nfs_export_format_ipv4_acl" in policy
           assert "inet_pton(AF_INET" in policy
           assert "host_mask & (host_mask + 1U)" in policy

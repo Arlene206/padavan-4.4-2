@@ -452,6 +452,61 @@ test_proc_mountpoint_escapes_are_decoded_for_filesystem_paths(void)
 }
 
 static void
+test_nfs_export_mountpoint_escapes_path_metacharacters(void)
+{
+	char export_path[STORAGE_NFS_EXPORT_PATH_MAX];
+	char too_small[8] = "stale";
+
+	assert(storage_nfs_export_format_mountpoint(
+		"/media/AiDisk_1", export_path, sizeof(export_path)) == 0);
+	assert(strcmp(export_path, "/media/AiDisk_1") == 0);
+
+	/* Preserve the kernel's space/tab/newline/backslash octal escapes. */
+	assert(storage_nfs_export_format_mountpoint(
+		"/media/disk\\040one", export_path, sizeof(export_path)) == 0);
+	assert(strcmp(export_path, "/media/disk\\040one") == 0);
+	assert(storage_nfs_export_format_mountpoint(
+		"/media/a\\011b\\012c\\134d", export_path,
+		sizeof(export_path)) == 0);
+	assert(strcmp(export_path, "/media/a\\011b\\012c\\134d") == 0);
+
+	/* Characters meaningful to exports(5) must remain pathname bytes. */
+	assert(storage_nfs_export_format_mountpoint(
+		"/media/hash#(label);x\"", export_path, sizeof(export_path)) == 0);
+	assert(strcmp(export_path,
+		      "/media/hash\\043\\050label\\051\\073x\\042") == 0);
+	assert(storage_nfs_export_format_mountpoint(
+		"/media/back\\134slash", export_path, sizeof(export_path)) == 0);
+	assert(strcmp(export_path, "/media/back\\134slash") == 0);
+
+	/* Do not publish malformed procfs escapes or paths outside removable media. */
+	errno = 0;
+	assert(storage_nfs_export_format_mountpoint(
+		"/media/bad\\057escape", export_path, sizeof(export_path)) == -1);
+	assert(errno == EINVAL && export_path[0] == '\\0');
+	assert(storage_nfs_export_format_mountpoint(
+		"/media/../etc", export_path, sizeof(export_path)) == -1);
+	assert(errno == EINVAL && export_path[0] == '\\0');
+	assert(storage_nfs_export_format_mountpoint(
+		"/media/./disk", export_path, sizeof(export_path)) == -1);
+	assert(errno == EINVAL && export_path[0] == '\\0');
+	assert(storage_nfs_export_format_mountpoint(
+		"/media//disk", export_path, sizeof(export_path)) == -1);
+	assert(errno == EINVAL && export_path[0] == '\\0');
+	assert(storage_nfs_export_format_mountpoint(
+		"/media/disk/", export_path, sizeof(export_path)) == -1);
+	assert(errno == EINVAL && export_path[0] == '\\0');
+	assert(storage_nfs_export_format_mountpoint(
+		"/tmp/disk", export_path, sizeof(export_path)) == -1);
+	assert(errno == EINVAL && export_path[0] == '\\0');
+
+	errno = 0;
+	assert(storage_nfs_export_format_mountpoint(
+		"/media/AiDisk_1", too_small, sizeof(too_small)) == -1);
+	assert(errno == ENAMETOOLONG && too_small[0] == '\\0');
+}
+
+static void
 test_nfs_mount_access_mode_requires_exact_read_only_or_read_write_flag(void)
 {
 	const char *mode = NULL;
@@ -486,6 +541,7 @@ int
 main(void)
 {
 	test_proc_mountpoint_escapes_are_decoded_for_filesystem_paths();
+	test_nfs_export_mountpoint_escapes_path_metacharacters();
 	char device[32], mountpoint[256], decoded_mountpoint[256];
 	char fstype[32], options[256];
 	char ipv4_acl[32], ipv4_small[8];
@@ -819,6 +875,6 @@ main(void)
 	assert(storage_nfs_start_status(0, 17) == -1);
 	assert(storage_nfs_start_status(-1, 17) == -1);
 
-	puts("Storage NFS override, source-port policy, inventory, IPv6 ACL and start gate: PASS");
+	puts("Storage NFS export path escaping, override, source-port policy, inventory, ACL and start gate: PASS");
 	return 0;
 }

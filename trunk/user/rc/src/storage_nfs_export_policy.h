@@ -582,6 +582,94 @@ storage_nfs_export_decode_mountpoint(const char *encoded,
 }
 
 /*
+ * /proc/mounts protects whitespace and backslashes for its own token format,
+ * but that representation is not sufficient for /etc/exports: the exports(5)
+ * grammar also treats comment, quoting and client-option punctuation as
+ * syntax. Decode the procfs token, validate the media path, then encode every
+ * non-path-safe byte as the three-digit octal form accepted by exports(5).
+ */
+static inline int
+storage_nfs_export_format_mountpoint(const char *encoded,
+                                     char *export_path, size_t export_size)
+{
+	char decoded[STORAGE_NFS_EXPORT_PATH_MAX];
+	size_t decoded_length, component_start, output_length = 0, i;
+
+	if (!export_path || export_size == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	export_path[0] = '\0';
+	if (!encoded) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (storage_nfs_export_decode_mountpoint(
+		    encoded, decoded, sizeof(decoded)) != 0)
+		return -1;
+
+	decoded_length = strlen(decoded);
+	if (decoded_length <= 7U || strncmp(decoded, "/media/", 7U) != 0) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	/* Empty, "." and ".." components are not valid export mountpoints. */
+	component_start = 7U;
+	for (i = 7U; i <= decoded_length; ++i) {
+		if (i == decoded_length || decoded[i] == '/') {
+			size_t component_length = i - component_start;
+
+			if (component_length == 0U ||
+			    (component_length == 1U &&
+			     decoded[component_start] == '.') ||
+			    (component_length == 2U &&
+			     decoded[component_start] == '.' &&
+			     decoded[component_start + 1U] == '.')) {
+				errno = EINVAL;
+				return -1;
+			}
+			component_start = i + 1U;
+		}
+	}
+
+	for (i = 0; i < decoded_length; ++i) {
+		unsigned int value = (unsigned char)decoded[i];
+		int path_safe =
+			(value >= 'a' && value <= 'z') ||
+			(value >= 'A' && value <= 'Z') ||
+			(value >= '0' && value <= '9') ||
+			value == '/' || value == '_' ||
+			value == '-' || value == '.';
+
+		if (path_safe) {
+			if (output_length + 1U >= export_size) {
+				errno = ENAMETOOLONG;
+				export_path[0] = '\0';
+				return -1;
+			}
+			export_path[output_length++] = (char)value;
+		} else {
+			/* Four output bytes plus the final NUL must fit. */
+			if (output_length + 4U >= export_size) {
+				errno = ENAMETOOLONG;
+				export_path[0] = '\0';
+				return -1;
+			}
+			export_path[output_length++] = '\\';
+			export_path[output_length++] =
+				(char)('0' + ((value >> 6) & 07U));
+			export_path[output_length++] =
+				(char)('0' + ((value >> 3) & 07U));
+			export_path[output_length++] =
+				(char)('0' + (value & 07U));
+		}
+	}
+	export_path[output_length] = '\0';
+	return 0;
+}
+
+/*
  * The leading /proc/mounts option is the authoritative access mode. Do not
  * turn an unknown token into a read-write NFS export by default.
  */
