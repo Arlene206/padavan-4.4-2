@@ -1,3 +1,13 @@
+## 2027-01-02 — Update WAN startup checker for snapshot-bound NDIS teardown
+
+- Base main SHA: 3ff3b2c0b31a019259de09b966c61f6edb359ee8; resulting commit: THIS COMMIT.
+- Exact SHA a73b983ad2408623823bc6ea8562d40add47ce52 USB modem identity workflow #53263755814 reached the final WAN teardown checks after the earlier identity resolver and shared NDIS stop-core assertions passed, then failed at scripts/check_modem_wan_start_status.py:1983. The checker still expected the removed declaration `int modem_stop_status;` and unconditional `stop_wan_usbnet()` call.
+- Updated the checker to match the production path: USB-only initialized status, gated `stop_wan_usbnet_for_identity()`, benign ENOENT/ENODEV only for confirmed absent selected interface, clear the NDIS target before generic ifdown, then merge modem stop status. The ordering assertion now checks the snapshot-bound call after static WAN route teardown.
+- Exact SHA 3ff3b2c0b31a019259de09b966c61f6edb359ee8 WAN route run #53263884820 PASS; AI handoff #53263884784 PASS. XY-C1 #53263884770 was still building at the last poll (cross-build stage); firmware/TRX/artifact outcome not yet established.
+- No production C changed in this checker-only commit. Exact-head USB modem and XY-C1 checks must rerun. Firmware L3 remains NOT VERIFIED; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Align WAN route teardown assertion with identity-bound NDIS stop
 
 - Base main SHA: a73b983ad2408623823bc6ea8562d40add47ce52; resulting commit: THIS COMMIT.
