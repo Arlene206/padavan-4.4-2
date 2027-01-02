@@ -9,6 +9,13 @@
 typedef struct dirent *(*start_stop_daemon_readdir_callback)(
 	DIR *directory, void *context);
 
+/* A PID-1-only view cannot prove a complete process inventory. */
+static inline int
+start_stop_daemon_inventory_is_complete(int scan_error, int non_init_pid_seen)
+{
+	return scan_error == 0 && non_init_pid_seen != 0;
+}
+
 /*
  * Return 1 for an entry, 0 for clean EOF and -1 for an incomplete scan.
  * A persistent readdir error must never be mistaken for an empty or complete

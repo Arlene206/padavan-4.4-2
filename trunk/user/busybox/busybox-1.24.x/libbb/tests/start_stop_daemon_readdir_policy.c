@@ -130,6 +130,14 @@ static void test_permission_error_is_not_eof(void)
 	assert(errno == EACCES);
 }
 
+static void test_empty_or_pid1_only_inventory_is_incomplete(void)
+{
+	assert(start_stop_daemon_inventory_is_complete(0, 1));
+	assert(!start_stop_daemon_inventory_is_complete(0, 0));
+	assert(!start_stop_daemon_inventory_is_complete(EIO, 1));
+	assert(!start_stop_daemon_inventory_is_complete(EACCES, 0));
+}
+
 static void test_invalid_arguments_are_rejected(void)
 {
 	struct readdir_context context;
@@ -152,6 +160,7 @@ int main(void)
 	test_persistent_eintr_is_bounded();
 	test_hard_readdir_error_is_not_eof();
 	test_permission_error_is_not_eof();
+	test_empty_or_pid1_only_inventory_is_incomplete();
 	test_invalid_arguments_are_rejected();
 	puts("BusyBox start-stop-daemon bounded readdir regression: PASS");
 	return 0;

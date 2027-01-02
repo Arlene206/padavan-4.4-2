@@ -1098,21 +1098,33 @@ proc_open = start_stop_main.index('xopendir("/proc")', pidfile_return)
 readdir_call = start_stop_main.index("start_stop_daemon_readdir_next(procdir, &entry)", proc_open)
 entry_error = start_stop_main.index("if (entry_status < 0)", readdir_call)
 parse_pid = start_stop_main.index("bb_strtou(entry->d_name, &end, 10)", entry_error)
-check_pid = start_stop_main.index("check((pid_t)parsed_pid)", parse_pid)
+non_init_scan = start_stop_main.index("if (parsed_pid > 1)", parse_pid)
+non_init_mark = start_stop_main.index("non_init_pid_seen = 1;", non_init_scan)
+check_pid = start_stop_main.index("check((pid_t)parsed_pid)", non_init_mark)
 close_dir = start_stop_main.index("if (closedir(procdir) != 0", check_pid)
-scan_failure = start_stop_main.index('bb_perror_msg_and_die("can\'t scan /proc")', close_dir)
-empty_inventory = start_stop_main.index('bb_error_msg_and_die("nothing in /proc - not mounted?")', scan_failure)
+inventory_gate = start_stop_main.index(
+    "if (!start_stop_daemon_inventory_is_complete(scan_error, non_init_pid_seen))",
+    close_dir
+)
+empty_inventory = start_stop_main.index('bb_error_msg_and_die("nothing in /proc - not mounted?")', inventory_gate)
+scan_failure = start_stop_main.index('bb_perror_msg_and_die("can\\'t scan /proc")', empty_inventory)
 require(pidfile_gate < pidfile_return < proc_open < readdir_call < entry_error <
-        parse_pid < check_pid < close_dir < scan_failure < empty_inventory,
-        "start-stop-daemon must finish a complete readdir/closedir pass before returning a PID inventory")
+        parse_pid < non_init_scan < non_init_mark < check_pid < close_dir <
+        inventory_gate < empty_inventory < scan_failure,
+        "start-stop-daemon must complete readdir/closedir and reject PID-1-only process inventories")
 require("scan_error = errno ? errno : EIO;" in start_stop_main and
         "errno = scan_error;" in start_stop_main and
         "entry_status == 0" in start_stop_main and
         "parsed_pid > INT_MAX" in start_stop_main and
-        "saw_pid = 1;" in start_stop_main and
+        "non_init_pid_seen = 1;" in start_stop_main and
+        "saw_pid = 1;" not in start_stop_main and
         "entry = readdir(procdir)" not in start_stop_main and
         "if (errno) /* Stale entry" not in start_stop_main,
-        "start-stop-daemon must distinguish clean EOF, bounded read errors, numeric PID entries and close failures")
+        "start-stop-daemon must preserve read/close errors and reject empty procfs scans")
+require("start_stop_daemon_inventory_is_complete(int scan_error, int non_init_pid_seen)" in SSDD_POLICY and
+        "return scan_error == 0 && non_init_pid_seen != 0;" in SSDD_POLICY and
+        "test_empty_or_pid1_only_inventory_is_incomplete" in SSDD_TEST,
+        "start-stop-daemon must reject empty and PID-1-only /proc inventories")
 require("START_STOP_DAEMON_READDIR_MAX_INTERRUPTS 8U" in SSDD_POLICY and
         "start_stop_daemon_readdir_next_with_callback" in SSDD_POLICY and
         "errno != EINTR" in SSDD_POLICY,

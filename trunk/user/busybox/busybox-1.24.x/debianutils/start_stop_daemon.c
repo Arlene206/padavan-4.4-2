@@ -685,7 +685,7 @@ static void do_procinit(void)
 	struct dirent *entry;
 	unsigned long parsed_pid;
 	char *end;
-	int saw_pid = 0;
+	int non_init_pid_seen = 0;
 	int scan_error = 0;
 	int entry_status, check_status;
 
@@ -709,7 +709,8 @@ static void do_procinit(void)
 		if (errno != 0 || end == entry->d_name || *end != '\0' ||
 		    parsed_pid == 0 || parsed_pid > INT_MAX)
 			continue;
-		saw_pid = 1;
+		if (parsed_pid > 1)
+			non_init_pid_seen = 1;
 		check_status = check((pid_t)parsed_pid);
 		if (check_status < 0) {
 			scan_error = errno ? errno : EIO;
@@ -719,12 +720,12 @@ static void do_procinit(void)
 
 	if (closedir(procdir) != 0 && scan_error == 0)
 		scan_error = errno ? errno : EIO;
-	if (scan_error != 0) {
+	if (!start_stop_daemon_inventory_is_complete(scan_error, non_init_pid_seen)) {
+		if (scan_error == 0)
+			bb_error_msg_and_die("nothing in /proc - not mounted?");
 		errno = scan_error;
 		bb_perror_msg_and_die("can't scan /proc");
 	}
-	if (!saw_pid)
-		bb_error_msg_and_die("nothing in /proc - not mounted?");
 }
 
 static int do_stop(void)
