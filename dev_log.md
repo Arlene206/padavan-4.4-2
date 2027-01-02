@@ -1,3 +1,10 @@
+## 2027-01-02 — Align USB storage source contract with escaped NFS exports
+
+- Parent main: `ee2b5a803e6ab613318bbf104136b0432cc0989a`. USB storage hotplug run #53327379895 failed only in `Verify checked storage eject and firmware persistence gates`; every preceding executable regression, including BusyBox ash, Optware, NFS lifecycle and storage hotplug tests, passed.
+- The failing `scripts/check_storage_safe_remove.py` still required `write_nfsd_exports()` to emit raw `mpname` into `/etc/exports`. That contract was obsolete after the NFS fix: production now calls `storage_nfs_export_format_mountpoint()` and writes `exports_mountpoint`, encoding exports(5) syntax characters as octal escapes.
+- Updated the checker to compact whitespace, require mount-access validation before mountpoint formatting, require the formatted-path write after formatting, and explicitly forbid raw `mpname` output. The existing USB workflow already watches this checker on push and pull_request, so no trigger change is required. Exact-child USB, XY-C1 and DBDC Actions are pending; hardware L4 NOT VERIFIED.
+
+
 ## 2027-01-02 — Validate Samba private-share mountpoints before directory scans
 
 - Parent main: `7bc3b7fbe0bc1ccde3c7690792389fa2b6dfaddc`. In `write_smb_conf_unlocked()`, the authenticated/private-share path called `get_folder_list_in_mount_path(follow_partition->mount_point, ...)` before applying `samba_mount_path_is_safe()`. The later per-share check prevented unsafe share publication, but came after the privileged process had already traversed the supplied mountpoint.

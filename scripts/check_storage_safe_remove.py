@@ -3514,10 +3514,26 @@ nfs_exports_writer = body(storage, "static int\nwrite_nfsd_exports(void)")
 require("storage_nfs_export_mount_access_mode(fsmode, &nfsmm)" in nfs_exports_writer and
         "strncmp(fsmode, \"ro\", 2)" not in nfs_exports_writer,
         "NFS exports must accept only an exact leading ro/rw mount access flag")
-require(nfs_exports_writer.index("storage_nfs_export_mount_access_mode(fsmode, &nfsmm)") <
-        nfs_exports_writer.index('fprintf(fp, "%s\\t", mpname)') and
-        "parse_error = 1;" in nfs_exports_writer,
-        "unknown mount access flags must abort staged export publication")
+nfs_exports_writer_compact = "".join(nfs_exports_writer.split())
+nfs_mount_access_call = "storage_nfs_export_mount_access_mode(fsmode,&nfsmm)"
+nfs_mountpoint_format_call = (
+    "storage_nfs_export_format_mountpoint(mpname,exports_mountpoint,"
+    "sizeof(exports_mountpoint))"
+)
+nfs_mountpoint_write = 'fprintf(fp,"%s\\t",exports_mountpoint)'
+nfs_raw_mountpoint_write = 'fprintf(fp,"%s\\t",mpname)'
+require(nfs_mount_access_call in nfs_exports_writer_compact and
+        "strncmp(fsmode,\\"ro\\",2)" not in nfs_exports_writer_compact and
+        "parse_error=1;" in nfs_exports_writer_compact,
+        "NFS exports must reject unknown mount access flags before publication")
+require(nfs_mountpoint_format_call in nfs_exports_writer_compact and
+        nfs_mountpoint_write in nfs_exports_writer_compact and
+        nfs_raw_mountpoint_write not in nfs_exports_writer_compact and
+        "mountpoint_error=errno?errno:EINVAL;" in nfs_exports_writer_compact and
+        nfs_exports_writer_compact.index(nfs_mount_access_call) <
+        nfs_exports_writer_compact.index(nfs_mountpoint_format_call) <
+        nfs_exports_writer_compact.index(nfs_mountpoint_write),
+        "NFS exports must publish only validated, exports-syntax-escaped media mountpoints")
 require("test_nfs_mount_access_mode_requires_exact_read_only_or_read_write_flag" in mount_link_policy_test and
         '"rotten", "rwx", "rwfoo", "rw,"' in mount_link_policy_test,
         "NFS mount access mode must have GNU89 exact-token regression cases")
