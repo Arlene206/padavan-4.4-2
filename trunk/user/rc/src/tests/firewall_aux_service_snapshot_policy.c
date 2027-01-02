@@ -111,9 +111,21 @@ static void test_invalid_args_do_not_begin(void){
  assert(firewall_aux_service_snapshot_read(fake_begin,fake_get,fake_end,&f,1,1,1,1,9091,51413,6800,6801,NULL)==EINVAL);
  assert(f.begin_calls==0);
 }
+static void test_firewall_off_nat_snapshot_skips_daemon_keys(void){
+ struct fake_nvram f;struct firewall_aux_service_snapshot s;fake_init(&f);
+ assert(read_snapshot(&f,1,0,1,1,&s)==0);
+ assert(f.read_calls==3&&f.end_calls==1&&!f.active);
+ assert(!strcmp(f.names[0],"sp_battle_ips"));
+ assert(!strcmp(f.names[1],"vts_enable_x"));
+ assert(!strcmp(f.names[2],"vts_num_x"));
+ assert(s.battlenet_enabled&&s.vts_enabled&&s.vts_entry_count==4);
+ assert(!s.trmd_supported&&!s.trmd_enabled&&!s.aria_supported&&!s.aria_enabled);
+}
+
 int main(void){
  test_generation_and_fallbacks();test_disabled_gates_skip_dependent_reads();test_firewall_and_nat_off_skip_getters();
  test_missing_keys_use_legacy_defaults();test_vts_missing_count_and_bounds();test_each_read_failure_closes_and_clears();
  test_begin_and_close_errors();test_first_error_wins_over_close_error();test_invalid_args_do_not_begin();
+ test_firewall_off_nat_snapshot_skips_daemon_keys();
  puts("Firewall auxiliary-service NVRAM snapshot: PASS");return 0;
 }

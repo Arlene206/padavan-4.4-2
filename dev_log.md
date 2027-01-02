@@ -1,3 +1,13 @@
+## 2027-01-02 — Cover firewall-disabled, non-DMZ auxiliary read suppression
+
+- Parent main: `b6b735ef0cfd0fc5e377d3ae554b643d55a8f9fa`.
+- Added a host regression for NAT enabled + firewall disabled + no valid-DMZ app gate. It asserts the single auxiliary transaction reads only Battlenet/VTS NAT selectors, and does not mark Transmission/Aria supported or read their listener keys. This protects the union-of-consumers gate from accidentally changing firewall-off behavior.
+- Existing GNU89/ASan/UBSan test step automatically compiles and runs the expanded test source. Static fixture/assertion checks: PASS. Exact-head Actions for THIS COMMIT: PENDING.
+- Next action: inspect exact-head CI; then resume the separate VTS per-entry snapshot audit (shared row values across NAT/filter generation) without weakening current fail-closed transaction semantics.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. Firmware L3/L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Align VPN source checker with the additional auxiliary transaction
 
 - Parent main: `2fce2fcf90f2ece06711aaa07e1fdf485d26681e`; exact Firewall Startup Stability #53251311971 passed the remote-listener source checker and its host regression, then failed at `scripts/check_firewall_vpn_snapshot.py`. Its call-site assertions still expected the old NAT/filter/IPv6 builder signatures without `aux_service_snapshot`.

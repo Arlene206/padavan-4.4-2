@@ -1,10 +1,10 @@
-## 2027-01-02 — Align VPN source checker with the additional auxiliary transaction
+## 2027-01-02 — Cover firewall-disabled, non-DMZ auxiliary read suppression
 
-- Parent main: `2fce2fcf90f2ece06711aaa07e1fdf485d26681e`.
-- Exact Firewall #53251311971 progressed through auxiliary and remote-listener checks, then failed in `scripts/check_firewall_vpn_snapshot.py` because it expected the prior three builder call signatures without `&aux_service_snapshot`.
-- Updated the checker to require auxiliary snapshot declaration/capture before rp_filter side effects and the extended NAT, IPv4 filter and IPv6 filter call arguments.
-- Static script checks PASS; exact-head Actions for THIS COMMIT are PENDING.
-- Next action: inspect exact-head Firewall Startup Stability for further stale checker assumptions. Then proceed to VTS per-entry generation coherence.
+- Parent main: `b6b735ef0cfd0fc5e377d3ae554b643d55a8f9fa`.
+- Added an explicit GNU89 regression for NAT enabled with the firewall disabled and no DMZ listener consumer: the snapshot must read only `sp_battle_ips`, `vts_enable_x` and `vts_num_x`, and must not expose Transmission/Aria support or settings. This guards the app-service snapshot union gate against firewall-off behavior changes.
+- The current head's preceding VPN source-checker correction is present; the exact-head Actions result for parent `b6b735ef0cfd0fc5e377d3ae554b643d55a8f9fa` has not been conclusively observed in this handoff and is recorded as PENDING.
+- New exact-head Actions for this test commit: PENDING.
+- Next task: inspect the exact Actions result, then implement and test a coherent VTS per-entry row snapshot shared by IPv4 NAT and filter builders. Confirm the exact indexed-key format and preserve existing missing/invalid-row semantics before modifying the parsers.
 - Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
 
 # Cross-session execution mandate
