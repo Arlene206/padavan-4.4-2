@@ -1,3 +1,10 @@
+## 2027-01-02 — Align FRP publication checker with the injected mv wrapper
+
+- Parent main SHA: 5d6af476ec46e25562d7b5ac01d9b4bb2162b1a8; resulting commit: THIS COMMIT.
+- Exact FRP lifecycle run #53271903464 passed all shell syntax and runtime tests, including archive digest mismatch, cache-path replacement during extraction, and the final symlink publish race. The last source-contract step failed because it searched for the literal token `mv -nT` inside the test file, while the regression intentionally dispatches the mock wrapper by checking its first argument equals `-nT`.
+- Corrected the contract to require that exact wrapper argument; the production helper contract already requires `mv -nT "$frp_staged_package" "$frp_target"` and verifies the staged source disappeared.
+- No source behavior changed. Exact-SHA FRP lifecycle Actions must pass after this checker correction.
+
 ## 2027-01-02 — Make FRP package publication no-clobber and directory-safe
 
 - Parent main SHA: 8ee9d44e6ad70566df3e35ab207ec8c14761117c; resulting commit: THIS COMMIT.

@@ -123,7 +123,7 @@ require('cp "$repo_root/trunk/user/frp/frp_download.sh" "$fixture_dir/frp_downlo
         'FRP extraction rechecks the pinned archive digest: PASS' in frp_extract_test and
         'FRP extraction uses one verified archive snapshot across both tar passes: PASS' in frp_extract_test and
         'FRP final publish refuses a raced symlink directory: PASS' in frp_extract_test and
-        'mv -nT' in frp_extract_test and
+        '[ "$1" = "-nT" ]' in frp_extract_test and
         'FRP_RACE_REPLACEMENT="$alternate_archive"' in frp_extract_test and
         'PATH="$mockbin:$PATH" FRP_NAME="$name" FRP_ARCHIVE="$name.tar.gz" /bin/sh ./frp_extract.sh' in frp_idempotence_case and
         'make --no-print-directory' not in frp_idempotence_case and
