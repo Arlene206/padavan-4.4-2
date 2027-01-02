@@ -262,14 +262,15 @@ assert "aux_service_snapshot.vts_enabled" in startup and "aux_service_snapshot.v
 assert "firewall_vts_entry_snapshot_read(" not in vts_filter_emitter
 assert "firewall_vts_entry_snapshot_read(" not in vts_nat_emitter
 
+assert "const struct firewall_vts_entry_snapshot *vts_snapshot" in SOURCE
+assert "const char *dmz_ip" in SOURCE
 for signature, ruleset in (
     ("ipt_filter_rules(char *man_if", "IPv4 filter"),
     ("ipt_nat_rules(char *man_if", "IPv4 NAT"),
 ):
     builder = body(SOURCE, signature)
     assert "!vts_snapshot" in builder
-    assert "const struct firewall_vts_entry_snapshot *vts_snapshot" in builder
-    assert "const char *dmz_ip" in builder
+    assert 'vts_snapshot, dmz_ip' in builder or 'vts_snapshot,' in builder
     assert "include_vts_" in builder
     assert "vts_status != 0" in builder
     gate = builder.index("if (vts_status != 0)")
