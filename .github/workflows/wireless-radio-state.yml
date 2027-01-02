@@ -5020,7 +5020,7 @@ jobs:
           assert module_probe in control
           assert 'is_module_loaded("hw_nat")' not in control
           assert "wireless_radio_module_presence_resolve" in policy
-          assert "if(probe_status<0)returnwireless_radio_error_status(probe_status); in "".join(
+          assert "if(probe_status<0)returnwireless_radio_error_status(probe_status);" in "".join(
               body(policy, "wireless_radio_module_presence_resolve(").split()
           )
           assert "if(probe_status>1)return-EIO;" in "".join(

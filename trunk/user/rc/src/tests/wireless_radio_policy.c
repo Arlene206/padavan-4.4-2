@@ -1481,7 +1481,8 @@ test_restart_failure_wait_status_is_normalized_and_sticky(void)
 	       wireless_radio_restart_status(0, 1) >= 0 ||
 	       wireless_radio_restart_status(0, 256) >= 0 ||
 	       wireless_radio_restart_status(-EACCES, 0) != -EACCES ||
-	       wireless_radio_restart_status(-EACCES, 256) != -EACCES;
+	       wireless_radio_restart_status(-EACCES, 256) != -EACCES ||
+	       wireless_radio_restart_status(INT_MIN, 0) != -EIO;
 }
 
 static int

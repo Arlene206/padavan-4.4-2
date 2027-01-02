@@ -1,3 +1,11 @@
+# 2027-01-02 — Repair wireless radio CI source assertion after exact-SHA failure
+
+- Parent main: `9f125cf6618fd326438a12532a5dbeb24d0b6090`; result: THIS COMMIT.
+- Exact SHA `9f125cf6618fd326438a12532a5dbeb24d0b6090` ran the new wireless radio policy C test successfully with GNU89, AddressSanitizer and UndefinedBehaviorSanitizer. The later HW-NAT source audit did not run to completion: an updated embedded Python assertion at the duplicate module-probe contract was missing the closing quote before `in "".join(...)`, yielding invalid Python syntax.
+- Repaired the assertion string and added the missing direct regression that `wireless_radio_restart_status(INT_MIN, 0)` returns -EIO.
+- The full Wireless radio Actions on this new commit must verify the embedded Python source audit, followed by all later source contracts.
+- Other exact `9f125cf...` checks: AI handoff #53287267775 PASS; workflow size #53287267865 PASS; AP/router #53287267824 PASS; 802.1X #53287268073 PASS. XY-C1 #53287267988, Wireless DBDC #53287267905 and NVRAM audit #53287267947 remained IN_PROGRESS; no L3 conclusion.
+
 # 2027-01-02 — Harden wireless radio errno/status normalization against INT_MIN
 
 - Parent main: `fb6bffe7a97a578bb1de301f5dadb57e0baf1c40`; result: THIS COMMIT.

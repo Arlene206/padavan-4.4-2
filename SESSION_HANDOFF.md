@@ -2,36 +2,33 @@
 
 ## Verified repository state
 - Repository: Arlene206/padavan-4.4-2.
-- Parent main before this source slice: fb6bffe7a97a578bb1de301f5dadb57e0baf1c40; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Startup protocol and branch recovery were completed once; do not repeat.
-- Main-only development; each logical change uses a complete tree, one parented commit and a non-force expected-SHA ref update.
+- Parent main before this CI/test correction: 9f125cf6618fd326438a12532a5dbeb24d0b6090; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Startup recovery and branch inventory were completed once; do not repeat.
+- Main-only, complete-tree, parented commits and non-force expected-SHA updates.
 
 ## Completed source slices
-- WAN DHCP stale DAD checker repaired in `179dbf25fb1a5754d972b742bbe14fe04a01e0ab`.
-- `rc_network_sysctl_apply()` preserves the first status/errno pair, including INT_MIN safety: `7981e76f7a856899873c8420feabe25f8836f821`.
-- `rc_tcp_tweaks_apply()` preserves first positive, raw -1 or encoded negative failure errno and maps INT_MIN to EIO: `30563f09fd7aa38034f488d019e66bad9eae1f7a`.
-- USB modem module load/unload probes map INT_MIN to EIO: `e255c498e94d1a004f0d47aa9fb6289d66555c46`.
-- Wireless restart status conversion maps INT_MIN safely to EIO: `fb6bffe7a97a578bb1de301f5dadb57e0baf1c40`.
-- This slice hardens remaining wireless-radio status/errno boundaries: checked flag reads, VIF aggregates, module probes, rollback/sticky merges, APCLI/WDS/iNIC startup, manual toggles and notifications. Convention-specific normalizers map INT_MIN to -EIO or EIO without changing ordinary errno sign semantics. Radio-policy regression now builds under GNU89 ASan+UBSan.
+- WAN DHCP stale DAD checker: `179dbf25fb1a5754d972b742bbe14fe04a01e0ab`.
+- Network sysctl first status/errno retention: `7981e76f7a856899873c8420feabe25f8836f821`.
+- TCP tweak batch first errno retention: `30563f09fd7aa38034f488d019e66bad9eae1f7a`.
+- USB modem module-probe INT_MIN hardening: `e255c498e94d1a004f0d47aa9fb6289d66555c46`.
+- Wireless restart status INT_MIN hardening: `fb6bffe7a97a578bb1de301f5dadb57e0baf1c40`.
+- Wireless radio status/errno INT_MIN hardening, convention-aware helpers and GNU89 ASan/UBSan regression: `9f125cf6618fd326438a12532a5dbeb24d0b6090`.
+- This correction repairs a missing quote in the embedded workflow Python source assertion for the wireless module-probe helper. It also adds a direct INT_MIN regression for the sticky wireless restart status helper.
 
 ## Exact-SHA validation checkpoint
-- `179dbf25...`: WAN DHCP callback #53284739697 PASS; AI handoff docs #53284739665 PASS; workflow-size #53284739789 PASS.
-- `7981e76f...`: WAN route #53284887050 PASS; Process #53284886908 PASS; AP/router #53284887318 PASS; HTTPD #53284886893 PASS; 802.1x #53284887047 PASS; MiniUPnP checks PASS; AI docs #53284886975 PASS.
-- `30563f09...`: WAN route #53285241399 PASS, including network sysctl and TCP GNU89/ASan/UBSan regressions; NVRAM #53285241382 PASS; Process #53285241393 and #53285241422 PASS.
-- `e255c498...`: USB modem WDM/NDIS #53285800084 PASS, including modem ASan/UBSan; AI docs #53285800078 PASS.
-- `fb6bffe7...`: Wireless radio #53286113320 PASS, including wireless restart GNU89 ASan/UBSan; restart NVRAM #53286113374 PASS; 802.1X boot rollback #53286113377 PASS; NVRAM audit #53286113390 PASS; Process #53286113402 PASS; MiniUPnP UDP #53286113341 PASS.
-- On `fb6bffe7...`, XY-C1 #53286113333 and Wireless DBDC #53286113460 were IN_PROGRESS at last poll; build/TRX/artifact completion was not established. This commit's radio INT_MIN regressions and updated source contracts require exact-SHA Wireless radio Actions.
-- No MIPS/uClibc L3 or router hardware L4 result is claimed.
+- `9f125cf...`: the new `Compile and verify radio state publication gates` step completed PASS, including GNU89 ASan/UBSan compilation and execution. The full Wireless radio state workflow then failed at the later "Verify failed hardware-NAT registration rolls back interface activation" step because the updated embedded Python source assertion had an unterminated string. This was a workflow-checker syntax defect; the C sanitizer test itself had passed. AI handoff #53287267775 PASS; workflow size guard #53287267865 PASS; AP/router #53287267824 PASS; 802.1X #53287268073 PASS.
+- On `9f125cf...`, XY-C1 #53287267988 was building with compile/TRX/artifact pending; Wireless DBDC #53287267905 had both cross-builds running with TRX/artifact pending; NVRAM audit #53287267947 was still in progress. No L3 claim.
+- Exact resulting-SHA Wireless radio Actions must confirm the quote repair and sticky restart regression.
 
 ## First tasks for next GPT
-1. Check this commit's exact-SHA Wireless radio state Actions; confirm the new INT_MIN cases pass in the ASan/UBSan binary and source-contract checks pass.
-2. Reconcile XY-C1 #53286113333 and Wireless DBDC #53286113460 on SHA `fb6bffe7...`; count L3 only if build, TRX verification and artifact upload pass for the same firmware-input SHA.
-3. Continue reviewing wireless error/status boundaries only for concrete overflow, status-convention leaks or first-error mismatches; preserve GNU89 and fail-closed semantics.
+1. Check this commit's exact-SHA Wireless radio state run. Confirm the workflow's embedded source audit passes and the expanded GNU89 ASan/UBSan policy test passes.
+2. Reconcile XY-C1 #53287267988, Wireless DBDC #53287267905 and NVRAM audit #53287267947 on parent SHA `9f125cf...`; count L3 only with Build, TRX and artifact PASS on one firmware-input SHA.
+3. Continue concrete service/driver error-boundary fixes with focused regressions; do not perform another broad startup audit.
 
 ## Verification discipline
-- Preserve GNU89, firmware ABI/compatibility, fail-closed behavior and exact first-error semantics.
-- Match Actions by exact `head_sha` and push event; PENDING does not block independent work.
-- No inferred MIPS/uClibc target-build or router hardware result. L3/L4 remain unverified until proven.
+- Preserve GNU89, firmware ABI/compatibility, fail-closed behavior and first-error semantics.
+- Match Actions by exact `head_sha` and push event. PENDING does not block independent work.
+- No inferred MIPS/uClibc target-build or router hardware L4 result.
 - Preserve historical continuity below.
 
 ## Continuity
