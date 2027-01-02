@@ -807,14 +807,20 @@ jobs:
               'nmbd_after_presence = process_inventory_scan(')
           nmbd_refresh_gate = start_stor_apps.index(
               "samba_nmbd_dhcp_refresh_required(")
+          wins_before_read = start_stor_apps.index(
+              'samba_read_boolean_status("wins_enable", 1, &wins_before_enabled)')
+          wins_after_read = start_stor_apps.index(
+              'samba_read_boolean_status("wins_enable", 1, &wins_after_enabled)')
           wins_refresh_gate = start_stor_apps.index(
-              "samba_wins_dhcp_refresh_required(")
+              "samba_wins_dhcp_refresh_required_for_restart(")
           start_stor_apps_compact = "".join(start_stor_apps.split())
           assert "samba_nmbd_dhcp_refresh_required(nmbd_before_presence,nmbd_after_presence,service_status)" in start_stor_apps_compact
+          assert "samba_wins_dhcp_refresh_required_for_restart(wins_before_enabled,wins_before_state_known,wins_after_enabled,wins_after_state_known,1)" in start_stor_apps_compact
           queue_refresh = start_stor_apps.index(
               "notify_rc_status(RCN_RESTART_DHCPD)")
-          assert before_nmbd_scan < run_samba_start < after_nmbd_scan
-          assert after_nmbd_scan < nmbd_refresh_gate < wins_refresh_gate < queue_refresh
+          assert before_nmbd_scan < wins_before_read < run_samba_start < after_nmbd_scan
+          assert after_nmbd_scan < nmbd_refresh_gate < wins_after_read < wins_refresh_gate < queue_refresh
+          assert "samba_wins_dhcp_refresh_required(" not in start_stor_apps
           assert "process_snapshot_release(&nmbd_before_snapshot)" in start_stor_apps
           assert "process_snapshot_release(&nmbd_after_snapshot)" in start_stor_apps
           assert "rc_first_service_start_errno(" in start_stor_apps[queue_refresh:]

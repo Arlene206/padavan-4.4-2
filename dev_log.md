@@ -1,3 +1,10 @@
+## 2027-01-02 — Align Samba workflow contract with storage WINS snapshots
+
+- Exact Samba configuration stability run `#53221904887` on `b0f36811b7a8052a301e289f684d21d582728153` failed in its inline source contract because `.github/workflows/samba-share-stability.yml` still searched for the removed post-state-only `samba_wins_dhcp_refresh_required()` call.
+- Updated the workflow assertions to require pre/post WINS selector reads around `run_samba()`, the transition-aware `samba_wins_dhcp_refresh_required_for_restart()` policy, and DHCP refresh queue ordering. This is checker-only; the storage-hotplug runtime fix is unchanged.
+
+---
+
 ## 2027-01-02 — Capture both WINS selector endpoints during storage hotplug
 
 - Found an incomplete counterpart to the earlier `restart_smbd()` fix in `start_stor_apps()`: it detected nmbd presence changes and failed-start/absent recovery, but gated DNSMasq refresh using only the post-start `wins_enable` value. If the selector changed from enabled to disabled across the hotplug start, the code could retain DNSMasq's previously rendered local DHCP option 44 because the post-state-only gate returned false.
