@@ -1,3 +1,13 @@
+# 2027-01-02 — Confirm XY-C1 and dual-board DBDC firmware L3
+
+- Parent main: bb1c54446f47bf6f7edbf031bfb1a3b49ac22e3d; result: THIS COMMIT (handoff/status checkpoint only).
+- XY-C1 run #53287267988 on firmware source SHA 9f125cf6618fd326438a12532a5dbeb24d0b6090 completed SUCCESS: 67/67 job steps, Build XY-C1, TRX output verification and artifact upload all passed. Uploaded artifact: XY-C1-firmware-9f125cf6618fd326438a12532a5dbeb24d0b6090 (13,104,962 bytes).
+- Wireless DBDC run #53287267905 on the same source SHA completed SUCCESS on both JCG-836PRO (BOARD_MT7615_DBDC) and JCG-Q10Pro (BOARD_MT7915_DBDC); both cross-builds, DBDC RC binary/TRX verification and artifact uploads passed. Uploaded artifacts were 21,693,886 and 18,560,208 bytes.
+- Process lifecycle inventory #53287267874 passed; its source contract includes USB printer daemon startup/readiness and firmware-update rollback paths.
+- Latest checker/host regression descendant #09e3072435ff8b61a911c7b25fac587497e36e82 has all 10 push-triggered Actions PASS. Wireless radio #53288097550 passed all 28 steps without skips, including GNU89 ASan/UBSan radio-policy regression and APCLI/WDS errno assertions.
+- Historical exact 9f Wireless check #53287267799 failed because embedded Python checker source had an unterminated string (not firmware build); 1f/522 failures were stale WDS expectations. These were repaired and exact 09e run passed. Compare 9f to current main shows no production C source changes since the built product input; only workflow, checker, test and documentation updates. Firmware L3 is confirmed for XY-C1 + both DBDC boards; physical hardware L4 remains unverified.
+- Next work: continue from a distinct caller-backed P1 RC/PID1 or service-lifecycle defect; don't repeat the already-finished startup recovery.
+
 # 2027-01-02 — Wireless errno checker repair verified on exact SHA
 
 - Parent main: 09e3072435ff8b61a911c7b25fac587497e36e82; result: THIS COMMIT (handoff/status checkpoint only).

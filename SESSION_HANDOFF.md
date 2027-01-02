@@ -2,8 +2,8 @@
 
 ## Verified repository state
 - Repository: Arlene206/padavan-4.4-2.
-- Parent main before this CI-status handoff checkpoint: 09e3072435ff8b61a911c7b25fac587497e36e82; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Product-source baseline remains `9f125cf6618fd326438a12532a5dbeb24d0b6090`; commits after it in this wireless slice modify only workflow/checker and handoff documentation.
+- Parent main before this firmware-validation checkpoint: bb1c54446f47bf6f7edbf031bfb1a3b49ac22e3d; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Product firmware source input: `9f125cf6618fd326438a12532a5dbeb24d0b6090`. Compare to current main shows only CI workflow, source-checker, tests and handoff/dev-log changes after that input; no production C source changes in this slice.
 - Startup recovery and branch inventory completed once; do not repeat.
 - Main-only, complete-tree parented commits and non-force expected-SHA updates.
 
@@ -14,26 +14,26 @@
 - USB modem module probe INT_MIN hardening: `e255c498e94d1a004f0d47aa9fb6289d66555c46`.
 - Wireless restart status INT_MIN hardening: `fb6bffe7a97a578bb1de301f5dadb57e0baf1c40`.
 - Wireless radio status/errno INT_MIN hardening and GNU89 ASan/UBSan coverage: `9f125cf6618fd326438a12532a5dbeb24d0b6090`.
-- Workflow embedded-Python syntax repair: `820aaef5afe214b1630b7f1bca4c3f15fd75b8ab`.
-- APCLI errno checker alignment: `1f3713916da3498cfaf62dcfc175c0db643a6d1e`.
-- WDS errno checker alignment: `52218036a3cc532e6da5aaf5f091cfdab31bffa7`.
-- Compacted WDS INT_MIN token correction: `09e3072435ff8b61a911c7b25fac587497e36e82`.
+- Workflow/checker repairs: `820aaef5afe214b1630b7f1bca4c3f15fd75b8ab`, `1f3713916da3498cfaf62dcfc175c0db643a6d1e`, `52218036a3cc532e6da5aaf5f091cfdab31bffa7`, `09e3072435ff8b61a911c7b25fac587497e36e82`.
 
 ## Exact-SHA validation checkpoint
-- `09e3072435ff8b61a911c7b25fac587497e36e82`: ALL 10 push-triggered Actions completed SUCCESS. Wireless radio regression #53288097550 completed SUCCESS with 28 steps, no failures and no skipped steps; GNU89/ASan/UBSan policy regression, APCLI/WDS error contracts, HW-NAT rollback and 802.1X readiness checks passed. AI handoff documentation #53288097652 PASS. The remaining eight MiniUPnP, 802.1X and HTTPD workflow checks also PASS on this exact SHA.
-- Earlier Wireless failures were checker drift only: #53287702863 caught the old WDS status-negation expectation; #53287875133 caught the missing parenthesis in the replacement checker token. Both were corrected and the exact latest workflow is now green.
-- Product-source SHA `9f125cf6618fd326438a12532a5dbeb24d0b6090`: XY-C1 #53287267988 and Wireless DBDC #53287267905 are still IN_PROGRESS at the last poll; NVRAM #53287267947 is CANCELLED. A later NVRAM audit #53287501208 on checker-only descendant `820aaef...` passed. XY-C1 #53287501252 also completed SUCCESS on `820aaef...`, but firmware-input detection selected host-only validation: Build XY-C1, TRX verification and artifact upload were all SKIPPED. Do not count that as firmware L3.
-- No firmware L3 or physical-router L4 claim is made until the exact product-input source has Build, TRX verification and artifact upload all PASS; hardware L4 is separate.
+- Firmware L3 PASS on source SHA `9f125cf6618fd326438a12532a5dbeb24d0b6090`:
+  - XY-C1 Firmware Validation #53287267988: job SUCCESS (67/67 steps); Build XY-C1, Verify TRX output and upload-artifact all SUCCESS. Artifact `XY-C1-firmware-9f125cf6618fd326438a12532a5dbeb24d0b6090` (13,104,962 bytes).
+  - Wireless DBDC production cross-build #53287267905: both JCG-836PRO / BOARD_MT7615_DBDC and JCG-Q10Pro / BOARD_MT7915_DBDC jobs SUCCESS; cross-build, DBDC RC binary/TRX verification and artifact upload all SUCCESS. Artifacts: 21,693,886 and 18,560,208 bytes.
+  - Process lifecycle inventory #53287267874 PASS; its source audit includes USB-printer daemon readiness and firmware rollback contracts.
+- Checker/test CI on descendant `09e3072435ff8b61a911c7b25fac587497e36e82`: all 10 push-triggered Actions SUCCESS. Wireless radio #53288097550 passed all 28 steps without failures/skips; GNU89/ASan/UBSan radio-policy regression, APCLI/WDS errno contracts, HW-NAT rollback and 802.1X checks passed. AI handoff #53288097652 and the other eight MiniUPnP, 802.1X and HTTPD Actions also passed.
+- Historical failures were in checker/workflow text, not production firmware build: #53287267799 exposed malformed embedded Python syntax; #53287702863 exposed stale WDS errno expectation; #53287875133 exposed the missing parenthesis in the compacted WDS check. Subsequent checker fixes culminated in the passing exact-SHA run #53288097550.
+- Firmware L3 is confirmed for XY-C1 and both DBDC boards. Physical router hardware L4 remains NOT VERIFIED. NVRAM audit #53287267947 was CANCELLED; a later audit #53287501208 on checker-only descendant `820aaef...` passed.
 
 ## First tasks for next GPT
-1. Reconcile XY-C1 #53287267988 and Wireless DBDC #53287267905 on product-source SHA `9f125cf...`: inspect current run/job states, logs, Build/TRX/artifact steps and resulting firmware input. Do not wait on pending runs; continue independent work.
-2. Continue the roadmap P1 RC/PID 1 startup-result propagation from a new, caller-backed defect. The startup recovery and traced init_main_loop(), init_router(), start_services_once(), stop_misc() and firmware rollback review were already completed; do not repeat them.
+1. Continue the roadmap P1 RC/PID 1 startup-result propagation only from a new, caller-backed defect; the startup recovery and traced init_main_loop(), init_router(), start_services_once(), stop_misc() and firmware rollback review were already completed. Do not repeat the broad audit.
+2. Continue the next independently reproducible service-lifecycle or USB-printer defect; preserve caller semantics, rollback, errno provenance and PID/start-time identity.
 3. Keep each logical fix small: implementation + focused GNU89 regression + relevant semantic source contract, then exact-SHA Actions. Preserve first-error and fail-closed semantics.
 
 ## Verification discipline
 - Preserve GNU89, firmware compatibility, fail-closed behavior and first-error semantics.
 - Match Actions by exact head_sha and push event; PENDING does not block independent work.
-- Do not infer target builds or router hardware results from a green host-only workflow.
+- Do not infer physical hardware results from firmware cross-builds.
 - Preserve historical continuity below.
 
 ## Continuity
