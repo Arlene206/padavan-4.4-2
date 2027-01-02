@@ -79,7 +79,7 @@ static void test_missing_keys_use_legacy_defaults(void){
 static void test_vts_missing_count_and_bounds(void){
  struct fake_nvram f;struct firewall_aux_service_snapshot s;memset(&f,0,sizeof(f));f.fail_read_at=-1;
  fake_set(&f,0,"vts_enable_x","1");assert(read_snapshot(&f,1,0,0,0,&s)==0);
- assert(f.read_calls==2&&f.end_calls==1&&s.vts_enabled&&!s.vts_entry_count);
+ assert(f.read_calls==3&&f.end_calls==1&&s.vts_enabled&&!s.vts_entry_count);
  fake_init(&f);f.generation[0][2].value="65";memset(&s,0x5a,sizeof(s));
  assert(read_snapshot(&f,1,1,1,1,&s)==ERANGE);assert(f.read_calls==3&&f.end_calls==1&&!f.active);
  assert(!s.battlenet_enabled&&!s.vts_enabled&&!s.trmd_supported&&!s.aria_supported);

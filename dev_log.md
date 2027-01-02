@@ -1,3 +1,13 @@
+## 2027-01-02 — Correct missing VTS-count read expectation
+
+- Parent main: `7fe31d6305775bd7269037dd21a7d2db6f88e6f3`; exact Firewall Startup Stability #53250285886 compiled the auxiliary regression successfully, then failed one test assertion. The missing-VTS-count fixture enables NAT and VTS, so the checked transaction correctly reads `sp_battle_ips`, `vts_enable_x`, and the absent `vts_num_x` (default zero): three getter calls, not two.
+- Corrected the test expectation only; no production change.
+- Exact-host failure isolated to this assertion; exact-head Actions for THIS COMMIT: PENDING.
+- Next action: rerun the host regression and then integrate the snapshot into the firewall builders.
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Correct auxiliary service port fallback vectors
 
 - Parent main: `e4f43e89542a346052750a200bdd4355f8cce421`.

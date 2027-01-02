@@ -1,8 +1,9 @@
-## 2027-01-02 — Correct auxiliary service port fallback vectors
+## 2027-01-02 — Correct missing VTS-count read expectation
 
-- Parent main: `e4f43e89542a346052750a200bdd4355f8cce421`.
-- Code review against the actual firewall constants corrected the test's fallback expectations: Transmission primary/remote are `51413/9091`; Aria2 primary/remote are `16888/6800`. The Aria fixture now supplies invalid ports to cover both fallbacks.
-- Exact-head Actions for THIS COMMIT: PENDING. Next action: verify the auxiliary GNU89/ASan/UBSan regression, then integrate the policy into IPv4 NAT/filter and IPv6 filter.
+- Parent main: `7fe31d6305775bd7269037dd21a7d2db6f88e6f3`.
+- Exact Firewall #53250285886 compiled the new auxiliary snapshot test successfully. It then failed one assertion because the VTS-missing-count fixture correctly performs three reads: Battlenet gate, VTS gate, and the absent count (default zero). The regression expected only two.
+- Corrected the expected getter count; no firmware source changed. Exact-head Actions for THIS COMMIT: PENDING.
+- Next action: verify the auxiliary regression, then integrate the snapshot into IPv4 NAT/filter and IPv6 filter builders.
 - Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
 
 # Cross-session execution mandate
