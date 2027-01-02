@@ -918,11 +918,11 @@ process_inventory_scan_with_ops(const char *process_name,
 			goto failed;
 		}
 		/*
-		 * PID 1 is the caller's own namespace init and exists even when the
-		 * procfs mount is otherwise incomplete. Require at least one other
-		 * numeric task entry before an empty daemon match can prove ABSENT.
+		 * PID 1 may be visible on an incomplete mount, and this scanner's own
+		 * process is always visible too. Require a distinct non-init task before
+		 * an empty daemon match can prove ABSENT.
 		 */
-		if (pid > 1)
+		if (pid > 1 && pid != getpid())
 			non_init_pid_seen = 1;
 		state = proc_read_identity(process_name, pid, &identity, ops, context,
 					   &error);

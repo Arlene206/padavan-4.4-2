@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "../process_inventory.h"
 #include "../process_io_retry_policy.h"
@@ -488,6 +489,28 @@ test_pid_one_only_procfs_inventory_is_unknown(void)
 
 	fake_init(&context, entries, 1);
 	fake_add(&context, 1, "init", "/sbin/init");
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(context.close_calls == 1);
+	assert(snapshot.state == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EIO);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+}
+
+static void
+test_current_process_only_procfs_inventory_is_unknown(void)
+{
+	char pid_entry[32];
+	const char *entries[1];
+	struct fake_context context;
+	struct process_snapshot snapshot;
+	pid_t current_pid = getpid();
+
+	if (current_pid <= 1)
+		return;
+	snprintf(pid_entry, sizeof(pid_entry), "%ld", (long)current_pid);
+	entries[0] = pid_entry;
+	fake_init(&context, entries, 1);
+	fake_add(&context, current_pid, "other-service", "/usr/sbin/other-service");
 	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
 	assert(context.close_calls == 1);
 	assert(snapshot.state == PROCESS_PRESENCE_UNKNOWN);
@@ -1670,6 +1693,7 @@ main(void)
 	test_proc_open_failure();
 	test_empty_procfs_inventory_is_unknown();
 	test_pid_one_only_procfs_inventory_is_unknown();
+	test_current_process_only_procfs_inventory_is_unknown();
 	test_proc_directory_close_failure_is_unknown();
 	test_readdir_error_is_unknown();
 	test_disappeared_pid_is_skipped();
