@@ -803,23 +803,25 @@ assert 'get_wan_unit_value_int(unit, "dnsenable_x")' not in teardown_man_routes
 print("MAN DNS-route setup/teardown preserves NVRAM read errors and best-effort cleanup: PASS")
 
 
-# The global SYN-cookie security gate must never mistake a backend error for
-# the configured default. Missing-key zero remains compatible with nvram_get_int.
-checked_global = body(source, "get_nvram_int_checked_status(const char *param_name, int *value)")
-for token in ("nvram_get_checked(param_name, &stored_value)",
-              "rc_wan_nvram_read_int_status(api_result, saved_errno"):
-    require(token in checked_global, "global checked NVRAM getter missing " + token)
+# The global SYN-cookie security gate must never mistake a backend or
+# malformed selector for the configured default. Missing-key zero remains
+# compatible with nvram_get_int().
 wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)").split())
 wan_start_compact = "".join(wan_start.split())
-syncookie_read = 'get_nvram_int_checked_status("fw_syn_cook",&tcp_syncookies_enabled)'
-require(syncookie_read in wan_start_compact,
-        "TCP SYN-cookie startup gate must use checked NVRAM reads")
-require("if(nvram_status!=0)" in wan_start_compact and
-        "cannotreadTCPSYN-cookiesetting" in wan_start_compact and
-        "returnwan_start_abort_with_remote_service_status(nvram_status,remote_service_status_out)" in wan_start_compact,
-        "WAN startup must abort before sysctl and interface setup on a security-setting read error")
+syncookie_read = 'syncookies_read_result=nvram_get_checked("fw_syn_cook",&syncookies_value);'
+syncookie_parse = 'nvram_status=rc_network_sysctl_parse_syncookies_status(syncookies_read_result,syncookies_read_errno,syncookies_value,&tcp_syncookies_enabled);'
+require(syncookie_read in wan_start_compact and syncookie_parse in wan_start_compact,
+        "TCP SYN-cookie startup gate must use the strict checked NVRAM parser")
+read_pos = wan_start_compact.index(syncookie_read)
+parse_pos = wan_start_compact.index(syncookie_parse, read_pos)
+error_pos = wan_start_compact.index("if(nvram_status!=0)", parse_pos)
+abort_pos = wan_start_compact.index("wan_start_abort_with_remote_service_status(", error_pos)
+errno_restore_pos = wan_start_compact.index("errno=nvram_status;", abort_pos)
+write_pos = wan_start_compact.index("set_tcp_syncookies(", errno_restore_pos)
+require(read_pos < parse_pos < error_pos < abort_pos < errno_restore_pos < write_pos,
+        "WAN startup must reject unreadable/malformed SYN-cookie values before sysctl or interface setup")
 assert 'nvram_get_int("fw_syn_cook")' not in wan_start_compact
-assert wan_start_compact.index(syncookie_read) < wan_start_compact.index("set_tcp_syncookies(")
+assert 'get_nvram_int_checked_status("fw_syn_cook"' not in wan_start_compact
 print("WAN SYN-cookie security policy read fails closed before activation: PASS")
 
 
