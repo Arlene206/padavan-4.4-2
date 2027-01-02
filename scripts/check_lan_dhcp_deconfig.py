@@ -401,7 +401,7 @@ renew = c_function_body(wan, "udhcpc_renew(char *wan_ifname)")
 renew_compact = "".join(renew.split())
 renew_identity = renew_compact.index(
     "identity_status=wan_modem_identity_snapshot_status("
-    "wan_ifname,unit,1,&modem_unit_id,&wan_proto,&is_man);"
+    "wan_ifname,unit,USB_MODEM_WAN_IDENTITY_DHCP_CALLBACK,&modem_unit_id,&wan_proto,&is_man);"
 )
 renew_failure = renew_compact.index("if(identity_status!=0)", renew_identity)
 renew_prefix = renew_compact.index('if(is_man){strcpy(prefix,"wanx_");', renew_failure)
