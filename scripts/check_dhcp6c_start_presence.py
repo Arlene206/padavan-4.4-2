@@ -456,7 +456,7 @@ advance_success = advance_body.index("*generation=next;errno=0;return0;", write_
 assert generation_next < write_callback < advance_success
 assert "*retain_lock=1;" in advance_body
 assert "dhcp6c_callback_session_invalidate" not in advance_body
-advance_source = body(SOURCE, "dhcp6c_callback_session_advance(int fd,")
+advance_source = function_body(SOURCE, "dhcp6c_callback_session_advance(int fd,")
 poison_begin = advance_source.index("dhcp6c_callback_session_lock_mark_poisoned(fd, 1)")
 advance_call = advance_source.index("dhcp6c_callback_session_advance_with(")
 poison_clear = advance_source.index("dhcp6c_callback_session_lock_mark_poisoned(fd, 0)")
