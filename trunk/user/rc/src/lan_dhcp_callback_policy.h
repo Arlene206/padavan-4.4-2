@@ -318,11 +318,80 @@ lan_dhcp_networkmap_request_required(int address_changed, int is_renew,
 		lan_dhcp_networkmap_refresh_required(address_changed, is_renew);
 }
 
-/* Treat an absent marker as clear; probe errors must conservatively retry. */
+/*
+ * The queue marker is primary; a temporary NVRAM bit preserves the retry
+ * intent if marker creation/cleanup fails. An unreadable or malformed source
+ * is conservatively pending, while a positively absent NVRAM key is clear.
+ */
+#define LAN_DHCP_IAPP_RESTART_RETRY_NVRAM_KEY "lan_iapp_restart_retry"
+
 static inline int
-lan_dhcp_iapp_restart_retry_required(int probe_status)
+lan_dhcp_iapp_restart_retry_required(int probe_status,
+				     int fallback_read_status,
+				     const char *fallback_value)
 {
-	return probe_status != 0;
+	if (probe_status != 0 || fallback_read_status < 0 ||
+	    fallback_read_status > 1)
+		return 1;
+	if (fallback_read_status == 0)
+		return 0;
+	return !fallback_value || strcmp(fallback_value, "0") != 0;
+}
+
+static inline int
+lan_dhcp_iapp_restart_retry_fallback_update_status(int api_status,
+						   int saved_errno)
+{
+	if (api_status == 0)
+		return 0;
+	return api_status > 0 ? api_status :
+		(saved_errno > 0 ? saved_errno : EIO);
+}
+
+typedef int (*lan_dhcp_iapp_retry_marker_operation_fn)(void *context,
+							 int retry_pending);
+
+static inline int
+lan_dhcp_iapp_restart_retry_markers_update_with_ops(
+	int restart_status,
+	lan_dhcp_iapp_retry_marker_operation_fn queue_marker_operation,
+	lan_dhcp_iapp_retry_marker_operation_fn fallback_marker_operation,
+	void *context, int *marker_status)
+{
+	int queue_status, queue_errno, fallback_status, fallback_errno;
+	int queue_error, fallback_error, first_error = 0;
+	int retry_pending = restart_status != 0;
+
+	if (marker_status)
+		*marker_status = 0;
+	if (!queue_marker_operation || !fallback_marker_operation) {
+		if (marker_status)
+			*marker_status = EINVAL;
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	errno = 0;
+	queue_status = queue_marker_operation(context, retry_pending);
+	queue_errno = errno;
+	queue_error = lan_dhcp_iapp_restart_retry_fallback_update_status(
+		queue_status, queue_errno);
+
+	errno = 0;
+	fallback_status = fallback_marker_operation(context, retry_pending);
+	fallback_errno = errno;
+	fallback_error = lan_dhcp_iapp_restart_retry_fallback_update_status(
+		fallback_status, fallback_errno);
+
+	if (queue_error != 0)
+		first_error = queue_error;
+	else if (fallback_error != 0)
+		first_error = fallback_error;
+
+	if (marker_status)
+		*marker_status = first_error;
+	errno = first_error;
+	return first_error;
 }
 
 /* Retain the established BOUND/changed-lease restart and include retries. */
