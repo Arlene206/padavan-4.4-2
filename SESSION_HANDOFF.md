@@ -2,12 +2,12 @@
 
 ## Current repository state
 
-- Live `main` before this documentation correction: `3186a4c522484db1aa5f300192a5d6ed46b3b297`.
-- Current firmware production-source/test SHA: `80a5a07b9b1e01ea58bdaed528941ed7222e7d80`. Commit `3186a4c` changes only the process-lifecycle workflow assertion and canonical records; no firmware source was changed.
-- GPIO source sequence: `a23897ed73cf9e9e9c6a7d379d1e8e3693be36bd`, `447ea6039068a06772d5cc785b1ba5e5c6a17de6`, `ee67d706519977514f9ea1e3cf69e72068bce24f`, `b6a0e40a68181957dda067e1f2968d66fc456ff4`, `661ed532ecb0c908d84396a1cc0113e499320908`, and `80a5a07b9b1e01ea58bdaed528941ed7222e7d80`; workflow/checker follow-ups include `8d1db54cae9b90d7700a269f94fffe828c0ff687`, `8ecd0a673d973f5c603b3493c502e6cbe13a143f`, `2c484634d966d0d18b1315f2f751b0d67de6c90c`, `606d887fac188c9fca006aa713d4d6548b4da2ce`, and `3186a4c522484db1aa5f300192a5d6ed46b3b297`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. All historical `work/*` refs remain untouched.
-- Historical PR #1 is closed/unmerged. Its older AliDDNS HMAC/CA changes are superseded by current main's EVP_MAC HMAC helper, stdin-only secret transport, CA bundle validation/rollback, tests and CI; no PR branch port is needed.
-- No local full firmware checkout/toolchain or physical router is available. Remote exact-SHA builds establish L3 only; physical-router L4 remains unverified.
+- Live `main` immediately before this handoff checkpoint: `75035cb563ce43902b4f091b36691c5e851a310f`. This documentation update is a new atomic child of that SHA; read the live ref to obtain the resulting head.
+- Latest firmware production-source commit: `027a9bb341fe06266a9753eca2a84c247ad41857` (`fix: restore VLMCSD after runtime firewall authorization`). Later commits `8bbe68d2cee1a34a802d8851049c26c23a5f48eb`, `757501cf9a0447558749a589b3ee4d9471d8cba2`, and `75035cb563ce43902b4f091b36691c5e851a310f` correct source-contract checkers and update `dev_log.md`; they do not change firmware C behavior.
+- Related atomic commits in this session: `f9edefa3177ce87477b00ed315d58ba5ac31259b` aligns the Process lifecycle checker; `1ff028dc12668723c09c8bb08e00888b4c1e4a47` withdraws a false-positive firmware WINS refresh; `ba8b545206c19140c5b9cfb23066511c41313d8d` adds WINS/VLMCSD transition coverage; `027a9bb341fe06266a9753eca2a84c247ad41857` fixes runtime VLMCSD recovery.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Historical `work/*` refs remain untouched.
+- Historical PR #1 remains closed/unmerged. No PR branch port is needed.
+- No local full firmware checkout/toolchain or physical router is available. Remote Actions can establish host/build L3 only; physical-router L4 remains unverified.
 
 ## Completed source slice
 
@@ -17,36 +17,55 @@
 - Readiness is published only after successful netlink subscriber setup and `btn_ev` initialization.
 - GPIO startup/timing regression `#53214616744` PASS on production SHA `80a5a07`; the duplicated umbrella assertion was corrected in `3186a4c` to check the actual policy helpers in `gpio_btn_daemon_policy.h`.
 
+### WINS/NMBD DHCP option 44 transition audit
+
+- Traced `start_wins()`, `stop_nmbd()`, `restart_nmbd()`, `restart_smbd()`, `run_samba()`, storage hotplug `start_stor_apps()`, standalone `stop_samba()`, `stop_ftpsamba()`, `stop_stor_apps()`, and PID 1 `RCN_RESTART_NMBD` / `RCN_RESTART_WINS` notification paths.
+- WINS remains independent of storage-backed Samba shares. Selective `stop_samba_locked(0)` preserves nmbd while WINS is enabled and refuses a stop when the WINS selector cannot be read. Forced restart paths refresh DNSMasq after the attempted daemon transition. Storage hotplug compares live nmbd inventory before/after and queues a DNSMasq refresh for changed/unknown presence or a failed start that leaves nmbd absent.
+- DNSMasq publishes local DHCP option 44 only when WINS is enabled and live nmbd inventory is confirmed RUNNING; unknown state fails closed. An explicit external `dhcp_wins_x` remains independent.
+- Added the stable WINS-enabled → WINS-enabled Samba restart case in `samba_process_policy.c`: even when the selector is unchanged, restarting nmbd still requires DHCP refresh. The WINS checker also pins the ordering/status merge for PID 1 NMBD/WINS notifications.
+
+### VLMCSD runtime firewall recovery
+
+- Found a real gap in `services_refresh_protected_listeners_runtime_policy()`: runtime firewall/mode revocation stopped VLMCSD and refreshed DNSMasq, but a later verified grant restored remote VPN listeners only. When `vlmcsd_enable=1`, KMS remained stopped and `_VLMCS._tcp` stayed absent until a separate manual restart or boot.
+- Commit `027a9bb` adds a pending latch on revocation. KMS is restored only after the new runtime mode is promoted and every protected/remote/UPnP containment group is confirmed. It then starts VLMCSD and rebuilds DNSMasq. The latch clears only when both start and DNS refresh succeed; failures preserve the primary errno and leave the recovery pending for a later refresh.
+- Added policy unit tests for verified grant + containment gates and retry-latch behavior, plus integration assertions for revoke → containment → mode promotion → KMS start → DNS refresh → latch update.
+- Checker-only follow-ups `8bbe68d` and `75035cb` correct compact-source whitespace assertions in the firewall integration script. `757501c` aligns the DNSMasq checker with the new pre-stop latch and later refresh gate.
+
 ### Stop-group and firmware-update restoration review
 
-- Traced `stop_misc()`, `RECORD_SERVICE_STOP`, `kill_services()` and `firmware_update_restore_misc_services()`. Independent stop attempts preserve the first error; restore starts are identity-checked/idempotent and retain the primary firmware-preparation errno. No new reproducible source defect was found, so no C change was made.
-- The firmware-update source contract verifies DNSMasq refresh after VLMCSD teardown and on abort restoration. The Process lifecycle umbrella also runs firmware-update snapshot/rollback, notification propagation and VLMCSD startup-grace checks.
+- Traced `stop_misc()`, `RECORD_SERVICE_STOP`, `kill_services()` and `firmware_update_restore_misc_services()`. Independent stop attempts preserve the first error; restore starts are identity-checked/idempotent and retain the primary firmware-preparation errno.
+- Commit `46475b8` briefly added an unnecessary firmware-preparation WINS refresh based on the incorrect assumption that `stop_services_without_usb_printer(0)` stops nmbd. Inspection showed that it does not; nmbd is stopped by `stop_services_lan_wan()`. Commit `1ff028d` atomically reverted the false-positive change. Do not reintroduce it.
+- The remaining firmware-update source contract still verifies the original VLMCSD-only KMS DNS refresh and rollback behavior.
 
 ## Verification boundary
 
 ### Exact-head Actions
 
-- Product-source SHA `80a5a07b9b1e01ea58bdaed528941ed7222e7d80`: GPIO `#53214616744`, AP/router `#53214616818`, HTTPD `#53214616710`, Process inventory audit `#53214616677`, SkipDBv2 `#53214616733`, NVRAM audit `#53214616763`, XY-C1 `#53214616689`, and Wireless DBDC `#53214616669` all PASS.
-- XY-C1 `#53214616689`: Build XY-C1, TRX verification and artifact upload all PASS; artifact `XY-C1-firmware-80a5a07b9b1e01ea58bdaed528941ed7222e7d80`, 13,100,801 bytes.
-- Wireless DBDC `#53214616669`: JCG-Q10Pro and JCG-836PRO cross-build, TRX verification and uploads PASS; artifacts 18,556,457 and 21,688,891 bytes respectively.
-- Process inventory/lifecycle umbrella `#53214616637` failed on the old SHA because its GPIO assertion looked for retry code in the caller instead of the policy header. The corrected workflow in `3186a4c` passed as `#53215476261` on exact head `3186a4c522484db1aa5f300192a5d6ed46b3b297`; all jobs and steps completed successfully.
-- On `3186a4c`, HTTPD `#53215476588`, MiniUPnP UDP/M-SEARCH/select/NFQUEUE/input regressions `#53215476284`, `#53215476218`, `#53215476216`, `#53215476266`, `#53215476273`, workflow file-size guard `#53215476334`, and 802.1x event-loop/RADIUS `#53215476235` PASS.
-- AI handoff validator `#53215476227` failed only because this handoff omitted the exact required phrase `Before context exhaustion`. This checkpoint adds the missing rule and updates the stale GPIO/firmware evidence; the new exact-head validator run is pending.
-- L3 is verified for production source `80a5a07` only. Physical-router L4 is NOT VERIFIED.
+- Process lifecycle checker alignment `f9edefa`: Process inventory/lifecycle regression `#53218644142` PASS.
+- WINS/VLMCSD regression coverage `ba8b545`: Samba configuration stability `#53219599073`, Process inventory `#53219599027`, and XY-C1 build `#53219599018` all PASS.
+- Revert commit `1ff028d`: Process inventory run `#53219199106` PASS.
+- Runtime VLMCSD fix `027a9bb`: Process inventory `#53219940689` PASS and AI handoff documentation `#53219940922` PASS. The first Firewall Startup run `#53219940664` and DNSMasq run `#53219941083` failed in source-contract assertions, not firmware runtime tests:
+  - Firewall checker initially searched a compacted string with whitespace; corrected across `8bbe68d` and `75035cb`.
+  - DNSMasq checker selected the pre-stop pending-latch `if (!allow_listeners)` instead of the later DNS refresh block; corrected in `757501c`.
+- Exact checker reruns: DNSMasq lifecycle `#53220255062` PASS on `757501c`; Firewall Startup Stability `#53220338158` PASS on `75035cb`; AI handoff contract `#53220338113` PASS on `75035cb`.
+- XY-C1 firmware validation for production source `027a9bb`, run `#53219941010`, was still IN_PROGRESS at the last check: job `164807893391` was in `Build XY-C1` with 59 prior steps successful; TRX verification and artifact upload had not yet run. Recheck this exact run before claiming L3.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-### Continue DNSMasq/WINS/VLMCSD service-state consistency review
+### Finish exact-source verification and continue distinct WINS/VLMCSD lifecycle gaps
 
-- Firmware-update VLMCSD DNSMasq refresh and abort-restore ordering are now covered by `scripts/check_firmware_update_notification.py`; the exact Process umbrella `#53215476261` passed its source-contract and lifecycle regression steps.
-- Next inspect runtime WINS/NMBD and VLMCSD transitions for a remaining stale DHCP option 44 or `_VLMCS._tcp` publication window, including failed start/stop and refresh error propagation. Continue only on a distinct reproducible gap; do not repeat the completed GPIO, WAN DHCP-overlap, PID-file authority or `stop_misc()` audits.
+- First close the only outstanding production-source validation: exact XY-C1 run `#53219941010` on `027a9bb`. If it fails, inspect its first causal step and repair; if pending, continue independent review.
+- Firewall startup policy and DNSMasq source-contract workflows now PASS on their respective checker commits. The new KMS recovery implementation itself has not changed since `027a9bb`.
+- Continue only where a distinct runtime WINS/NMBD or VLMCSD transition defect is reproducible. Do not repeat the completed GPIO, WAN DHCP-overlap, PID-file authority, `stop_misc()`, Samba stop-policy, or false firmware-WINS-refresh investigations.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and the frozen backup ref; confirm their heads before making any change.
-2. Inspect the exact-head AI handoff validator run triggered by this checkpoint. If it fails, fix the first causal checker requirement; if pending, continue the independent WINS/VLMCSD review.
-3. Continue from `start_wins()` / `stop_wins()` and `start_vlmcsd()` / `stop_vlmcsd()` into their DNSMasq refresh callers. Verify only live process inventory can authorize local DHCP option 44 or `_VLMCS._tcp`; preserve external WINS values and primary stop/start errno.
-4. For any confirmed defect, add a focused GNU89 regression and source-order contract, then run exact-SHA Actions and the XY-C1/DBDC build gates when firmware production inputs change.
+1. Fetch live `main` and the frozen backup ref once; confirm the documentation checkpoint commit is live and backup remains unchanged.
+2. Inspect the AI handoff documentation validation run triggered by this checkpoint. Then inspect exact XY-C1 run `#53219941010` for production SHA `027a9bb341fe06266a9753eca2a84c247ad41857`. Do not wait on PENDING; continue independent work.
+3. If XY-C1 fails, diagnose the first causal step from job logs and fix it in a new atomic commit. If it passes, record the build/TRX/artifact outcome accurately.
+4. Continue from distinct WINS/NMBD or VLMCSD transitions only; keep DNSMasq local WINS and KMS discovery publication tied to live daemon inventory and preserve the first lifecycle errno.
+5. For any new production change, add a focused regression/source contract, create one complete Git tree/commit, update `main` with `force:false` and the expected parent SHA, then inspect Actions for that exact SHA.
 
 ## Mandatory handoff checkpoint
 
