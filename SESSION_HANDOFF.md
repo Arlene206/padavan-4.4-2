@@ -1,12 +1,11 @@
-## 2027-01-02 — Correct firewall listener snapshot assertion boundary
+## 2027-01-02 — Align udpxy port-range assertion with local builder state
 
-- Parent main: `bcf3679b0d3f75bf78113877823f5bab463d24fc`.
-- Exact Firewall Startup Stability push run #53248565342 failed at step 23, “Verify required NAT restore gates WAN startup”. Earlier steps, including the shared-filter and remote-listener snapshot regressions, passed.
-- Root cause was a workflow contract indexing error, not a production defect: `listener_ports` contained `http_lanport` twice, so `listener_ports[9:]` incorrectly included `udpxy_wport` among the remaining local Transmission/Aria settings. Production `ipt_filter_rules()` already consumes `remote_snapshot->udpxy_wport` before opening the rule file.
-- Removed the duplicate workflow marker while retaining Transmission/Aria read-order checks. No production source or runtime policy changed.
-- Targeted structural check against the current production builder and corrected workflow tuple: PASS. Exact-head Actions for THIS COMMIT: PENDING.
-- Next action: inspect the exact push run for this commit and fix its first subsequent failure, if any. Once Firewall Startup Stability passes, continue the checked shared-generation work for Battlenet/VTS auxiliary gates and Transmission/Aria listeners; keep VTS per-entry row consistency as a separate unaudited item.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Parent main: `ced31540054d2c671964f4452b4b46d4536d030a`.
+- Exact Firewall Startup Stability #53249235922 failed at the NAT/filter source-contract step after the preceding host regressions and prior source assertions passed.
+- The checker expected a direct `firewall_unprivileged_port_is_safe(i_udpxy_port)` call in all three rule builders. The production path intentionally copies the snapshot port into `lport` and validates that local variable. The checker now pins that copy-before-gate dataflow for IPv4 filter, IPv6 filter and IPv4 NAT; the port-boundary regression remains intact.
+- This is a workflow-contract correction only; no firmware source changed. Targeted source-dataflow checks PASS. Exact-head Actions for THIS COMMIT are PENDING.
+- Next action: inspect the exact Firewall Startup Stability push run for this commit. After it passes, continue the remaining shared Battlenet/VTS and Transmission/Aria snapshot work; keep VTS per-entry row consistency separate.
+- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 
@@ -22,7 +21,7 @@
 ### Firewall rule-generation snapshot coherence (P1 stability)
 
 - The current firewall work is consolidating checked NVRAM inputs into generation-consistent snapshots before generating IPv4/IPv6 rule files. The existing slices already cover shared filter gates (ping/UPnP/XUPNPD), remote listeners (HTTP/HTTPS/SSH/FTP/udpxy), WAN IPv4, NAT/DMZ and VPN selectors. Preserve their checked-read, close-status and fail-closed behavior; do not re-audit completed migrations without new evidence.
-- The latest source-contract run #53248565342 failed only because the workflow duplicated the `http_lanport` marker in its `listener_ports` tuple, which shifted the `[9:]` slice and treated remote-snapshot-owned `udpxy_wport` as a direct per-builder read. The duplicate marker has been removed in the current main checkpoint; exact-head push Actions are pending.
+- The latest exact-head Firewall Startup Stability run #53249235922 also reached the NAT/filter source-contract step and failed because it expected a direct `firewall_unprivileged_port_is_safe(i_udpxy_port)` call. The builders validate the copied local `lport`; the checker is being changed to assert copy-before-gate ordering across IPv4 filter, IPv6 filter and IPv4 NAT. Exact-head retest is pending.
 - After the firewall workflow passes, inspect the remaining Battlenet/VTS auxiliary gates and Transmission/Aria listener configuration. Build one coherent checked snapshot for those settings, preserving conditional reads and cleanup on read/close failure; add GNU89 regression tests for enabled/disabled combinations, partial reads and close failures.
 - VTS's per-entry translation rows are still separately read. Keep that separate audit visible; do not claim full VTS row-generation coherence.
 - Before production edits, inspect the snapshot structs/readers, both IPv4/IPv6/NAT generation callers and all workflow/test consumers. If the current test uncovers a real production mismatch, fix the runtime path rather than weakening the contract.

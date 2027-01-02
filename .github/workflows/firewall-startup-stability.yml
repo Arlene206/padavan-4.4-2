@@ -1574,8 +1574,13 @@ jobs:
           for signature, builder in (("IPv4 filter", ipv4_filter),
                                      ("IPv6 filter", ipv6_filter),
                                      ("IPv4 NAT", nat_builder)):
-              assert "firewall_unprivileged_port_is_safe(i_udpxy_port)" in builder, signature
-              assert "firewall_unprivileged_port_is_safe(lport)" in builder, signature
+              # The builder copies the snapshot value to its local lport before
+              # applying the shared unprivileged-port gate. Assert that dataflow
+              # instead of requiring a second direct check of i_udpxy_port.
+              udp_port_copy = builder.index("lport = i_udpxy_port;")
+              udp_port_gate = builder.index(
+                  "firewall_unprivileged_port_is_safe(lport)", udp_port_copy)
+              assert udp_port_copy < udp_port_gate, signature
           assert "firewall_unprivileged_port_is_safe(0)" in filter_test
           assert "firewall_unprivileged_port_is_safe(65536)" in filter_test
           assert "firewall_vts_entry_count_is_safe(64)" in filter_test

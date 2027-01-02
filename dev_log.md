@@ -1,3 +1,15 @@
+## 2027-01-02 — Align udpxy port-range assertion with local builder state
+
+- Parent main: `ced31540054d2c671964f4452b4b46d4536d030a`; exact Firewall Startup Stability run #53249235922 failed at the existing NAT/filter source-contract step after all 22 earlier steps passed.
+- The failing check required every IPv4 filter, IPv6 filter and IPv4 NAT builder to contain a direct `firewall_unprivileged_port_is_safe(i_udpxy_port)` call. Production code consistently copies the shared snapshot port to local `lport` and then validates `firewall_unprivileged_port_is_safe(lport)`; the direct-variable assertion duplicated the same semantic check and did not match the builder's established local dataflow.
+- Replaced the obsolete direct-expression assertion with a source-order contract that requires `lport = i_udpxy_port;` before the unprivileged-port gate for all three builders. The existing boundary-vector regression for 0, 1023, 1024, 65535 and 65536 remains enabled; no runtime source changed.
+- Targeted source-dataflow verification across IPv4 filter, IPv6 filter and IPv4 NAT plus corrected checker shape: PASS. Local full checkout is unavailable; exact-head Actions provide the regression execution.
+- Exact push Actions for THIS COMMIT: PENDING.
+- Next action: inspect Firewall Startup Stability for this exact SHA. If it passes, begin the pending shared snapshot for Battlenet/VTS feature gates and Transmission/Aria listeners, with conditional reads, first-error/close handling and GNU89 fault-injection coverage; defer per-entry VTS row-generation consistency as a separate audit.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Correct firewall listener snapshot assertion boundary
 
 - Parent main: `bcf3679b0d3f75bf78113877823f5bab463d24fc`; exact Firewall Startup Stability push run #53248565342 failed at step 23, “Verify required NAT restore gates WAN startup”. Its earlier shared-filter, remote-listener snapshot and policy regressions passed.
