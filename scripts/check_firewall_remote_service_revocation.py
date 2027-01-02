@@ -696,7 +696,7 @@ assert revoke_latch < protected_stop < mode_promote < local_restore_gate < local
 assert "if(vlmcsd_restore_start_status!=0)logmessage(" in refresh_compact
 assert "if(vlmcsd_dns_refresh_status!=0)logmessage(" in refresh_compact
 assert "vlmcsd_restore_start_status" in refresh_compact[
-    refresh_compact.index("if (remote_authorization_status != 0)"):
+    refresh_compact.index("if(remote_authorization_status!=0)"):
 ]
 assert "vlmcsd_dns_refresh_status" in refresh_compact[
     refresh_compact.index("return rc_first_service_start_status("):

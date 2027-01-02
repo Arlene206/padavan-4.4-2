@@ -1,3 +1,10 @@
+## 2027-01-01 — Fix firewall runtime recovery checker whitespace mismatch
+
+- The exact-SHA Firewall Startup Stability run for `027a9bb341fe06266a9753eca2a84c247ad41857` reached `check_firewall_remote_service_revocation.py` and failed at line 699 before unit-test compilation. The checker had compacted the source text but searched it using a whitespace-preserving token for `if (remote_authorization_status != 0)`.
+- Corrected the assertion to search the compact form `if(remote_authorization_status!=0)`. This is a test-checker-only correction; the VLMCSD recovery implementation is unchanged. The new commit must be checked on its own exact SHA.
+
+---
+
 ## 2027-01-01 — Restore VLMCSD after runtime firewall authorization returns
 
 - Found a real lifecycle gap in `services_refresh_protected_listeners_runtime_policy()`: a denied firewall/mode refresh stops `vlmcsd` and refreshes DNSMasq, but a later verified authorization grant only restores remote VPN listeners. The protected local service was left stopped indefinitely even when `vlmcsd_enable=1`; its `_VLMCS._tcp` SRV record therefore stayed absent until a separate manual restart/boot.
