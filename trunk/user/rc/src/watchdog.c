@@ -908,9 +908,19 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 		logmessage("watchdog", "%s radio scheduler state recovered", band);
 	previous_radio_error[band_index] = 0;
 
-	/* A disabled radio has no time-driven work; preserve historical behavior. */
-	if (!enabled)
+	/*
+	 * A disabled band cannot have a live guest VIF. Clear the guest cache after
+	 * resolving radio state so a stale ON notification cannot survive
+	 * disablement and suppress a later guest activation after re-enable.
+	 */
+	if (!enabled) {
+		if (watchdog_wireless_disabled_band_guest_cache_reset_required(
+			    enabled, radio_on)) {
+			svcStatus[guest_item] = -1;
+			previous_guest_error[band_index] = 0;
+		}
 		return;
+	}
 	status = watchdog_nvram_read_int_status(reload_key, 0, &reload_marker);
 	status = watchdog_wireless_reload_marker_status(
 		status, reload_marker, &reload_required);

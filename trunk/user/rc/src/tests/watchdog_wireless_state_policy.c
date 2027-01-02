@@ -266,6 +266,25 @@ static void test_guest_on_waits_for_verified_main_ap(void)
 	assert(watchdog_wireless_guest_main_ready_status(-1, 0, 1) == -EINVAL);
 }
 
+static void
+test_disabled_band_invalidates_guest_cache(void)
+{
+	int guest_cache = 1;
+	int previous_guest_error = EIO;
+
+	assert(watchdog_wireless_disabled_band_guest_cache_reset_required(0, 0));
+	if (watchdog_wireless_disabled_band_guest_cache_reset_required(0, 0)) {
+		guest_cache = -1;
+		previous_guest_error = 0;
+	}
+	assert(guest_cache == -1 && previous_guest_error == 0);
+
+	/* Other states retain the existing scheduler's normal reconciliation. */
+	assert(!watchdog_wireless_disabled_band_guest_cache_reset_required(0, 1));
+	assert(!watchdog_wireless_disabled_band_guest_cache_reset_required(1, 0));
+	assert(!watchdog_wireless_disabled_band_guest_cache_reset_required(1, 1));
+}
+
 int main(void)
 {
 	test_snapshot_preserves_cache_on_backend_error();
@@ -286,6 +305,7 @@ int main(void)
 	test_transaction_enametoolong_preserves_wireless_cache();
 	test_guest_enable_flag_errors_keep_their_origin();
 	test_time_conversion_overflow_preserves_cached_state();
+	test_disabled_band_invalidates_guest_cache();
 	puts("watchdog wireless tri-state cache policy: PASS");
 	return 0;
 }

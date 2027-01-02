@@ -1,3 +1,9 @@
+# 2027-01-02 — Invalidate stale guest cache when a wireless band is disabled
+
+- Production fix (THIS COMMIT): `watchdog_wireless_band_timecheck()` previously returned on `!enabled` before clearing the guest cache. When a radio-off request had been accepted while guest-ON was cached, disabling the band left stale guest state behind and could suppress the next guest-ON transition after re-enable. Disabled/off bands now invalidate the guest cache and its previous error state.
+- Added a focused policy regression and an integration source contract requiring the disabled-band cache reset before the scheduler returns. Local GNU89 `-Wall -Wextra -Werror` ASan/UBSan policy harness: PASS. Full watchdog policy suite and source contract must be checked on the exact push SHA.
+- Parent main before this change: `ab36312cfc3a72bd330966936e05254ea08b4c25`; this complete tree/commit is the source milestone (resolve THIS COMMIT to main HEAD on recovery).
+
 # 2027-01-02 — Fix RT3352 scheduled radio wake when all VIFs are down
 
 - Production commit `ef08f6f27d1afdf682ac4d87405fdb0491072e71`: `mlme_radio_rt_apply()` now uses `find_wlan_if_for_radio_control(0)` rather than the UP-only selector in the RT3352 MII build. This preserves the first registered DOWN VIF as a valid control endpoint after scheduled-off restart, while still preferring an UP VIF and failing closed if all candidates are absent.

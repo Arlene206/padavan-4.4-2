@@ -147,4 +147,15 @@ watchdog_wireless_guest_main_ready_status(int guest_on,
 	return main_ap_is_up ? 0 : -ENETDOWN;
 }
 
+/*
+ * A disabled radio band also tears down its guest VIF. Do not carry a stale
+ * guest-ON notification cache into a later radio re-enable.
+ */
+static inline int
+watchdog_wireless_disabled_band_guest_cache_reset_required(int enabled,
+							int radio_on)
+{
+	return !enabled && !radio_on;
+}
+
 #endif /* WATCHDOG_WIRELESS_STATE_POLICY_H */

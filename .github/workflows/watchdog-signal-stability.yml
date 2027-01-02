@@ -288,6 +288,19 @@ jobs:
               "svcStatus[guest_item]=-1;", radio_off_queue
           )
           assert radio_invalid < radio_shutdown < radio_off_queue < radio_guest_invalidate
+          disabled_band = compact.index("if(!enabled){")
+          disabled_cache_gate = compact.index(
+              "watchdog_wireless_disabled_band_guest_cache_reset_required(enabled,radio_on)",
+              disabled_band,
+          )
+          disabled_guest_reset = compact.index("svcStatus[guest_item]=-1;", disabled_band)
+          disabled_error_reset = compact.index(
+              "previous_guest_error[band_index]=0;", disabled_guest_reset
+          )
+          disabled_return = compact.index("return;", disabled_error_reset)
+          assert disabled_band < disabled_cache_gate < disabled_guest_reset < disabled_error_reset < disabled_return
+          assert "test_disabled_band_invalidates_guest_cache" in test
+          assert "watchdog_wireless_disabled_band_guest_cache_reset_required" in policy
           guest_invalid = compact.index(
               "if(watchdog_wireless_schedule_config_error_requires_shutdown(status)){",
               guest_allowed,

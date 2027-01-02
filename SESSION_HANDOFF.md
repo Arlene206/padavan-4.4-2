@@ -32,10 +32,15 @@
   - Latest handoff-only refresh `6eb34de1a6b05bb3b629eb72242679832a8886d8` passed AI handoff validation #53303277289.
 - The exact XY-C1 and dual-DBDC L3 evidence above belongs only to production source SHA `ef08f6f`. Hardware L4 remains NOT VERIFIED.
 
+## Latest P1 fix — disabled wireless-band guest-cache invalidation
+- Source change and regression are in THIS COMMIT (the commit containing this handoff checkpoint): `watchdog_wireless_band_timecheck()` now clears the guest scheduler cache and previous guest error when a band is disabled and its resolved radio target is OFF. Previously the `!enabled` early return bypassed the guest-cache reset already performed by the enabled-but-radio-OFF path.
+- Changed files: `watchdog.c`, `watchdog_wireless_state_policy.h`, `tests/watchdog_wireless_state_policy.c`, and `watchdog-signal-stability.yml`. Added GNU89 policy coverage and an exact caller/source-order assertion. Focused host sanitizer harness PASS; full exact-SHA Actions results must be read from main history and the push event.
+- Parent main before this change: `ab36312cfc3a72bd330966936e05254ea08b4c25`. Product baseline for this checkpoint is THIS COMMIT; resolve it to the current main HEAD rather than relying on an earlier SHA.
+
 ## First task for the next session
-1. RT3352 MII profile survey is complete: all 55 in-tree board `kernel-4.4.x.config` files inspected contained no `CONFIG_RT3352_INIC_MII`; `trunk/user/cflags.mk` still maps that optional kernel symbol to `USE_RT3352_MII`. Therefore no current in-tree board-specific MII build is available; treat this branch as legacy/custom-profile support and keep that specific compile/runtime coverage NOT VERIFIED. Do not invent a board target.
-2. Continue with a distinct caller-backed P1 defect in the network/wireless/router-state queue; do not repeat completed service-lifecycle, broad procfs or RT3352 radio-wake reviews.
-3. Keep exact-SHA CI states and this handoff current; PENDING is not PASS.
+1. Investigate the caller/ownership contract for DHCPv6 teardown before changing it: `wan6_down()` stops the global DHCPv6 client before reading the unit-specific interface snapshot. Trace its `net_wan.c` and `net_ppp.c` callers and confirm whether a different WAN unit's active DHCPv6 client can be affected; do not assume the apparent global-vs-unit mismatch is a bug until caller evidence proves it.
+2. Continue the distinct P1 network/wireless/router-state queue after that focused audit. Do not repeat completed service-lifecycle, broad procfs or RT3352 radio-wake reviews.
+3. Keep exact-SHA CI states accurate; PENDING is not PASS. Hardware L4 remains unverified unless tested on a physical router.
 
 ## Commit and compatibility rules
 - For each logical production change: finish all blobs, create one complete Git tree, one parented commit, then update `main` with `force:false` and the current `expected_sha`.
