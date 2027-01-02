@@ -1,3 +1,9 @@
+## 2027-01-02 — Include shared IPv6 policy dependency in NFS export regression
+
+- Parent main SHA: 4f313f5a1d019e9dd051f6ee49ce808f69d893a4; resulting commit: THIS COMMIT.
+- Exact-head USB storage hotplug run #53270393516 failed at the NFS export policy test compile: `storage_nfs_export_policy.h` includes `ipv6_service_type_policy.h` from `trunk/user/shared/src`, but the workflow supplied only `-I trunk/user/rc/src`. The C source and policy are valid; the test harness omitted the production shared include directory.
+- Added the shared include directory to that compile and added the shared header to both push and pull-request path filters, so future edits to the header re-run the dependent regression.
+- The fix is workflow-only; rerun the exact new SHA before treating the storage workflow as green. The failing run was #53270393516 on ancestor `3c6e631c...`.
 ## 2027-01-02 — RT3352 guest disable removes stale AP/router bridge membership
 
 - Parent source SHA: `246b7d0dbb4da639a8c7fa4600a3bde9519cbd61`; production commit: `fe45baf44234c9f387767909f08d5e9b2570a645`; workflow-contract synchronization: `f92cfc458be253770e0b6a4ec80d15b087f46da1`.

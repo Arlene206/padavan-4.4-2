@@ -141,6 +141,7 @@ on:
       - "trunk/user/rc/src/usb_hotplug_event_policy.h"
       - "trunk/user/rc/src/storage_nfs_export_policy.h"
       - "trunk/user/rc/src/tests/storage_nfs_export_policy.c"
+      - "trunk/user/shared/src/ipv6_service_type_policy.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/tests/config_file_sync_parent_path.c"
       - "trunk/user/rc/src/msd_lite_config_file.h"
@@ -316,6 +317,7 @@ on:
       - "trunk/user/rc/src/usb_hotplug_event_policy.h"
       - "trunk/user/rc/src/storage_nfs_export_policy.h"
       - "trunk/user/rc/src/tests/storage_nfs_export_policy.c"
+      - "trunk/user/shared/src/ipv6_service_type_policy.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/tests/config_file_sync_parent_path.c"
       - "trunk/user/rc/src/msd_lite_config_file.h"
@@ -828,6 +830,7 @@ jobs:
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
             -I trunk/user/rc/src \
+            -I trunk/user/shared/src \
             trunk/user/rc/src/tests/storage_nfs_export_policy.c \
             -o /tmp/storage-nfs-export-policy
           /tmp/storage-nfs-export-policy
