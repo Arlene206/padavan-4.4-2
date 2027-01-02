@@ -1,3 +1,14 @@
+## 2027-01-02 — Align MAC filter assertions with shared snapshot ownership
+
+- Parent main: `3703d63ac626106a2e8002f0392d20485136425b`; exact Firewall Startup Stability run #53249453742 failed at the NAT/filter source-contract step after the earlier GNU89 snapshot regressions and preceding assertions passed.
+- The stale checker still required direct MAC mode/drop and count readers in both IPv4 and IPv6 filter builders. Production code had already moved all three values into the checked `firewall_filter_shared_snapshot`; both builders copy the snapshot fields before opening the rule file.
+- Replaced the obsolete direct-reader assertions with checks for the three snapshot-owned fields and their pre-file ordering. No firmware source changed.
+- Targeted source validation across both builders: PASS. Exact-head Actions for THIS COMMIT: PENDING.
+- Next action: inspect the exact Firewall Startup Stability run for this commit. Once it passes, continue the auxiliary-service snapshot for Battlenet/VTS gates and Transmission/Aria listeners; keep VTS per-entry row consistency separate.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Align udpxy port-range assertion with local builder state
 
 - Parent main: `ced31540054d2c671964f4452b4b46d4536d030a`; exact Firewall Startup Stability run #53249235922 failed at the existing NAT/filter source-contract step after all 22 earlier steps passed.
