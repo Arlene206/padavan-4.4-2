@@ -1,4 +1,9 @@
 # Session handoff — 2027-01-02
+## Latest network fix — stale PPP IPv6-down callback ownership
+- `ppp_wan_unit()` maps all PPPoE-MWAN per-link `LINKNAME` values to one logical WAN unit 0; the defect was not separate NVRAM units. Each PPP callback still carries its own `IFNAME`, while the global DHCPv6 client and saved `wan0_ifname6` identify one active owner. A stale peer-link down callback could stop DHCPv6 and tear down a newer saved owner.
+- Added `wan6_down_for_ppp_callback()`, which reads the same coherent service/owner snapshot before stopping the global client and returns without side effects when the callback IFNAME does not match the saved owner. Generic WAN stop retains its original stop-before-snapshot ordering. Regression tests cover matching, stale, empty and missing names; source contract pins pre-stop ownership validation and the `ipv6down_main()` caller.
+- Exact-SHA Actions for this source slice must be verified; hardware L4 remains NOT VERIFIED.
+
 
 ## Repository state
 - Repository: Arlene206/padavan-4.4-2; authorized branch: main.

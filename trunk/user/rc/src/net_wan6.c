@@ -2369,15 +2369,54 @@ native_failed:
 }
 #undef WAN6_NATIVE_CHECK
 
-int wan6_down(char *wan_ifname, int unit)
+static int
+wan6_down_internal(char *wan_ifname, int unit,
+			  const char *callback_ifname)
 {
 	struct wan6_teardown_config_snapshot teardown_snapshot;
 	struct nvram_transaction transaction;
 	int ipv6_type, stop_status, stop_errno, status, operation_status;
 	int failure_errno = 0;
+	int snapshot_ready = 0;
 	int clear_status, previous_if_exists, sit_if_exists, ipv6_sit;
 	int presence_status;
 	char *previous_ifname, *wan6_ifname;
+
+	if (callback_ifname) {
+		if (!callback_ifname[0]) {
+			errno = EINVAL;
+			return EINVAL;
+		}
+		/*
+		 * PPPoE-MWAN callbacks identify individual PPP links, while the WAN
+		 * owns one shared DHCPv6 client. Read the saved owner before touching
+		 * that global client; a stale peer-link callback is a no-op.
+		 */
+		errno = 0;
+		status = wan6_teardown_config_snapshot_read_with(
+			unit, IPV6_DISABLED, IPV6_NATIVE_STATIC, &teardown_snapshot,
+			wan6_snapshot_transaction_begin, wan6_snapshot_transaction_get,
+			wan6_snapshot_transaction_end, &transaction);
+		if (status != 0) {
+			failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
+			logmessage("WAN IPv6",
+				   "refusing PPP IPv6 teardown because saved DHCPv6 owner cannot be read for unit %d (status=%d)",
+				   unit, status);
+			errno = failure_errno;
+			return status;
+		}
+		if (!wan6_teardown_callback_owner_matches(
+			    teardown_snapshot.previous_ifname, callback_ifname)) {
+			logmessage("WAN IPv6",
+				   "ignoring stale PPP IPv6-down callback for %s; saved DHCPv6 owner is %s",
+				   callback_ifname,
+				   teardown_snapshot.previous_ifname[0] ?
+				   teardown_snapshot.previous_ifname : "(none)");
+			errno = 0;
+			return 0;
+		}
+		snapshot_ready = 1;
+	}
 
 	errno = 0;
 	stop_status = stop_dhcp6c();
@@ -2388,18 +2427,20 @@ int wan6_down(char *wan_ifname, int unit)
 		errno = stop_errno;
 		return stop_status;
 	}
-	errno = 0;
-	status = wan6_teardown_config_snapshot_read_with(
-		unit, IPV6_DISABLED, IPV6_NATIVE_STATIC, &teardown_snapshot,
-		wan6_snapshot_transaction_begin, wan6_snapshot_transaction_get,
-		wan6_snapshot_transaction_end, &transaction);
-	if (status != 0) {
-		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
-		logmessage("WAN IPv6",
-			   "refusing IPv6 teardown because coherent service/interface identity cannot be read for unit %d (status=%d)",
-			   unit, status);
-		errno = failure_errno;
-		return status;
+	if (!snapshot_ready) {
+		errno = 0;
+		status = wan6_teardown_config_snapshot_read_with(
+			unit, IPV6_DISABLED, IPV6_NATIVE_STATIC, &teardown_snapshot,
+			wan6_snapshot_transaction_begin, wan6_snapshot_transaction_get,
+			wan6_snapshot_transaction_end, &transaction);
+		if (status != 0) {
+			failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
+			logmessage("WAN IPv6",
+				   "refusing IPv6 teardown because coherent service/interface identity cannot be read for unit %d (status=%d)",
+				   unit, status);
+			errno = failure_errno;
+			return status;
+		}
 	}
 	ipv6_type = teardown_snapshot.ipv6_type;
 	previous_ifname = teardown_snapshot.previous_ifname;
@@ -2606,6 +2647,23 @@ int wan6_down(char *wan_ifname, int unit)
 
 	return status;
 }
+
+int
+wan6_down(char *wan_ifname, int unit)
+{
+	return wan6_down_internal(wan_ifname, unit, NULL);
+}
+
+int
+wan6_down_for_ppp_callback(char *ppp_ifname, int unit)
+{
+	if (!ppp_ifname || !ppp_ifname[0]) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	return wan6_down_internal(ppp_ifname, unit, ppp_ifname);
+}
+
 
 
 static int

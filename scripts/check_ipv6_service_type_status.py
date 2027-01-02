@@ -59,6 +59,9 @@ wan6_addr_static = function_body(wan6, "int" + chr(10) + "is_wan_addr6_static_st
 wan6_dns_static = function_body(wan6, "int" + chr(10) + "is_wan_dns6_static_status(")
 wan6_callback_policy = (ROOT / "trunk/user/rc/src/wan6_dhcp_callback_snapshot_policy.h").read_text()
 wan6_callback_test = (ROOT / "trunk/user/rc/src/tests/wan6_dhcp_callback_snapshot_policy.c").read_text()
+wan6_teardown_policy = (ROOT / "trunk/user/rc/src/wan6_teardown_policy.h").read_text()
+wan6_teardown_test = (ROOT / "trunk/user/rc/src/tests/wan6_teardown_policy.c").read_text()
+rc_header = (ROOT / "trunk/user/rc/src/rc.h").read_text()
 rc = (ROOT / "trunk/user/rc/src/rc.c").read_text()
 net_lan6 = (ROOT / "trunk/user/rc/src/net_lan6.c").read_text()
 lan6_policy = (ROOT / "trunk/user/rc/src/lan_addr6_reload_policy.h").read_text()
@@ -1535,6 +1538,47 @@ assert lan_snapshot_validate < lan_snapshot_copy < lan_snapshot_selector
 publish_log = lan_publish.index("cannotpublishupdatedLANaddresstoNVRAM(status=%d)")
 publish_restore = lan_publish.index("rc_service_lifecycle_restore_errno(status);", publish_log)
 assert publish_log < publish_restore < lan_publish.index("return-1;", publish_restore)
+
+
+
+
+# A PPP IPv6-down callback names one PPPoE-MWAN link, but DHCPv6 is a
+# single WAN-owned client. Ignore stale callbacks from peer links before
+# stopping that shared client or cleaning the currently saved owner.
+wan6_down_internal = function_body(
+    wan6, "static int" + chr(10) + "wan6_down_internal("
+)
+wan6_down_internal_compact = "".join(wan6_down_internal.split())
+callback_owner_read = wan6_down_internal_compact.index(
+    "wan6_teardown_config_snapshot_read_with("
+)
+callback_owner_match = wan6_down_internal_compact.index(
+    "wan6_teardown_callback_owner_matches("
+)
+callback_stale_return = wan6_down_internal_compact.index(
+    "return0;", callback_owner_match
+)
+callback_stop_client = wan6_down_internal_compact.index(
+    "stop_status=stop_dhcp6c();"
+)
+assert callback_owner_read < callback_owner_match < callback_stale_return < callback_stop_client
+assert "snapshot_ready=1;" in wan6_down_internal_compact[callback_owner_match:callback_stop_client]
+assert "ignoringstalePPPIPv6-downcallback" in wan6_down_internal_compact
+wan6_ppp_down = function_body(
+    wan6, "int" + chr(10) + "wan6_down_for_ppp_callback("
+)
+assert "wan6_down_internal(ppp_ifname,unit,ppp_ifname)" in "".join(wan6_ppp_down.split())
+wan6_generic_down = function_body(
+    wan6, "int" + chr(10) + "wan6_down(char *wan_ifname, int unit)"
+)
+assert "wan6_down_internal(wan_ifname,unit,NULL)" in "".join(wan6_generic_down.split())
+ppp_ipv6_down = function_body(net_ppp, "int" + chr(10) + "ipv6down_main(")
+assert "wan6_down_for_ppp_callback(ppp_ifname,unit)" in "".join(ppp_ipv6_down.split())
+assert "wan6_down(ppp_ifname,unit)" not in "".join(ppp_ipv6_down.split())
+assert "wan6_down_for_ppp_callback(char *ppp_ifname, int unit);" in rc_header
+assert "wan6_teardown_callback_owner_matches(" in wan6_teardown_policy
+assert "test_ppp_callback_teardown_requires_saved_owner_match();" in wan6_teardown_test
+
 
 print("IPv6 service-type checked-read source contract: PASS")
 

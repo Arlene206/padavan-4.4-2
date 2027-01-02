@@ -447,6 +447,18 @@ test_interface_presence_probe_distinguishes_absence_from_errors(void)
 	assert(wan6_interface_presence_status(-1, 0, NULL) == EINVAL);
 }
 
+static void
+test_ppp_callback_teardown_requires_saved_owner_match(void)
+{
+	assert(wan6_teardown_callback_owner_matches("ppp0", "ppp0"));
+	assert(!wan6_teardown_callback_owner_matches("ppp0", "ppp1"));
+	assert(!wan6_teardown_callback_owner_matches("ppp1", "ppp0"));
+	assert(!wan6_teardown_callback_owner_matches("", "ppp0"));
+	assert(!wan6_teardown_callback_owner_matches(NULL, "ppp0"));
+	assert(!wan6_teardown_callback_owner_matches("ppp0", NULL));
+	assert(!wan6_teardown_callback_owner_matches("ppp0", ""));
+}
+
 int
 main(void)
 {
@@ -471,6 +483,7 @@ main(void)
 	test_sit_interface_is_not_treated_as_previous_native_interface();
 	test_missing_selected_interface_needs_no_previous_cleanup();
 	test_interface_presence_probe_distinguishes_absence_from_errors();
+	test_ppp_callback_teardown_requires_saved_owner_match();
 	test_native_privacy_cleanup_excludes_empty_and_sit_interfaces();
 	test_lltd_restart_configuration_is_fail_closed();
 	test_lltd_restart_requires_successful_prior_stop();

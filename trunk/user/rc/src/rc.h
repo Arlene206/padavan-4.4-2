@@ -474,6 +474,7 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4, char *wan
 int stop_sit_tunnel(void);
 int wan6_up(char *wan_ifname, int unit);
 int wan6_down(char *wan_ifname, int unit);
+int wan6_down_for_ppp_callback(char *ppp_ifname, int unit);
 int dhcp6c_main(int argc, char **argv);
 int start_dhcp6c(char *wan_ifname, int *client_started);
 int stop_dhcp6c(void);

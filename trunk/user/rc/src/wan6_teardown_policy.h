@@ -182,4 +182,19 @@ wan6_lltd_restart_after_stop(int restart_enabled, int stop_status)
 	return restart_enabled == 1 && stop_status == 0;
 }
 
+/*
+ * PPPoE-MWAN uses several per-link PPP interfaces but one logical WAN and
+ * one global DHCPv6 client. A PPP IPv6-down callback may belong to a link
+ * that no longer owns that client; only the saved live owner may tear it down.
+ */
+static inline int
+wan6_teardown_callback_owner_matches(const char *saved_ifname,
+                                     const char *callback_ifname)
+{
+	if (!saved_ifname || !saved_ifname[0] ||
+	    !callback_ifname || !callback_ifname[0])
+		return 0;
+	return strcmp(saved_ifname, callback_ifname) == 0;
+}
+
 #endif /* WAN6_TEARDOWN_POLICY_H */

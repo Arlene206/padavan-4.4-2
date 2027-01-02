@@ -2749,7 +2749,7 @@ ipv6down_main(int argc, char **argv)
 	 */
 	umask(0000);
 
-	ipv6_status = wan6_down(ppp_ifname, unit);
+	ipv6_status = wan6_down_for_ppp_callback(ppp_ifname, unit);
 
 	/* Keep IPv6 teardown committed, but report resolver rebuild failures. */
 	resolver_status = refresh_resolvconf_nonfatal("PPP IPv6 down", 0);

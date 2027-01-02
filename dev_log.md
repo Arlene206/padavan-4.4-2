@@ -1,3 +1,9 @@
+# 2027-01-02 — Fence PPP IPv6-down callbacks by saved DHCPv6 owner
+
+- Caller audit ruled out a separate logical WAN-unit mismatch: `ppp_wan_unit()` deliberately maps PPPoE-MWAN link names `wan0..wan254` to logical WAN unit 0. It did uncover a link-owner mismatch: each PPP callback carries its own `IFNAME`, while all links share one global DHCPv6 client and one saved `wan0_ifname6`. `ipv6up_main()` may move the shared client to a newer PPP link; a later peer-link `ipv6down_main()` previously stopped that global client and tore down the saved newer owner without checking callback identity.
+- Added `wan6_down_for_ppp_callback()`: it reads the coherent saved-owner/service snapshot first, ignores a stale callback whose PPP interface does not match the saved owner, and only then stops DHCPv6 and performs teardown. Generic WAN administrative teardown keeps its prior stop-before-snapshot behavior. Added GNU89 owner-match regressions and exact source-order/caller assertions. Exact-SHA CI pending; do not count earlier SHA workflows.
+- Production source parent: `09603a0792ec019f25f007b0f2d211cd60173e57`.
+
 # 2027-01-02 — Correct watchdog scheduler source contract after guest-cache fix
 
 - Exact SHA `07a402b03c13fe79eab1c5b406df7a0cd591b21e`: watchdog policy C regression passed, but `watchdog-signal-stability` failed in the source-contract step because an older assertion still required the pre-fix `if (!enabled) return;` implementation. The failure was isolated to this stale workflow assertion; earlier compile and policy-test steps passed.
