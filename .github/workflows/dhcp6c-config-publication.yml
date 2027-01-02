@@ -137,14 +137,29 @@ jobs:
                        "test_first_hard_interface_probe_error_is_preserved",
                        "test_errno_less_interface_probe_failure_becomes_eio"):
               assert case in hwid_test and case + "();" in hwid_test
-          wan6_flag_reader = source.split("wan6_read_dhcp_integer_snapshot(", 1)[1].split(
-              "dhcp6c_callback_session_advance(int fd", 1
-          )[0]
-          assert '#include "wan6_dhcp_flags_policy.h"' in source
-          assert "wan6_dhcp_flags_validate(values, count)" in wan6_flag_reader
-          assert wan6_flag_reader.index("rc_wan_nvram_parse_int_snapshot") < wan6_flag_reader.index(
-              "wan6_dhcp_flags_validate(values, count)"
-          )
+          wan6_startup_policy = Path("trunk/user/rc/src/wan6_startup_snapshot_policy.h").read_text()
+          wan6_startup_test = Path("trunk/user/rc/src/tests/wan6_startup_snapshot_policy.c").read_text()
+          wan6_flag_reader = wan6_startup_policy.split(
+              "wan6_dhcp_startup_values_read_with(", 1
+          )[1].split("\n}", 1)[0]
+          assert '#include "wan6_dhcp_flags_policy.h"' in wan6_startup_policy
+          assert "wan6_dhcp_flags_validate(dhcp_flags, 3U)" in wan6_flag_reader
+          assert wan6_flag_reader.index('"ip6_wan_dhcp"') < wan6_flag_reader.index('"ip6_dns_auto"')
+          assert wan6_flag_reader.index('"ip6_dns_auto"') < wan6_flag_reader.index('"ip6_lan_auto"')
+          assert wan6_flag_reader.index('"ip6_lan_auto"') < wan6_flag_reader.index('"wan_hwaddr"')
+          for case in ("test_exported_startup_reader_keeps_flags_and_mac_in_one_generation",
+                       "test_exported_startup_reader_invalidates_failed_mac_read",
+                       "test_exported_startup_reader_preserves_exact_dns_mode_and_skips_unused_mac"):
+              assert case in wan6_startup_test and case + "();" in wan6_startup_test
+          dhcp_startup_wrapper = source.split(
+              "wan6_read_dhcp_startup_values_snapshot(", 1
+          )[1].split("\nstatic int\nwan6_read_dhcp_callback_snapshot", 1)[0]
+          wrapper_begin = dhcp_startup_wrapper.index("wan6_snapshot_transaction_begin(&transaction)")
+          wrapper_read = dhcp_startup_wrapper.index("wan6_dhcp_startup_values_read_with(")
+          wrapper_end = dhcp_startup_wrapper.index("wan6_snapshot_transaction_end(&transaction)")
+          wrapper_close_check = dhcp_startup_wrapper.index("if (status == 0)", wrapper_end)
+          wrapper_invalidate = dhcp_startup_wrapper.index("memset(snapshot, 0, sizeof(*snapshot))", wrapper_close_check)
+          assert wrapper_begin < wrapper_read < wrapper_end < wrapper_close_check < wrapper_invalidate
           assert "flags[i] != 0 && flags[i] != 1" in wan6_flag_policy
           assert "test_rejects_non_boolean_flags_and_clears_the_snapshot" in wan6_flag_test
 

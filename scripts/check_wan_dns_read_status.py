@@ -1674,33 +1674,54 @@ require("rc_wan_nvram_wisp_active_status" in policy and
 print("WAN IPv6 and WISP checked interface identity/error propagation: PASS")
 
 
-# DHCPv6 DUID/IAID hardware address must distinguish missing MAC from NVRAM faults.
+# DHCPv6 DUID/IAID hardware identity is supplied by the caller's coherent startup snapshot.
 duid_source = open("trunk/user/rc/src/net_wan6.c", encoding="utf-8").read()
+duid_policy = open("trunk/user/rc/src/wan6_startup_snapshot_policy.h", encoding="utf-8").read()
 duid_start = duid_source.index("static int\nstart_dhcp6c_with_settings(")
 duid_end = duid_source.index("\nint start_dhcp6c(", duid_start + 1)
 assert duid_end > duid_start
 duid_body = duid_source[duid_start:duid_end]
-assert 'wan6_hwaddr_field.param_name = "wan_hwaddr";' in duid_body
-assert "rc_wan_nvram_copy_snapshot(" in duid_body
-assert "wan6_snapshot_transaction_begin" in duid_body
-assert "wan6_snapshot_transaction_get" in duid_body
-assert "wan6_snapshot_transaction_end" in duid_body
-assert "return wan6_hwaddr_status;" in duid_body
+assert "if (!wan_hwaddr_snapshot)" in duid_body
+assert "errno = EINVAL;" in duid_body and "return EINVAL;" in duid_body
+assert "rc_wan_nvram_copy_snapshot(" not in duid_body
+assert "wan6_snapshot_transaction_begin" not in duid_body
 assert 'nvram_safe_get("wan_hwaddr")' not in duid_body
 
-# Preserve the DHCPv6 no-op path before reading optional DUID identity.
+# Preserve the no-op before requiring a caller-supplied MAC snapshot.
 duid_ifname_guard = duid_body.index("if (!wan_ifname")
 duid_flags_validation = duid_body.index("wan6_dhcp_flags_validate(dhcp_flags, 3U)")
 duid_noop = duid_body.index("if (!wan6_dhcp && !dns6_auto && !lan6_auto)")
-duid_hwaddr_read = duid_body.index('wan6_hwaddr_field.param_name = "wan_hwaddr";')
-duid_hwaddr_error = duid_body.index("if (wan6_hwaddr_status != 0)")
+duid_snapshot_guard = duid_body.index("if (!wan_hwaddr_snapshot)")
 duid_session_lock = duid_body.index("session_fd = dhcp6c_callback_session_lock_owner(&generation, 1);")
-assert duid_ifname_guard < duid_flags_validation < duid_noop < duid_hwaddr_read < duid_hwaddr_error < duid_session_lock
+assert duid_ifname_guard < duid_flags_validation < duid_noop < duid_snapshot_guard < duid_session_lock
+
+# The exported entry point obtains flags + DUID MAC through one checked
+# NVRAM begin/read/end transaction and forwards that complete snapshot.
 duid_wrapper_start = duid_source.index("int start_dhcp6c(")
 duid_wrapper_end = duid_source.index("\nint stop_dhcp6c(", duid_wrapper_start)
 duid_wrapper = duid_source[duid_wrapper_start:duid_wrapper_end]
-assert "wan6_read_dhcp_integer_snapshot(" in duid_wrapper
+assert "wan6_read_dhcp_startup_values_snapshot(" in duid_wrapper
+assert "settings_snapshot.wan_hwaddr" in duid_wrapper
+assert "wan6_read_dhcp_integer_snapshot(" not in duid_wrapper
 assert "start_dhcp6c_with_settings(" in duid_wrapper
+duid_values_reader = duid_policy.split(
+    "wan6_dhcp_startup_values_read_with(", 1
+)[1].split("\n}", 1)[0]
+assert "wan6_dhcp_flags_validate(dhcp_flags, 3U)" in duid_values_reader
+assert '"wan_hwaddr"' in duid_values_reader
+assert duid_values_reader.index('"ip6_wan_dhcp"') < duid_values_reader.index('"ip6_dns_auto"')
+assert duid_values_reader.index('"ip6_dns_auto"') < duid_values_reader.index('"ip6_lan_auto"')
+assert duid_values_reader.index('"ip6_lan_auto"') < duid_values_reader.index('"wan_hwaddr"')
+
+duid_reader_start = duid_source.index("wan6_read_dhcp_startup_values_snapshot(")
+duid_reader_end = duid_source.index("\nstatic int\nwan6_read_dhcp_callback_snapshot", duid_reader_start)
+duid_reader = duid_source[duid_reader_start:duid_reader_end]
+reader_begin = duid_reader.index("wan6_snapshot_transaction_begin(&transaction)")
+reader_values = duid_reader.index("wan6_dhcp_startup_values_read_with(")
+reader_end = duid_reader.index("wan6_snapshot_transaction_end(&transaction)")
+assert reader_begin < reader_values < reader_end
+assert "if (status == 0)" in duid_reader
+assert "memset(snapshot, 0, sizeof(*snapshot))" in duid_reader
 
 # DHCPv6 6rd publication rechecks the service selector inside the tuple
 # publication transaction, so a callback cannot write stale mode-specific data.
