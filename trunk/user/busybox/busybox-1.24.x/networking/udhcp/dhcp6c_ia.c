@@ -638,7 +638,7 @@ static int run_pd_expiry_callback(struct ia *ia)
 	if (status == -2)
 		return 0;
 	if (status != 0) {
-		errno = EIO;
+		errno = dhcp6c_ia_pd_callback_failure_errno(errno);
 		return -1;
 	}
 	return 0;

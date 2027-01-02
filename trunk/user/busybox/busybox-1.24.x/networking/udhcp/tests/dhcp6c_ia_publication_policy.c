@@ -547,6 +547,14 @@ test_pd_expiry_callback_without_timer_is_retried_by_event_loop(void)
 }
 
 static void
+test_pd_expiry_callback_preserves_failure_errno(void)
+{
+	assert(dhcp6c_ia_pd_callback_failure_errno(EAGAIN) == EAGAIN);
+	assert(dhcp6c_ia_pd_callback_failure_errno(ENOENT) == ENOENT);
+	assert(dhcp6c_ia_pd_callback_failure_errno(0) == EIO);
+}
+
+static void
 test_unowned_ia_na_collision_is_never_claimed_or_removed(void)
 {
 	int address_owned = 0;
@@ -776,6 +784,7 @@ main(void)
 	test_prefix_expiry_is_required_for_finite_lifetimes();
 	test_only_successful_ia_pd_expiry_requests_lan_reconciliation();
 	test_pd_expiry_callback_without_timer_is_retried_by_event_loop();
+	test_pd_expiry_callback_preserves_failure_errno();
 	test_preferred_lifetime_greater_than_valid_is_discarded();
 	test_failed_address_removal_is_retained_and_retried();
 	test_multiple_pd_cleanup_failures_preserve_first_error();
