@@ -692,7 +692,11 @@ for signature in (
     "run_aria_with_enable_state(int *started, int service_enabled)",
 ):
     caller = c_function_body(storage_services, signature)
-    assert "storage_media_link_publish(" in caller
+    expected_publisher = (
+        "storage_media_link_publish_with_target_fd("
+        if signature.startswith("run_dms_") else "storage_media_link_publish("
+    )
+    assert expected_publisher in caller
     assert "return link_status;" in caller
     assert "create_mp_link(" not in caller
 
@@ -701,10 +705,16 @@ for signature in (
     "run_itunes_with_enable_state(int service_enabled)",
 ):
     caller = c_function_body(storage_services, signature)
-    assert "storage_media_link_publish(dest_dir, link_path, 0)" in caller
-    assert "storage_media_link_publish(dest_dir, link_path, 1)" in caller
-    assert "unlink(link_path)" not in caller
-    assert "create_mp_link_status(dest_dir, link_path, 0)" not in caller
+    caller_compact = "".join(caller.split())
+    if signature.startswith("run_dms_"):
+        first_publish = "storage_media_link_publish_with_target_fd(dest_dir,link_path,0,&database_directory_fd)"
+        fallback_publish = "storage_media_link_publish_with_target_fd(dest_dir,link_path,1,&database_directory_fd)"
+    else:
+        first_publish = "storage_media_link_publish(dest_dir,link_path,0)"
+        fallback_publish = "storage_media_link_publish(dest_dir,link_path,1)"
+    assert caller_compact.index(first_publish) < caller_compact.index(fallback_publish)
+    assert "unlink(link_path)" not in caller_compact
+    assert "create_mp_link_status(dest_dir,link_path,0)" not in caller_compact
 
 for signature in (
     "run_torrent_with_enable_state(int *started, int service_enabled)",
@@ -714,14 +724,14 @@ for signature in (
     assert "storage_media_link_publish(dest_dir, link_path, 0)" in caller
     assert "storage_media_link_publish(dest_dir, link_path, 1)" not in caller
     assert "unlink(link_path)" not in caller
-media_publish = c_function_body(storage_services, "storage_media_link_publish(")
+media_publish = c_function_body(storage_services, "storage_media_link_publish_internal(")
 media_publish_compact = "".join(media_publish.split())
 assert "storage_media_link_pair_status(dest_dir,link_path)" in media_publish_compact
 assert "force_first_valid!=0&&force_first_valid!=1" in media_publish_compact
 assert "config_file_open_parent_dir(link_path,target_name,sizeof(target_name))" in media_publish_compact
 assert "fstat(directory_fd,&parent_info)" in media_publish_compact
 assert "storage_media_link_parent_status(" in media_publish
-assert "create_mp_link_at(dest_dir,directory_fd,staged_name,force_first_valid)" in media_publish_compact
+assert "create_mp_link_at_with_target_fd(dest_dir,directory_fd,staged_name,force_first_valid," in media_publish_compact
 assert "storage_media_link_publish_staged_at(directory_fd,staged_name,target_name,&staged_info)" in media_publish_compact
 assert "config_file_sync_fd(directory_fd)" in media_publish_compact
 assert media_publish_compact.index("storage_media_link_publish_staged_at(") < media_publish_compact.index("config_file_sync_fd(directory_fd)")
