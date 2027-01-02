@@ -856,18 +856,21 @@ assert "get_ipv6_type()" not in lan_start
 
 
 ftp_config = function_body(storage, "write_vsftpd_conf(void)")
-ftp_ipv6_read = ftp_config.index(
-    'storage_read_transaction_string_status(&transaction, "ip6_service"'
+ftp_config_compact = "".join(ftp_config.split())
+ftp_ipv6_read = ftp_config_compact.index(
+    'storage_read_transaction_string_status(&transaction,"ip6_service",'
 )
-ftp_transaction_end = ftp_config.index(
-    "transaction_end_status = nvram_transaction_end(&transaction);"
+ftp_transaction_end = ftp_config_compact.index(
+    "transaction_end_status=nvram_transaction_end(&transaction);"
 )
-ftp_ipv6_parse = ftp_config.index("ipv6_service_type_parse_value_status(")
-ftp_error = ftp_config.index("if (ipv6_type_status != 0)", ftp_ipv6_parse)
-ftp_stage = ftp_config.index('ftp_config_file_open("/etc/vsftpd.conf", &staged, &fp)')
-ftp_listener = ftp_config.index("if (ipv6_type != IPV6_DISABLED)")
+ftp_ipv6_parse = ftp_config_compact.index("ipv6_service_type_parse_value_status(")
+ftp_error = ftp_config_compact.index("if(ipv6_type_status!=0)", ftp_ipv6_parse)
+ftp_stage = ftp_config_compact.index(
+    'ftp_config_file_open("/etc/vsftpd.conf",&staged,&fp)'
+)
+ftp_listener = ftp_config_compact.index("if(ipv6_type!=IPV6_DISABLED)")
 assert (
-    ftp_config.index("nvram_transaction_begin(&transaction)") <
+    ftp_config_compact.index("nvram_transaction_begin(&transaction)") <
     ftp_ipv6_read < ftp_transaction_end < ftp_ipv6_parse <
     ftp_error < ftp_stage < ftp_listener
 )
