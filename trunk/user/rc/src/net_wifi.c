@@ -1593,7 +1593,7 @@ wireless_apcli_reconnect_snapshot_status(int is_5g, int check_sta_auto,
 		&transaction, mode_key, &mode_value);
 	if (mode_status == 0 && (mode_value == 3 || mode_value == 4) &&
 	    check_sta_auto)
-		sta_auto_status = wireless_apcli_snapshot_int(
+		sta_auto_status = wireless_apcli_snapshot_binary_flag(
 			&transaction, sta_auto_key, &sta_auto_value);
 
 	/* Preserve the first read error; close failure invalidates success. */
@@ -1664,10 +1664,10 @@ wireless_restart_start_snapshot_read_apcli(
 		if (ssid_status == 0) {
 			ssid_present = (ssid[0] != '\0');
 			if (ssid_present) {
-				wisp_status = wireless_apcli_snapshot_int(
+				wisp_status = wireless_apcli_snapshot_binary_flag(
 					transaction, wisp_key, &wisp_enabled);
 				if (wisp_status == 0 && check_ap_mode)
-					sta_auto_status = wireless_apcli_snapshot_int(
+					sta_auto_status = wireless_apcli_snapshot_binary_flag(
 						transaction, sta_auto_key, &sta_auto_value);
 			}
 		}
@@ -1753,10 +1753,10 @@ wireless_apcli_start_snapshot_status(int is_5g, int radio_on,
 		if (ssid_status == 0) {
 			ssid_present = (ssid[0] != '\0');
 			if (ssid_present) {
-				wisp_status = wireless_apcli_snapshot_int(
+				wisp_status = wireless_apcli_snapshot_binary_flag(
 					&transaction, wisp_key, &wisp_enabled);
 				if (wisp_status == 0 && check_ap_mode) {
-					sta_auto_status = wireless_apcli_snapshot_int(
+					sta_auto_status = wireless_apcli_snapshot_binary_flag(
 						&transaction, sta_auto_key, &sta_auto_value);
 					if (sta_auto_status == 0 && wisp_enabled)
 						ap_mode_status = wireless_apcli_snapshot_text(
@@ -1901,7 +1901,7 @@ wireless_apcli_wisp_band_status(struct nvram_transaction *transaction,
 	mode_status = wireless_apcli_snapshot_int(
 		transaction, mode_key, &mode_x);
 	if (mode_status == 0 && (mode_x == 3 || mode_x == 4)) {
-		wisp_status = wireless_apcli_snapshot_int(
+		wisp_status = wireless_apcli_snapshot_binary_flag(
 			transaction, wisp_key, &wisp_enabled);
 		if (wisp_status == 0 && wisp_enabled) {
 			ssid_status = wireless_apcli_snapshot_text(
@@ -1945,7 +1945,7 @@ wireless_apcli_wisp_active_band_status(struct nvram_transaction *transaction,
 	if (mode_status == 0 && (mode_x == 3 || mode_x == 4)) {
 		radio_status = wireless_apcli_snapshot_binary_flag(transaction, radio_key, &radio_enabled);
 		if (radio_status == 0 && radio_enabled) {
-			wisp_status = wireless_apcli_snapshot_int(
+			wisp_status = wireless_apcli_snapshot_binary_flag(
 				transaction, wisp_key, &wisp_enabled);
 			if (wisp_status == 0 && wisp_enabled) {
 				ssid_status = wireless_apcli_snapshot_text(

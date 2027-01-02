@@ -1302,6 +1302,35 @@ jobs:
               consumer = "".join(function_body(source, signature).split())
               assert required_call in consumer and forbidden_call not in consumer, signature
 
+
+          # WISP uplink and STA auto-connect are persisted binary WebUI selectors.
+          for signature, required_calls, forbidden_calls in (
+              ("wireless_apcli_reconnect_snapshot_status(int is_5g, int check_sta_auto,",
+               ("wireless_apcli_snapshot_binary_flag(&transaction,sta_auto_key,&sta_auto_value)",),
+               ("wireless_apcli_snapshot_int(&transaction,sta_auto_key,&sta_auto_value)",)),
+              ("wireless_restart_start_snapshot_read_apcli(\n\tvoid *opaque, int is_5g, int radio_on, int check_ap_mode,",
+               ("wireless_apcli_snapshot_binary_flag(transaction,wisp_key,&wisp_enabled)",
+                "wireless_apcli_snapshot_binary_flag(transaction,sta_auto_key,&sta_auto_value)"),
+               ("wireless_apcli_snapshot_int(transaction,wisp_key,&wisp_enabled)",
+                "wireless_apcli_snapshot_int(transaction,sta_auto_key,&sta_auto_value)")),
+              ("wireless_apcli_start_snapshot_status(int is_5g, int radio_on,",
+               ("wireless_apcli_snapshot_binary_flag(&transaction,wisp_key,&wisp_enabled)",
+                "wireless_apcli_snapshot_binary_flag(&transaction,sta_auto_key,&sta_auto_value)"),
+               ("wireless_apcli_snapshot_int(&transaction,wisp_key,&wisp_enabled)",
+                "wireless_apcli_snapshot_int(&transaction,sta_auto_key,&sta_auto_value)")),
+              ("wireless_apcli_wisp_band_status(struct nvram_transaction *transaction,",
+               ("wireless_apcli_snapshot_binary_flag(transaction,wisp_key,&wisp_enabled)",),
+               ("wireless_apcli_snapshot_int(transaction,wisp_key,&wisp_enabled)",)),
+              ("wireless_apcli_wisp_active_band_status(struct nvram_transaction *transaction,",
+               ("wireless_apcli_snapshot_binary_flag(transaction,wisp_key,&wisp_enabled)",),
+               ("wireless_apcli_snapshot_int(transaction,wisp_key,&wisp_enabled)",)),
+          ):
+              consumer = "".join(function_body(source, signature).split())
+              for required_call in required_calls:
+                  assert required_call in consumer, (signature, required_call)
+              for forbidden_call in forbidden_calls:
+                  assert forbidden_call not in consumer, (signature, forbidden_call)
+
           for name in ("control_radio_wl", "control_radio_rt"):
               body = function_body(source, name + "(int radio_on, int manual)")
               assert "wireless_radio_power_status(" in body

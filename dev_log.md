@@ -11,7 +11,12 @@
 
 ---
 
-# 2027-01-02 — Complete strict radio schedule source-contract migration
+# 2027-01-02 — Enforce binary parsing for AP-client WISP and auto-connect selectors
+
+- Audited FRPC/FRPS configuration loading: `frp.sh` reads `frpc_enable`, `frps_enable`, and `http_username` via one `nvram get_snapshot_checked`; standalone `frp_script.sh` reads its role flags via one snapshot. The NVRAM CLI snapshot holds one transaction/lock generation, and existing FRP tests/checker cover the no-per-field-read contract. No FRP source defect was found; FRP lifecycle run `#53311021772` passed on `a3891aabbde6ff109cb306c1af8a4e4cc7c6f301`.
+- Continued the strict-selector audit: WebUI fields `wl_sta_wisp`/`rt_sta_wisp` are 0/1 LAN-bridge/WAN-WISP dropdowns; `wl_sta_auto`/`rt_sta_auto` are 0/1 checkboxes. Five AP-client snapshot consumers still parsed these as arbitrary integers. They now use the existing transaction-scoped `wireless_apcli_snapshot_binary_flag()`: reconnect STA-auto, restart-start WISP/STA-auto, AP-client startup WISP/STA-auto, WISP configured identity, and active WISP identity. Mode selectors remain on the generic multi-valued parser.
+- Added standalone and workflow source contracts requiring strict reads and forbidding generic integer reads at all five call sites. The existing binary-parser regression already covers absent/empty defaults, valid 0/1, and corrupt `-1`, `2`, `256`, and integer extremes. Pre-commit source matrix: PASS; compiler/Actions are pending for the new SHA.
+
 
 - Exact Wireless run #53312960158 on a5e2c06d22ac40e8041f10207f8b5de78ec4032f progressed through the compiled radio-policy, EEPROM/LED, Ralink config, bridge, and guest isolation checks (all PASS), then failed at embedded source-checker line 645. A second, older assertion still required wireless_apcli_snapshot_int() inside wireless_radio_schedule_state_status_internal(); changed it to require the strict binary helper. Other integer snapshot assertions in the same block are for mode/apply/count, not radio selectors, and remain untouched.
 - The earlier helper-shadowing TypeError is resolved: function_body() ran and all source checks up to line 645 passed. The exact new wireless run must be checked after this update.

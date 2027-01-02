@@ -15,6 +15,13 @@
 
 # Session handoff — 2027-01-02
 
+## Latest production slice — strict AP-client WISP / STA-auto selectors
+- Parent main: `7a5d3bf4df302b91f5abead5bbdda5d9cb9d13d5`. FRP snapshot audit is complete: FRPC/FRPS role flags and `http_username` are loaded with one checked NVRAM snapshot; the CLI holds one transaction/lock generation, existing FRP tests pin the no-per-field-read behavior, and FRP lifecycle run `#53311021772` passed. No FRP source defect was found.
+- The WebUI defines `wl_sta_wisp`/`rt_sta_wisp` and `wl_sta_auto`/`rt_sta_auto` as binary 0/1 controls. Five AP-client snapshot consumers had still used the generic integer parser. They now use `wireless_apcli_snapshot_binary_flag()` within their existing transaction: reconnect STA-auto, restart-start WISP/STA-auto, AP-client-start WISP/STA-auto, configured WISP identity, and active WISP identity. Multi-valued `mode_x` reads remain unchanged.
+- Standalone and embedded Actions source contracts now require the strict helper and forbid the generic integer helper for all five consumers. Existing parser unit tests cover missing/empty, 0/1, malformed/backend errors, and corrupt integer values. Pre-commit source matrix PASS; exact-SHA Actions pending.
+- Next: inspect the new Wireless radio-state run and its exact compiler/sanitizer/source-check results. Continue with related AP-client/WISP call paths and verify XY-C1/DBDC production artifacts before making any L3 claim. Physical router L4 remains NOT VERIFIED.
+
+
 ## Latest wireless checker correction — radio schedule target uses strict snapshot helper
 - Parent main: a5e2c06d22ac40e8041f10207f8b5de78ec4032f. Wireless run #53312960158 passed the earlier compiled policy, EEPROM/LED, Ralink config, bridge and guest-isolation regressions, then failed at inline checker line 645 because the older wireless_radio_schedule_state_status_internal() assertion still expected generic wireless_apcli_snapshot_int(). It now requires wireless_apcli_snapshot_binary_flag().
 - Previous inline helper-shadowing error was resolved: function_body() executed successfully and source checks reached line 645.

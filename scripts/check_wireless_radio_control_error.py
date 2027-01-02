@@ -1364,6 +1364,37 @@ def main() -> None:
         require(required_call in consumer and forbidden_call not in consumer,
                 f"{signature}: radio selector must use the strict binary snapshot reader")
 
+
+    # WISP uplink and STA auto-connect are persisted binary WebUI selectors.
+    for signature, required_calls, forbidden_calls in (
+        ("wireless_apcli_reconnect_snapshot_status(int is_5g, int check_sta_auto,",
+         ("wireless_apcli_snapshot_binary_flag(&transaction,sta_auto_key,&sta_auto_value)",),
+         ("wireless_apcli_snapshot_int(&transaction,sta_auto_key,&sta_auto_value)",)),
+        ("wireless_restart_start_snapshot_read_apcli(\n\tvoid *opaque, int is_5g, int radio_on, int check_ap_mode,",
+         ("wireless_apcli_snapshot_binary_flag(transaction,wisp_key,&wisp_enabled)",
+          "wireless_apcli_snapshot_binary_flag(transaction,sta_auto_key,&sta_auto_value)"),
+         ("wireless_apcli_snapshot_int(transaction,wisp_key,&wisp_enabled)",
+          "wireless_apcli_snapshot_int(transaction,sta_auto_key,&sta_auto_value)")),
+        ("wireless_apcli_start_snapshot_status(int is_5g, int radio_on,",
+         ("wireless_apcli_snapshot_binary_flag(&transaction,wisp_key,&wisp_enabled)",
+          "wireless_apcli_snapshot_binary_flag(&transaction,sta_auto_key,&sta_auto_value)"),
+         ("wireless_apcli_snapshot_int(&transaction,wisp_key,&wisp_enabled)",
+          "wireless_apcli_snapshot_int(&transaction,sta_auto_key,&sta_auto_value)")),
+        ("wireless_apcli_wisp_band_status(struct nvram_transaction *transaction,",
+         ("wireless_apcli_snapshot_binary_flag(transaction,wisp_key,&wisp_enabled)",),
+         ("wireless_apcli_snapshot_int(transaction,wisp_key,&wisp_enabled)",)),
+        ("wireless_apcli_wisp_active_band_status(struct nvram_transaction *transaction,",
+         ("wireless_apcli_snapshot_binary_flag(transaction,wisp_key,&wisp_enabled)",),
+         ("wireless_apcli_snapshot_int(transaction,wisp_key,&wisp_enabled)",)),
+    ):
+        consumer = compact(function_body(source, signature))
+        for required_call in required_calls:
+            require(required_call in consumer,
+                    f"{signature}: missing strict binary selector read {required_call}")
+        for forbidden_call in forbidden_calls:
+            require(forbidden_call not in consumer,
+                    f"{signature}: generic integer read remains for binary selector {forbidden_call}")
+
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 
 
