@@ -1,3 +1,10 @@
+## 2027-01-02 — Exact-source validation checkpoint
+
+- Storage-hotplug WINS production SHA `b0f3681`: Process #53221904953 PASS, DBDC #53221904931 PASS on both JCG-836PRO/JCG-Q10Pro, and USB hotplug #53222458221 PASS; XY-C1 #53221904849 remains in its Build XY-C1 job with 62 successful steps and no failure.
+- AI handoff size correction #097e109 passes #53223088314. The previous #53222841703 failure was the intended 131,072-byte cap; roadmap now measures 129,479 UTF-8 bytes.
+
+---
+
 ## 2027-01-02 — Keep roadmap below the AI handoff size cap
 
 - Removed the duplicate latest WINS/VLMCSD block already recorded in `SESSION_HANDOFF.md` and `dev_log.md`; compacted five completed historical entries while retaining their core outcomes and relevant validation references.
