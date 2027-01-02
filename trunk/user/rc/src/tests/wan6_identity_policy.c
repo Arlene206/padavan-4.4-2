@@ -230,7 +230,7 @@ test_lan_addr6_read_error_is_not_a_successful_noop(void)
 }
 
 static void
-test_lan_addr6_clean_miss_preserves_last_published_value(void)
+test_lan_addr6_clean_miss_clears_withdrawn_address(void)
 {
 	struct fake_lan_addr6_backend fake;
 	char address[64] = "stale";
@@ -239,7 +239,24 @@ test_lan_addr6_clean_miss_preserves_last_published_value(void)
 	assert(wan6_identity_publish_lan_addr6(
 		fake_lan_addr6_lookup, fake_lan_addr6_publish,
 		&fake, address, sizeof(address)) == 0);
-	assert(fake.lookup_calls == 1 && fake.publish_calls == 0);
+	assert(fake.lookup_calls == 1 && fake.publish_calls == 1);
+	assert(fake.published[0] == '\0');
+	assert(address[0] == '\0');
+}
+
+static void
+test_lan_addr6_clean_miss_clear_failure_is_reported(void)
+{
+	struct fake_lan_addr6_backend fake;
+	char address[64] = "stale";
+
+	memset(&fake, 0, sizeof(fake));
+	fake.publish_status = EIO;
+	assert(wan6_identity_publish_lan_addr6(
+		fake_lan_addr6_lookup, fake_lan_addr6_publish,
+		&fake, address, sizeof(address)) == EIO);
+	assert(fake.lookup_calls == 1 && fake.publish_calls == 1);
+	assert(fake.published[0] == '\0');
 	assert(address[0] == '\0');
 }
 
@@ -1457,7 +1474,8 @@ main(void)
 
 	test_dhcp_lan_addr6_publication_requires_active_automatic_mode();
 	test_lan_addr6_read_error_is_not_a_successful_noop();
-	test_lan_addr6_clean_miss_preserves_last_published_value();
+	test_lan_addr6_clean_miss_clears_withdrawn_address();
+	test_lan_addr6_clean_miss_clear_failure_is_reported();
 	test_lan_addr6_success_publishes_one_complete_address();
 	test_lan_addr6_publish_error_is_propagated();
 	test_lan_addr6_policy_rejects_invalid_arguments();

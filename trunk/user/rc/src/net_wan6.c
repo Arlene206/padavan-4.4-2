@@ -2646,11 +2646,14 @@ wan6_publish_dhcp_lan_addr6_snapshot(const char *address)
 	int ipv6_type = IPV6_DISABLED, lan_auto_enabled = 0;
 	int status = 0, end_status;
 
-	if (!address || !address[0])
+	if (!address)
 		return EINVAL;
-	status = lan6_host_address_text_status(address);
-	if (status != 0)
-		return status;
+	/* An empty address is the explicit withdrawal sentinel for DHCPv6 LAN PD. */
+	if (address[0]) {
+		status = lan6_host_address_text_status(address);
+		if (status != 0)
+			return status;
+	}
 
 	errno = 0;
 	if (nvram_transaction_begin(&transaction) != 0)

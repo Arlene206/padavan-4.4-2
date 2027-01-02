@@ -230,8 +230,15 @@ wan6_identity_publish_lan_addr6(wan6_lan_addr6_lookup_fn lookup,
 		address[0] = '\0';
 		return status;
 	}
-	if (!found)
-		return 0;
+	if (!found) {
+		/*
+		 * This lookup runs after an accepted DHCPv6 Reply has applied its IA.
+		 * A clean miss therefore means the automatically-derived LAN prefix
+		 * was withdrawn; clear the last published address instead of keeping
+		 * stale NVRAM state that a later LAN restart could re-add.
+		 */
+		return publish(context, "");
+	}
 	if (!address[0])
 		return EIO;
 
