@@ -556,23 +556,26 @@ assert "wan6_lltd_restart_config_status(" in wan6_teardown_policy
 assert "wan6_lltd_restart_after_stop(" in wan6_teardown_policy
 assert "test_lltd_restart_configuration_is_fail_closed" in wan6_teardown_test
 assert "test_lltd_restart_requires_successful_prior_stop" in wan6_teardown_test
+assert "wan6_teardown_config_snapshot_read_with(" in wan6_teardown_policy
+assert "test_teardown_selector_and_runtime_ifname_share_one_generation();" in wan6_teardown_test
 down = function_body(wan6, "int wan6_down(char *wan_ifname, int unit)")
 down_compact = "".join(down.split())
 ds = down_compact.index("stop_dhcp6c(")
-dr = down_compact.index("get_ipv6_type_status(", ds)
-de = down_compact.index("if(status!=0)", dr)
-di = down_compact.index(
-    'get_wan_unit_value_copy_status(unit,"ifname6",previous_ifname_buffer', de)
-die = down_compact.index("if(status!=0)", di)
+teardown_read = down_compact.index("wan6_teardown_config_snapshot_read_with(", ds)
+teardown_error = down_compact.index("if(status!=0)", teardown_read)
+teardown_return = down_compact.index("returnstatus;", teardown_error)
+service_snapshot = down_compact.index("ipv6_type=teardown_snapshot.ipv6_type", teardown_return)
+identity_snapshot = down_compact.index("previous_ifname=teardown_snapshot.previous_ifname", service_snapshot)
 dip = down_compact.index(
-    "wan6_interface_presence_read(previous_ifname,&previous_if_exists)", die)
+    "wan6_interface_presence_read(previous_ifname,&previous_if_exists)", identity_snapshot)
 sit_probe = down_compact.index("wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)", dip)
-assert ds < dr < de < di < die < dip < sit_probe
-assert down_compact.index("returnstatus;", de) < di
+assert ds < teardown_read < teardown_error < teardown_return < service_snapshot < identity_snapshot < dip < sit_probe
 assert down_compact.count("if(presence_status!=0)") == 2
 assert "is_interface_exist(" not in down
 assert "if(strcmp(wan6_ifname,IFNAME_SIT)==0&&sit_if_exists)" in down_compact
 assert 'get_wan_unit_value(unit, "ifname6")' not in down
+assert "get_ipv6_type_status(" not in down
+assert 'get_wan_unit_value_copy_status(unit,"ifname6"' not in down_compact
 presence_reader = function_body(wan6, "wan6_interface_presence_read(const char *ifname, int *present)")
 assert "get_interface_index(ifname)" in presence_reader
 assert "probe_errno = errno;" in presence_reader
@@ -1504,8 +1507,8 @@ assert_down_order(
     "returnstop_status;",
 )
 for call, diagnostic in (
-    ("get_ipv6_type_status(&ipv6_type)", 'logmessage("WANIPv6","refusingIPv6teardownbecauseserviceconfigurationcannotberead(status=%d)",status);'),
-    ("get_wan_unit_value_copy_status(unit,\"ifname6\",previous_ifname_buffer,sizeof(previous_ifname_buffer))", 'logmessage("WANIPv6","refusingIPv6teardownbecausepreviousinterfaceidentitycannotbereadforunit%d(status=%d)",unit,status);'),
+    ("wan6_teardown_config_snapshot_read_with(unit,IPV6_DISABLED,IPV6_NATIVE_STATIC,&teardown_snapshot,wan6_snapshot_transaction_begin,wan6_snapshot_transaction_get,wan6_snapshot_transaction_end,&transaction)",
+     'logmessage("WANIPv6","refusingIPv6teardownbecausecoherentservice/interfaceidentitycannotbereadforunit%d(status=%d)",unit,status);'),
 ):
     call_at = down_compact.index("errno=0;status=" + call)
     fail_at = down_compact.index("if(status!=0){", call_at)
