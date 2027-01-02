@@ -2,11 +2,11 @@
 
 ## Current repository state
 
-- Live `main` at the start of this slice: `e7cbb4cb6d0dd1d27a1ef286a3cccb56d048feeb`; fetch it again before every write.
-- Product-source baseline `1a5197d2a005bb51664a1697cd1cad7ce2733775` contains the WAN-down coherent modem/protocol snapshot in `wan_down_internal()`. Descendant `e7cbb4cb6d0dd1d27a1ef286a3cccb56d048feeb` contains the integration-contract corrections plus the remaining LAN DHCP checker-token defect being corrected in this commit.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; the live ref and its preservation marker were read and match. Never modify it. PR #1 remains closed/legacy.
+- Live `main` at the start of this slice: `04218fbbeca1935d03c06009a597d7571193c936`; fetch it again before every write.
+- Product-source baseline `1a5197d2a005bb51664a1697cd1cad7ce2733775` contains the WAN-down coherent modem/protocol snapshot in `wan_down_internal()`. Descendant `04218fbbeca1935d03c06009a597d7571193c936` repaired the duplicated PPPoE-MWAN and USB modem contracts and the LAN deconfig token normalization; this slice aligns the remaining inline WAN DHCP callback contract with that same snapshot.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Never modify it. PR #1 remains closed/legacy.
 - Main-only: complete blobs → one tree → one parented commit → non-force expected-SHA ref update. No branches, partial commits or force push.
-- No full local source checkout, firmware compiler/toolchain or physical router is available. Only the focused Python checker-token reproduction was run locally; hardware L4 NOT VERIFIED.
+- No full local source checkout, firmware compiler/toolchain or physical router is available. Only a focused Python reproduction of the LAN checker normalization was run locally; hardware L4 NOT VERIFIED.
 
 ## Active task
 
@@ -20,21 +20,25 @@
 ## Verification boundary
 
 - Exact source SHA `1a5197d2a005bb51664a1697cd1cad7ce2733775`:
-  - WAN DHCP callback #53260692275 FAIL, WAN route #53260692291 FAIL and USB modem identity #53260692143 FAIL on the first integration-contract attempt.
-  - WAN teardown #53260692177 PASS, NVRAM transaction audit #53260692131 PASS, Wireless DBDC #53260692134 PASS (both JCG-Q10Pro and JCG-836PRO firmware cross-build, TRX verification and artifact upload succeeded).
-  - XY-C1 #53260692213 stopped before firmware build because its PPPoE-MWAN lifecycle contract still expected the old split WAN-down protocol read.
-- Exact descendant checker tree `e7cbb4cb6d0dd1d27a1ef286a3cccb56d048feeb`:
-  - WAN route #53261007591 PASS; USB modem identity #53261007476 PASS; WAN DHCP callback #53261007575 FAIL at `scripts/check_lan_dhcp_deconfig.py:1107`, caused by the incorrect whitespace-free expected call tokens. Its preceding WAN callback, interface-name, DHCP lease and udhcpc release-policy steps passed.
-  - AI handoff docs #53261007426 PASS; workflow-size guard #53261007557 PASS; HTTPD, MiniUPnP and 802.1x workflows PASS.
-  - XY-C1 #53261007489 was IN_PROGRESS at `Build XY-C1`; TRX verification and artifact upload were PENDING at the last inspection. No L3 claim until the current product-source descendant completes all target stages.
-- This commit corrects only the LAN source-contract tokens plus the log and handoff. The focused local Python reproduction passed; full local checker/host suite NOT RUN. Firmware L3 for the WAN-down product slice remains NOT VERIFIED; physical L4 NOT VERIFIED.
+  - WAN DHCP callback #53260692275, WAN route #53260692291 and USB modem identity #53260692143 initially failed on stale integration assertions.
+  - WAN teardown #53260692177 PASS; NVRAM transaction audit #53260692131 PASS; Wireless DBDC #53260692134 PASS (both JCG-Q10Pro and JCG-836PRO firmware cross-build, TRX verification and artifact upload succeeded).
+  - XY-C1 #53260692213 stopped before firmware build at the old PPPoE-MWAN lifecycle contract.
+- Exact descendant `e7cbb4cb6d0dd1d27a1ef286a3cccb56d048feeb`:
+  - WAN route #53261007591 PASS; USB modem identity #53261007476 PASS.
+  - WAN DHCP callback #53261007575 first failed because its LAN deconfig checker expected whitespace-free call tokens, although `compact()` preserves normalized spaces.
+- Exact descendant `04218fbbeca1935d03c06009a597d7571193c936`:
+  - LAN deconfig token assertions are now passed: WAN DHCP callback #53261910700 completed all regression/source steps through #36.
+  - The same callback then failed at step #37 because the workflow's embedded WAN-down assertion still expected the removed `get_wan_unit_proto_checked_status()` call (Python `ValueError: substring not found`). This commit repairs that assertion.
+  - AI handoff #53261910736 PASS; MiniUPnP parser #53261910737 PASS; other triggered MiniUPnP, HTTPD and 802.1x workflows PASS.
+  - XY-C1 #53261910718 was IN_PROGRESS at firmware Build; TRX verification and artifact upload PENDING at last inspection.
+- Focused LAN token-normalization Python reproduction PASS. Full local callback script/host suite NOT RUN. Firmware L3 for the WAN-down slice remains NOT VERIFIED; physical L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
 1. Fetch live `main` and verify the frozen backup still points to `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect the WAN DHCP callback push Action for the new exact commit SHA; confirm the LAN deconfig checker passes this time and the remaining workflow steps complete.
-3. Reconcile the XY-C1 run for the latest product-source tree: Build XY-C1, TRX verification and artifact upload must all pass on a single matching SHA before calling L3 verified. The exact-source DBDC run for `1a5197d2a005bb51664a1697cd1cad7ce2733775` already passed both board builds, TRX checks and artifact uploads.
-4. Once the WAN snapshot integration gate closes, inspect `stop_wan_locked()` for any remaining cross-generation modem/protocol selector reads before selecting another P1 slice.
+2. Inspect the WAN DHCP callback push Action for the new exact commit SHA. Confirm the corrected inline WAN-down contract and all later steps pass.
+3. Inspect XY-C1 #53261910718 on its exact head SHA; Build XY-C1, TRX verification and artifact upload must all pass on that same product-source tree before calling L3 verified.
+4. When the WAN-down integration gates close, inspect `stop_wan_locked()` for remaining modem interface discovery that bypasses its initial transaction snapshot; then select the next independent P1 source issue.
 
 ## Mandatory handoff checkpoint
 

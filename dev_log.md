@@ -1,3 +1,13 @@
+## 2027-01-02 — Align WAN DHCP callback workflow with WAN-down identity snapshot
+
+- Base main SHA: `04218fbbeca1935d03c06009a597d7571193c936`; resulting commit: THIS COMMIT.
+- On exact SHA `04218fbbeca1935d03c06009a597d7571193c936`, WAN DHCP callback #53261910700 passed the LAN DHCP deconfig source checker and all earlier regression/source steps through #36. It then failed in the workflow's embedded WAN callback contract at the stale expectation for `get_wan_unit_proto_checked_status(unit, &wan_proto)`; the active `wan_down_internal()` uses `wan_modem_identity_snapshot_status(..., USB_MODEM_WAN_IDENTITY_RUNTIME, ...)` and accumulates `identity_status`. Python raised `ValueError: substring not found` when locating the removed getter.
+- Updated the workflow contract to require the runtime identity snapshot, its shared `proto_status`/`modem_status` aliases, its checked error branch and identity-status accumulation, while explicitly rejecting the old independent selector getters. No source behavior or test executable changed.
+- Exact-source route #53261007591 and USB modem identity #53261007476 passed on parent `e7cbb4c`; exact SHA `04218fbbeca1935d03c06009a597d7571193c936` AI handoff #53261910736 and MiniUPnP parser #53261910737 passed. WAN DHCP #53261910700 failed only at the stale embedded assertion after 36 earlier steps passed. XY-C1 #53261910718 was building; TRX and artifact steps were pending at last inspection.
+- No full local checker or firmware build was run. The preceding focused LAN token-normalization reproduction passed. Firmware L3 remains NOT VERIFIED; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Restore LAN DHCP checker’s normalized argument spacing
 
 - Base main SHA: `e7cbb4cb6d0dd1d27a1ef286a3cccb56d048feeb`; resulting commit: THIS COMMIT.
