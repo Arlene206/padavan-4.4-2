@@ -116,3 +116,25 @@ Every session MUST inspect the live repository state and relevant exact-head Act
 2. Once the VTS pipeline is green, continue the next still-open item from `REFACTOR_ROADMAP.md`; do not repeat the already completed startup recovery/audit. WINS/vlmcsd generation coupling is a candidate only if still marked open in the current roadmap.
 
 Do not modify the backup branch. No force push was used.
+
+
+## 2027-01-01 — VTS dormant-state edge case and expanded regressions
+
+Latest source SHA: `94dcfeb41bb2f5bc7ef454bf099b3836717dd887`.
+
+- Fixed a configuration edge case in `firewall_vts_entry_snapshot_read()`: with global NAT disabled, the auxiliary snapshot may still legitimately report VTS enabled and a non-zero row count. These settings are dormant and must not prevent firewall startup. The reader now returns an empty snapshot without opening an NVRAM transaction whenever NAT is unavailable, while retaining parameter-range validation. The regression explicitly exercises `settings_available=0, expected_enabled=1, entry_count=1` and verifies zero getter/transaction calls.
+- Expanded VTS regression coverage for an NVRAM row-count overflow (`65` > `FIREWALL_VTS_ENTRY_MAX`) and a checked `vts_protono_x0` failure for OTHER protocol; both must close/discard correctly.
+- These are separate small source/test commits on top of the previous handoff. No force push; `main` was advanced using the expected parent SHA.
+
+### Exact-SHA Actions lookup at handoff time
+- MiniUPnP NFQUEUE SSDP packet framing regression #53255033446: completed/success; NFQUEUE IPv4/UDP framing: completed/success
+- MiniUPnP UDP datagram receive framing regression #53255033468: completed/success; udp-receive: completed/success
+- 802.1x event-loop, descriptor and RADIUS safety #53255033507: completed/success; Signal deferral, FD_SET and RADIUS datagram bounds: completed/success
+- MiniUPnP SSDP M-SEARCH header bounds regression #53255033488: completed/success; ssdp-header: completed/success
+- MiniUPnP select descriptor bounds regression #53255033482: completed/success; bounds: completed/success
+- MiniUPnP network and lease text input safety #53255033504: completed/success; text-policy: completed/success
+- MiniUPnP options parser whitespace and pointer safety #53255033472: completed/success; config-line: completed/success
+- AI handoff documentation contract #53255033469: completed/success; validate-handoff-records: completed/success
+
+### Next action
+Re-query exact-SHA Actions for `94dcfeb41bb2f5bc7ef454bf099b3836717dd887` and diagnose every failed job. After the VTS regression pipeline is green, resume the next open source task in `REFACTOR_ROADMAP.md` without repeating startup recovery.

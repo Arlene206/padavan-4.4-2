@@ -664,3 +664,16 @@
 Implemented a single immutable VTS row snapshot for IPv4 NAT and filter rule generation. The snapshot transaction rechecks `vts_enable_x` and `vts_num_x` alongside all indexed rows to detect stale auxiliary-snapshot state; it returns `EAGAIN` on gate/count drift and skips dormant VTS reads while NAT is disabled. Added a standalone GNU89 regression for generation pinning, gate/count races, read/close error paths, protocol defaults, source wildcards and OTHER protocol handling. Updated dependent workflow/source checkers as CI failures exposed old assumptions. Latest source SHA: `9a2c80f123f9d1320fa0113912dd2dd5722c9a25`.
 
 Verification caveat: earlier Actions failures were diagnosed and fixed in follow-up atomic commits. The latest exact-SHA Actions result for `9a2c80f123f9d1320fa0113912dd2dd5722c9a25` remains unconfirmed at this handoff point; inspect the exact run/job logs before calling this slice green. No full firmware image build was run.
+
+
+## 2027-01-01 — VTS dormant NAT state and edge-case regression
+
+At `94dcfeb41bb2f5bc7ef454bf099b3836717dd887`, corrected the dormant-NAT path so an enabled/configured VTS table does not block startup when global NAT is disabled; the helper returns an empty snapshot without opening an NVRAM transaction. Extended the test to cover this exact state, oversized live row count, and an OTHER-protocol-number getter failure. Actions lookup:
+- MiniUPnP NFQUEUE SSDP packet framing regression #53255033446: completed/success; NFQUEUE IPv4/UDP framing: completed/success
+- MiniUPnP UDP datagram receive framing regression #53255033468: completed/success; udp-receive: completed/success
+- 802.1x event-loop, descriptor and RADIUS safety #53255033507: completed/success; Signal deferral, FD_SET and RADIUS datagram bounds: completed/success
+- MiniUPnP SSDP M-SEARCH header bounds regression #53255033488: completed/success; ssdp-header: completed/success
+- MiniUPnP select descriptor bounds regression #53255033482: completed/success; bounds: completed/success
+- MiniUPnP network and lease text input safety #53255033504: completed/success; text-policy: completed/success
+- MiniUPnP options parser whitespace and pointer safety #53255033472: completed/success; config-line: completed/success
+- AI handoff documentation contract #53255033469: completed/success; validate-handoff-records: completed/success
