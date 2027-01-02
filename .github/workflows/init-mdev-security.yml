@@ -619,11 +619,15 @@ jobs:
               "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_DEGRADED, 0)",
               "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_FATAL, EIO)",
               "init_router_result_merge_boot_status(2, EIO)",
-              "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_READY, EIO)",
-              "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_DEGRADED, EACCES)",
-              "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_FATAL, EIO)",
           ):
               assert token in result_test, token
+          result_test_compact = "".join(result_test.split())
+          for token in (
+              "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_READY,EIO)",
+              "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_DEGRADED,EACCES)",
+              "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_FATAL,EIO)",
+          ):
+              assert token in result_test_compact, token
 
           paths = (
               "trunk/user/rc/src/init.c",

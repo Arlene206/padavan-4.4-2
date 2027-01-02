@@ -894,11 +894,15 @@ for required in (
     "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_DEGRADED, 0)",
     "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_FATAL, EIO)",
     "init_router_result_merge_boot_status(2, EIO)",
-    "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_READY, EIO)",
-    "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_DEGRADED, EACCES)",
-    "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_FATAL, EIO)",
 ):
     assert required in result_test, "missing boot-result merge regression: " + required
+result_test_compact = "".join(result_test.split())
+for required in (
+    "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_READY,EIO)",
+    "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_DEGRADED,EACCES)",
+    "init_router_result_require_firewall_containment(INIT_ROUTER_RESULT_FATAL,EIO)",
+):
+    assert required in result_test_compact, "missing firewall containment regression: " + required
 assert "if (!router_ready)" in loop
 assert "if (noconsole)" in loop
 assert "Router startup failed; recovery shell unavailable" in loop
