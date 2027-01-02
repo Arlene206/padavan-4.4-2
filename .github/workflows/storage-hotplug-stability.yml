@@ -2029,7 +2029,7 @@ jobs:
           assert "aria_run_before = is_aria_run();" in storage_start
           assert "aria_run_after = is_aria_run();" in storage_start
           assert "storage_service_start_firewall_refresh_needed(" in storage_start
-          storage_media_publish = function_body(storage, "static int\nstorage_media_link_publish(")
+          storage_media_publish = function_body(storage, "static int\nstorage_media_link_publish_internal(")
           transmission_start = function_body(storage, "run_torrent_with_enable_state(int *started, int service_enabled)")
           aria_start = function_body(storage, "run_aria_with_enable_state(int *started, int service_enabled)")
           for download_start in (transmission_start, aria_start):
@@ -2052,7 +2052,9 @@ jobs:
           assert "fstat(directory_fd,&parent_info)" in storage_media_publish_compact
           assert "storage_media_link_parent_status(" in storage_media_publish
           assert "storage_media_link_destination_at_status(directory_fd,target_name)" in storage_media_publish_compact
-          assert "create_mp_link_at(dest_dir,directory_fd,staged_name,force_first_valid)" in storage_media_publish_compact
+          assert "create_mp_link_at_with_target_fd(dest_dir,directory_fd,staged_name,force_first_valid," in storage_media_publish_compact
+          assert "target_directory_fd_out ? &target_directory_fd : NULL" in storage_media_publish_compact
+          assert "*target_directory_fd_out = target_directory_fd" in storage_media_publish_compact
           assert "storage_media_link_publish_staged_at(directory_fd,staged_name,target_name,&staged_info)" in storage_media_publish_compact
           assert "config_file_sync_fd(directory_fd)" in storage_media_publish_compact
           assert storage_media_publish_compact.index("storage_media_link_publish_staged_at(") < storage_media_publish_compact.index("config_file_sync_fd(directory_fd)")
@@ -2105,11 +2107,18 @@ jobs:
                                    "run_torrent_with_enable_state(int *started, int service_enabled)",
                                    "run_aria_with_enable_state(int *started, int service_enabled)"):
               media_start = function_body(storage, media_signature)
-              assert "storage_media_link_publish(dest_dir, link_path, 0)" in media_start
-              assert "unlink(link_path)" not in media_start
-              assert "create_mp_link_status(dest_dir, link_path, 0)" not in media_start
-              if media_signature in ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "run_itunes_with_enable_state(int service_enabled)"):
-                  assert "storage_media_link_publish(dest_dir, link_path, 1)" in media_start
+              media_compact = "".join(media_start.split())
+              if media_signature.startswith("run_dms_"):
+                  first_publish = "storage_media_link_publish_with_target_fd(dest_dir,link_path,0,&database_directory_fd)"
+                  fallback_publish = "storage_media_link_publish_with_target_fd(dest_dir,link_path,1,&database_directory_fd)"
+              else:
+                  first_publish = "storage_media_link_publish(dest_dir,link_path,0)"
+                  fallback_publish = "storage_media_link_publish(dest_dir,link_path,1)"
+              assert first_publish in media_compact
+              assert "unlink(link_path)" not in media_compact
+              assert "create_mp_link_status(dest_dir,link_path,0)" not in media_compact
+              if media_signature.startswith("run_dms_") or media_signature.startswith("run_itunes_"):
+                  assert fallback_publish in media_compact
           for marker in ("test_known_media_link_pairs_are_enforced",
                          "test_root_owned_nonwritable_parent_is_required",
                          "test_symlink_and_writable_parents_are_rejected",
