@@ -243,10 +243,12 @@ chmod 755 "$TMP/bin/mv"
 export OPENVPN_MKTEMP_LOG="$TMP/mktemp.log"
 : > "$OPENVPN_MKTEMP_LOG"
 
-# Relocate only the three fixed paths in a disposable copy; production
-# continues to use its configured /usr/sbin and /etc/storage paths.
+# Relocate trusted crypto/binary paths and fixed storage paths in the
+# disposable copy; production retains its firmware/Entware executable paths.
 sed \
 	-e "s|^OPENVPN=/usr/sbin/openvpn$|OPENVPN=$TMP/bin/openvpn|" \
+	-e "s|^OPENSSL=/usr/bin/openssl$|OPENSSL=$TMP/bin/openssl|" \
+	-e "s|^OPENSSL=/opt/bin/openssl$|OPENSSL=$TMP/bin/openssl|" \
 	-e "s|^CRT_PATH=/etc/storage/openvpn$|CRT_PATH=$TMP/storage|" \
 	-e "s|^SSL_EXT_FILE=/etc/ssl/openssl_ext1.cnf$|SSL_EXT_FILE=$TMP/openssl-ext.cnf|" \
 	"$SOURCE" > "$TMP/openvpn-cert-test.sh"
@@ -263,6 +265,31 @@ run_server_without_command_builtin()
 	OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" PATH="$TMP/bin:$PATH" \
 		bash -c 'script=$1; shift; command() { return 127; }; . "$script" "$@"' \
 		openvpn-cert-test "$TMP/openvpn-cert-test.sh" server "$@" >/dev/null
+}
+
+# A privileged generator must ignore a malicious openssl earlier in PATH.
+mkdir -p "$TMP/attacker-bin"
+cat > "$TMP/attacker-bin/openssl" <<'MOCK_UNTRUSTED_OPENSSL'
+#!/bin/sh
+: > "${OPENSSL_PATH_MARKER:?}"
+exit 99
+MOCK_UNTRUSTED_OPENSSL
+chmod 755 "$TMP/attacker-bin/openssl"
+: > "$TMP/args.log"
+if OPENSSL_PATH_MARKER="$TMP/untrusted-openssl-executed" \
+   OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" \
+   PATH="$TMP/attacker-bin:$TMP/bin:$PATH" \
+   bash "$TMP/openvpn-cert-test.sh" invalid >/dev/null 2>&1; then
+	echo "OpenVPN accepted an invalid test action" >&2
+	exit 1
+fi
+[ ! -e "$TMP/untrusted-openssl-executed" ] || {
+	echo "OpenVPN certificate generator executed OpenSSL from caller-controlled PATH" >&2
+	exit 1
+}
+grep -q '^list ' "$TMP/args.log" || {
+	echo "OpenVPN did not invoke the configured trusted OpenSSL executable" >&2
+	exit 1
 }
 
 # Exercise exclusive staging directory allocation directly. A planted symlink
@@ -340,6 +367,12 @@ if sed '/^[[:space:]]*#/d' "$SOURCE" | grep -Eq '(^|[[:space:]])command[[:space:
 fi
 if sed '/^[[:space:]]*#/d' "$SOURCE" | grep -Eq '(^|[[:space:]])mktemp([[:space:]]|$)'; then
 	echo "OpenVPN certificate generator still depends on unavailable mktemp" >&2
+	exit 1
+fi
+
+if sed '/^[[:space:]]*#/d' "$SOURCE" |
+   grep -Eq '(^|[[:space:];|&()])openssl[[:space:]]+(list|ecparam|genpkey|genrsa|rsa|req|x509|dhparam)([[:space:]]|$)'; then
+	echo "OpenVPN certificate generator still resolves crypto commands through PATH" >&2
 	exit 1
 fi
 

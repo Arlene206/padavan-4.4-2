@@ -1,6 +1,12 @@
 #!/bin/sh
 
-if [ ! -x /usr/bin/openssl ] && [ ! -x /opt/bin/openssl ] ; then
+# Resolve OpenSSL only from trusted firmware/Entware locations.
+# Never let a caller-controlled PATH select a privileged crypto executable.
+if [ -x /usr/bin/openssl ]; then
+  OPENSSL=/usr/bin/openssl
+elif [ -x /opt/bin/openssl ]; then
+  OPENSSL=/opt/bin/openssl
+else
   echo "Unable to find the 'openssl' executable!"
   echo "Please install 'openssl-util' package from Entware."
   exit 1
@@ -40,7 +46,7 @@ if [ -z "$CRT_PATH_CLI" ] ; then
 fi
 
 # Certificate signatures must use SHA-256; never silently downgrade to SHA-1.
-if openssl list -1 --digest-commands 2>&1 | grep -qx 'sha256'; then
+if "$OPENSSL" list -1 --digest-commands 2>&1 | grep -qx 'sha256'; then
   DGST_ALG="-sha256"
 else
   echo "Error: OpenSSL lacks the required SHA-256 digest; refusing weak SHA-1 certificates" >&2
@@ -622,21 +628,21 @@ make_cert() {
 
     case "$4" in
       [bpsw]*)
-        if openssl ecparam -name "$4" -genkey -out "$key_path"; then :; else
+        if "$OPENSSL" ecparam -name "$4" -genkey -out "$key_path"; then :; else
           key_status=$?
           func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
           echo "Error: private key generation failed for $1 (status=$key_status)" >&2
           return "$key_status"
         fi ;;
       ed*)
-        if openssl genpkey -algorithm "$4" -out "$key_path"; then :; else
+        if "$OPENSSL" genpkey -algorithm "$4" -out "$key_path"; then :; else
           key_status=$?
           func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
           echo "Error: private key generation failed for $1 (status=$key_status)" >&2
           return "$key_status"
         fi ;;
       [1-9]*)
-        if openssl genrsa -out "$key_path" "$4"; then :; else
+        if "$OPENSSL" genrsa -out "$key_path" "$4"; then :; else
           key_status=$?
           func_cleanup_certificate_stage "$key_stage_file" "$key_stage_dir" || :
           echo "Error: private key generation failed for $1 (status=$key_status)" >&2
@@ -669,7 +675,7 @@ make_cert() {
     [0-9]*)
       # Reused and newly generated RSA keys must meet the same strength floor.
       # New keys stay private in a sibling stage until validation is complete.
-      key_bits=$(openssl rsa -in "$key_path" -noout -text 2>/dev/null |
+      key_bits=$("$OPENSSL" rsa -in "$key_path" -noout -text 2>/dev/null |
         awk '/^Private-Key: \([0-9][0-9]* bit/ {
           value = $0
           sub(/^Private-Key: \(/, "", value)
@@ -774,7 +780,7 @@ make_cert() {
   fi
   request_stage_file="$request_stage_dir/certificate.pem"
   echo_process "Creating $2: $5"
-  if openssl req -nodes $CA_TRUE -days "$3" -new -outform PEM -out "$request_stage_file" -key "$1" "$6" -subj "/CN=$5" &>/dev/null; then
+  if "$OPENSSL" req -nodes $CA_TRUE -days "$3" -new -outform PEM -out "$request_stage_file" -key "$1" "$6" -subj "/CN=$5" &>/dev/null; then
     :
   else
     req_status=$?
@@ -972,7 +978,7 @@ sign_cert() {
   certificate_stage_file="$certificate_stage_dir/certificate.pem"
 
   echo_process "Signing $4"
-  if openssl x509 -req -in "$3" -CA "$2" -CAkey "$1" -CAcreateserial -clrext -out "$certificate_stage_file" "$6" -extfile "$SSL_EXT_FILE" -days "$5" -extensions "$7" &>/dev/null; then
+  if "$OPENSSL" x509 -req -in "$3" -CA "$2" -CAkey "$1" -CAcreateserial -clrext -out "$certificate_stage_file" "$6" -extfile "$SSL_EXT_FILE" -days "$5" -extensions "$7" &>/dev/null; then
     :
   else
     sign_status=$?
@@ -996,7 +1002,7 @@ sign_cert() {
     echo "Error: certificate signer produced no output for $4" >&2
     return 1
   fi
-  if openssl x509 -in "$certificate_stage_file" -noout >/dev/null 2>&1; then :; else
+  if "$OPENSSL" x509 -in "$certificate_stage_file" -noout >/dev/null 2>&1; then :; else
     sign_status=$?
     func_cleanup_certificate_stage "$certificate_stage_file" "$certificate_stage_dir" || :
     echo "Error: certificate signer produced an invalid certificate for $4 (status=$sign_status)" >&2
@@ -1145,7 +1151,7 @@ make_dh() {
     }
   fi
   if [ -s dh1024.pem ]; then
-    dh_bits=$(openssl dhparam -in dh1024.pem -text -noout 2>/dev/null |
+    dh_bits=$("$OPENSSL" dhparam -in dh1024.pem -text -noout 2>/dev/null |
       awk '/DH Parameters: \([0-9][0-9]* bit/ {
         value = $0
         sub(/^.*DH Parameters: \(/, "", value)
@@ -1184,7 +1190,7 @@ make_dh() {
     return "$dh_status"
   fi
   dh_tmp="$dh_tmp_dir/dh1024.pem"
-  if openssl dhparam -out "$dh_tmp" "$DH_BITS" &>/dev/null; then :
+  if "$OPENSSL" dhparam -out "$dh_tmp" "$DH_BITS" &>/dev/null; then :
   else
     dh_status=$?
     func_cleanup_dh_stage || :
@@ -1196,7 +1202,7 @@ make_dh() {
     echo "Error: DH parameter generator produced no output" >&2
     return 1
   fi
-  dh_bits=$(openssl dhparam -in "$dh_tmp" -text -noout 2>/dev/null |
+  dh_bits=$("$OPENSSL" dhparam -in "$dh_tmp" -text -noout 2>/dev/null |
     awk '/DH Parameters: \([0-9][0-9]* bit/ {
       value = $0
       sub(/^.*DH Parameters: \(/, "", value)
@@ -1482,8 +1488,8 @@ client() {
 ssl_view () {
   [ -z "$CSR_PATH" ] && func_help
 case ${CSR_PATH##*.} in
-	crt) openssl x509 -in "$CSR_PATH" -noout -text ;;
-	csr) openssl req -in "$CSR_PATH" -noout -text ;;
+	crt) "$OPENSSL" x509 -in "$CSR_PATH" -noout -text ;;
+	csr) "$OPENSSL" req -in "$CSR_PATH" -noout -text ;;
 	*)   func_help ;;
 esac
 }

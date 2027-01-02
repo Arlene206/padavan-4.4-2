@@ -1,3 +1,11 @@
+## 2027-01-02 — Pin OpenVPN crypto operations to the trusted executable
+
+- Parent main SHA: dcbfc203fe288e43f9662416244826b476cd4943; resulting commit: THIS COMMIT.
+- The script checked for `/usr/bin/openssl` or `/opt/bin/openssl`, then invoked bare `openssl` at 13 call sites. A privileged run could pass the fixed-path check but execute an attacker-controlled binary earlier in inherited `PATH`.
+- Resolve `OPENSSL` once from those trusted absolute paths and use it for digest discovery, key generation/inspection, signing, DH validation and certificate display. The path is assigned internally and cannot be overridden by the caller.
+- Extended the host regression to relocate the trusted path only in its disposable fixture, prepend a marker-writing malicious `openssl` to `PATH`, and require the configured mock binary—not the attacker path—to handle digest discovery. Added a source contract rejecting remaining bare crypto commands.
+- Exact-SHA OpenVPN certificate Actions are required; no local checkout is available. Hardware L4 is NOT VERIFIED.
+
 ## 2027-01-02 — Restore handoff documentation size headroom
 
 - Parent main SHA: 51c30690a4b238c5de259e3ec742b790b484cc9c; resulting commit: THIS COMMIT.
