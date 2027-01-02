@@ -82,10 +82,16 @@ group_policy = function_body(USER_POLICY, "start_stop_daemon_prepare_supplementa
 assert "initgroups_call(user_name, primary_gid)" in group_policy
 assert "setgroups_call(0U, NULL)" in group_policy
 credential_drop = SOURCE[SOURCE.index("if (opt & OPT_c)"):]
-assert (credential_drop.index("start_stop_daemon_prepare_supplementary_groups(") <
-        credential_drop.index("endgrent()") <
+assert "start_stop_daemon_chuid_requires_group_reset(" in credential_drop
+assert "ugid.uid, group_id, geteuid(), getegid()" in credential_drop
+group_reset = credential_drop[credential_drop.index("if (start_stop_daemon_chuid_requires_group_reset("):
+                             credential_drop.index("if (group_id != (gid_t) -1 && setgid(group_id)")]
+assert (group_reset.index("start_stop_daemon_prepare_supplementary_groups(") <
+        group_reset.index("endgrent()"))
+assert (credential_drop.index("if (start_stop_daemon_chuid_requires_group_reset(") <
         credential_drop.index("setgid(group_id)") <
         credential_drop.index("setuid(ugid.uid)"))
+assert "test_group_reset_only_when_identity_changes" in USER_TEST
 assert "group_user, group_id, initgroups, setgroups" in credential_drop
 for token in (
     "test_named_user_rebuilds_supplementary_groups",

@@ -6,6 +6,16 @@
 #include <sys/types.h>
 
 typedef int (*start_stop_daemon_initgroups_fn)(const char *user_name, gid_t primary_gid);
+
+static inline int
+start_stop_daemon_chuid_requires_group_reset(
+	uid_t requested_uid, gid_t requested_gid,
+	uid_t effective_uid, gid_t effective_gid)
+{
+	return (requested_uid != (uid_t)-1 && requested_uid != effective_uid) ||
+	       (requested_gid != (gid_t)-1 && requested_gid != effective_gid);
+}
+
 typedef int (*start_stop_daemon_setgroups_fn)(size_t group_count, const gid_t *groups);
 
 static inline int

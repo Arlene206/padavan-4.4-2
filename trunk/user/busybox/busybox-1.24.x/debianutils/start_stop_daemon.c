@@ -1015,15 +1015,18 @@ int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)
 					group_id = passwd_entry->pw_gid;
 			}
 		}
-		if (start_stop_daemon_prepare_supplementary_groups(
-			    group_user, group_id, initgroups, setgroups) != 0) {
-			int saved_error = errno ? errno : EIO;
-			start_stop_daemon_remove_pidfile(pidfile);
-			errno = saved_error;
-			bb_perror_msg_and_die("set supplementary groups");
+		if (start_stop_daemon_chuid_requires_group_reset(
+			    ugid.uid, group_id, geteuid(), getegid())) {
+			if (start_stop_daemon_prepare_supplementary_groups(
+				    group_user, group_id, initgroups, setgroups) != 0) {
+				int saved_error = errno ? errno : EIO;
+				start_stop_daemon_remove_pidfile(pidfile);
+				errno = saved_error;
+				bb_perror_msg_and_die("set supplementary groups");
+			}
+			/* Match change_identity(): close NSS group-database state before exec. */
+			endgrent();
 		}
-		/* Match change_identity(): close NSS group-database state before exec. */
-		endgrent();
 		if (group_id != (gid_t) -1 && setgid(group_id) != 0) {
 			int saved_error = errno ? errno : EIO;
 			start_stop_daemon_remove_pidfile(pidfile);

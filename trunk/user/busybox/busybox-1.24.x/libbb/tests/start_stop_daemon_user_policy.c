@@ -30,6 +30,18 @@ static void test_credential_change_between_reads_is_unknown(void)
 	assert(errno == EAGAIN);
 }
 
+static void test_group_reset_only_when_identity_changes(void)
+{
+	assert(start_stop_daemon_chuid_requires_group_reset(
+		(uid_t)1000, (gid_t)1000, (uid_t)1000, (gid_t)1000) == 0);
+	assert(start_stop_daemon_chuid_requires_group_reset(
+		(uid_t)1001, (gid_t)1000, (uid_t)1000, (gid_t)1000) == 1);
+	assert(start_stop_daemon_chuid_requires_group_reset(
+		(uid_t)-1, (gid_t)1001, (uid_t)1000, (gid_t)1000) == 1);
+	assert(start_stop_daemon_chuid_requires_group_reset(
+		(uid_t)-1, (gid_t)-1, (uid_t)1000, (gid_t)1000) == 0);
+}
+
 static int initgroups_calls;
 static int setgroups_calls;
 static int initgroups_status;
@@ -124,6 +136,7 @@ static void test_missing_group_callback_is_rejected(void)
 
 int main(void)
 {
+	test_group_reset_only_when_identity_changes();
 	test_stable_expected_user_matches();
 	test_stable_other_user_does_not_match();
 	test_credential_change_between_reads_is_unknown();
