@@ -170,6 +170,44 @@ restart = function_body(
     "full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled)"
 )
 restart_compact = "".join(restart.split())
+forwarding_containment = function_body(
+    net6, "ipv6_restart_disable_global_forwarding(void *context)"
+)
+forwarding_containment_compact = "".join(forwarding_containment.split())
+assert 'forwarding_disable_ops[]={{"all","forwarding",0}' in forwarding_containment_compact
+assert "rc_ipv6_conf_apply(" in forwarding_containment_compact
+assert "write_ipv6_conf_operation" in forwarding_containment_compact
+containment_call = restart_compact.index(
+    "ipv6_restart_ensure_forwarding_containment(forwarding_enabled,ipv6_restart_disable_global_forwarding,NULL)"
+)
+containment_failure = restart_compact.index(
+    "if(operation_status!=0){", containment_call
+)
+containment_return = restart_compact.index("returnoperation_status;", containment_failure)
+type_read_after_containment = restart_compact.index(
+    "get_ipv6_type_status(&ipv6_type)", containment_return
+)
+lock_after_containment = restart_compact.index(
+    "dnsmasq_lifecycle_lock_acquire()", containment_return
+)
+dhcp_stop_after_containment = restart_compact.index(
+    "stop_dhcp6c()", containment_return
+)
+assert containment_call < containment_failure < containment_return
+assert containment_return < type_read_after_containment < lock_after_containment < dhcp_stop_after_containment
+restart_policy = (ROOT / "trunk/user/rc/src/ipv6_restart_policy.h").read_text()
+restart_test = (ROOT / "trunk/user/rc/src/tests/ipv6_restart_policy.c").read_text()
+containment_policy = function_body(
+    restart_policy, "ipv6_restart_ensure_forwarding_containment("
+)
+containment_policy_compact = "".join(containment_policy.split())
+assert "if(forwarding_enabled)return0;" in containment_policy_compact
+assert "if(!disable_forwarding)returnEINVAL;" in containment_policy_compact
+assert "return disable_forwarding(context);" in containment_policy_compact
+assert "test_ap_restart_disables_forwarding_before_other_work" in restart_test
+assert "test_ap_restart_disables_forwarding_before_other_work();" in function_body(
+    restart_test, "int" + chr(10) + "main(void)"
+)
 assert "forwarding_enabled != 0 && forwarding_enabled != 1" in restart
 assert "control_if_ipv6_all_with_forwarding(1,forwarding_enabled)" in restart_compact
 assert "control_if_ipv6_all(1)" not in restart

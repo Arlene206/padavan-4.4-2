@@ -185,6 +185,27 @@ write_ipv6_conf_operation(void *context, const char *ifname,
 	return set_interface_conf_int("ipv6", ifname, param, value);
 }
 
+static int
+ipv6_restart_disable_global_forwarding(void *context)
+{
+	static const struct rc_ipv6_conf_operation forwarding_disable_ops[] = {
+		{ "all", "forwarding", 0 }
+	};
+	int status, saved_errno;
+
+	(void)context;
+	errno = 0;
+	status = rc_ipv6_conf_apply(
+		forwarding_disable_ops,
+		sizeof(forwarding_disable_ops) / sizeof(forwarding_disable_ops[0]),
+		write_ipv6_conf_operation, NULL);
+	saved_errno = errno;
+	status = rc_ipv6_conf_operation_status(status, saved_errno);
+	if (status != 0)
+		errno = status;
+	return status;
+}
+
 int control_if_ipv6_all_with_forwarding(int enable, int forwarding_enabled)
 {
 	static const struct rc_ipv6_conf_operation disable_ops[] = {
@@ -408,9 +429,17 @@ full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled)
 	int nfs_stop_status;
 #endif
 
-	if (forwarding_enabled != 0 && forwarding_enabled != 1) {
-		errno = EINVAL;
-		return EINVAL;
+	errno = 0;
+	operation_status = ipv6_restart_ensure_forwarding_containment(
+		forwarding_enabled, ipv6_restart_disable_global_forwarding, NULL);
+	operation_errno = errno;
+	if (operation_status != 0) {
+		restart_errno = rc_service_start_status_errno(operation_status, operation_errno);
+		logmessage(LOGNAME,
+			   "IPv6 restart refused: cannot establish forwarding containment before teardown (status=%d)",
+			   operation_status);
+		rc_service_lifecycle_restore_errno(restart_errno);
+		return operation_status;
 	}
 
 	errno = 0;

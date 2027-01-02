@@ -9,6 +9,28 @@
  * Keep the flush result separate: callers can still reload the bridge address
  * after a partial flush failure without losing the original flush status.
  */
+typedef int (*ipv6_restart_forwarding_disable_fn)(void *context);
+
+/*
+ * Contain router forwarding before a restart can fail while reading
+ * configuration or stopping a service. Router restarts do not need this
+ * preliminary write; AP-safe restarts must perform it and propagate failure.
+ */
+static inline int
+ipv6_restart_ensure_forwarding_containment(
+	int forwarding_enabled,
+	ipv6_restart_forwarding_disable_fn disable_forwarding,
+	void *context)
+{
+	if (forwarding_enabled != 0 && forwarding_enabled != 1)
+		return EINVAL;
+	if (forwarding_enabled)
+		return 0;
+	if (!disable_forwarding)
+		return EINVAL;
+	return disable_forwarding(context);
+}
+
 typedef int (*ipv6_restart_action_fn)(void);
 
 static inline int

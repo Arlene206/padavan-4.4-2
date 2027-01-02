@@ -5,6 +5,18 @@
 #include "ipv6_restart_policy.h"
 #include "service_start_status.h"
 
+static int forwarding_disable_result;
+static int forwarding_disable_calls;
+
+static int
+fake_disable_global_forwarding(void *context)
+{
+	int *calls = (int *)context;
+
+	++*calls;
+	return forwarding_disable_result;
+}
+
 static int snapshot_result, flush_result;
 static int snapshot_calls, flush_calls, action_order;
 
@@ -83,6 +95,32 @@ test_lan_snapshot_flush_gate_rejects_missing_callbacks(void)
 }
 
 static void
+test_ap_restart_disables_forwarding_before_other_work(void)
+{
+	int calls = 0;
+
+	forwarding_disable_result = 0;
+	assert(ipv6_restart_ensure_forwarding_containment(
+		1, fake_disable_global_forwarding, &calls) == 0);
+	assert(calls == 0);
+
+	assert(ipv6_restart_ensure_forwarding_containment(
+		0, fake_disable_global_forwarding, &calls) == 0);
+	assert(calls == 1);
+
+	forwarding_disable_result = EIO;
+	assert(ipv6_restart_ensure_forwarding_containment(
+		0, fake_disable_global_forwarding, &calls) == EIO);
+	assert(calls == 2);
+
+	assert(ipv6_restart_ensure_forwarding_containment(
+		0, NULL, &calls) == EINVAL);
+	assert(ipv6_restart_ensure_forwarding_containment(
+		2, fake_disable_global_forwarding, &calls) == EINVAL);
+	assert(calls == 2);
+}
+
+static void
 check_runtime_type(int restart_status, int previous_type,
 		   int configured_type, int expected_type)
 {
@@ -151,10 +189,12 @@ main(void)
 	check_dnsmasq_start_gate(EBUSY, 0);
 	check_dnsmasq_start_gate(EIO, 0);
 	check_dnsmasq_start_gate(-1, 0);
+	test_ap_restart_disables_forwarding_before_other_work();
 	test_ipv6_restart_first_failure_errno_survives_later_operations();
 	test_lan_snapshot_failure_prevents_global_address_flush();
 	test_lan_snapshot_precedes_flush_and_flush_error_is_separate();
 	test_lan_snapshot_flush_gate_rejects_missing_callbacks();
+	puts("IPv6 AP restart disables forwarding before teardown: PASS");
 	puts("IPv6 restart first-failure errno policy: PASS");
 	puts("IPv6 LAN snapshot-before-global-flush policy: PASS");
 	puts("IPv6 restart runtime-mode and DHCPv6 stop-failure policy: PASS");
