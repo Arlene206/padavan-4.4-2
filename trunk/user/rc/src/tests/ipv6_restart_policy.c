@@ -6,7 +6,6 @@
 #include "service_start_status.h"
 
 static int forwarding_disable_result;
-static int forwarding_disable_calls;
 
 static int
 fake_disable_global_forwarding(void *context)
