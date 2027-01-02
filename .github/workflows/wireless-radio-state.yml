@@ -547,7 +547,8 @@ jobs:
           assert "find_wlan_if_for_radio_control(1)" in mlme_wl
           mlme_rt = body(net_wifi, "mlme_radio_rt_apply(int is_on)")
           mlme_rt_compact = "".join(mlme_rt.split())
-          assert "#ifdefined(USE_RT3352_MII)wifname=find_wlan_if_up(0);#elsewifname=find_wlan_if_for_radio_control(0);#endif" in mlme_rt_compact
+          assert "wifname=find_wlan_if_for_radio_control(0);" in mlme_rt_compact
+          assert "find_wlan_if_up(" not in mlme_rt_compact
           for case in (
               "test_primary_interface_keeps_priority",
               "test_each_wds_interface_can_supply_radio_control_ifname",
