@@ -1694,7 +1694,7 @@ assert "if (router_ready)" in loop and "handle_notifications();" in loop
 assert "if (router_ready)" in loop and "on_deferred_hotplug_dev();" in loop
 assert '#include "init_router_result_policy.h"' in init
 assert '#include "init_router_result_policy.h"' in rc
-assert "return init_router_result_from_boot_status(boot_services_status);" in router
+assert "return init_router_result_require_firewall_containment(" in router
 # Keep the baseline fatal gates without pinning a total: switch-node safety
 # adds legitimate early FATAL returns, validated by the dedicated checks above.
 assert router.count("return INIT_ROUTER_RESULT_FATAL;") >= 6
@@ -1768,7 +1768,7 @@ assert router.index(started_script_dispatch) < router.index(autostart_dispatch)
 assert router.index(autostart_dispatch) < router.index("one or more boot service startup operations failed")
 assert 'system("/etc/storage/started_script.sh &")' not in router
 assert 'system("/usr/bin/autostart.sh &")' not in router
-assert router.index("one or more boot service startup operations failed") < router.index("return init_router_result_from_boot_status")
+assert router.index("one or more boot service startup operations failed") < router.rindex("return init_router_result_require_firewall_containment(")
 assert "copyscripts_ca_status=0" in copyscripts
 assert "if ! install_ca_trust_store; then" in copyscripts
 assert "copyscripts_ca_status=1" in copyscripts
@@ -2121,7 +2121,7 @@ assert "if (router_ready)" in loop and "handle_notifications();" in loop
 assert "if (router_ready)" in loop and "on_deferred_hotplug_dev();" in loop
 assert '#include "init_router_result_policy.h"' in init
 assert '#include "init_router_result_policy.h"' in rc
-assert "return init_router_result_from_boot_status(boot_services_status);" in router
+assert "return init_router_result_require_firewall_containment(" in router
 # Additional fail-closed switch-node gates legitimately increase this count;
 # their exact source integration is verified by the switch-device policy checks below.
 assert router.count("return INIT_ROUTER_RESULT_FATAL;") >= 6
@@ -2275,7 +2275,7 @@ assert router.index(started_script_dispatch) < router.index(autostart_dispatch)
 assert router.index(autostart_dispatch) < router.index("one or more boot service startup operations failed")
 assert 'system("/etc/storage/started_script.sh &")' not in router
 assert 'system("/usr/bin/autostart.sh &")' not in router
-assert router.index("one or more boot service startup operations failed") < router.index("return init_router_result_from_boot_status")
+assert router.index("one or more boot service startup operations failed") < router.rindex("return init_router_result_require_firewall_containment(")
 assert "copyscripts_ca_status=0" in copyscripts
 assert "if ! install_ca_trust_store; then" in copyscripts
 assert "copyscripts_ca_status=1" in copyscripts
@@ -2696,7 +2696,7 @@ assert "if (router_ready)" in loop and "handle_notifications();" in loop
 assert "if (router_ready)" in loop and "on_deferred_hotplug_dev();" in loop
 assert '#include "init_router_result_policy.h"' in init
 assert '#include "init_router_result_policy.h"' in rc
-assert "return init_router_result_from_boot_status(boot_services_status);" in router
+assert "return init_router_result_require_firewall_containment(" in router
 # Keep the baseline fatal gates without pinning a total: switch-node safety
 # adds legitimate early FATAL returns, validated by the dedicated checks above.
 assert router.count("return INIT_ROUTER_RESULT_FATAL;") >= 6
@@ -2770,7 +2770,7 @@ assert router.index(started_script_dispatch) < router.index(autostart_dispatch)
 assert router.index(autostart_dispatch) < router.index("one or more boot service startup operations failed")
 assert 'system("/etc/storage/started_script.sh &")' not in router
 assert 'system("/usr/bin/autostart.sh &")' not in router
-assert router.index("one or more boot service startup operations failed") < router.index("return init_router_result_from_boot_status")
+assert router.index("one or more boot service startup operations failed") < router.rindex("return init_router_result_require_firewall_containment(")
 assert "copyscripts_ca_status=0" in copyscripts
 assert "if ! install_ca_trust_store; then" in copyscripts
 assert "copyscripts_ca_status=1" in copyscripts
