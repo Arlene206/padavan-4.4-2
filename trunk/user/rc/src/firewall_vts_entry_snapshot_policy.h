@@ -288,8 +288,6 @@ firewall_vts_entry_snapshot_read(
             break;
         length = strlen(value);
         external_port_oversized = length >= sizeof(entry->external_port);
-        if (!external_port_oversized)
-            memcpy(entry->external_port, value, length + 1);
 
         if (entry->protocol == FIREWALL_VTS_ENTRY_OTHER) {
             status = firewall_vts_entry_read_indexed_value(
@@ -303,6 +301,9 @@ firewall_vts_entry_snapshot_read(
             if (!firewall_vts_entry_ip_protocol_is_safe(entry->ip_protocol))
                 continue;
         } else {
+            if (!external_port_oversized)
+                memcpy(entry->external_port, value, length + 1);
+
             status = firewall_vts_entry_read_indexed_value(
                 get_value, context, "vts_lport_x", i, &value, &present);
             if (status != 0)
