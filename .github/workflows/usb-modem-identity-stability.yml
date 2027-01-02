@@ -1214,11 +1214,33 @@ jobs:
           assert 'route_del(man_ifname, 2, "0.0.0.0", man_gate' in man_down
 
           manual = body(wan_network, "manual_wan_disconnect(void)")
-          manual_read = manual.index("get_usb_modem_wan_status(0, &is_usb_modem)")
-          manual_failed = manual.index("if (status != 0)", manual_read)
+          manual_snapshot = manual.index("wan_manual_disconnect_snapshot_read_with(")
+          manual_failed = manual.index("if (status != 0)", manual_snapshot)
           manual_return = manual.index("return status;", manual_failed)
+          manual_ap_gate = manual.index("if (snapshot.is_ap_mode)", manual_return)
+          manual_modem_gate = manual.index("if (snapshot.modem_devnum != 0)", manual_ap_gate)
+          manual_ndis = manual.index("rc_wan_nvram_modem_is_ndis_status(", manual_modem_gate)
           manual_stop = min(x for x in (manual.find("stop_wan()"), manual.find("stop_wan_ppp()")) if x >= 0)
-          assert manual_read < manual_failed < manual_return < manual_stop
+          assert manual_snapshot < manual_failed < manual_return < manual_ap_gate < manual_modem_gate < manual_ndis < manual_stop
+          for legacy_reader in (
+              "get_ap_mode_status(",
+              "get_usb_modem_wan_status(",
+              "get_wan_unit_proto_checked_status(",
+              "get_wan_modem_is_ndis_status(",
+          ):
+              assert legacy_reader not in manual
+          assert "snapshot.wan_proto" in manual
+          manual_snapshot_policy = (rc / "wan_ipv4_startup_snapshot_policy.h").read_text()
+          assert "wan_manual_disconnect_snapshot_read_with(" in manual_snapshot_policy
+          manual_snapshot_test = (rc / "tests/wan_ipv4_startup_snapshot_policy.c").read_text()
+          for marker in (
+              "test_manual_disconnect_modem_transport_uses_one_transaction",
+              "test_manual_disconnect_wired_protocol_uses_one_transaction",
+              "test_manual_disconnect_ap_mode_skips_selectors",
+              "test_manual_disconnect_snapshot_read_failure_closes_and_discards",
+              "test_manual_disconnect_snapshot_close_failure_discards",
+          ):
+              assert marker in manual_snapshot_test and marker + "();" in manual_snapshot_test
 
 
           resolver = body(wan_network, "update_resolvconf(int is_first_run, int do_not_notify)")

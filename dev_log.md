@@ -1,3 +1,15 @@
+## 2027-01-02 — Synchronize manual-disconnect CI contracts with snapshot implementation
+
+- Base main SHA: `01b868ee43da2904d545d33eddbc78ca89894bc1`; resulting commit: THIS COMMIT.
+- Exact-head SHA `01b868ee43da2904d545d33eddbc78ca89894bc1` passed WAN DHCP #53259402419, WAN DNS #53259402209, WAN interface teardown #53259402528, AI handoff #53259402211, HTTPD #53259402482 and process inventory #53259402443, along with multiple unrelated regressions.
+- Two failures were stale source assertions, not product-C/runtime failures: USB modem identity #53259402225 passed all 18 preceding GNU89 regression steps, then its embedded WDM/NDIS contract looked for the removed `get_usb_modem_wan_status()` call in `manual_wan_disconnect()`. WAN route #53259402478 passed preceding route/PPP/DNS tests, then `check_wan_dns_read_status.py` required independent modem/protocol reads and the old NDIS reader.
+- Updated the WAN DNS/route checker and USB modem workflow's embedded Python to assert the one-transaction snapshot, failure-abort ordering, AP-mode short-circuit, modem NDIS selector and removal of split readers. The USB contract also verifies the new GNU89 policy regression cases are present and invoked.
+- XY-C1 #53259402274 and Wireless DBDC #53259402232 were still IN_PROGRESS on `01b868ee43da2904d545d33eddbc78ca89894bc1`; NVRAM transaction audit #53259402210 and process inventory fail-closed #53259402361 were also IN_PROGRESS at last query. Recheck exact `head_sha` after this checker-only commit.
+- Product C and host test sources are unchanged in THIS COMMIT. The five new C regressions are wired into the XY-C1 sanitizer/GNU89 host step; their result remains pending at this checkpoint. Local test execution is NOT RUN (no local checkout/toolchain). Firmware L4 remains NOT VERIFIED.
+- Next: inspect exact-head USB modem and WAN route Actions for this repair, verify XY-C1/DBDC Build/TRX/artifact output, then proceed to the independent link-restored DHCP selector snapshot task if gates reconcile.
+
+---
+
 ## 2027-01-02 — Make manual WAN disconnect use a coherent selector snapshot
 
 - Base main SHA: `6760fd6d65b5bd984cacf21b0f5e329654d6b41d`; resulting commit: THIS COMMIT.

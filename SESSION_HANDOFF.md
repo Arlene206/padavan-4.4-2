@@ -2,35 +2,34 @@
 
 ## Current repository state
 
-- Live `main` immediately before this checkpoint: `6760fd6d65b5bd984cacf21b0f5e329654d6b41d`; fetch the ref again before every write.
-- Latest production-source checkpoint: `8de85c9104ceecb273b919d76be8f2ce312ba22c` (WAN modem identity/protocol snapshot + first-error preservation). `6760fd6d65b5bd984cacf21b0f5e329654d6b41d` is the latest integration-contract/CI repair checkpoint; the current commit adds a manual-disconnect snapshot policy.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Never modify or delete it. PR #1 remains closed/legacy; do not use it as a workspace.
-- Main-only development. Each logical change is one complete blobs + tree + commit operation, then a non-forced `expected_sha` update. No feature/checkpoint branches, no partial multi-file commits, no force push.
-- No local repository checkout (this environment cannot resolve github.com), no local target toolchain and no physical router. Local host-suite execution is NOT VERIFIED; firmware L4 is NOT VERIFIED.
+- Live `main` immediately before this checkpoint: `01b868ee43da2904d545d33eddbc78ca89894bc1`; fetch the ref again before every write.
+- Latest product implementation: `01b868ee43da2904d545d33eddbc78ca89894bc1` adds the manual WAN disconnect coherent selector snapshot. The current commit only synchronizes its WAN route/DNS and USB modem source-contract assertions; no product C changes.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Never modify it. PR #1 remains closed/legacy; do not use it as a workspace.
+- Main-only. Every logical change is one complete blob set + tree + commit, then non-forced `update_ref(expected_sha)`; no branches, partial commits or force push.
+- No local repository checkout, target toolchain or physical router. Local host suite NOT RUN; hardware L4 NOT VERIFIED.
 
-## Active task
+## Active source slice: manual WAN disconnect selector generation consistency
 
-### Manual WAN disconnect selector generation consistency (P1 network)
+- `manual_wan_disconnect()` no longer performs separate AP-mode, USB modem identity, WAN protocol and transport-type reads.
+- `wan_manual_disconnect_snapshot_read_with()` in `trunk/user/rc/src/wan_ipv4_startup_snapshot_policy.h` samples route mode and modem selector, followed by modem transport type or wired protocol, inside one checked NVRAM transaction.
+- Errors abort teardown, first read error takes precedence over transaction-close error, and failed snapshot output is cleared.
+- Five GNU89 policy cases cover modem NDIS, wired PPP, AP mode, read-error/close-error precedence and output invalidation. The sanitizer/host compile step is in XY-C1 workflow.
+- Product source commit: `01b868ee43da2904d545d33eddbc78ca89894bc1`.
 
-- `manual_wan_disconnect()` previously read AP/router mode, `wan0_modem_dev`, `wan0_proto` and `modem_type` in separate calls, then chose PPP or NDIS teardown. Concurrent WebUI updates could mix generations and invoke the wrong stop path.
-- The current commit adds `wan_manual_disconnect_snapshot_read_with()` in `trunk/user/rc/src/wan_ipv4_startup_snapshot_policy.h`. It reads `wan_route_x`, modem selection and (only for a selected modem) `modem_type`, or the wired WAN protocol, under one NVRAM transaction with first-error/close semantics.
-- `manual_wan_disconnect()` consumes only that snapshot; it no longer performs separate AP-mode/modem/protocol/type reads. Host regression cases cover NDIS, wired PPP, AP-mode short-circuit, read failure, close failure and output invalidation.
-- Prior modem identity/protocol source checkpoint remains `8de85c9104ceecb273b919d76be8f2ce312ba22c`; latest integration contract/CI repair is `6760fd6d65b5bd984cacf21b0f5e329654d6b41d`. Current source SHA must be validated by the new exact-head Actions.
+## Verification on exact source SHA 01b868ee43da2904d545d33eddbc78ca89894bc1
 
-## Verification boundary
-
-- Exact checkpoint SHA `6760fd6d65b5bd984cacf21b0f5e329654d6b41d`: WAN DHCP callback #53258990123, WAN route status #53258990048, USB modem identity #53258990225, AI handoff documentation #53258990142, and workflow-size guard #53258990119 all completed SUCCESS. HTTPD #53258990085 also passed; combined status contexts were empty, so individual run conclusions are the evidence.
-- Direct firmware runs XY-C1 #53258221909 and Wireless DBDC #53258221938 are tied to older source SHA `8de85c9104ceecb273b919d76be8f2ce312ba22c`; they were still IN_PROGRESS at last query. Inspect Build, TRX verification and artifact-upload steps, but do not treat them as evidence for the new source change.
-- Older SHA `f3eebe6eb15f908dcba0f5ee63247f379ca48c67` had successful XY-C1/DBDC runs, but those do not validate the current source.
-- No local clone/toolchain was available; local host tests are NOT RUN. Physical-router L4 remains NOT VERIFIED.
+- PASS: WAN DHCP #53259402419, WAN DNS #53259402209, WAN teardown #53259402528, AI handoff #53259402211, HTTPD #53259402482, process inventory #53259402443 and multiple additional host regressions.
+- FAIL: USB modem identity #53259402225; all 18 preceding GNU89 regression steps passed, but its next embedded Python source assertion still expected the removed `get_usb_modem_wan_status()` call in manual disconnect.
+- FAIL: WAN route #53259402478; preceding route/PPP/DNS tests passed, but `scripts/check_wan_dns_read_status.py` expected obsolete separate modem/protocol reads and the old NDIS status reader.
+- PENDING at last query: XY-C1 Firmware Validation #53259402274, Wireless DBDC #53259402232, NVRAM transaction audit #53259402210 and process inventory fail-closed #53259402361. Confirm Build, TRX verification and artifacts; queued/in-progress is not L3 success.
+- This current commit is checker/workflow-only; fresh exact-head USB modem and WAN route Actions are the verification gate. Earlier XY-C1 #53258221909 and DBDC #53258221938 succeeded on older SHA `8de85c...`, not this source.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and verify frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect push Actions attached to the new main SHA, especially XY-C1 firmware validation (if path filter triggered), WAN DHCP/route, USB modem identity, AI handoff and workflow-size guard. Match exact `head_sha`; inspect first causal failure and repair atomically.
-3. Recheck XY-C1 #53258221909 and DBDC #53258221938 on source SHA `8de85c9104ceecb273b919d76be8f2ce312ba22c`. Confirm Build, TRX and artifact-upload steps before any L3 claim; these are not validation for the new source.
-4. After CI, continue concrete P1 WAN teardown/reconnect selector review. Candidate next area: `notify_on_wan_ether_link_restored()` (protocol, manual DHCP selector and runtime interface are currently read separately) and related callback dispatch. Implement only if the generation mismatch is confirmed; add GNU89 regressions/source contract.
-5. Preserve first-error and transaction-close behavior, keep PENDING firmware work from blocking independent slices, and update workflow path filters for every changed dependency.
+1. Fetch live `main` and frozen backup; verify the new commit SHA and backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect exact-head USB modem identity and WAN route Actions created by this checker repair. Confirm the manual-disconnect embedded contracts pass. Recheck XY-C1, DBDC, NVRAM audit and process audit; for firmware, verify both boards, TRX and artifact upload.
+3. If selector tests pass, implement the next independent network consistency slice: `notify_on_wan_ether_link_restored()` separately reads `wan0_proto`, `x_DHCPClient` and `wan0_ifname_t` before deciding whether to signal DHCP renew. Add a checked one-transaction policy, GNU89 regression and source contract.
+4. Maintain first-error/transaction-close semantics and update handoff with exact SHAs and statuses before context ends.
 
 ## Mandatory handoff checkpoint
 

@@ -986,24 +986,40 @@ require("optional_ifname&&optional_ifname[0]" in route_select and
         "WAN route selector must omit an unset optional interface and retain the required LAN bridge")
 
 manual_disconnect = "".join(body(source, "manual_wan_disconnect(void)").split())
-manual_modem_read = "status=get_usb_modem_wan_status(0,&is_usb_modem)"
-manual_proto_read = "status=get_wan_unit_proto_checked_status(0,&wan_proto);"
-require(manual_modem_read in manual_disconnect and manual_proto_read in manual_disconnect and
-        "if(status!=0)" in manual_disconnect and
-        "errno=status" in manual_disconnect and
-        manual_disconnect.index(manual_modem_read) < manual_disconnect.index("if(status!=0)") <
-        manual_disconnect.index("returnstatus;") <
-        manual_disconnect.index("if(!is_usb_modem)") <
-        manual_disconnect.index(manual_proto_read) <
-        manual_disconnect.index("status=stop_wan_ppp()") and
-        "wan_proto=get_wan_proto(0)" not in manual_disconnect,
-        "manual disconnect must check modem identity and protocol before selecting WAN stop path")
-require("status=get_wan_modem_is_ndis_status(&is_ndis_modem)" in manual_disconnect and
-        "if(status!=0)" in manual_disconnect and
-        "errno=status" in manual_disconnect and
-        "if(is_ndis_modem)status=stop_wan()" in manual_disconnect and
-        "elsestatus=stop_wan_ppp()" in manual_disconnect,
-        "manual disconnect must not guess the modem stop path after a read error")
+manual_snapshot_read = "status=wan_manual_disconnect_snapshot_read_with("
+manual_failure = "if(status!=0)"
+manual_return = "returnstatus;"
+manual_ap_gate = "if(snapshot.is_ap_mode)return0;"
+manual_modem_gate = "if(snapshot.modem_devnum!=0){"
+manual_ndis = "rc_wan_nvram_modem_is_ndis_status(0,snapshot.modem_type,&is_ndis_modem)"
+manual_stop_ndis = "if(is_ndis_modem)status=stop_wan()"
+manual_stop_ras = "elsestatus=stop_wan_ppp()"
+require(
+    manual_snapshot_read in manual_disconnect and
+    manual_failure in manual_disconnect and
+    manual_return in manual_disconnect and
+    manual_ap_gate in manual_disconnect and
+    manual_modem_gate in manual_disconnect and
+    manual_ndis in manual_disconnect and
+    "wan_proto=snapshot.wan_proto" in manual_disconnect and
+    manual_disconnect.index(manual_snapshot_read) <
+    manual_disconnect.index(manual_failure) <
+    manual_disconnect.index(manual_return) <
+    manual_disconnect.index(manual_ap_gate) <
+    manual_disconnect.index(manual_modem_gate) <
+    manual_disconnect.index(manual_ndis) <
+    manual_disconnect.index(manual_stop_ndis) <
+    manual_disconnect.index(manual_stop_ras),
+    "manual disconnect must select WAN teardown from one checked selector snapshot",
+)
+for legacy_reader in (
+    "get_ap_mode_status(",
+    "get_usb_modem_wan_status(",
+    "get_wan_unit_proto_checked_status(",
+    "get_wan_modem_is_ndis_status(",
+):
+    require(legacy_reader not in manual_disconnect,
+            "manual disconnect must not combine selector generations")
 assert 'nvram_get_int("modem_type")' not in manual_disconnect
 
 wan_ifname = "".join(body(source, "get_wan_ifname(char wan_ifname[16])").split())
