@@ -216,10 +216,18 @@ p910nd_scan = function_body(
     usb, "usb_printer_p910nd_start_presence(void *context, int *scan_error)"
 )
 p910nd_start = function_body(usb, "int\nstart_p910nd(char *devlp)")
-assert "usb_printer_daemon_scan(context, &current_error)" in p910nd_scan
-assert 'strcmp(process_name, "p9100d") == 0' in p910nd_scan
-assert 'usb_printer_daemon_scan(\n\t\t\t(void *)"p910nd", &legacy_error)' in p910nd_scan
-assert "usb_printer_p910nd_presence_merge(" in p910nd_scan
+p910nd_scan_compact = "".join(p910nd_scan.split())
+assert "usb_printer_daemon_scan(context,&current_error)" in p910nd_scan_compact
+assert 'strcmp(process_name,"p9100d")==0' in p910nd_scan_compact
+assert (
+    'if(current_presence==PROCESS_PRESENCE_ABSENT&&process_name&&'
+    'strcmp(process_name,"p9100d")==0)legacy_presence='
+    'usb_printer_daemon_scan((void*)"p910nd",&legacy_error);'
+) in p910nd_scan_compact
+assert (
+    "usb_printer_p910nd_presence_merge(current_presence,current_error,"
+    "legacy_presence,legacy_error,scan_error)" in p910nd_scan_compact
+)
 assert "usb_printer_p910nd_start_presence" in p910nd_start
 assert "usb_printer_p910nd_presence_merge" in p910nd_policy
 assert "current_presence != PROCESS_PRESENCE_ABSENT" in p910nd_policy
