@@ -562,10 +562,11 @@ _wireless_snapshot_compact = "".join(_wireless_snapshot.split())
 assert _wireless_snapshot_compact.count("nvram_transaction_begin(&transaction)") == 1
 assert _wireless_snapshot_compact.count("nvram_transaction_end(&transaction)") == 1
 assert "wireless_apcli_snapshot_int(&transaction,radio_key,&radio_enabled)" in _wireless_snapshot_compact
-assert _wireless_snapshot_compact.count("wireless_radio_schedule_read_value(&transaction,") == 3
+assert _wireless_snapshot_compact.count("wireless_watchdog_schedule_read_value(&transaction,") == 6
+assert "wireless_radio_schedule_read_value(&transaction," not in _wireless_snapshot_compact
 assert "wireless_guest_schedule_band_keys(is_5g,&guest_enabled_key,&guest_date_key,&guest_weekday_key,&guest_weekend_key)" in _wireless_snapshot_compact
 assert "rc_wan_nvram_copy_value(wireless_apcli_snapshot_get,&transaction,guest_enabled_key,guest_enabled_value,sizeof(guest_enabled_value))" in _wireless_snapshot_compact
-assert _wireless_snapshot_compact.count("wireless_guest_schedule_read_value(&transaction,") == 3
+assert "wireless_guest_schedule_read_value(&transaction," not in _wireless_snapshot_compact
 assert _wireless_snapshot_compact.count("wireless_guest_schedule_time_allowed(") == 2
 assert _wireless_snapshot_compact.count("if(time(&now)==(time_t)-1)") == 1
 assert _wireless_snapshot_compact.count("localtime(&now)") == 1
