@@ -318,6 +318,21 @@ lan_dhcp_networkmap_request_required(int address_changed, int is_renew,
 		lan_dhcp_networkmap_refresh_required(address_changed, is_renew);
 }
 
+/* Treat an absent marker as clear; probe errors must conservatively retry. */
+static inline int
+lan_dhcp_iapp_restart_retry_required(int probe_status)
+{
+	return probe_status != 0;
+}
+
+/* Retain the established BOUND/changed-lease restart and include retries. */
+static inline int
+lan_dhcp_iapp_restart_required(int lease_changed, int routes_changed,
+			       int is_renew, int retry_pending)
+{
+	return retry_pending || lease_changed || routes_changed || !is_renew;
+}
+
 /*
  * Use a separate retry marker rather than the event's incomplete marker:
  * PID 1 removes the latter when an in-flight event completes, so reusing it
@@ -326,6 +341,7 @@ lan_dhcp_networkmap_request_required(int address_changed, int is_renew,
  */
 #define LAN_DHCP_NETWORKMAP_RETRY_MARKER "lan_dhcp_networkmap_retry"
 #define LAN_DHCP_HOSTS_RETRY_MARKER "lan_dhcp_hosts_retry"
+#define LAN_DHCP_IAPP_RESTART_RETRY_MARKER "lan_dhcp_iapp_restart_retry"
 
 typedef int (*lan_dhcp_networkmap_retry_operation_fn)(void *context);
 

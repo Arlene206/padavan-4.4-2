@@ -468,6 +468,25 @@ test_networkmap_probe_failure_conservatively_requeues(void)
 	assert(lan_dhcp_networkmap_retry_required(-ENOENT) == 1);
 }
 
+static void
+test_iapp_restart_retries_failed_unchanged_renew(void)
+{
+	assert(lan_dhcp_iapp_restart_required(0, 0, 1, 0) == 0);
+	assert(lan_dhcp_iapp_restart_required(0, 0, 1, 1) == 1);
+	assert(lan_dhcp_iapp_restart_required(1, 0, 1, 0) == 1);
+	assert(lan_dhcp_iapp_restart_required(0, 1, 1, 0) == 1);
+	assert(lan_dhcp_iapp_restart_required(0, 0, 0, 0) == 1);
+}
+
+static void
+test_iapp_restart_probe_failure_conservatively_retries(void)
+{
+	assert(lan_dhcp_iapp_restart_retry_required(0) == 0);
+	assert(lan_dhcp_iapp_restart_retry_required(1) == 1);
+	assert(lan_dhcp_iapp_restart_retry_required(-EIO) == 1);
+	assert(lan_dhcp_iapp_restart_retry_required(-ENOENT) == 1);
+}
+
 struct lan_dhcp_networkmap_retry_fixture {
 	int lock_status;
 	int lock_errno;
@@ -962,6 +981,8 @@ main(void)
 	test_networkmap_refreshes_changed_address_renewals();
 	test_networkmap_pending_refresh_retries_unchanged_renew();
 	test_networkmap_probe_failure_conservatively_requeues();
+	test_iapp_restart_retries_failed_unchanged_renew();
+	test_iapp_restart_probe_failure_conservatively_retries();
 	test_failed_networkmap_queue_persists_retry_marker();
 	test_transaction_failure_remains_fatal();
 	puts("LAN DHCP runtime/deconfig metadata, networkmap and ancillary callback policy: PASS");

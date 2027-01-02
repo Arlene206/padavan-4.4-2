@@ -795,8 +795,22 @@ assert "LAN DHCP NVRAM restoration incomplete" in nvram_failure
 assert "LAN DHCP kernel/resolver rollback failed" in nvram_failure
 assert nvram_failure.index("if (status != 0)") < nvram_failure.index("dhcp_lease_bound_apply(") < nvram_failure.index("return status;")
 assert 'nvram_set_temp("lan_ipaddr_t", lease_ip)' not in bound
+iapp_retry_probe = bound.index(
+    "iapp_retry_pending = lan_dhcp_iapp_restart_retry_pending();"
+)
+iapp_retry_unknown_log = bound.index(
+    "cannot inspect pending IAPP daemon restart", iapp_retry_probe
+)
+iapp_retry_policy = bound.index(
+    "lan_dhcp_iapp_restart_retry_required(iapp_retry_pending);",
+    iapp_retry_unknown_log
+)
+iapp_restart_gate = bound.index(
+    "if (lan_dhcp_iapp_restart_required(", iapp_retry_policy
+)
 iappd_declaration = bound.index(
-    "int iappd_wait_status, iappd_errno, iappd_status;"
+    "int iappd_wait_status, iappd_errno, iappd_status;",
+    iapp_restart_gate
 )
 iappd_errno_reset = bound.index("errno = 0;", iappd_declaration)
 iappd_start = bound.index(
@@ -819,8 +833,10 @@ assert (
     in iappd_compact
 )
 assert (
-    iappd_declaration < iappd_errno_reset < iappd_start < iappd_errno_capture
-    < iappd_status_normalize < iappd_failure < iappd_log < iappd_errno_restore
+    iapp_retry_probe < iapp_retry_unknown_log < iapp_retry_policy
+    < iapp_restart_gate < iappd_declaration < iappd_errno_reset
+    < iappd_start < iappd_errno_capture < iappd_status_normalize
+    < iappd_failure < iappd_log < iappd_errno_restore
 )
 networkmap_probe = bound.index(
     "networkmap_retry_pending = lan_dhcp_networkmap_retry_pending();", iappd_log
@@ -876,6 +892,9 @@ for token in (
 ):
     assert token in retry_marker_policy, token
 assert '"lan_dhcp_networkmap_retry"' in callback_policy
+assert '"lan_dhcp_iapp_restart_retry"' in callback_policy
+assert "lan_dhcp_iapp_restart_required(int lease_changed, int routes_changed," in callback_policy
+assert "lan_dhcp_iapp_restart_retry_required(int probe_status)" in callback_policy
 retry_marker = c_function_body(
     lan, "lan_dhcp_networkmap_retry_marker_update("
 )
@@ -941,6 +960,27 @@ assert "rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0)" in networkmap_retry_pend
 assert "LAN_DHCP_NETWORKMAP_RETRY_MARKER" in networkmap_retry_pending
 assert "RCN_RESTART_NETWORKMAP" in networkmap_retry_pending
 assert "close(dir_fd)" in networkmap_retry_pending
+iapp_retry_pending_body = c_function_body(
+    lan, "lan_dhcp_iapp_restart_retry_pending(void)"
+)
+assert "rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0)" in iapp_retry_pending_body
+assert "LAN_DHCP_IAPP_RESTART_RETRY_MARKER" in iapp_retry_pending_body
+assert "close(dir_fd)" in iapp_retry_pending_body
+iapp_retry_update_body = c_function_body(
+    lan, "lan_dhcp_iapp_restart_retry_marker_update(int restart_status)"
+)
+assert "context.marker_name = LAN_DHCP_IAPP_RESTART_RETRY_MARKER;" in iapp_retry_update_body
+assert "lan_dhcp_networkmap_retry_marker_update_with_ops(" in iapp_retry_update_body
+assert "lan_dhcp_networkmap_retry_marker_lock" in iapp_retry_update_body
+assert "lan_dhcp_networkmap_retry_marker_create" in iapp_retry_update_body
+assert "lan_dhcp_networkmap_retry_marker_clear" in iapp_retry_update_body
+assert "lan_dhcp_networkmap_retry_marker_unlock" in iapp_retry_update_body
+assert "lan_dhcp_iapp_restart_retry_marker_update(iappd_status)" in bound
+assert "iapp_retry_pending = lan_dhcp_iapp_restart_retry_required(iapp_retry_pending);" in bound
+assert "test_iapp_restart_retries_failed_unchanged_renew" in callback_test
+assert "test_iapp_restart_probe_failure_conservatively_retries" in callback_test
+assert "lan_dhcp_iapp_restart_required(0, 0, 1, 1) == 1" in callback_test
+assert "lan_dhcp_iapp_restart_retry_required(-EIO) == 1" in callback_test
 assert '#include <rc_notify_queue.h>' in lan
 assert '#defineRCN_RESTART_NETWORKMAP"restart_networkmap"' in "".join(notify_header.split())
 assert "rc_notify_event_name_is_safe" in notify_queue_header

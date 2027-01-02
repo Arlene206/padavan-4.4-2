@@ -5275,6 +5275,23 @@ lan_dhcp_hosts_retry_pending(void)
 }
 
 static int
+lan_dhcp_iapp_restart_retry_pending(void)
+{
+	int dir_fd, marker_status, close_status;
+
+	dir_fd = rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0);
+	if (dir_fd < 0)
+		return -(errno ? errno : EIO);
+
+	marker_status = lan_dhcp_networkmap_retry_marker_probe(
+		dir_fd, LAN_DHCP_IAPP_RESTART_RETRY_MARKER);
+	close_status = close(dir_fd);
+	if (close_status != 0 && marker_status >= 0)
+		return -(errno ? errno : EIO);
+	return marker_status;
+}
+
+static int
 lan_dhcp_networkmap_retry_marker_lock(void *opaque)
 {
 	struct lan_dhcp_networkmap_retry_marker_context *context =
@@ -5367,6 +5384,35 @@ lan_dhcp_networkmap_retry_marker_update(int notification_status)
 	return status;
 }
 
+static int
+lan_dhcp_iapp_restart_retry_marker_update(int restart_status)
+{
+	struct lan_dhcp_networkmap_retry_marker_context context;
+	int status, dir_fd;
+
+	dir_fd = rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0);
+	if (dir_fd < 0)
+		return errno ? errno : EIO;
+
+	context.dir_fd = dir_fd;
+	context.lock_fd = -1;
+	context.marker_name = LAN_DHCP_IAPP_RESTART_RETRY_MARKER;
+	status = lan_dhcp_networkmap_retry_marker_update_with_ops(
+		restart_status,
+		lan_dhcp_networkmap_retry_marker_lock,
+		lan_dhcp_networkmap_retry_marker_create,
+		lan_dhcp_networkmap_retry_marker_clear,
+		lan_dhcp_networkmap_retry_marker_unlock,
+		&context);
+	if (close(dir_fd) != 0 && status == 0)
+		status = errno ? errno : EIO;
+	if (status != 0)
+		errno = status;
+	else
+		errno = 0;
+	return status;
+}
+
 
 static int
 lan_dhcp_hosts_retry_marker_update(int retry_pending)
@@ -5423,7 +5469,7 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 #endif
 	int nvram_rollback_status = 0, network_rollback_status = 0;
 	int network_rollback_cleanup_status = 0, network_transaction_applied = 0;
-	int refresh_hosts, networkmap_retry_pending;
+	int refresh_hosts, networkmap_retry_pending, iapp_retry_pending;
 	int hosts_retry_status, hosts_fallback_status, hosts_retry_pending;
 	char *hosts_retry_fallback_value;
 	int networkmap_retry_status;
@@ -5842,26 +5888,54 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 			logmessage("DHCP LAN Client",
 				   "Internet monitor notification after lease update failed on %s (status=%d)",
 				   lan_ifname, monitor_status);
-		{
-			int iappd_wait_status, iappd_errno, iappd_status;
 
-			errno = 0;
-			iappd_wait_status = system("/usr/bin/iappd.sh restart");
-			iappd_errno = errno;
-			iappd_status = rc_service_system_command_status(
-				iappd_wait_status, iappd_errno);
-
-			if (iappd_status != 0) {
-				logmessage("DHCP LAN Client",
-					   "IAPP daemon restart after lease update failed on %s (status=%d, wait_status=%d, errno=%d)",
-					   lan_ifname, iappd_status, iappd_wait_status,
-					   iappd_errno);
-				rc_service_lifecycle_restore_errno(iappd_status);
-			}
-		}
 		logmessage("DHCP LAN Client",
 			"%s, IP: %s/%s, GW: %s, lease time: %d",
 			udhcpc_lan_state, lease_ip, lease_netmask, gateway_buf, lease_dur);
+	}
+
+	/*
+	 * IAPP restart follows the committed LAN lease. Keep a private marker if
+	 * the daemon restart fails, then retry it on a later unchanged renewal.
+	 */
+	iapp_retry_pending = lan_dhcp_iapp_restart_retry_pending();
+	if (iapp_retry_pending < 0)
+		logmessage("DHCP LAN Client",
+			   "cannot inspect pending IAPP daemon restart (status=%d)",
+			   -iapp_retry_pending);
+	iapp_retry_pending =
+		lan_dhcp_iapp_restart_retry_required(iapp_retry_pending);
+
+	if (lan_dhcp_iapp_restart_required(
+	    is_changed, routes_changed, is_renew, iapp_retry_pending)) {
+		int iappd_wait_status, iappd_errno, iappd_status;
+		int marker_status;
+
+		errno = 0;
+		iappd_wait_status = system("/usr/bin/iappd.sh restart");
+		iappd_errno = errno;
+		iappd_status = rc_service_system_command_status(
+			iappd_wait_status, iappd_errno);
+		marker_status =
+			lan_dhcp_iapp_restart_retry_marker_update(iappd_status);
+
+		if (iappd_status != 0) {
+			if (marker_status != 0)
+				logmessage("DHCP LAN Client",
+					   "IAPP daemon restart after lease update failed on %s (status=%d, wait_status=%d, errno=%d); retry marker retention failed (status=%d)",
+					   lan_ifname, iappd_status, iappd_wait_status,
+					   iappd_errno, marker_status);
+			else
+				logmessage("DHCP LAN Client",
+					   "IAPP daemon restart after lease update failed on %s (status=%d, wait_status=%d, errno=%d); durable retry marker retained for the next DHCP event",
+					   lan_ifname, iappd_status, iappd_wait_status,
+					   iappd_errno);
+			rc_service_lifecycle_restore_errno(iappd_status);
+		} else if (marker_status != 0) {
+			logmessage("DHCP LAN Client",
+				   "IAPP daemon restarted on %s but stale retry marker cleanup failed (status=%d)",
+				   lan_ifname, marker_status);
+		}
 	}
 
 	/*
