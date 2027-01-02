@@ -4,11 +4,13 @@ on:
   push:
     paths:
       - ".github/workflows/softethervpn-staging.yml"
+      - "trunk/user/softethervpn/Makefile"
       - "trunk/user/softethervpn/softethervpn.sh"
       - "trunk/user/softethervpn/tests/softethervpn_staging.sh"
   pull_request:
     paths:
       - ".github/workflows/softethervpn-staging.yml"
+      - "trunk/user/softethervpn/Makefile"
       - "trunk/user/softethervpn/softethervpn.sh"
       - "trunk/user/softethervpn/tests/softethervpn_staging.sh"
 
