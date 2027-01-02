@@ -382,10 +382,23 @@ frp_launch()
 
 frp_autostart()
 {
-	autostart_nvram_read frpc_enable || return $?
-	frp_client_enabled=$_autostart_nvram_value
-	autostart_nvram_read frps_enable || return $?
-	frp_server_enabled=$_autostart_nvram_value
+	if _frp_enable_snapshot=$(nvram get_snapshot_checked -- frpc_enable frps_enable); then
+		:
+	else
+		_frp_enable_status=$?
+		logger -t "自动启动" "FRP enable snapshot read failed (status=$_frp_enable_status)"
+		return "$_frp_enable_status"
+	fi
+	case "$_frp_enable_snapshot" in
+		MQ==:MQ==) frp_client_enabled=1; frp_server_enabled=1 ;;
+		MQ==:MA==) frp_client_enabled=1; frp_server_enabled=0 ;;
+		MA==:MQ==) frp_client_enabled=0; frp_server_enabled=1 ;;
+		MA==:MA==) frp_client_enabled=0; frp_server_enabled=0 ;;
+		*)
+			logger -t "自动启动" "FRP enable snapshot contains invalid selectors"
+			return 1
+			;;
+	esac
 	if [ "$frp_client_enabled" = "1" ] || [ "$frp_server_enabled" = "1" ]; then
 		logger -t "自动启动" "正在启动 FRP..."
 		frp_launch

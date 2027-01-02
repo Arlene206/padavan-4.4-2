@@ -9,10 +9,14 @@ case "${1:-}" in
 esac
 frp_read_enable_selectors()
 {
-	frpc_enable=$(nvram get_checked frpc_enable) || return $?
-	case "$frpc_enable" in 0|1) ;; *) return 1 ;; esac
-	frps_enable=$(nvram get_checked frps_enable) || return $?
-	case "$frps_enable" in 0|1) ;; *) return 1 ;; esac
+	frp_enable_snapshot=$(nvram get_snapshot_checked -- frpc_enable frps_enable) || return $?
+	case "$frp_enable_snapshot" in
+		MQ==:MQ==) frpc_enable=1; frps_enable=1 ;;
+		MQ==:MA==) frpc_enable=1; frps_enable=0 ;;
+		MA==:MQ==) frpc_enable=0; frps_enable=1 ;;
+		MA==:MA==) frpc_enable=0; frps_enable=0 ;;
+		*) return 1 ;;
+	esac
 	return 0
 }
 case "$frp_script_mode" in

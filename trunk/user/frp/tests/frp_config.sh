@@ -23,21 +23,18 @@ tr -d '\r' < "$repo_root/trunk/user/frp/frp_script.sh" |
 	-e '/^frp_cleanup_config_stages()$/,/^}/p' > "$test_root/helpers.sh"
 . "$test_root/helpers.sh"
 
-TEST_FRPC_ENABLE=1
-TEST_FRPS_ENABLE=0
-TEST_NVRAM_FAIL_KEY=
+TEST_NVRAM_SNAPSHOT='MQ==:MA=='
+TEST_NVRAM_SNAPSHOT_FAIL=0
 TEST_NVRAM_READ_LOG="$test_root/nvram-reads"
 : > "$TEST_NVRAM_READ_LOG"
 nvram()
 {
-	[ "${1:-}" = get_checked ] && [ "$#" -eq 2 ] || return 2
-	printf '%s\n' "$2" >> "$TEST_NVRAM_READ_LOG"
-	[ "$2" != "$TEST_NVRAM_FAIL_KEY" ] || return 73
-	case "$2" in
-		frpc_enable) printf '%s\n' "$TEST_FRPC_ENABLE" ;;
-		frps_enable) printf '%s\n' "$TEST_FRPS_ENABLE" ;;
-		*) return 2 ;;
-	esac
+	[ "${1:-}" = get_snapshot_checked ] && [ "${2:-}" = -- ] &&
+		[ "$#" -eq 4 ] && [ "$3" = frpc_enable ] &&
+		[ "$4" = frps_enable ] || return 2
+	printf '%s %s\n' "$3" "$4" >> "$TEST_NVRAM_READ_LOG"
+	[ "$TEST_NVRAM_SNAPSHOT_FAIL" = 0 ] || return 73
+	printf '%s\n' "$TEST_NVRAM_SNAPSHOT"
 }
 
 fail() { echo "FRP config regression: FAIL: $*" >&2; exit 1; }
@@ -46,42 +43,42 @@ expect_mode() {
 	[ "$actual" = "$2" ] || fail "$1 mode is $actual, expected $2"
 }
 
-# Enable selector reads must be checked and both values must be exact booleans.
-TEST_FRPC_ENABLE=1
-TEST_FRPS_ENABLE=0
-TEST_NVRAM_FAIL_KEY=
+# Both role selectors must arrive in one exact, transaction-backed response.
+TEST_NVRAM_SNAPSHOT='MQ==:MA=='
 : > "$TEST_NVRAM_READ_LOG"
-frp_read_enable_selectors || fail "valid enable selector snapshot was rejected"
-[ "$frpc_enable" = 1 ] && [ "$frps_enable" = 0 ] || fail "valid selectors were not copied"
-[ "$(cat "$TEST_NVRAM_READ_LOG")" = "frpc_enable
-frps_enable" ] || fail "valid selector read order changed"
+frp_read_enable_selectors || fail "valid client-only snapshot was rejected"
+[ "$frpc_enable" = 1 ] && [ "$frps_enable" = 0 ] || fail "client-only snapshot was decoded incorrectly"
+[ "$(cat "$TEST_NVRAM_READ_LOG")" = "frpc_enable frps_enable" ] ||
+	fail "role selectors were not read in exactly one atomic snapshot"
 
-TEST_NVRAM_FAIL_KEY=frpc_enable
+TEST_NVRAM_SNAPSHOT='MA==:MQ=='
 : > "$TEST_NVRAM_READ_LOG"
-if frp_read_enable_selectors; then fail "FRPC NVRAM read failure was accepted"; else status=$?; fi
-[ "$status" -eq 73 ] || fail "FRPC NVRAM read error status was lost"
-[ "$(cat "$TEST_NVRAM_READ_LOG")" = frpc_enable ] || fail "FRPS was read after FRPC failure"
+frp_read_enable_selectors || fail "valid server-only snapshot was rejected"
+[ "$frpc_enable" = 0 ] && [ "$frps_enable" = 1 ] || fail "server-only snapshot was decoded incorrectly"
+[ "$(cat "$TEST_NVRAM_READ_LOG")" = "frpc_enable frps_enable" ] ||
+	fail "server-only selectors were not read in one transaction"
 
-TEST_NVRAM_FAIL_KEY=frps_enable
+TEST_NVRAM_SNAPSHOT_FAIL=1
 : > "$TEST_NVRAM_READ_LOG"
-if frp_read_enable_selectors; then fail "FRPS NVRAM read failure was accepted"; else status=$?; fi
-[ "$status" -eq 73 ] || fail "FRPS NVRAM read error status was lost"
-[ "$(cat "$TEST_NVRAM_READ_LOG")" = "frpc_enable
-frps_enable" ] || fail "FRPS failure did not stop at its read"
+if frp_read_enable_selectors; then fail "NVRAM snapshot transaction failure was accepted"; else status=$?; fi
+[ "$status" -eq 73 ] || fail "atomic snapshot read failure status was lost"
+[ "$(cat "$TEST_NVRAM_READ_LOG")" = "frpc_enable frps_enable" ] ||
+	fail "failed role snapshot was retried as separate key reads"
+TEST_NVRAM_SNAPSHOT_FAIL=0
 
-TEST_NVRAM_FAIL_KEY=
-TEST_FRPC_ENABLE=2
-: > "$TEST_NVRAM_READ_LOG"
-if frp_read_enable_selectors; then fail "invalid FRPC selector was accepted"; else status=$?; fi
-[ "$status" -eq 1 ] || fail "invalid FRPC selector returned unexpected status"
-[ "$(cat "$TEST_NVRAM_READ_LOG")" = frpc_enable ] || fail "FRPS read followed an invalid FRPC selector"
-
-TEST_FRPC_ENABLE=1
-TEST_FRPS_ENABLE=-1
-: > "$TEST_NVRAM_READ_LOG"
-if frp_read_enable_selectors; then fail "invalid FRPS selector was accepted"; else status=$?; fi
-[ "$status" -eq 1 ] || fail "invalid FRPS selector returned unexpected status"
-echo "FRP runtime enable NVRAM reads fail closed and require exact boolean selectors: PASS"
+for invalid_snapshot in 'MQ==:-' 'MQ==:Mg==' 'MQ==:MA==:extra'; do
+	TEST_NVRAM_SNAPSHOT=$invalid_snapshot
+	: > "$TEST_NVRAM_READ_LOG"
+	if frp_read_enable_selectors; then
+		fail "malformed or missing-key selector snapshot was accepted: $invalid_snapshot"
+	else
+		status=$?
+	fi
+	[ "$status" -eq 1 ] || fail "malformed snapshot returned unexpected status"
+	[ "$(cat "$TEST_NVRAM_READ_LOG")" = "frpc_enable frps_enable" ] ||
+		fail "invalid selector snapshot caused additional NVRAM reads"
+done
+echo "FRP role selectors use one atomic NVRAM snapshot and reject invalid fields: PASS"
 
 frpc_enable=1
 frps_enable=1

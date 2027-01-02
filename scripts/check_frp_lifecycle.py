@@ -170,12 +170,14 @@ autostart_nvram_read = function_body(autostart_source, "autostart_nvram_read()")
 autostart = function_body(autostart_source, "frp_autostart()")
 require('if _autostart_nvram_value=$(nvram get_checked "$_autostart_nvram_key"); then' in autostart_nvram_read and
         'return "$_autostart_nvram_status"' in autostart_nvram_read and
-        'autostart_nvram_read frpc_enable || return $?' in autostart and
-        'frp_client_enabled=$_autostart_nvram_value' in autostart and
-        'autostart_nvram_read frps_enable || return $?' in autostart and
-        'frp_server_enabled=$_autostart_nvram_value' in autostart and
-        '[ "$frp_client_enabled" = "1" ] || [ "$frp_server_enabled" = "1" ]' in autostart,
-        "boot must check both FRP role reads and start when either valid switch is enabled")
+        'if _frp_enable_snapshot=$(nvram get_snapshot_checked -- frpc_enable frps_enable); then' in autostart and
+        'return "$_frp_enable_status"' in autostart and
+        'MQ==:MQ==' in autostart and 'MQ==:MA==' in autostart and
+        'MA==:MQ==' in autostart and 'MA==:MA==' in autostart and
+        '[ "$frp_client_enabled" = "1" ] || [ "$frp_server_enabled" = "1" ]' in autostart and
+        'autostart_nvram_read frpc_enable' not in autostart and
+        'autostart_nvram_read frps_enable' not in autostart,
+        "boot must derive both FRP role selectors from one atomic NVRAM transaction")
 require("frp_launch" in autostart and
         "/sbin/notify_frp" in function_body(autostart_source, "frp_launch()") and
         "/usr/bin/frp.sh start" not in autostart_source and
@@ -184,9 +186,8 @@ require("frp_launch" in autostart and
 autostart_test = (ROOT / "trunk/user/frp/tests/frp_autostart.sh").read_text()
 for marker in ("client-only configuration", "server-only configuration",
                "both services enabled", "both services disabled",
-               "TEST_NVRAM_FAIL_KEY=frpc_enable", "TEST_NVRAM_FAIL_KEY=frps_enable",
-               "FRPC read failure status", "FRPS read failure status",
-               "get_checked", "exactly once"):
+               "TEST_NVRAM_SNAPSHOT_FAIL=1", "snapshot read failure status",
+               "get_snapshot_checked", "one transaction"):
     require(marker in autostart_test, f"FRP autostart regression omits {marker}")
 
 cron = function_body(source, "frp_manage_watchdog_cron()")
@@ -360,18 +361,17 @@ frp_template = (ROOT / "trunk/user/frp/frp_script.sh").read_text()
 frp_config_test = (ROOT / "trunk/user/frp/tests/frp_config.sh").read_text()
 frp_cron_test = (ROOT / "trunk/user/frp/tests/frp_crontab.sh").read_text()
 frp_enable_snapshot = function_body(frp_template, "frp_read_enable_selectors()")
-require('frpc_enable=$(nvram get_checked frpc_enable) || return $?' in frp_enable_snapshot and
-        'frps_enable=$(nvram get_checked frps_enable) || return $?' in frp_enable_snapshot and
-        'case "$frpc_enable" in 0|1) ;; *) return 1 ;; esac' in frp_enable_snapshot and
-        'case "$frps_enable" in 0|1) ;; *) return 1 ;; esac' in frp_enable_snapshot and
+require('frp_enable_snapshot=$(nvram get_snapshot_checked -- frpc_enable frps_enable) || return $?' in frp_enable_snapshot and
+        'MQ==:MQ==' in frp_enable_snapshot and 'MQ==:MA==' in frp_enable_snapshot and
+        'MA==:MQ==' in frp_enable_snapshot and 'MA==:MA==' in frp_enable_snapshot and
         "if frp_read_enable_selectors; then" in frp_template and
-        'exit "$frp_enable_read_status"' in frp_template,
-        "FRP runner must fail closed on enable NVRAM errors and malformed selectors")
-for marker in ("FRPC NVRAM read failure", "FRPS NVRAM read failure",
-               "invalid FRPC selector", "invalid FRPS selector",
-               "get_checked",
-                "FRP runtime enable NVRAM reads fail closed and require exact boolean selectors: PASS"):
-    require(marker in frp_config_test, f"FRP selector regression omits {marker}")
+        'exit "$frp_enable_read_status"' in frp_template and
+        'nvram get_checked' not in frp_enable_snapshot,
+        "FRP runner must use one atomic role snapshot and reject malformed selectors")
+for marker in ("TEST_NVRAM_SNAPSHOT_FAIL=1", "MQ==:-", "MQ==:Mg==",
+               "get_snapshot_checked",
+               "FRP role selectors use one atomic NVRAM snapshot and reject invalid fields: PASS"):
+    require(marker in frp_config_test, f"FRP config snapshot regression omits {marker}")
 
 require('frpc -c "$frp_runtime_dir/myfrpc.ini"' in frp_template and
         'frps -c "$frp_runtime_dir/myfrps.ini"' in frp_template,
@@ -428,9 +428,17 @@ for marker in ("frp_start", "frp_close", "operator", "path-traversal",
 
 
 refresh = function_body(source, "frp_refresh_nvram_state()")
-require('nvram get_checked frpc_enable' in refresh and 'nvram get_checked frps_enable' in refresh and
-        'nvram get_checked http_username' in refresh and '|| return $?' in refresh and '0|1' in refresh,
-        "mutable FRP role and cron state must be read and validated under the lifecycle lock")
+require('frp_state_snapshot=$(nvram get_snapshot_checked -- frpc_enable frps_enable http_username) || return $?' in refresh and
+        'frp_state_frpc=' in refresh and 'frp_state_frps=' in refresh and
+        'frp_state_username=' in refresh and 'base64 -d' in refresh and
+        'MQ==' in refresh and 'MA==' in refresh and '|| return $?' in refresh,
+        "mutable FRP role and cron state must be decoded from one transactionally consistent snapshot")
+lifecycle_snapshot_test = (ROOT / "trunk/user/frp/tests/frp_lifecycle.sh").read_text()
+for marker in ("TEST_NVRAM_SNAPSHOT_FAIL=1", "snapshot frpc_enable frps_enable http_username",
+               "invalid FRP state snapshot"):
+    require(marker in lifecycle_snapshot_test,
+            f"FRP lifecycle atomic-snapshot regression omits {marker}")
+
 lock_prepare = function_body(source, "frp_lifecycle_lock_prepare()")
 for marker in ("stat -c '%u %a'", "stat -c '%u %a %h'", "set -C",
                'frp_lock_parent_dir="${frp_lock_dir%/*}"',

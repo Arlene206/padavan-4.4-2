@@ -922,12 +922,30 @@ frp_close ()
 
 frp_refresh_nvram_state()
 {
-	frpc_enable=$(nvram get_checked frpc_enable) || return $?
-	frps_enable=$(nvram get_checked frps_enable) || return $?
-	http_username=$(nvram get_checked http_username) || return $?
+	frp_state_snapshot=$(nvram get_snapshot_checked -- frpc_enable frps_enable http_username) || return $?
+	case "$frp_state_snapshot" in *:*:*) ;; *) return 1 ;; esac
 
-	case "$frpc_enable" in 0|1) ;; *) return 1 ;; esac
-	case "$frps_enable" in 0|1) ;; *) return 1 ;; esac
+	frp_state_rest=${frp_state_snapshot#*:}
+	frp_state_frpc=${frp_state_snapshot%%:*}
+	frp_state_frps=${frp_state_rest%%:*}
+	frp_state_username=${frp_state_rest#*:}
+	case "$frp_state_username" in *:*) return 1 ;; esac
+
+	case "$frp_state_frpc" in
+		MQ==) frpc_enable=1 ;;
+		MA==) frpc_enable=0 ;;
+		*) return 1 ;;
+	esac
+	case "$frp_state_frps" in
+		MQ==) frps_enable=1 ;;
+		MA==) frps_enable=0 ;;
+		*) return 1 ;;
+	esac
+	case "$frp_state_username" in
+		-) http_username= ;;
+		''|*[!A-Za-z0-9+/=]*) return 1 ;;
+		*) http_username=$(printf '%s' "$frp_state_username" | base64 -d 2>/dev/null) || return $? ;;
+	esac
 	return 0
 }
 

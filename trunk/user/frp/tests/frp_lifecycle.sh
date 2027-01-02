@@ -5,10 +5,10 @@ repo_root=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
 test_root=$(mktemp -d /tmp/frp-lifecycle-test.XXXXXX)
 trap 'rm -rf "$test_root"' EXIT HUP INT TERM
 
-TEST_FRPC_ENABLE=1
-TEST_FRPS_ENABLE=1
 TEST_HTTP_USERNAME=root
 TEST_NVRAM_FAIL_KEY=
+TEST_NVRAM_SNAPSHOT_FAIL=0
+TEST_NVRAM_SNAPSHOT='MQ==:MQ==:cm9vdA=='
 TEST_NVRAM_FAIL_STATUS=73
 TEST_SLEEP_FAIL_AT=0
 TEST_SLEEP_FAIL_STATUS=73
@@ -16,14 +16,25 @@ TEST_NVRAM_READ_LOG="$test_root/nvram-reads"
 : > "$TEST_NVRAM_READ_LOG"
 nvram()
 {
-	[ "${1:-}" = get_checked ] && [ "$#" -eq 2 ] || return 2
-	printf '%s\n' "$2" >> "$TEST_NVRAM_READ_LOG"
-	[ "$2" != "$TEST_NVRAM_FAIL_KEY" ] || return "$TEST_NVRAM_FAIL_STATUS"
-	case "$2" in
-		frpc_enable) printf '%s\n' "$TEST_FRPC_ENABLE" ;;
-		frps_enable) printf '%s\n' "$TEST_FRPS_ENABLE" ;;
-		http_username) printf '%s\n' "$TEST_HTTP_USERNAME" ;;
-		*) printf '\n' ;;
+	case "${1:-}" in
+		get_snapshot_checked)
+			[ "$#" -eq 5 ] && [ "$2" = -- ] &&
+				[ "$3" = frpc_enable ] && [ "$4" = frps_enable ] &&
+				[ "$5" = http_username ] || return 2
+			printf 'snapshot %s %s %s\n' "$3" "$4" "$5" >> "$TEST_NVRAM_READ_LOG"
+			[ "$TEST_NVRAM_SNAPSHOT_FAIL" = 0 ] || return "$TEST_NVRAM_FAIL_STATUS"
+			printf '%s\n' "$TEST_NVRAM_SNAPSHOT"
+			;;
+		get_checked)
+			[ "$#" -eq 2 ] || return 2
+			printf '%s\n' "$2" >> "$TEST_NVRAM_READ_LOG"
+			[ "$2" != "$TEST_NVRAM_FAIL_KEY" ] || return "$TEST_NVRAM_FAIL_STATUS"
+			case "$2" in
+				http_username) printf '%s\n' "$TEST_HTTP_USERNAME" ;;
+				*) return 2 ;;
+			esac
+			;;
+		*) return 2 ;;
 	esac
 }
 logger() { :; }
@@ -52,31 +63,40 @@ readlink()
 	return 127
 }
 
-# The live state snapshot must preserve backend failures and stop at the
-# first unreadable selector or optional dashboard setting.
-for key in frpc_enable frps_enable http_username; do
-	TEST_NVRAM_FAIL_KEY="$key"
-	: > "$TEST_NVRAM_READ_LOG"
-	if frp_refresh_nvram_state; then
-		fail "NVRAM backend failure for $key was accepted"
-	else
-		read_status=$?
-	fi
-	[ "$read_status" -eq 73 ] || fail "$key read status was not preserved"
-	case "$key" in
-		frpc_enable) expected_reads="frpc_enable" ;;
-		frps_enable) expected_reads="frpc_enable\nfrps_enable" ;;
-		http_username) expected_reads="frpc_enable\nfrps_enable\nhttp_username" ;;
-	esac
-	[ "$(cat "$TEST_NVRAM_READ_LOG")" = "$(printf '%b' "$expected_reads")" ] ||
-		fail "$key read failure did not stop the state snapshot"
-done
-TEST_NVRAM_FAIL_KEY=
+# Read all three mutable lifecycle fields inside one NVRAM transaction.
+TEST_NVRAM_SNAPSHOT_FAIL=1
+: > "$TEST_NVRAM_READ_LOG"
+if frp_refresh_nvram_state; then
+	fail "NVRAM transaction failure was accepted"
+else
+	read_status=$?
+fi
+[ "$read_status" -eq 73 ] || fail "atomic snapshot failure status was not preserved"
+[ "$(cat "$TEST_NVRAM_READ_LOG")" = "snapshot frpc_enable frps_enable http_username" ] ||
+	fail "lifecycle controller fell back to separate reads after snapshot failure"
+
+TEST_NVRAM_SNAPSHOT_FAIL=0
 : > "$TEST_NVRAM_READ_LOG"
 frp_refresh_nvram_state || fail "valid NVRAM state snapshot was rejected"
 [ "$frpc_enable" = 1 ] && [ "$frps_enable" = 1 ] && [ "$http_username" = root ] ||
-	fail "valid NVRAM values were not copied"
+	fail "valid NVRAM values were not decoded from the transaction"
+[ "$(cat "$TEST_NVRAM_READ_LOG")" = "snapshot frpc_enable frps_enable http_username" ] ||
+	fail "FRP lifecycle state was not fetched as one atomic snapshot"
 
+for invalid_snapshot in 'MQ==:-:cm9vdA==' 'MQ==:MQ==:invalid!' 'MQ==:MQ==:cm9vdA==:extra'; do
+	TEST_NVRAM_SNAPSHOT=$invalid_snapshot
+	: > "$TEST_NVRAM_READ_LOG"
+	if frp_refresh_nvram_state; then
+		fail "invalid FRP state snapshot was accepted: $invalid_snapshot"
+	else
+		read_status=$?
+	fi
+	[ "$read_status" -eq 1 ] || fail "invalid FRP state snapshot returned unexpected status"
+	[ "$(cat "$TEST_NVRAM_READ_LOG")" = "snapshot frpc_enable frps_enable http_username" ] ||
+		fail "malformed FRP snapshot triggered separate reads"
+done
+TEST_NVRAM_SNAPSHOT='MQ==:MQ==:cm9vdA=='
+: > "$TEST_NVRAM_READ_LOG"
 
 FRP_PROC_ROOT="$test_root/proc"
 FRP_PROCESS_LIFECYCLE_LIB="$repo_root/trunk/user/shared/scripts/process_lifecycle.sh"
