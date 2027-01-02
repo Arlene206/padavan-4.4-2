@@ -942,6 +942,17 @@ pidfile_identity_fake_init(struct pidfile_identity_fake_context *context,
 }
 
 static void
+pidfile_identity_fake_add_inventory_witness(
+	struct pidfile_identity_fake_context *context, pid_t pid)
+{
+	assert(context != NULL && pid > 1 && pid <= INT_MAX - 1000);
+	context->expose_extra_process = 1;
+	pidfile_identity_fake_process_init(
+		&context->extra_process, pid + 1000, "inventory-witness",
+		"/usr/bin/inventory-witness", 9999ULL);
+}
+
+static void
 pidfile_identity_test_rewrite_record(const char *path, pid_t pid,
 				     unsigned long long start_time)
 {
@@ -1357,12 +1368,7 @@ test_process_pidfile_pid_reuse_generation_change_is_unknown(const char *argv0)
 	 */
 	pidfile_identity_fake_init(&fake, recorded_pid, process_name, argv0,
 				   recorded_start_time + 1ULL);
-	/* Keep one unrelated task visible so the scan tests PID reuse, not a
-	 * synthetic /proc view containing only PID 1 and the scanner itself. */
-	fake.expose_extra_process = 1;
-	pidfile_identity_fake_process_init(&fake.extra_process, recorded_pid + 1000,
-					   "inventory-witness",
-					   "/usr/bin/inventory-witness", 9999ULL);
+	pidfile_identity_fake_add_inventory_witness(&fake, recorded_pid);
 	pidfile_paths[0] = pidfile_path;
 	scan_error = 0;
 	errno = 0;
@@ -1418,6 +1424,7 @@ test_process_pidfile_pid_reuse_after_snapshot_is_unknown(const char *argv0)
 				   recorded_start_time + 1ULL);
 	fake.expose_process = 0;
 	fake.expose_process_after_scan = 1;
+	pidfile_identity_fake_add_inventory_witness(&fake, recorded_pid);
 	pidfile_paths[0] = pidfile_path;
 	scan_error = 0;
 	errno = 0;
@@ -1474,6 +1481,7 @@ test_process_pidfile_pid_reuse_during_identity_validation_is_unknown(
 				   recorded_start_time);
 	fake.replace_process_after_scan = 1;
 	fake.replacement_start_time = recorded_start_time + 1ULL;
+	pidfile_identity_fake_add_inventory_witness(&fake, recorded_pid);
 	pidfile_paths[0] = pidfile_path;
 	scan_error = 0;
 	errno = 0;
