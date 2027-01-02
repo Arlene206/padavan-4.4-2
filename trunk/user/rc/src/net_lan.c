@@ -5233,22 +5233,39 @@ lan_dhcp_networkmap_retry_marker_probe(int dir_fd, const char *marker_name)
 static int
 lan_dhcp_networkmap_retry_pending(void)
 {
+	char *fallback_value = NULL;
 	int dir_fd, marker_status, close_status;
+	int fallback_read_status, fallback_errno;
 
 	dir_fd = rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0);
 	if (dir_fd < 0)
-		return -(errno ? errno : EIO);
-
-	marker_status = lan_dhcp_networkmap_retry_marker_probe(
-		dir_fd, LAN_DHCP_NETWORKMAP_RETRY_MARKER);
-	if (marker_status == 0)
+		marker_status = -(errno ? errno : EIO);
+	else {
 		marker_status = lan_dhcp_networkmap_retry_marker_probe(
-			dir_fd, RCN_RESTART_NETWORKMAP);
+			dir_fd, LAN_DHCP_NETWORKMAP_RETRY_MARKER);
+		if (marker_status == 0)
+			marker_status = lan_dhcp_networkmap_retry_marker_probe(
+				dir_fd, RCN_RESTART_NETWORKMAP);
+		close_status = close(dir_fd);
+		if (close_status != 0 && marker_status >= 0)
+			marker_status = -(errno ? errno : EIO);
+	}
 
-	close_status = close(dir_fd);
-	if (close_status != 0 && marker_status >= 0)
-		return -(errno ? errno : EIO);
-	return marker_status;
+	errno = 0;
+	fallback_read_status = nvram_get_checked(
+		LAN_DHCP_NETWORKMAP_RETRY_NVRAM_KEY, &fallback_value);
+	fallback_errno = errno;
+	if (fallback_read_status < 0)
+		fallback_read_status = -(fallback_errno > 0 ?
+					 fallback_errno : EIO);
+
+	if (marker_status < 0 || fallback_read_status < 0)
+		logmessage("DHCP LAN Client",
+			   "cannot inspect all networkmap refresh retry records (queue_status=%d; nvram_status=%d); conservatively retrying",
+			   marker_status, fallback_read_status);
+
+	return lan_dhcp_networkmap_retry_required(
+		marker_status, fallback_read_status, fallback_value);
 }
 
 struct lan_dhcp_networkmap_retry_marker_context {
@@ -5374,20 +5391,20 @@ lan_dhcp_networkmap_retry_marker_unlock(void *opaque)
  * request that was already dispatched before this enqueue failed.
  */
 static int
-lan_dhcp_networkmap_retry_marker_update(int notification_status)
+lan_dhcp_networkmap_retry_file_marker_update(void *opaque, int retry_pending)
 {
 	struct lan_dhcp_networkmap_retry_marker_context context;
 	int status, dir_fd;
 
+	(void)opaque;
 	dir_fd = rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0);
 	if (dir_fd < 0)
 		return errno ? errno : EIO;
-
 	context.dir_fd = dir_fd;
 	context.lock_fd = -1;
 	context.marker_name = LAN_DHCP_NETWORKMAP_RETRY_MARKER;
 	status = lan_dhcp_networkmap_retry_marker_update_with_ops(
-		notification_status,
+		retry_pending ? -1 : 0,
 		lan_dhcp_networkmap_retry_marker_lock,
 		lan_dhcp_networkmap_retry_marker_create,
 		lan_dhcp_networkmap_retry_marker_clear,
@@ -5400,6 +5417,36 @@ lan_dhcp_networkmap_retry_marker_update(int notification_status)
 	else
 		errno = 0;
 	return status;
+}
+
+static int
+lan_dhcp_networkmap_retry_fallback_update(int retry_pending)
+{
+	int api_status, saved_errno;
+
+	errno = 0;
+	api_status = nvram_set_int_temp(
+		LAN_DHCP_NETWORKMAP_RETRY_NVRAM_KEY, retry_pending ? 1 : 0);
+	saved_errno = errno;
+	return lan_dhcp_retry_fallback_update_status(api_status, saved_errno);
+}
+
+static int
+lan_dhcp_networkmap_retry_fallback_marker_update(void *opaque,
+						 int retry_pending)
+{
+	(void)opaque;
+	return lan_dhcp_networkmap_retry_fallback_update(retry_pending);
+}
+
+static int
+lan_dhcp_networkmap_retry_marker_update(int notification_status)
+{
+	return lan_dhcp_retry_markers_update_with_ops(
+		notification_status,
+		lan_dhcp_networkmap_retry_file_marker_update,
+		lan_dhcp_networkmap_retry_fallback_marker_update,
+		NULL, NULL);
 }
 
 static int
@@ -5443,7 +5490,7 @@ lan_dhcp_iapp_restart_retry_fallback_update(int retry_pending)
 		LAN_DHCP_IAPP_RESTART_RETRY_NVRAM_KEY,
 		retry_pending ? 1 : 0);
 	saved_errno = errno;
-	return lan_dhcp_iapp_restart_retry_fallback_update_status(
+	return lan_dhcp_retry_fallback_update_status(
 		api_status, saved_errno);
 }
 
@@ -5458,7 +5505,7 @@ lan_dhcp_iapp_restart_retry_fallback_marker_update(void *opaque,
 static int
 lan_dhcp_iapp_restart_retry_marker_update(int restart_status)
 {
-	return lan_dhcp_iapp_restart_retry_markers_update_with_ops(
+	return lan_dhcp_retry_markers_update_with_ops(
 		restart_status,
 		lan_dhcp_iapp_restart_retry_file_marker_update,
 		lan_dhcp_iapp_restart_retry_fallback_marker_update,
@@ -5990,12 +6037,6 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	 * same-address renewals, until the daemon confirms a full-scan request.
 	 */
 	networkmap_retry_pending = lan_dhcp_networkmap_retry_pending();
-	if (networkmap_retry_pending < 0)
-		logmessage("DHCP LAN Client",
-			   "cannot inspect pending networkmap refresh (status=%d)",
-			   -networkmap_retry_pending);
-	networkmap_retry_pending =
-		lan_dhcp_networkmap_retry_required(networkmap_retry_pending);
 
 	if (lan_dhcp_networkmap_request_required(
 		address_changed, is_renew, networkmap_retry_pending)) {
@@ -6013,7 +6054,7 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 			if (networkmap_retry_status != 0) {
 				if (marker_status != 0)
 					logmessage("DHCP LAN Client",
-						   "networkmap refresh notification failed on %s (errno=%d) and its retry marker could not be retained (status=%d)",
+						   "networkmap refresh notification failed on %s (errno=%d) and retry marker update partially failed (status=%d); one or more retry records may be unavailable",
 						   lan_ifname, notification_errno, marker_status);
 				else
 					logmessage("DHCP LAN Client",

@@ -834,18 +834,10 @@ assert (
 networkmap_probe = bound.index(
     "networkmap_retry_pending = lan_dhcp_networkmap_retry_pending();", iappd_log
 )
-unknown_probe_log = bound.index(
-    "cannot inspect pending networkmap refresh", networkmap_probe
-)
-retry_policy = bound.index(
-    "lan_dhcp_networkmap_retry_required(networkmap_retry_pending);",
-    unknown_probe_log
-)
 networkmap_gate = bound.index(
-    "if (lan_dhcp_networkmap_request_required(", retry_policy
+    "if (lan_dhcp_networkmap_request_required(", networkmap_probe
 )
-assert networkmap_probe < unknown_probe_log < retry_policy < networkmap_gate
-assert "networkmap_retry_pending = 0;" not in bound[networkmap_probe:retry_policy]
+assert networkmap_probe < networkmap_gate
 networkmap_queue = bound.index(
     "networkmap_retry_status = notify_rc_status(RCN_RESTART_NETWORKMAP);",
     networkmap_gate,
@@ -885,28 +877,44 @@ for token in (
 ):
     assert token in retry_marker_policy, token
 assert '"lan_dhcp_networkmap_retry"' in callback_policy
+assert '"lan_networkmap_retry"' in callback_policy
 assert '"lan_dhcp_iapp_restart_retry"' in callback_policy
+assert "lan_dhcp_retry_records_pending(int probe_status, int fallback_read_status," in callback_policy
+assert "lan_dhcp_networkmap_retry_required(int probe_status," in callback_policy
+assert "lan_dhcp_retry_markers_update_with_ops(" in callback_policy
+assert "queue_marker_operation(context, retry_pending)" in callback_policy
+assert "fallback_marker_operation(context, retry_pending)" in callback_policy
 assert "lan_dhcp_iapp_restart_required(int lease_changed, int routes_changed," in callback_policy
 assert "LAN_DHCP_IAPP_RESTART_RETRY_NVRAM_KEY" in callback_policy
 assert "lan_dhcp_iapp_restart_retry_required(int probe_status," in callback_policy
 assert "fallback_read_status < 0" in callback_policy
 assert 'fallback_value, "0"' in callback_policy
-assert "lan_dhcp_iapp_restart_retry_markers_update_with_ops(" in callback_policy
+assert "lan_dhcp_retry_markers_update_with_ops(" in callback_policy
 assert "queue_marker_operation(context, retry_pending)" in callback_policy
 assert "fallback_marker_operation(context, retry_pending)" in callback_policy
-assert "test_iapp_restart_retry_markers_update_independently" in callback_test
+assert "test_retry_markers_update_independently" in callback_test
 retry_marker = c_function_body(
-    lan, "lan_dhcp_networkmap_retry_marker_update("
+    lan, "lan_dhcp_networkmap_retry_marker_update(int notification_status)"
+)
+assert "lan_dhcp_retry_markers_update_with_ops(" in retry_marker
+networkmap_file_marker_body = c_function_body(
+    lan, "lan_dhcp_networkmap_retry_file_marker_update(void *opaque,"
 )
 for token in (
-    "rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0)",
+    "context.marker_name = LAN_DHCP_NETWORKMAP_RETRY_MARKER;",
     "lan_dhcp_networkmap_retry_marker_update_with_ops(",
     "lan_dhcp_networkmap_retry_marker_lock",
     "lan_dhcp_networkmap_retry_marker_create",
     "lan_dhcp_networkmap_retry_marker_clear",
     "lan_dhcp_networkmap_retry_marker_unlock",
 ):
-    assert token in retry_marker, token
+    assert token in networkmap_file_marker_body, token
+networkmap_fallback_body = c_function_body(
+    lan, "lan_dhcp_networkmap_retry_fallback_update(int retry_pending)"
+)
+assert "nvram_set_int_temp(" in networkmap_fallback_body
+assert "LAN_DHCP_NETWORKMAP_RETRY_NVRAM_KEY" in networkmap_fallback_body
+assert "lan_dhcp_retry_fallback_update_status(" in networkmap_fallback_body
 retry_pending = c_function_body(
     lan, "lan_dhcp_networkmap_retry_pending("
 )
@@ -940,8 +948,8 @@ assert "fixture.clear_calls == 2 && fixture.unlock_calls == 4" in callback_test
 
 assert "lan_dhcp_networkmap_request_required(" in bound
 assert "lan_dhcp_networkmap_request_required(int address_changed, int is_renew," in callback_policy
-assert "lan_dhcp_networkmap_retry_required(" in bound
-assert "lan_dhcp_networkmap_retry_required(int probe_status)" in callback_policy
+assert "lan_dhcp_networkmap_retry_required(" in networkmap_retry_pending
+assert "lan_dhcp_networkmap_retry_required(int probe_status," in callback_policy
 assert "test_networkmap_probe_failure_conservatively_requeues" in callback_test
 assert "test_networkmap_refreshes_changed_address_renewals" in callback_test
 assert "test_networkmap_pending_refresh_retries_unchanged_renew" in callback_test
@@ -959,6 +967,10 @@ networkmap_retry_pending = c_function_body(
 assert "rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0)" in networkmap_retry_pending
 assert "LAN_DHCP_NETWORKMAP_RETRY_MARKER" in networkmap_retry_pending
 assert "RCN_RESTART_NETWORKMAP" in networkmap_retry_pending
+assert "LAN_DHCP_NETWORKMAP_RETRY_NVRAM_KEY" in networkmap_retry_pending
+assert "nvram_get_checked(" in networkmap_retry_pending
+assert "lan_dhcp_networkmap_retry_required(" in networkmap_retry_pending
+assert "cannot inspect all networkmap refresh retry records" in networkmap_retry_pending
 assert "close(dir_fd)" in networkmap_retry_pending
 iapp_retry_pending_body = c_function_body(
     lan, "lan_dhcp_iapp_restart_retry_pending(void)"
@@ -973,7 +985,7 @@ assert "close(dir_fd)" in iapp_retry_pending_body
 iapp_retry_update_body = c_function_body(
     lan, "lan_dhcp_iapp_restart_retry_marker_update(int restart_status)"
 )
-assert "lan_dhcp_iapp_restart_retry_markers_update_with_ops(" in iapp_retry_update_body
+assert "lan_dhcp_retry_markers_update_with_ops(" in iapp_retry_update_body
 iapp_file_marker_body = c_function_body(
     lan, "lan_dhcp_iapp_restart_retry_file_marker_update(void *opaque,"
 )
@@ -988,7 +1000,7 @@ iapp_fallback_body = c_function_body(
 )
 assert "nvram_set_int_temp(" in iapp_fallback_body
 assert "LAN_DHCP_IAPP_RESTART_RETRY_NVRAM_KEY" in iapp_fallback_body
-assert "lan_dhcp_iapp_restart_retry_fallback_update_status(" in iapp_fallback_body
+assert "lan_dhcp_retry_fallback_update_status(" in iapp_fallback_body
 assert "lan_dhcp_iapp_restart_retry_marker_update(iappd_status)" in bound
 assert "lan_dhcp_iapp_restart_retry_required(" in iapp_retry_pending_body
 assert "test_iapp_restart_retries_failed_unchanged_renew" in callback_test
@@ -996,7 +1008,7 @@ assert "test_iapp_restart_probe_failure_conservatively_retries" in callback_test
 assert "lan_dhcp_iapp_restart_required(0, 0, 1, 1) == 1" in callback_test
 assert "lan_dhcp_iapp_restart_retry_required(0, -EIO, NULL) == 1" in callback_test
 assert 'lan_dhcp_iapp_restart_retry_required(0, 1, "0") == 0' in callback_test
-assert "lan_dhcp_iapp_restart_retry_fallback_update_status(-1, ENOSPC) == ENOSPC" in callback_test
+assert "lan_dhcp_retry_fallback_update_status(-1, ENOSPC) == ENOSPC" in callback_test
 assert '#include <rc_notify_queue.h>' in lan
 assert '#defineRCN_RESTART_NETWORKMAP"restart_networkmap"' in "".join(notify_header.split())
 assert "rc_notify_event_name_is_safe" in notify_queue_header

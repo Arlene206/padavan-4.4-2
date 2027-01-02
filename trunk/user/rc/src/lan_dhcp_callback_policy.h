@@ -301,12 +301,28 @@ lan_dhcp_networkmap_refresh_required(int address_changed, int is_renew)
 	return address_changed || !is_renew;
 }
 
-/* Retry unless the incomplete-action probe positively confirms no marker. */
+#define LAN_DHCP_NETWORKMAP_RETRY_NVRAM_KEY "lan_networkmap_retry"
+
+/* Either independently maintained retry record is enough to requeue work. */
 static inline int
-lan_dhcp_networkmap_retry_required(int probe_status)
+lan_dhcp_retry_records_pending(int probe_status, int fallback_read_status,
+			       const char *fallback_value)
 {
-	/* 0 means absent; 1 means present; negative means the state is unknown. */
-	return probe_status != 0;
+	if (probe_status != 0 || fallback_read_status < 0 ||
+	    fallback_read_status > 1)
+		return 1;
+	if (fallback_read_status == 0)
+		return 0;
+	return !fallback_value || strcmp(fallback_value, "0") != 0;
+}
+
+static inline int
+lan_dhcp_networkmap_retry_required(int probe_status,
+				   int fallback_read_status,
+				   const char *fallback_value)
+{
+	return lan_dhcp_retry_records_pending(
+		probe_status, fallback_read_status, fallback_value);
 }
 
 /* Retry a previously failed scan request even when this lease is unchanged. */
@@ -330,16 +346,12 @@ lan_dhcp_iapp_restart_retry_required(int probe_status,
 				     int fallback_read_status,
 				     const char *fallback_value)
 {
-	if (probe_status != 0 || fallback_read_status < 0 ||
-	    fallback_read_status > 1)
-		return 1;
-	if (fallback_read_status == 0)
-		return 0;
-	return !fallback_value || strcmp(fallback_value, "0") != 0;
+	return lan_dhcp_retry_records_pending(
+		probe_status, fallback_read_status, fallback_value);
 }
 
 static inline int
-lan_dhcp_iapp_restart_retry_fallback_update_status(int api_status,
+lan_dhcp_retry_fallback_update_status(int api_status,
 						   int saved_errno)
 {
 	if (api_status == 0)
@@ -348,14 +360,14 @@ lan_dhcp_iapp_restart_retry_fallback_update_status(int api_status,
 		(saved_errno > 0 ? saved_errno : EIO);
 }
 
-typedef int (*lan_dhcp_iapp_retry_marker_operation_fn)(void *context,
+typedef int (*lan_dhcp_retry_marker_operation_fn)(void *context,
 							 int retry_pending);
 
 static inline int
-lan_dhcp_iapp_restart_retry_markers_update_with_ops(
+lan_dhcp_retry_markers_update_with_ops(
 	int restart_status,
-	lan_dhcp_iapp_retry_marker_operation_fn queue_marker_operation,
-	lan_dhcp_iapp_retry_marker_operation_fn fallback_marker_operation,
+	lan_dhcp_retry_marker_operation_fn queue_marker_operation,
+	lan_dhcp_retry_marker_operation_fn fallback_marker_operation,
 	void *context, int *marker_status)
 {
 	int queue_status, queue_errno, fallback_status, fallback_errno;
@@ -374,13 +386,13 @@ lan_dhcp_iapp_restart_retry_markers_update_with_ops(
 	errno = 0;
 	queue_status = queue_marker_operation(context, retry_pending);
 	queue_errno = errno;
-	queue_error = lan_dhcp_iapp_restart_retry_fallback_update_status(
+	queue_error = lan_dhcp_retry_fallback_update_status(
 		queue_status, queue_errno);
 
 	errno = 0;
 	fallback_status = fallback_marker_operation(context, retry_pending);
 	fallback_errno = errno;
-	fallback_error = lan_dhcp_iapp_restart_retry_fallback_update_status(
+	fallback_error = lan_dhcp_retry_fallback_update_status(
 		fallback_status, fallback_errno);
 
 	if (queue_error != 0)

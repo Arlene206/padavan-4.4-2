@@ -461,11 +461,16 @@ test_networkmap_pending_refresh_retries_unchanged_renew(void)
 static void
 test_networkmap_probe_failure_conservatively_requeues(void)
 {
-	/* Only a positive "not present" result may suppress a retry. */
-	assert(lan_dhcp_networkmap_retry_required(0) == 0);
-	assert(lan_dhcp_networkmap_retry_required(1) == 1);
-	assert(lan_dhcp_networkmap_retry_required(-EIO) == 1);
-	assert(lan_dhcp_networkmap_retry_required(-ENOENT) == 1);
+	/* Both retry stores must affirmatively report clear before suppressing. */
+	assert(lan_dhcp_networkmap_retry_required(0, 0, NULL) == 0);
+	assert(lan_dhcp_networkmap_retry_required(1, 0, NULL) == 1);
+	assert(lan_dhcp_networkmap_retry_required(-EIO, 0, NULL) == 1);
+	assert(lan_dhcp_networkmap_retry_required(0, -EIO, NULL) == 1);
+	assert(lan_dhcp_networkmap_retry_required(0, 2, "0") == 1);
+	assert(lan_dhcp_networkmap_retry_required(0, 1, NULL) == 1);
+	assert(lan_dhcp_networkmap_retry_required(0, 1, "0") == 0);
+	assert(lan_dhcp_networkmap_retry_required(0, 1, "1") == 1);
+	assert(lan_dhcp_networkmap_retry_required(0, 1, "invalid") == 1);
 }
 
 static void
@@ -491,13 +496,13 @@ test_iapp_restart_probe_failure_conservatively_retries(void)
 	assert(lan_dhcp_iapp_restart_retry_required(0, 1, "1") == 1);
 	assert(lan_dhcp_iapp_restart_retry_required(0, 1, "invalid") == 1);
 
-	assert(lan_dhcp_iapp_restart_retry_fallback_update_status(0, 0) == 0);
-	assert(lan_dhcp_iapp_restart_retry_fallback_update_status(-1, ENOSPC) == ENOSPC);
-	assert(lan_dhcp_iapp_restart_retry_fallback_update_status(EIO, 0) == EIO);
-	assert(lan_dhcp_iapp_restart_retry_fallback_update_status(-1, 0) == EIO);
+	assert(lan_dhcp_retry_fallback_update_status(0, 0) == 0);
+	assert(lan_dhcp_retry_fallback_update_status(-1, ENOSPC) == ENOSPC);
+	assert(lan_dhcp_retry_fallback_update_status(EIO, 0) == EIO);
+	assert(lan_dhcp_retry_fallback_update_status(-1, 0) == EIO);
 }
 
-struct lan_dhcp_iapp_retry_marker_fixture {
+struct lan_dhcp_retry_marker_fixture {
 	int queue_status;
 	int queue_errno;
 	int fallback_status;
@@ -509,10 +514,10 @@ struct lan_dhcp_iapp_retry_marker_fixture {
 };
 
 static int
-lan_dhcp_iapp_retry_test_queue_marker(void *opaque, int retry_pending)
+lan_dhcp_retry_test_queue_marker(void *opaque, int retry_pending)
 {
-	struct lan_dhcp_iapp_retry_marker_fixture *fixture =
-		(struct lan_dhcp_iapp_retry_marker_fixture *)opaque;
+	struct lan_dhcp_retry_marker_fixture *fixture =
+		(struct lan_dhcp_retry_marker_fixture *)opaque;
 
 	++fixture->queue_calls;
 	if (fixture->queue_status != 0) {
@@ -524,10 +529,10 @@ lan_dhcp_iapp_retry_test_queue_marker(void *opaque, int retry_pending)
 }
 
 static int
-lan_dhcp_iapp_retry_test_fallback_marker(void *opaque, int retry_pending)
+lan_dhcp_retry_test_fallback_marker(void *opaque, int retry_pending)
 {
-	struct lan_dhcp_iapp_retry_marker_fixture *fixture =
-		(struct lan_dhcp_iapp_retry_marker_fixture *)opaque;
+	struct lan_dhcp_retry_marker_fixture *fixture =
+		(struct lan_dhcp_retry_marker_fixture *)opaque;
 
 	++fixture->fallback_calls;
 	if (fixture->fallback_status != 0) {
@@ -539,24 +544,24 @@ lan_dhcp_iapp_retry_test_fallback_marker(void *opaque, int retry_pending)
 }
 
 static void
-test_iapp_restart_retry_markers_update_independently(void)
+test_retry_markers_update_independently(void)
 {
-	struct lan_dhcp_iapp_retry_marker_fixture fixture;
+	struct lan_dhcp_retry_marker_fixture fixture;
 	int marker_status;
 
 	memset(&fixture, 0, sizeof(fixture));
 	marker_status = -1;
-	assert(lan_dhcp_iapp_restart_retry_markers_update_with_ops(
-		EIO, lan_dhcp_iapp_retry_test_queue_marker,
-		lan_dhcp_iapp_retry_test_fallback_marker, &fixture,
+	assert(lan_dhcp_retry_markers_update_with_ops(
+		EIO, lan_dhcp_retry_test_queue_marker,
+		lan_dhcp_retry_test_fallback_marker, &fixture,
 		&marker_status) == 0);
 	assert(fixture.queue_calls == 1 && fixture.fallback_calls == 1);
 	assert(fixture.queue_pending == 1 && fixture.fallback_pending == 1);
 	assert(marker_status == 0 && errno == 0);
 
-	assert(lan_dhcp_iapp_restart_retry_markers_update_with_ops(
-		0, lan_dhcp_iapp_retry_test_queue_marker,
-		lan_dhcp_iapp_retry_test_fallback_marker, &fixture,
+	assert(lan_dhcp_retry_markers_update_with_ops(
+		0, lan_dhcp_retry_test_queue_marker,
+		lan_dhcp_retry_test_fallback_marker, &fixture,
 		&marker_status) == 0);
 	assert(fixture.queue_pending == 0 && fixture.fallback_pending == 0);
 	assert(fixture.queue_calls == 2 && fixture.fallback_calls == 2);
@@ -565,9 +570,9 @@ test_iapp_restart_retry_markers_update_independently(void)
 	fixture.queue_status = -1;
 	fixture.queue_errno = ENOSPC;
 	marker_status = 0;
-	assert(lan_dhcp_iapp_restart_retry_markers_update_with_ops(
-		EIO, lan_dhcp_iapp_retry_test_queue_marker,
-		lan_dhcp_iapp_retry_test_fallback_marker, &fixture,
+	assert(lan_dhcp_retry_markers_update_with_ops(
+		EIO, lan_dhcp_retry_test_queue_marker,
+		lan_dhcp_retry_test_fallback_marker, &fixture,
 		&marker_status) == ENOSPC);
 	assert(fixture.queue_calls == 1 && fixture.fallback_calls == 1);
 	assert(fixture.fallback_pending == 1);
@@ -577,9 +582,9 @@ test_iapp_restart_retry_markers_update_independently(void)
 	fixture.fallback_status = -1;
 	fixture.fallback_errno = EROFS;
 	marker_status = 0;
-	assert(lan_dhcp_iapp_restart_retry_markers_update_with_ops(
-		0, lan_dhcp_iapp_retry_test_queue_marker,
-		lan_dhcp_iapp_retry_test_fallback_marker, &fixture,
+	assert(lan_dhcp_retry_markers_update_with_ops(
+		0, lan_dhcp_retry_test_queue_marker,
+		lan_dhcp_retry_test_fallback_marker, &fixture,
 		&marker_status) == EROFS);
 	assert(fixture.queue_calls == 1 && fixture.fallback_calls == 1);
 	assert(fixture.queue_pending == 0);
@@ -591,15 +596,15 @@ test_iapp_restart_retry_markers_update_independently(void)
 	fixture.fallback_status = -1;
 	fixture.fallback_errno = EIO;
 	marker_status = 0;
-	assert(lan_dhcp_iapp_restart_retry_markers_update_with_ops(
-		EIO, lan_dhcp_iapp_retry_test_queue_marker,
-		lan_dhcp_iapp_retry_test_fallback_marker, &fixture,
+	assert(lan_dhcp_retry_markers_update_with_ops(
+		EIO, lan_dhcp_retry_test_queue_marker,
+		lan_dhcp_retry_test_fallback_marker, &fixture,
 		&marker_status) == EBUSY);
 	assert(fixture.queue_calls == 1 && fixture.fallback_calls == 1);
 	assert(marker_status == EBUSY && errno == EBUSY);
 
-	assert(lan_dhcp_iapp_restart_retry_markers_update_with_ops(
-		-1, NULL, lan_dhcp_iapp_retry_test_fallback_marker, &fixture,
+	assert(lan_dhcp_retry_markers_update_with_ops(
+		-1, NULL, lan_dhcp_retry_test_fallback_marker, &fixture,
 		&marker_status) == EINVAL);
 	assert(marker_status == EINVAL && errno == EINVAL);
 }
@@ -1100,7 +1105,7 @@ main(void)
 	test_networkmap_probe_failure_conservatively_requeues();
 	test_iapp_restart_retries_failed_unchanged_renew();
 	test_iapp_restart_probe_failure_conservatively_retries();
-	test_iapp_restart_retry_markers_update_independently();
+	test_retry_markers_update_independently();
 	test_failed_networkmap_queue_persists_retry_marker();
 	test_transaction_failure_remains_fatal();
 	puts("LAN DHCP runtime/deconfig metadata, networkmap and ancillary callback policy: PASS");
