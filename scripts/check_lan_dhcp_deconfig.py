@@ -976,7 +976,7 @@ assert "lan_dhcp_networkmap_retry_marker_create" in iapp_retry_update_body
 assert "lan_dhcp_networkmap_retry_marker_clear" in iapp_retry_update_body
 assert "lan_dhcp_networkmap_retry_marker_unlock" in iapp_retry_update_body
 assert "lan_dhcp_iapp_restart_retry_marker_update(iappd_status)" in bound
-assert "iapp_retry_pending = lan_dhcp_iapp_restart_retry_required(iapp_retry_pending);" in bound
+assert "iapp_retry_pending=lan_dhcp_iapp_restart_retry_required(iapp_retry_pending);" in "".join(bound.split())
 assert "test_iapp_restart_retries_failed_unchanged_renew" in callback_test
 assert "test_iapp_restart_probe_failure_conservatively_retries" in callback_test
 assert "lan_dhcp_iapp_restart_required(0, 0, 1, 1) == 1" in callback_test
