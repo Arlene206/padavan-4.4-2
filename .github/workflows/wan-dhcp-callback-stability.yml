@@ -2488,14 +2488,14 @@ jobs:
           reset_gate = "if(wan_vars_reset_status!=0)"
           security_read = 'syncookies_read_result=nvram_get_checked("fw_syn_cook",&syncookies_value);'
           security_parse = "rc_network_sysctl_parse_syncookies_status(syncookies_read_result,syncookies_read_errno,syncookies_value,&tcp_syncookies_enabled)"
-          security_error = "if(nvram_status!=0)"
-          security_abort = "abort_status=wan_start_abort_with_remote_service_status("
-          security_errno = "errno=nvram_status;"
-          security_return = "returnabort_status;"
+          security_error = wan_start_compact.index("if(nvram_status!=0)", wan_start_compact.index(security_parse))
+          security_abort = wan_start_compact.index("abort_status=wan_start_abort_with_remote_service_status(", security_error)
+          security_errno = wan_start_compact.index("errno=nvram_status;", security_abort)
+          security_return = wan_start_compact.index("returnabort_status;", security_errno)
           assert snapshot_read in wan_start_compact
           assert wan_start_compact.index(snapshot_read) < wan_start_compact.index(snapshot_failure) < wan_start_compact.index(snapshot_abort) < wan_start_compact.index(ap_mode_gate) < wan_start_compact.index(ap_mode_abort) < wan_start_compact.index(reset_gate)
           assert security_read in wan_start_compact and security_parse in wan_start_compact
-          assert wan_start_compact.index(reset_gate) < wan_start_compact.index(security_read) < wan_start_compact.index(security_parse) < wan_start_compact.index(security_error) < wan_start_compact.index(security_abort) < wan_start_compact.index(security_errno) < wan_start_compact.index(security_return) < wan_start_compact.index("sysctl_status=set_tcp_syncookies(")
+          assert wan_start_compact.index(reset_gate) < wan_start_compact.index(security_read) < wan_start_compact.index(security_parse) < security_error < security_abort < security_errno < security_return < wan_start_compact.index("sysctl_status=set_tcp_syncookies(", security_return)
           assert 'get_nvram_int_checked_status("fw_syn_cook"' not in wan_start_compact
           mtu_snapshot = "wan_mtu = startup_snapshot.mtu;"
           assert mtu_snapshot in physical_setup

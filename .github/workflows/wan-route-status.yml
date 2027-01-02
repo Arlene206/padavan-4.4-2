@@ -1308,9 +1308,16 @@ jobs:
           ap_mode_gate = wan_start_compact.index("if(startup_snapshot.is_ap_mode)")
           ap_mode_abort = wan_start_compact.index("returnwan_start_abort_with_remote_service_status(EAGAIN,remote_service_status_out)")
           reset_gate = wan_start_compact.index("if(wan_vars_reset_status!=0)")
-          security_read = wan_start_compact.index('get_nvram_int_checked_status("fw_syn_cook"')
-          assert route_snapshot < ap_mode_gate < ap_mode_abort < reset_gate < security_read
+          security_read = wan_start_compact.index('syncookies_read_result=nvram_get_checked("fw_syn_cook",&syncookies_value);')
+          security_parse = wan_start_compact.index("rc_network_sysctl_parse_syncookies_status(syncookies_read_result,syncookies_read_errno,syncookies_value,&tcp_syncookies_enabled)", security_read)
+          security_error = wan_start_compact.index("if(nvram_status!=0)", security_parse)
+          security_abort = wan_start_compact.index("abort_status=wan_start_abort_with_remote_service_status(", security_error)
+          security_errno = wan_start_compact.index("errno=nvram_status;", security_abort)
+          security_return = wan_start_compact.index("returnabort_status;", security_errno)
+          security_write = wan_start_compact.index("sysctl_status=set_tcp_syncookies(", security_return)
+          assert route_snapshot < ap_mode_gate < ap_mode_abort < reset_gate < security_read < security_parse < security_error < security_abort < security_errno < security_return < security_write
           assert "returnwan_start_abort_with_remote_service_status(wan_start_status,remote_service_status_out);" in wan_start_compact[reset_gate:security_read]
+          assert 'get_nvram_int_checked_status("fw_syn_cook"' not in wan_start_compact
 
           reset_stage = full_wan_restart.index("reset_status = reset_wan_vars_status();")
           reset_restore = full_wan_restart.index("rc_wan_restore_lan_routes_after_failed_reset(")
