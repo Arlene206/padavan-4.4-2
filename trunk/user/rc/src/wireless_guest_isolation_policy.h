@@ -208,10 +208,11 @@ wireless_guest_activation_unknown_requires_rollback(int guest_on, int state_stat
 	return guest_on != 0 && state_status != 0;
 }
 
-/* Read the radio flag and mode selector from one NVRAM generation. */
+/* Read radio, mode and optional iNIC bridge mode from one NVRAM generation. */
 typedef struct wireless_guest_activation_snapshot_ops {
 	int (*begin)(void *context);
 	int (*read_int)(void *context, const char *name, int *value);
+	int (*read_ap_mode)(void *context, int *is_ap_mode);
 	int (*end)(void *context);
 } wireless_guest_activation_snapshot_ops_t;
 
@@ -225,20 +226,31 @@ wireless_guest_activation_snapshot_operation_status(int status)
 	return status < 0 ? -status : status;
 }
 
+/*
+ * RT3352 iNIC guest activation also chooses one of two bridge ports from
+ * wan_route_x. Read that selector before releasing the same NVRAM generation
+ * as rt_radio_x/rt_mode_x; a separate read could attach the guest to a stale
+ * bridge when AP/router mode changes concurrently.
+ */
 static inline int
-wireless_guest_activation_snapshot_read_with(
+wireless_guest_activation_snapshot_read_extended_with(
 	const wireless_guest_activation_snapshot_ops_t *ops, void *context,
-	int is_5g, int *radio_on, int *mode_x)
+	int is_5g, int include_ap_mode, int *radio_on, int *mode_x,
+	int *is_ap_mode)
 {
 	const char *radio_key, *mode_key;
-	int radio = 0, mode = 0, status, end_status;
+	int radio = 0, mode = 0, ap_mode = 0, status, end_status;
 
 	if (radio_on)
 		*radio_on = 0;
 	if (mode_x)
 		*mode_x = 0;
+	if (is_ap_mode)
+		*is_ap_mode = 0;
 	if (!ops || !ops->begin || !ops->read_int || !ops->end ||
-	    !radio_on || !mode_x || (is_5g != 0 && is_5g != 1))
+	    !radio_on || !mode_x || (is_5g != 0 && is_5g != 1) ||
+	    (include_ap_mode != 0 && include_ap_mode != 1) ||
+	    (include_ap_mode && (!ops->read_ap_mode || !is_ap_mode)))
 		return EINVAL;
 
 	radio_key = is_5g ? "wl_radio_x" : "rt_radio_x";
@@ -254,6 +266,12 @@ wireless_guest_activation_snapshot_read_with(
 			ops->read_int(context, mode_key, &mode));
 	if (status == 0 && (mode < 0 || mode > 4))
 		status = EINVAL;
+	if (status == 0 && include_ap_mode)
+		status = wireless_guest_activation_snapshot_operation_status(
+			ops->read_ap_mode(context, &ap_mode));
+	if (status == 0 && include_ap_mode &&
+	    ap_mode != 0 && ap_mode != 1)
+		status = EINVAL;
 	end_status = wireless_guest_activation_snapshot_operation_status(
 		ops->end(context));
 	if (status == 0)
@@ -261,8 +279,19 @@ wireless_guest_activation_snapshot_read_with(
 	if (status == 0) {
 		*radio_on = radio;
 		*mode_x = mode;
+		if (include_ap_mode)
+			*is_ap_mode = ap_mode;
 	}
 	return status;
+}
+
+static inline int
+wireless_guest_activation_snapshot_read_with(
+	const wireless_guest_activation_snapshot_ops_t *ops, void *context,
+	int is_5g, int *radio_on, int *mode_x)
+{
+	return wireless_guest_activation_snapshot_read_extended_with(
+		ops, context, is_5g, 0, radio_on, mode_x, NULL);
 }
 
 /*

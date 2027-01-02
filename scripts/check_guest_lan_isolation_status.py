@@ -483,16 +483,21 @@ assert "wireless_guest_isolation_link_state(interface_flags, interface_error," i
 assert "ENODEV, IFF_UP, is_up" in checked_state
 
 activation_snapshot = function_body(
-    wifi, "wireless_guest_activation_snapshot_status(int is_5g, int *radio_on")
+    wifi, "wireless_guest_activation_snapshot_status_internal(")
 activation_snapshot_begin = function_body(
     wifi, "wireless_guest_activation_snapshot_begin(void *context")
 activation_snapshot_reader = function_body(
     wifi, "wireless_guest_activation_snapshot_read_int(void *context")
+activation_snapshot_ap_mode_reader = function_body(
+    wifi, "wireless_guest_activation_snapshot_read_ap_mode(void *context")
 activation_snapshot_end = function_body(
     wifi, "wireless_guest_activation_snapshot_end(void *context")
-assert "wireless_guest_activation_snapshot_read_with(" in activation_snapshot
+assert "wireless_guest_activation_snapshot_read_extended_with(" in activation_snapshot
+assert "wireless_guest_activation_snapshot_read_ap_mode" in activation_snapshot
 assert "nvram_transaction_begin(" in activation_snapshot_begin
 assert "wireless_apcli_snapshot_int(" in activation_snapshot_reader
+assert 'nvram_transaction_get(transaction, "wan_route_x"' in activation_snapshot_ap_mode_reader
+assert "rc_ap_mode_read_status(" in activation_snapshot_ap_mode_reader
 assert "nvram_transaction_end(" in activation_snapshot_end
 
 for signature, main_if in (
@@ -610,6 +615,10 @@ assert "wireless_guest_interface_state_checked(rt_ifname_guest," in restart_isol
 rt_control = function_body(wifi, "int\ncontrol_guest_rt(int guest_on, int manual)")
 assert "const char *ifname_ap = wireless_guest_rt_interface_ifname();" in rt_control
 assert "bridge_ifname = wireless_guest_rt_bridge_ifname(is_ap_mode);" in rt_control
+assert "wireless_guest_activation_snapshot_status_with_ap_mode(" in rt_control
+assert "if (!guest_on)" in rt_control
+assert rt_control.index("wireless_guest_activation_snapshot_status_with_ap_mode(") < rt_control.index("wireless_guest_interface_state_checked(IFNAME_2G_MAIN")
+assert rt_control.index("if (!guest_on)") < rt_control.index("get_ap_mode_status(&is_ap_mode)")
 rt_control_compact = "".join(rt_control.split())
 assert "if(ap_mode_known){" in rt_control_compact
 known_cleanup_pos = rt_control_compact.index("if(ap_mode_known){")

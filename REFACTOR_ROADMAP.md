@@ -1,3 +1,8 @@
+## 2027-01-01 — RT3352 iNIC guest activation bridge identity is generation-consistent
+
+- `control_guest_rt()` now reads `wan_route_x` through the same NVRAM transaction as `rt_radio_x`/`rt_mode_x` before selecting `IFNAME_2G_GUEST` versus `IFNAME_INIC_GUEST_VLAN`. The old separate checked read allowed a concurrent AP/router-mode update to mix bridge topology from a different configuration generation.
+- The extended snapshot policy keeps the original first-error/close behavior, and mode-read failure leaves the mode unknown so the existing dual-candidate bridge cleanup runs. GNU89 test and source-contract coverage added; exact-SHA CI remains the release gate and L4 is not verified.
+
 ## 2026-12-30 — Wireless 802.1X boot rollback preserves cleanup errno through PID 1 (CLOSED — exact-source L3 PASS)
 
 - Source commits `4fcff551`/`02115b85` preserve cleanup errno and gate startup on confirmed rollback; exact XY-C1 #52839764074 Build/TRX/artifact and DBDC #52839764308 both-board builds PASS. L4 NOT VERIFIED.

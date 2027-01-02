@@ -434,6 +434,8 @@ typedef struct guest_activation_snapshot_mock {
 	int radio_value, mode_value, active;
 	unsigned int begin_calls, read_calls, end_calls;
 	const char *read_names[2];
+	int ap_mode_status, ap_mode_value;
+	unsigned int ap_mode_calls;
 } guest_activation_snapshot_mock_t;
 
 static int guest_activation_snapshot_mock_begin(void *context)
@@ -475,17 +477,31 @@ static int guest_activation_snapshot_mock_end(void *context)
 	m->end_calls++;
 	return m->end_status;
 }
+static int
+guest_activation_snapshot_mock_read_ap_mode(void *context, int *is_ap_mode)
+{
+	guest_activation_snapshot_mock_t *m = context;
+
+	assert(m->active && m->read_calls == 2);
+	m->ap_mode_calls++;
+	if (m->ap_mode_status)
+		return m->ap_mode_status;
+	*is_ap_mode = m->ap_mode_value;
+	return 0;
+}
+
 static const wireless_guest_activation_snapshot_ops_t
 guest_activation_snapshot_mock_ops = {
 	guest_activation_snapshot_mock_begin,
 	guest_activation_snapshot_mock_read,
+	guest_activation_snapshot_mock_read_ap_mode,
 	guest_activation_snapshot_mock_end
 };
 
 static void test_guest_activation_radio_and_mode_share_one_snapshot(void)
 {
 	guest_activation_snapshot_mock_t m = {
-		0, 0, 0, 0, 2, 4, 0, 0, 0, 0, { NULL, NULL }
+		0, 0, 0, 0, 2, 4, 0, 0, 0, 0, { NULL, NULL }, 0, 0, 0
 	};
 	int radio_on = -1, mode_x = -1;
 	assert(wireless_guest_activation_snapshot_read_with(
@@ -502,6 +518,52 @@ static void test_guest_activation_radio_and_mode_share_one_snapshot(void)
 	assert(strcmp(m.read_names[0], "rt_radio_x") == 0);
 	assert(strcmp(m.read_names[1], "rt_mode_x") == 0);
 	assert(radio_on == 1 && mode_x == 2);
+}
+
+static void
+test_guest_activation_ap_mode_shares_radio_generation(void)
+{
+	guest_activation_snapshot_mock_t m;
+	int radio_on = -1, mode_x = -1, is_ap_mode = -1;
+
+	memset(&m, 0, sizeof(m));
+	m.radio_value = 1;
+	m.mode_value = 2;
+	m.ap_mode_value = 1;
+	assert(wireless_guest_activation_snapshot_read_extended_with(
+		&guest_activation_snapshot_mock_ops, &m, 0, 1,
+		&radio_on, &mode_x, &is_ap_mode) == 0);
+	assert(m.begin_calls == 1 && m.read_calls == 2 &&
+	       m.ap_mode_calls == 1 && m.end_calls == 1 && !m.active);
+	assert(strcmp(m.read_names[0], "rt_radio_x") == 0);
+	assert(strcmp(m.read_names[1], "rt_mode_x") == 0);
+	assert(radio_on == 1 && mode_x == 2 && is_ap_mode == 1);
+
+	/* A wan_route_x read failure invalidates the entire activation snapshot. */
+	memset(&m, 0, sizeof(m));
+	m.radio_value = 1;
+	m.mode_value = 4;
+	m.ap_mode_status = EACCES;
+	radio_on = mode_x = is_ap_mode = 9;
+	assert(wireless_guest_activation_snapshot_read_extended_with(
+		&guest_activation_snapshot_mock_ops, &m, 0, 1,
+		&radio_on, &mode_x, &is_ap_mode) == EACCES);
+	assert(m.begin_calls == 1 && m.read_calls == 2 &&
+	       m.ap_mode_calls == 1 && m.end_calls == 1 && !m.active);
+	assert(radio_on == 0 && mode_x == 0 && is_ap_mode == 0);
+
+	/* Required mode snapshots reject missing output/reader callbacks. */
+	assert(wireless_guest_activation_snapshot_read_extended_with(
+		&guest_activation_snapshot_mock_ops, &m, 0, 1,
+		&radio_on, &mode_x, NULL) == EINVAL);
+	{
+		wireless_guest_activation_snapshot_ops_t incomplete =
+			guest_activation_snapshot_mock_ops;
+		incomplete.read_ap_mode = NULL;
+		assert(wireless_guest_activation_snapshot_read_extended_with(
+			&incomplete, &m, 0, 1,
+			&radio_on, &mode_x, &is_ap_mode) == EINVAL);
+	}
 }
 
 static void test_guest_activation_snapshot_failures_discard_partial_state(void)
@@ -950,6 +1012,7 @@ main(void)
 	test_guest_rollback_down_status_preserves_first_errno();
 	test_guest_activation_status_preserves_wif_control_errno();
 	test_guest_activation_radio_and_mode_share_one_snapshot();
+	test_guest_activation_ap_mode_shares_radio_generation();
 	test_guest_activation_snapshot_failures_discard_partial_state();
 	test_guest_activation_unknown_link_state_requires_rollback();
 	test_guest_activation_policy_blocked_state_rolls_back();

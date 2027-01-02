@@ -1486,19 +1486,58 @@ wireless_restart_start_snapshot_status(
 }
 
 static int
-wireless_guest_activation_snapshot_status(int is_5g, int *radio_on,
-					  int *mode_x)
+wireless_guest_activation_snapshot_read_ap_mode(void *context, int *is_ap_mode)
+{
+	struct nvram_transaction *transaction =
+		(struct nvram_transaction *)context;
+	char *route_mode = NULL;
+	int api_result, saved_errno;
+
+	if (!transaction || !is_ap_mode)
+		return EINVAL;
+	*is_ap_mode = 0;
+	errno = 0;
+	api_result = nvram_transaction_get(transaction, "wan_route_x", &route_mode);
+	saved_errno = errno;
+	return rc_ap_mode_read_status(api_result, saved_errno, route_mode,
+				      is_ap_mode);
+}
+
+static int
+wireless_guest_activation_snapshot_status_internal(
+	int is_5g, int include_ap_mode, int *radio_on, int *mode_x,
+	int *is_ap_mode)
 {
 	static const wireless_guest_activation_snapshot_ops_t ops = {
 		wireless_guest_activation_snapshot_begin,
 		wireless_guest_activation_snapshot_read_int,
+		wireless_guest_activation_snapshot_read_ap_mode,
 		wireless_guest_activation_snapshot_end
 	};
 	struct nvram_transaction transaction;
 
-	return wireless_guest_activation_snapshot_read_with(
-		&ops, &transaction, is_5g, radio_on, mode_x);
+	return wireless_guest_activation_snapshot_read_extended_with(
+		&ops, &transaction, is_5g, include_ap_mode,
+		radio_on, mode_x, is_ap_mode);
 }
+
+static int
+wireless_guest_activation_snapshot_status(int is_5g, int *radio_on,
+					  int *mode_x)
+{
+	return wireless_guest_activation_snapshot_status_internal(
+		is_5g, 0, radio_on, mode_x, NULL);
+}
+
+#if defined(USE_RT3352_MII)
+static int
+wireless_guest_activation_snapshot_status_with_ap_mode(
+	int is_5g, int *radio_on, int *mode_x, int *is_ap_mode)
+{
+	return wireless_guest_activation_snapshot_status_internal(
+		is_5g, 1, radio_on, mode_x, is_ap_mode);
+}
+#endif
 
 static int
 wireless_apcli_snapshot_text(struct nvram_transaction *transaction,
@@ -6670,8 +6709,19 @@ control_guest_rt(int guest_on, int manual)
 
 	wireless_guest_isolation_status_reset(&control_status);
 	if (guest_on) {
+#if defined(USE_RT3352_MII)
+		/* Include wan_route_x so iNIC bridge selection matches this radio generation. */
+		activation_policy_status =
+			wireless_guest_activation_snapshot_status_with_ap_mode(
+				0, &radio_on, &i_mode_x, &is_ap_mode);
+		if (activation_policy_status == 0) {
+			ap_mode_known = 1;
+			bridge_ifname = wireless_guest_rt_bridge_ifname(is_ap_mode);
+		}
+#else
 		activation_policy_status = wireless_guest_activation_snapshot_status(
 			0, &radio_on, &i_mode_x);
+#endif
 		if (activation_policy_status != 0) {
 			errno = activation_policy_status;
 			logmessage(LOGNAME,
@@ -6708,30 +6758,22 @@ control_guest_rt(int guest_on, int manual)
 		}
 	}
 #if defined(USE_RT3352_MII)
-	ap_mode_status = get_ap_mode_status(&is_ap_mode);
-	if (ap_mode_status == 0) {
-		ap_mode_known = 1;
-		bridge_ifname = wireless_guest_rt_bridge_ifname(is_ap_mode);
-	} else {
-		errno = ap_mode_status;
-		logmessage(LOGNAME,
-			   "2.4GHz guest AP control cannot verify AP/router mode (status=%d)",
-			   ap_mode_status);
-		wireless_guest_isolation_status_record(&control_status,
-			"verify AP/router mode for iNIC guest bridge", ap_mode_status);
-		if (guest_on) {
-			unsigned int failures_before = control_status.failure_count;
-
-			/*
-			 * Without a verified bridge layout, do not leave a possibly
-			 * active guest VIF attached to either candidate LAN port.
-			 */
-			wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,
-						   IFNAME_INIC_GUEST_VLAN, &control_status);
-			if (wireless_guest_rollback_failure_requires_global_rollback(
-				    failures_before, control_status.failure_count))
-				(void)wireless_guest_restart_fail_closed(control_status.first_status);
-			return wireless_guest_isolation_control_result(0, &control_status);
+	/*
+	 * Guest activation already captured AP/router mode with rt_radio_x and
+	 * rt_mode_x. Only a disable request lacks that activation snapshot.
+	 */
+	if (!guest_on) {
+		ap_mode_status = get_ap_mode_status(&is_ap_mode);
+		if (ap_mode_status == 0) {
+			ap_mode_known = 1;
+			bridge_ifname = wireless_guest_rt_bridge_ifname(is_ap_mode);
+		} else {
+			errno = ap_mode_status;
+			logmessage(LOGNAME,
+				   "2.4GHz guest AP control cannot verify AP/router mode (status=%d)",
+				   ap_mode_status);
+			wireless_guest_isolation_status_record(&control_status,
+				"verify AP/router mode for iNIC guest bridge", ap_mode_status);
 		}
 	}
 #endif
