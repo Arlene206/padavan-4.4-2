@@ -146,7 +146,8 @@ mode_snapshot_close = identity_compact.index(
 require(
     'snprintf(manual_mode_key,sizeof(manual_mode_key),"wan%d_pppoe_man",unit)' in identity_compact and
     'snprintf(manual_address_key,sizeof(manual_address_key),"wan%d_man_ipaddr",unit)' in identity_compact and
-    "if(status==0&&require_protocol&&*modem_unit_id==0)" in identity_compact and
+    "if(status==0&&require_protocol)" in identity_compact and
+    "if(status==0&&*modem_unit_id==0)status=usb_modem_wan_callback_identity_resolve(" in identity_compact and
     mode_snapshot_address < mode_snapshot_selector < mode_snapshot_selector_read <
     mode_snapshot_selector_parse < mode_snapshot_call < mode_snapshot_close and
     "dhcp_wan_manual_endpoint_address_is_valid(manual_address)" in identity_compact and

@@ -6494,7 +6494,7 @@ wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,
 			IPV4_WAN_PROTO_IPOE_STATIC, 0,
 			modem_unit_id, wan_proto, is_manual);
 
-	if (status == 0 && require_protocol && *modem_unit_id == 0) {
+	if (status == 0 && require_protocol) {
 		status = rc_wan_nvram_copy_value(
 			wan_nvram_transaction_get_callback, &transaction,
 			proto_key, proto_text, sizeof(proto_text));
@@ -6503,7 +6503,7 @@ wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,
 				proto_text, IPV4_WAN_PROTO_PPPOE, IPV4_WAN_PROTO_PPTP,
 				IPV4_WAN_PROTO_L2TP, IPV4_WAN_PROTO_IPOE_DHCP,
 				IPV4_WAN_PROTO_IPOE_STATIC, &configured_proto);
-		if (status == 0)
+		if (status == 0 && *modem_unit_id == 0)
 			status = usb_modem_wan_callback_identity_resolve(
 				wan_ifname, modem_devnum, 0, ifname_text, is_usbnet,
 				interface_index, RAS_PPP_UNIT, 0, configured_proto,
