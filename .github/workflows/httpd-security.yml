@@ -4927,8 +4927,21 @@ jobs:
           # VTS row values are validated and captured once before both IPv4
           # emitters. Reassert the current snapshot boundary rather than the old
           # per-emitter NVRAM parsing implementation.
-          vts_filter_emitter = body(firewall, "include_vts_filter(FILE *fp")
-          vts_nat_emitter = body(firewall, "include_vts_nat(FILE *fp")
+          def c_function_body(source_text, signature):
+              start = source_text.index(signature)
+              brace = source_text.index("{", start)
+              depth = 0
+              for position in range(brace, len(source_text)):
+                  if source_text[position] == "{":
+                      depth += 1
+                  elif source_text[position] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source_text[brace + 1:position]
+              raise AssertionError("unterminated C function: " + signature)
+
+          vts_filter_emitter = c_function_body(firewall, "include_vts_filter(FILE *fp")
+          vts_nat_emitter = c_function_body(firewall, "include_vts_nat(FILE *fp")
           for signature, emitter in (("VTS filter", vts_filter_emitter),
                                      ("VTS NAT", vts_nat_emitter)):
               compact = "".join(emitter.split())

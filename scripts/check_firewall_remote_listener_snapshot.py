@@ -4,6 +4,8 @@ ROOT = Path("trunk/user/rc/src")
 source = (ROOT / "firewall_ex.c").read_text()
 policy = (ROOT / "firewall_remote_listener_snapshot_policy.h").read_text()
 aux_policy = (ROOT / "firewall_aux_service_snapshot_policy.h").read_text()
+vts_policy = (ROOT / "firewall_vts_entry_snapshot_policy.h").read_text()
+vts_test = (ROOT / "tests/firewall_vts_entry_snapshot_policy.c").read_text()
 test = (ROOT / "tests/firewall_remote_listener_snapshot_policy.c").read_text()
 
 
@@ -35,17 +37,18 @@ rp_filter = startup.index('set_interface_conf_int("ipv4", man_if, "rp_filter", i
 nat_call = startup.index("ipt_nat_rules(man_if")
 filter4_call = startup.index("ipt_filter_rules(man_if")
 filter6_call = startup.index("ip6t_filter_rules(man_if")
-assert snapshot < aux_snapshot < rp_filter < nat_call < filter4_call < filter6_call
+vts_snapshot = startup.index("firewall_vts_entry_snapshot_read(")
+assert snapshot < aux_snapshot < vts_snapshot < rp_filter < nat_call < filter4_call < filter6_call
 assert "is_udpxy_disabled = !remote_listener_snapshot.udpxy_enabled;" in startup
 assert 'firewall_read_match_setting("udpxy_enable_x", "0"' not in startup
 assert "is_auxiliary_services_enabled" in startup
 assert "remote_listener_snapshot.firewall_enabled" in startup
 assert "firewall_ipv4_address_is_safe(dmz_ip)" in startup
 
-assert "int use_man, int wan_proto, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const struct firewall_filter_shared_snapshot *shared_snapshot, const struct firewall_aux_service_snapshot *aux_snapshot, const char *dmz_ip)" in compact
-assert "int tcp_mss_need, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const struct firewall_filter_shared_snapshot *shared_snapshot, const struct firewall_aux_service_snapshot *aux_snapshot, const char *dmz_ip)" in compact
-assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, dmz_ip);" in compact
-assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, dmz_ip);" in compact
+assert "int use_man, int wan_proto, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const struct firewall_filter_shared_snapshot *shared_snapshot, const struct firewall_aux_service_snapshot *aux_snapshot, const struct firewall_vts_entry_snapshot *vts_snapshot, const char *dmz_ip)" in compact
+assert "int tcp_mss_need, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const struct firewall_filter_shared_snapshot *shared_snapshot, const struct firewall_aux_service_snapshot *aux_snapshot, const struct firewall_vts_entry_snapshot *vts_snapshot, const char *dmz_ip)" in compact
+assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, &vts_entry_snapshot, dmz_ip);" in compact
+assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, &vts_entry_snapshot, dmz_ip);" in compact
 assert "char *logaccept, char *logdrop, int tcp_mss_need, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const struct firewall_filter_shared_snapshot *shared_snapshot, const struct firewall_aux_service_snapshot *aux_snapshot)" in compact
 assert "i_tcp_mss, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot);" in compact
 
@@ -113,12 +116,26 @@ for name, builder in (("IPv4 NAT", nat), ("IPv4 filter", filter4)):
     for field in (
         "is_battlenet_enabled = aux_snapshot->battlenet_enabled;",
         "is_vts_enabled = aux_snapshot->vts_enabled;",
-        "i_vts_count = aux_snapshot->vts_entry_count;",
     ):
         assert field in builder, (name, field)
 
+assert "include_vts_nat(fp, vts_snapshot)" in " ".join(nat.split())
+assert "vts_snapshot" in filter4
+assert "vts_status = include_vts_nat(fp, vts_snapshot);" in nat
+assert "vts_status = include_vts_filter(fp, lan_ip, logaccept," in filter4
+assert "vts_snapshot" in filter4
+assert "firewall_vts_entry_snapshot_read(" in startup
+assert "vts_snapshot, dmz_ip" not in startup
+
 assert "firewall_aux_service_snapshot_read(" in aux_policy
 assert "firewall_vts_entry_count_is_safe" in aux_policy
+assert "firewall_remote_listener_read_enabled(" in vts_policy
+assert "firewall_remote_listener_read_integer(" in vts_policy
+assert "actual_count != entry_count" in vts_policy
+assert "actual_enabled != expected_enabled" in vts_policy
+assert "test_rows_and_count_share_one_nvram_generation" in vts_test
+assert "test_enable_and_count_must_match_the_row_generation" in vts_test
+assert "test_disabled_nat_skips_optional_vts_reads" in vts_test
 assert "firewall_remote_listener_read_status" in policy
 assert "firewall_remote_listener_write_status" in policy
 assert "end_transaction(context)" in policy
