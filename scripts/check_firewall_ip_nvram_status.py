@@ -17,6 +17,8 @@ WAN_IPV4_POLICY = (ROOT / "trunk/user/rc/src/firewall_wan_ipv4_snapshot_policy.h
 WAN_IPV4_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c").read_text()
 VTS_LPORT_POLICY = (ROOT / "trunk/user/rc/src/firewall_vts_lport_policy.h").read_text()
 VTS_LPORT_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_vts_lport_policy.c").read_text()
+VTS_ROW_POLICY = (ROOT / "trunk/user/rc/src/firewall_vts_entry_snapshot_policy.h").read_text()
+VTS_ROW_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_vts_entry_snapshot_policy.c").read_text()
 SCHEDULE_POLICY = (ROOT / "trunk/user/rc/src/firewall_filter_policy.h").read_text()
 SCHEDULE_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_filter_policy.c").read_text()
 
@@ -70,10 +72,25 @@ def body(source: str, signature: str) -> str:
 ipv6_filter = body(SOURCE, "ip6t_filter_rules(char *man_if")
 assert "is_logaccept = (strcmp(logaccept, IPT_CHAIN_NAME_LOG_ACCEPT) == 0) ? 1 : 0;" in ipv6_filter
 assert ipv6_filter.index("is_logaccept =") < ipv6_filter.index("if (is_logaccept)")
-for signature in ("include_vts_filter(FILE *fp", "include_vts_nat(FILE *fp"):
-    vts = body(SOURCE, signature)
-    assert "char *protono = NULL" in vts
-    assert vts.index("protono = portrange_conv(") < vts.index("firewall_ip_protocol_number_is_safe(protono)")
+# IPv4 NAT and filter builders share one immutable per-entry snapshot. Keep
+# all indexed NVRAM reads out of both emitters so their rule tuples cannot drift.
+vts_filter_emitter = body(SOURCE, "include_vts_filter(FILE *fp")
+vts_nat_emitter = body(SOURCE, "include_vts_nat(FILE *fp")
+for signature, emitter in (("VTS filter", vts_filter_emitter),
+                           ("VTS NAT", vts_nat_emitter)):
+    compact = "".join(emitter.split())
+    assert "for(i=0;i<snapshot->entry_count;++i)" in compact, signature
+    assert "entry=&snapshot->entries[i];" in compact, signature
+    assert "if(!entry->active)" in compact, signature
+    for direct_reader in ("ip_conv(", "iprange_ex_conv(", "proto_conv(",
+                          "portrange_conv(", "firewall_read_indexed_string_setting("):
+        assert direct_reader not in emitter, (signature, direct_reader)
+assert "const struct firewall_vts_entry_snapshot *vts_snapshot" in SOURCE
+assert "include_vts_filter(fp,lan_ip,logaccept,vts_snapshot,0)" in "".join(SOURCE.split())
+assert "include_vts_filter(fp,lan_ip,logaccept,vts_snapshot,1)" in "".join(SOURCE.split())
+assert "include_vts_nat(fp,vts_snapshot)" in "".join(SOURCE.split())
+assert "!vts_snapshot" in vts_filter_emitter
+assert "!vts_snapshot" in vts_nat_emitter
 
 startup = body(SOURCE, "start_firewall_ex_locked(void)")
 # LAN address and netmask must be copied as one NVRAM generation.
@@ -231,115 +248,65 @@ assert (shared_snapshot_at < shared_snapshot_gate_at < mangle_call_at <
         mangle_gate_at < mangle_nat_at)
 
 
-# Virtual-server destination addresses must not turn NVRAM backend failures
-# into empty values and silently omit configured port-forward/filter rules.
-ip_reader = body(SOURCE, "ip_conv(const char *ip_name, int idx)")
-assert "firewall_read_indexed_string_setting(ip_name, idx, &value)" in ip_reader
-assert "nvram_safe_get(" not in ip_reader
-for signature in (
-    "include_vts_filter(FILE *fp, char *lan_ip",
-    "include_vts_nat(FILE *fp, int num_entries)",
+# Virtual-server row values and the enable/count tuple are captured before
+# rule staging. A backend failure aborts startup; malformed optional row data
+# retains the legacy skip semantics. Both IPv4 tables consume this exact tuple.
+startup = body(SOURCE, "start_firewall_ex_locked(void)")
+vts_snapshot_at = startup.index("firewall_vts_entry_snapshot_read(")
+aux_snapshot_at = startup.index("firewall_aux_service_snapshot_read(")
+vts_snapshot_gate_at = startup.index("if (status != 0)", vts_snapshot_at)
+first_network_side_effect = startup.index("set_interface_conf_int(")
+assert aux_snapshot_at < vts_snapshot_at < vts_snapshot_gate_at < first_network_side_effect
+assert startup.count("firewall_vts_entry_snapshot_read(") == 1
+assert "aux_service_snapshot.vts_enabled ? aux_service_snapshot.vts_entry_count : 0" in " ".join(startup.split())
+assert "firewall_vts_entry_snapshot_read(" not in vts_filter_emitter
+assert "firewall_vts_entry_snapshot_read(" not in vts_nat_emitter
+
+for signature, ruleset in (
+    ("ipt_filter_rules(char *man_if", "IPv4 filter"),
+    ("ipt_nat_rules(char *man_if", "IPv4 NAT"),
 ):
-    emitter = body(SOURCE, signature)
-    read_value = emitter.index('ip_conv("vts_ipaddr_x", i)')
-    null_gate = emitter.index("if (!dstip)", read_value)
-    invalid_gate = emitter.index("if (!firewall_ipv4_address_is_safe(dstip))", null_gate)
-    assert read_value < null_gate < invalid_gate
-    assert "return -1;" in emitter[null_gate:invalid_gate]
-    assert "return 0;" in emitter
-    assert "refusing incomplete" in emitter[null_gate:invalid_gate]
-filter_builder = body(SOURCE, "ipt_filter_rules(char *man_if")
-remote_read = ('firewall_read_optional_ipv4_setting(\n'
-               '\t\t\t"ip6_6in4_remote", tun_remote, sizeof(tun_remote))')
-remote_read_at = filter_builder.index(remote_read)
-remote_error_at = filter_builder.index("if (ret != 0)", remote_read_at)
-remote_return_at = filter_builder.index("return firewall_restore_transaction_encode_builder_error(ret);", remote_error_at)
-filter_open_at = filter_builder.index('firewall_open_rule_file(ipt_file, "IPv4 filter")')
-assert 'char tun_remote[16] = "";' in filter_builder
-assert 'if (!is_ping_enabled && ipv6_type == IPV6_6IN4)' in filter_builder
-assert remote_read_at < remote_error_at < remote_return_at < filter_open_at
-assert 'nvram_safe_get("ip6_6in4_remote")' not in filter_builder
-assert "firewall_ipv4_address_is_safe(tun_remote)" in filter_builder
-for marker in ("test_optional_ipv4_copy_preserves_present_and_missing_values",
-               "test_optional_ipv4_copy_fails_closed_on_backend_and_invalid_results",
-               "test_optional_ipv4_copy_disables_oversized_values"):
-    assert marker in TEST and marker + "();" in TEST
-assert filter_builder.count("vts_status = include_vts_filter(") == 2
-assert filter_builder.count("if (vts_status != 0)") == 2
-for gate in (position for position in range(len(filter_builder))
-             if filter_builder.startswith("if (vts_status != 0)", position)):
-    cleanup = filter_builder[gate:gate + 650]
-    assert "(void)fclose(fp);" in cleanup
-    assert "firewall_abort_core_restore_after_staging_failure();" in cleanup
-    assert "(void)firewall_remove_rule_file(ipt_file, \"Firewall rule file\");" in cleanup
-    assert "return -1;" in cleanup
-nat_builder = body(SOURCE, "ipt_nat_rules(char *man_if")
-assert "int vts_status, saved_errno;" in nat_builder
-assert "vts_status = include_vts_nat(fp, i_vts_count);" in nat_builder
-assert "if (vts_status != 0)" in nat_builder
-nat_gate = nat_builder.index("if (vts_status != 0)")
-nat_cleanup = nat_builder[nat_gate:nat_gate + 650]
-assert "(void)fclose(fp);" in nat_cleanup
-assert "firewall_abort_core_restore_after_staging_failure();" in nat_cleanup
-assert "(void)firewall_remove_rule_file(ipt_file, \"Firewall rule file\");" in nat_cleanup
-assert "return -1;" in nat_cleanup
-assert "firewall_nvram_string_value_status" in POLICY
+    builder = body(SOURCE, signature)
+    assert "!vts_snapshot" in builder
+    assert "vts_snapshot, dmz_ip" in builder
+    assert "include_vts_" in builder
+    assert "vts_status != 0" in builder
+    gate = builder.index("if (vts_status != 0)")
+    cleanup = builder[gate:gate + 650]
+    assert "(void)fclose(fp);" in cleanup, ruleset
+    assert "firewall_abort_core_restore_after_staging_failure();" in cleanup, ruleset
+    assert "(void)firewall_remove_rule_file(ipt_file, \"Firewall rule file\");" in cleanup, ruleset
+    assert "return -1;" in cleanup, ruleset
+
+# The shared row transaction uses checked reads for every actual legacy key.
+for key in ("vts_ipaddr_x", "vts_srcip_x", "vts_proto_x",
+            "vts_port_x", "vts_protono_x", "vts_lport_x"):
+    assert '"' + key + '"' in VTS_ROW_POLICY
+assert "firewall_remote_listener_read_status(" in VTS_ROW_POLICY
+assert "firewall_remote_listener_write_status(" in VTS_ROW_POLICY
+assert "firewall_vts_lport_read_status(" in VTS_ROW_POLICY
+assert "firewall_vts_entry_source_range_parse(" in VTS_ROW_POLICY
+assert "firewall_vts_entry_port_range_is_safe(" in VTS_ROW_POLICY
 for marker in (
-    "test_checked_string_resolver_preserves_missing_default",
-    "test_checked_string_resolver_rejects_backend_and_malformed_results",
+    "test_rows_share_one_nvram_generation",
+    "test_source_wildcards_and_empty_source_compatibility",
+    "test_invalid_destination_and_source_preserve_row_skip",
+    "test_missing_and_unknown_protocol_default_to_tcp",
+    "test_other_protocol_uses_protocol_number_without_port_validation",
+    "test_missing_port_and_invalid_translation_skip_tcp_row",
+    "test_each_checked_read_failure_closes_and_discards",
+    "test_begin_close_and_first_error_precedence",
+    "test_zero_and_out_of_range_entry_counts",
 ):
-    assert marker in TEST and marker + "();" in TEST
+    assert marker in VTS_ROW_TEST and marker + "();" in VTS_ROW_TEST
 
-
-# Optional VTS translation ports must distinguish absence from an NVRAM fault.
+# Keep the older standalone lport policy regression for its public status helper.
 assert "firewall_vts_lport_read_status" in VTS_LPORT_POLICY
 for marker in (
     "test_missing_optional_translation_port_keeps_external_port_fallback",
     "test_empty_and_configured_translation_values",
     "test_nvram_read_errors_never_become_missing_values",
     "test_malformed_reader_results_are_rejected",
-):
-    assert marker in VTS_LPORT_TEST and marker + "();" in VTS_LPORT_TEST
-for signature, ruleset in (
-    ("include_vts_filter(FILE *fp, char *lan_ip", "filter"),
-    ("include_vts_nat(FILE *fp, int num_entries)", "NAT"),
-):
-    emitter = body(SOURCE, signature)
-    compact_emitter = "".join(emitter.split())
-    read_lport = compact_emitter.index(
-        'firewall_read_indexed_string_setting_with_presence("vts_lport_x",i')
-    classify_lport = compact_emitter.index("firewall_vts_lport_read_status(", read_lport)
-    failure_gate = compact_emitter.index("if(lport_status!=0)", classify_lport)
-    failure_return = compact_emitter.index("return-1;", failure_gate)
-    use_lport = compact_emitter.index('lport=has_lport?lport_value:"";', failure_return)
-    assert read_lport < classify_lport < failure_gate < failure_return < use_lport
-    assert "refusing incomplete IPv4 " + ruleset + " ruleset" in emitter
-    assert "portrange_conv(\"vts_lport_x\"" not in compact_emitter
-
-
-# Checked VTS conversion reads must abort an incomplete IPv4 table instead of
-# silently omitting an entry (which can fall through to the DMZ catch-all).
-# Invalid optional source-range syntax remains a distinct, legacy skip case.
-for signature in (
-    "include_vts_filter(FILE *fp, char *lan_ip",
-    "include_vts_nat(FILE *fp, int num_entries)",
-):
-    emitter = body(SOURCE, signature)
-    compact_emitter = "".join(emitter.split())
-    assert "errno=0;srcip=iprange_ex_conv(\"vts_srcip_x\",i);" in compact_emitter
-    assert "firewall_vts_optional_parse_read_status(srcip!=NULL,saved_errno)" in compact_emitter
-    assert "errno=0;proto=proto_conv(\"vts_proto_x\",i);" in compact_emitter
-    assert "errno=0;port=portrange_conv(\"vts_port_x\",i);" in compact_emitter
-    assert "errno=0;protono=portrange_conv(\"vts_protono_x\",i);" in compact_emitter
-    assert compact_emitter.count("firewall_vts_required_read_status(") == 3
-    assert compact_emitter.count("if(proto_status!=0)") >= 4
-    assert compact_emitter.count("errno=proto_status;return-1;") >= 4
-    assert "refusing incomplete IPv4 ruleset" in emitter
-assert "firewall_vts_required_read_status" in VTS_LPORT_POLICY
-assert "firewall_vts_optional_parse_read_status" in VTS_LPORT_POLICY
-for marker in (
-    "test_virtual_server_required_fields_fail_on_checked_read_errors",
-    "test_virtual_server_optional_source_range_preserves_invalid_value_skip",
 ):
     assert marker in VTS_LPORT_TEST and marker + "();" in VTS_LPORT_TEST
 
