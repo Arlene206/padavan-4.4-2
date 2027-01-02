@@ -7878,14 +7878,29 @@ start_stor_apps(void)
 	{
 		struct process_snapshot nmbd_before_snapshot, nmbd_after_snapshot;
 		enum process_presence nmbd_before_presence, nmbd_after_presence;
-		int wins_enabled = 0, wins_state_known = 0;
-		int wins_selector_status, wins_refresh_status, wins_refresh_errno;
+		int wins_before_enabled = 0, wins_before_state_known = 0;
+		int wins_after_enabled = 0, wins_after_state_known = 0;
+		int wins_before_read_status, wins_after_read_status;
+		int wins_refresh_status, wins_refresh_errno;
 
 		memset(&nmbd_before_snapshot, 0, sizeof(nmbd_before_snapshot));
 		memset(&nmbd_after_snapshot, 0, sizeof(nmbd_after_snapshot));
 		errno = 0;
 		nmbd_before_presence = process_inventory_scan(
 			"nmbd", &nmbd_before_snapshot);
+
+		/*
+		 * Keep the selector that governed the pre-hotplug daemon alongside
+		 * the post-start selector. A concurrent WINS 1 -> 0 transition must
+		 * still reload DNSMasq to withdraw a previously published option 44.
+		 */
+		errno = 0;
+		wins_before_read_status = samba_read_boolean_status(
+			"wins_enable", 1, &wins_before_enabled);
+		wins_before_state_known = (wins_before_read_status == 0);
+		if (!wins_before_state_known)
+			logmessage("Storage",
+				   "cannot read WINS selector before Samba startup; DHCP refresh will be conservative");
 
 		errno = 0;
 		service_status = run_samba();
@@ -7908,11 +7923,15 @@ start_stor_apps(void)
 			    nmbd_before_presence, nmbd_after_presence,
 			    service_status)) {
 			errno = 0;
-			wins_selector_status = samba_read_boolean_status(
-				"wins_enable", 1, &wins_enabled);
-			wins_state_known = (wins_selector_status == 0);
-			if (samba_wins_dhcp_refresh_required(
-				    wins_enabled, wins_state_known, 1)) {
+			wins_after_read_status = samba_read_boolean_status(
+				"wins_enable", 1, &wins_after_enabled);
+			wins_after_state_known = (wins_after_read_status == 0);
+			if (!wins_after_state_known)
+				logmessage("Storage",
+					   "cannot read WINS selector after Samba startup; DHCP refresh is required");
+			if (samba_wins_dhcp_refresh_required_for_restart(
+				    wins_before_enabled, wins_before_state_known,
+				    wins_after_enabled, wins_after_state_known, 1)) {
 				errno = 0;
 				wins_refresh_status = notify_rc_status(RCN_RESTART_DHCPD);
 				wins_refresh_errno = errno;

@@ -1,3 +1,11 @@
+## 2027-01-02 — Capture both WINS selector endpoints during storage hotplug
+
+- Found an incomplete counterpart to the earlier `restart_smbd()` fix in `start_stor_apps()`: it detected nmbd presence changes and failed-start/absent recovery, but gated DNSMasq refresh using only the post-start `wins_enable` value. If the selector changed from enabled to disabled across the hotplug start, the code could retain DNSMasq's previously rendered local DHCP option 44 because the post-state-only gate returned false.
+- Reused `samba_wins_dhcp_refresh_required_for_restart()` for the hotplug transition. The caller now snapshots the checked selector before `run_samba()`, reads it again only when nmbd presence requires reconciliation, and queues DNSMasq refresh if either side was enabled or either read was unknown. Stable disabled-to-disabled state avoids an unnecessary reload.
+- The existing GNU89 policy test already covers enabled-to-disabled, disabled-to-enabled, both-disabled and unknown endpoint cases. Extended the Samba source contract to require the storage caller's before → daemon transition → after → policy → queued refresh ordering.
+
+---
+
 ## 2027-01-02 — Retain VLMCSD recovery obligation across boot-time listener denial
 
 - Found a second path into the protected-listener stop registry that bypassed the runtime recovery latch: `init_router()` calls `services_prepare_boot_listener_policy()` before `start_services_once()`. When boot mode cannot be read, that preflight contains/stops VLMCSD and boot startup skips it. The existing runtime latch was only set in `services_refresh_protected_listeners_runtime_policy()`.
