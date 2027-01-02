@@ -1952,15 +1952,28 @@ for test_name in ("test_native_static_address_pair_is_snapshotted_atomically",
 # IPv6 teardown must not substitute a fallback interface when the previous identity read failed.
 wan6_down_body = body(wan6_source, "int wan6_down(char *wan_ifname, int unit)")
 wan6_down_compact = "".join(wan6_down_body.split())
-identity_read = wan6_down_compact.index(
-    'get_wan_unit_value_copy_status(unit,"ifname6",previous_ifname_buffer,')
-identity_error = wan6_down_compact.index("if(status!=0)", identity_read)
+teardown_snapshot_read = wan6_down_compact.index(
+    "wan6_teardown_config_snapshot_read_with(")
+teardown_snapshot_error = wan6_down_compact.index(
+    "if(status!=0)", teardown_snapshot_read)
+teardown_snapshot_return = wan6_down_compact.index(
+    "returnstatus;", teardown_snapshot_error)
+teardown_service_assignment = wan6_down_compact.index(
+    "ipv6_type=teardown_snapshot.ipv6_type", teardown_snapshot_return)
+teardown_identity_assignment = wan6_down_compact.index(
+    "previous_ifname=teardown_snapshot.previous_ifname", teardown_service_assignment)
 first_interface_probe = wan6_down_compact.index(
-    "wan6_interface_presence_read(previous_ifname,&previous_if_exists)")
+    "wan6_interface_presence_read(previous_ifname,&previous_if_exists)",
+    teardown_identity_assignment)
 sit_interface_probe = wan6_down_compact.index(
     "wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)", first_interface_probe)
-require(identity_read < identity_error < first_interface_probe < sit_interface_probe,
-        "WAN IPv6 teardown must reject interface-probe errors before fallback selection")
+require(teardown_snapshot_read < teardown_snapshot_error < teardown_snapshot_return <
+        teardown_service_assignment < teardown_identity_assignment <
+        first_interface_probe < sit_interface_probe,
+        "WAN IPv6 teardown must capture service and previous interface in one checked transaction before interface probes")
+require("get_ipv6_type_status(" not in wan6_down_body and
+        'get_wan_unit_value_copy_status(unit,"ifname6"' not in wan6_down_compact,
+        "WAN IPv6 teardown must not re-read service and interface in separate NVRAM transactions")
 require(wan6_down_compact.count("if(presence_status!=0)") == 2 and
         "is_interface_exist(" not in wan6_down_body,
         "WAN IPv6 teardown must not collapse interface lookup errors into disappearance")
