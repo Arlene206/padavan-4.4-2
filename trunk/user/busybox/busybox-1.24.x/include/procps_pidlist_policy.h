@@ -80,6 +80,23 @@ procps_pid_generation_decide(int status, int error)
 	return PROCPS_PID_GENERATION_ERROR;
 }
 
+/* A clean empty /proc scan cannot prove absence without an external task. */
+static inline int
+procps_killall_inventory_is_complete(int scan_error, int non_init_pid_seen,
+				     int matched_self)
+{
+	if (scan_error != 0) {
+		errno = scan_error;
+		return 0;
+	}
+	if (!non_init_pid_seen && !matched_self) {
+		errno = EIO;
+		return 0;
+	}
+	errno = 0;
+	return 1;
+}
+
 /* Preserve killall's self-match success when external candidates race away. */
 static inline int
 procps_killall_name_result(int signaled, int errors, int matched_self)

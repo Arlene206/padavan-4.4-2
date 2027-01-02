@@ -127,10 +127,13 @@ static int killall_by_name(const char *proc_name, pid_t self, int signo, int qui
 	procps_status_t *proc = NULL;
 	unsigned int pending_count = 0, i, kept;
 	int scan_error = 0, error_count = 0, signaled = 0, matched_self = 0;
+	int non_init_pid_seen = 0;
 
 	pending = xzalloc(sizeof(*pending));
 	errno = 0;
 	while ((proc = procps_scan(proc, PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME)) != NULL) {
+		if (procps_pidlist_inventory_counts_pid((pid_t)proc->pid, self))
+			non_init_pid_seen = 1;
 		if (!procps_status_matches_name(proc, proc_name))
 			continue;
 		if ((pid_t)proc->pid == self) {
@@ -144,6 +147,9 @@ static int killall_by_name(const char *proc_name, pid_t self, int signo, int qui
 	}
 
 	if (errno != 0)
+		scan_error = errno ? errno : EIO;
+	if (!procps_killall_inventory_is_complete(
+			scan_error, non_init_pid_seen, matched_self))
 		scan_error = errno ? errno : EIO;
 	if (scan_error != 0) {
 		free(pending);

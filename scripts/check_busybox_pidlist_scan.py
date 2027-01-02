@@ -372,16 +372,27 @@ for token in ("test_incomplete_inventory_never_authorizes_signals",
 
 killall = body(KILL, "static int killall_by_name(")
 scan_pos = killall.index("while ((proc = procps_scan(")
-name_pos = killall.index("procps_status_matches_name(proc, proc_name)", scan_pos)
+inventory_probe = killall.index(
+    "if (procps_pidlist_inventory_counts_pid((pid_t)proc->pid, self))",
+    scan_pos
+)
+inventory_mark = killall.index("non_init_pid_seen = 1;", inventory_probe)
+name_pos = killall.index("procps_status_matches_name(proc, proc_name)", inventory_mark)
 stage_pid = killall.index("pending[pending_count].pid = (pid_t)proc->pid", name_pos)
 stage_time = killall.index("pending[pending_count].start_time = proc->start_time", stage_pid)
 complete_scan = killall.index("if (errno != 0)", stage_time)
-preflight = killall.index("/* Preflight every candidate", complete_scan)
+inventory_gate = killall.index(
+    "procps_killall_inventory_is_complete(scan_error, non_init_pid_seen, matched_self)",
+    complete_scan
+)
+preflight = killall.index("/* Preflight every candidate", inventory_gate)
 preflight_generation = killall.index("procps_pid_name_matches(", preflight)
 signal_recheck = killall.index("procps_pid_name_matches(", preflight_generation + 1)
 first_signal = killall.index("kill(pending[i].pid, signo)", signal_recheck)
 require("PSSCAN_START_TIME" in killall and
-        scan_pos < name_pos < stage_pid < stage_time < complete_scan < preflight < preflight_generation < signal_recheck < first_signal,
+        "test_killall_rejects_an_empty_procfs_inventory" in TEST and
+        scan_pos < inventory_probe < inventory_mark < name_pos < stage_pid < stage_time <
+        complete_scan < inventory_gate < preflight < preflight_generation < signal_recheck < first_signal,
         "killall must fully scan, pin, revalidate the current name and generation, then signal only a current match")
 
 name_preflight = killall.index("procps_pid_name_matches(", preflight)
@@ -391,7 +402,10 @@ require(name_preflight < name_signal_recheck < name_signal and
         killall.count("procps_pid_name_matches(") == 2 and
         "procps_pid_generation_is_current(" not in killall,
         "killall must revalidate the current process name both before the signal phase and immediately before kill(2)")
-require("procps_killall_name_result(signaled, error_count, matched_self)" in killall and
+require("procps_killall_inventory_is_complete(scan_error, non_init_pid_seen, matched_self)" in killall and
+        "procps_killall_inventory_is_complete(int scan_error, int non_init_pid_seen," in POLICY and
+        "errno = EIO;" in POLICY and
+        "procps_killall_name_result(signaled, error_count, matched_self)" in killall and
         killall.count("procps_killall_name_result(0, 0, matched_self)") == 2 and
         "procps_killall_name_result" in POLICY and
         "test_killall_self_match_survives_candidate_exit_races" in TEST,
