@@ -1,3 +1,15 @@
+## 2027-01-01 — Fence stale IPTV DHCP/ZeroConf deconfig callbacks before teardown
+
+- Commit `e867d4a4e5ddfeed3237435af386d9e525346562` revalidates the published IPTV mode/interface inside both DHCP and ZeroConf deconfig callbacks, immediately before destructive address/route/lease metadata/multicast cleanup. Added source-order checks and registered regression coverage in the WAN DHCP callback suite.
+
+## 2027-01-01 — Fence stale WAN DHCP/ZeroConf deconfig callbacks before teardown
+
+- Commit `b2a7354f31fe1fa86608bf54a70430dd1603d96c` revalidates the live WAN protocol/manual mode and logical/transport interface inside `udhcpc_deconfig()`, closing the delay between applet dispatch validation and destructive cleanup. Added same-interface DHCP-to-static/PPPoE-MAN regression and a source contract.
+
+## 2027-01-01 — Correct WAN callback checker definition lookup after prototypes
+
+- Commit `81e340439c3fd83cead53c7dacb90552ece8729c` changes the WAN interface checker to select actual helper definitions after forward declarations. Three intermediate checker-only commits failed their exact checker runs due to prototype/newline-anchor selection and were corrected; final exact WAN callback #53240597264 and HTTPD #53240597277 both PASS. XY-C1 #53240202669 and DBDC #53240202663 for source SHA `b2a7354...` were still IN_PROGRESS at the last poll; firmware L3 and hardware L4 are not claimed.
+
 ## 2027-01-01 — Revalidate IPTV callback mode and interface with lease state
 
 - `udhcpc_viptv_main()` and `zcip_viptv_main()` validated `viptv_mode`/`viptv_ifname` before dispatch, but their BOUND handlers later snapshotted only `manv_*` lease state. A delayed lease callback could therefore apply a DHCP/ZeroConf address after the same published IPTV interface had switched mode or identity.
