@@ -977,14 +977,22 @@ assert "get_ipv6_type()" not in wan_router_hosts
 
 
 wan_udhcpc = function_body(net_wan, "start_udhcpc_wan(char *wan_ifname, int unit, int wait_lease)")
-dhcp_ipv6_read = wan_udhcpc.index("get_ipv6_type_status(&ipv6_type)")
-dhcp_ipv6_error = wan_udhcpc.index("if (ipv6_type_status != 0)", dhcp_ipv6_read)
-dhcp_ipv6_return = wan_udhcpc.index("return ipv6_type_status;", dhcp_ipv6_error)
-dhcp_6rd_gate = wan_udhcpc.index("if (ipv6_type == IPV6_6RD)", dhcp_ipv6_return)
+dhcp_snapshot_read = wan_udhcpc.index("rc_wan_udhcpc_option_snapshot_read_with(")
+dhcp_snapshot_call = wan_udhcpc.split(
+    "rc_wan_udhcpc_option_snapshot_read_with(", 1
+)[1].split(");", 1)[0]
+dhcp_6rd_gate = wan_udhcpc.index("if (option_snapshot.request_6rd_options)")
 dhcp_start = wan_udhcpc.index("udhcpc_start_and_verify(", dhcp_6rd_gate)
-assert dhcp_ipv6_read < dhcp_ipv6_error < dhcp_ipv6_return < dhcp_6rd_gate < dhcp_start
+assert '"dr_enable_x"' in dhcp_snapshot_call
+assert '"ip6_service"' in dhcp_snapshot_call
+assert dhcp_snapshot_call.index('"dr_enable_x"') < dhcp_snapshot_call.index('"ip6_service"')
+assert dhcp_snapshot_call.index('"ip6_service"') < dhcp_snapshot_call.index("&option_snapshot")
+assert "#if defined (USE_IPV6)" in dhcp_snapshot_call
+assert "#else" in dhcp_snapshot_call and "NULL" in dhcp_snapshot_call
+assert dhcp_snapshot_read < dhcp_6rd_gate < dhcp_start
 assert 'dhcp_argv[index++] = "-O212";' in wan_udhcpc[dhcp_6rd_gate:dhcp_start]
 assert 'dhcp_argv[index++] = "-O150";' in wan_udhcpc[dhcp_6rd_gate:dhcp_start]
+assert "get_ipv6_type_status(" not in wan_udhcpc
 assert "get_ipv6_type()" not in wan_udhcpc
 
 
