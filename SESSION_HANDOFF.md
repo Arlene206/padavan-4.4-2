@@ -1,38 +1,37 @@
 # Session handoff — 2027-01-02
 
 ## Verified repository state
-- Repository: `Arlene206/padavan-4.4-2`.
-- Parent `main` before this atomic rollback slice: `486b8dc51d5d414eb95da679170301bedc751238`. Re-fetch live `main` before any write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and immutable.
-- Startup protocol, handoff/roadmap and main/backup recovery were completed once. Do not repeat.
-- Main-only; complete Git tree + parented commit + non-force expected-SHA ref update. No branches, PRs or force pushes.
+- Repository: Arlene206/padavan-4.4-2.
+- Parent main before this atomic workflow-contract fix: f4cabda8e145e1f3baeeadaf94631c28143b4682; backup branch remains frozen at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Startup protocol and branch comparison were already completed once; do not repeat.
+- Main-only; complete tree + parented commit + non-force expected-SHA ref update.
 
 ## Completed source slices
-1. `9e3bb2550fe922e30e77d3eecb5d874eae2f8b54` — FRP extraction-time pinned-digest verification, private verified archive snapshot and binary-verified package reuse.
-2. `ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc` — SSH firewall listener snapshot parses the mode selector strictly.
-3. Earlier IPv6 firewall/restart fixes keep WAN behind forwarding containment and prevent AP restarts from enabling IPv6 forwarding.
-4. `6ae4da098e4d43cc70cd40357f8afe8ffefabad3` — router-mode IPv6 initialization errors while forwarding is unauthorized feed the WAN firewall gate.
-5. `eeb83a089cd24e439932fe1edb651335c842f2b1` — corrected the HTTPD workflow's stale diagnostic assertion; exact child HTTPD #53281753591, handoff docs #53281753481 and workflow-size #53281753516 PASS.
-6. `62e21af37ac8371d97d202974709c9276fc72fb0` — added AP-mode pre-bridge forwarding containment.
-7. `6ec24bf92a228bb97b590c6661679b6d490854b1` — extended pre-bridge containment to AP, disabled IPv6 and invalid/unknown forwarding-policy states.
-8. `486b8dc51d5d414eb95da679170301bedc751238` — preserve real IPv4 and IPv6 errno after PID 1 firewall-rejection forwarding-disable writes. IPv4 raw `-1` is no longer collapsed to generic EIO; both failure paths snapshot and normalize errno before aggregation.
-9. This slice closes the same errno-loss gap in the shared firewall rollback/recovery helper. Runtime firewall restore and rp_filter recovery use the same IPv4/IPv6 forwarding-disable operations; the IPv6 helper previously aggregated raw `-1`, which would be restored later as EIO. Both operations now capture and normalize errno before logging/aggregation.
+1. FRP pinned digest/archive integrity: 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54.
+2. SSH firewall selector strict parsing: ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc.
+3. IPv6 router WAN gate: 6ae4da098e4d43cc70cd40357f8afe8ffefabad3.
+4. HTTPD stale workflow diagnostic correction: eeb83a089cd24e439932fe1edb651335c842f2b1.
+5. AP pre-bridge forwarding containment: 62e21af37ac8371d97d202974709c9276fc72fb0.
+6. All unauthorized IPv6 forwarding modes contained before bridge setup: 6ec24bf92a228bb97b590c6661679b6d490854b1.
+7. PID 1 IPv4/IPv6 firewall rejection preserves sysctl errno: 486b8dc51d5d414eb95da679170301bedc751238.
+8. Runtime firewall rollback IPv4/IPv6 forwarding-disable helper preserves errno: f4cabda8e145e1f3baeeadaf94631c28143b4682.
+9. This slice fixes the Firewall Startup CI contract that failed on the old single-line match for the IPv6 forwarding-disable call. Production intentionally formats the call across multiple lines; the assertion now checks whitespace-compacted source, consistent with adjacent checks.
 
 ## Validation checkpoint
-- Exact SHA `6ec24bf...`: IPv6 service-type #53282557732, Firewall Startup #53282557636, WAN route #53282557491, HTTPD #53282557641, AI handoff docs #53282557720 and workflow-size #53282557188 PASS; XY-C1 #53282557761 and DBDC #53282557181 were still active at the last check.
-- Exact SHA `486b8dc...`: 62 workflows were created; Firewall Startup #53283089520 was in progress, while IPv6 service-type #53283089498, WAN route #53283089858, XY-C1 #53283089534, DBDC #53283089441, HTTPD #53283089846 and handoff docs #53283089547 were queued at last inspection. They are not PASS evidence.
-- Local IPv4 forwarding policy test compiled and passed GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. Exact-SHA source contracts and Actions for `486b8dc...` still require reconciliation.
-- No local MIPS/uClibc firmware toolchain or physical router was run. No new L3/L4 claim.
+- 486b8dc Firewall Startup #53283089520 failed at the stale assertion on embedded workflow line 286: it expected the set_interface_conf_int IPv6 forwarding write on one line after the pre-bridge refactor split its arguments. No production compile or policy regression failure was reported before this assertion.
+- f4cabda exact-SHA Actions: Firewall Startup #53283234697 queued; IPv6 service-type #53283234515 queued; XY-C1 #53283234469 queued; DBDC #53283234362 queued; WAN route #53283234521 queued; HTTPD #53283234348 queued; handoff docs #53283234556 queued. Other source checks were queued/in progress. Do not infer results.
+- Local IPv4 forwarding policy regression on 486b8dc passed GNU89, -Wall -Wextra -Werror, ASan and UBSan. No local MIPS/uClibc build or hardware L4 test.
+- The workflow checker correction itself must be validated on the new exact SHA.
 
 ## First tasks for the next GPT
-1. Fetch live `main` and inspect exact-SHA Firewall Startup, IPv6 service-type, WAN route, XY-C1 Build/TRX/artifact, DBDC, HTTPD, handoff-docs and workflow-size runs for the latest commit. Fix real failures and reconcile the pending `486b8dc...` runs.
-2. Continue P1 service-lifecycle/rollback and router-state consistency review; look for remaining call sites that aggregate negative syscall returns without an errno snapshot.
-3. Avoid re-auditing completed FRP, SSH selector, VTS, DHCP snapshot, WAN IPv6 teardown and pre-bridge forwarding containment without new evidence.
+1. Fetch live main; inspect exact-SHA Firewall Startup, IPv6 service-type, WAN route, XY-C1 Build/TRX/artifact, DBDC, HTTPD, handoff docs and workflow-size Actions for this workflow fix. Confirm the NAT restore contract moves past its former line-286 assertion and inspect any subsequent failures.
+2. Reconcile pending f4cabda runs, especially Firewall Startup #53283234697 and XY-C1/DBDC.
+3. Continue P1 service lifecycle/rollback errno audit for remaining raw syscall -1 results aggregated after diagnostics or without an errno snapshot.
 
 ## Verification discipline
 - Preserve GNU89, firmware compatibility and fail-closed behavior.
-- Exact-SHA Actions only; no inferred tests, commits, CI, L3 or L4 claims.
-- Do not make docs-only commits solely to record CI. Keep handoff/dev log synchronized with material source changes.
+- Exact-SHA Actions only; no inferred CI, firmware L3 or hardware L4 claims.
+- Do not create docs-only commits merely to record pending CI. Preserve continuity history below.
 
 ## Continuity
 The older handoff material below is historical and is superseded by this current section. Preserve the frozen backup and archives. No force-push; construct complete trees and update `main` with a non-force expected-SHA lease.

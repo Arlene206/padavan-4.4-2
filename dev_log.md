@@ -1,3 +1,10 @@
+# 2027-01-02 — Fix multiline IPv6 forwarding assertion in Firewall Startup CI
+
+- Parent SHA: f4cabda8e145e1f3baeeadaf94631c28143b4682; resulting commit: THIS COMMIT.
+- Exact-SHA Firewall Startup run #53283089520 on 486b8dc failed at embedded workflow Python line 286, not production compilation: its assertion required the IPv6 forwarding sysctl setter to appear on one source line.
+- The source deliberately split the set_interface_conf_int IPv6 forwarding call across lines when adding errno capture. Replaced that stale assertion with an exact check against the already whitespace-compacted startup_compact source, consistent with other workflow assertions.
+- No unrelated source changed. Exact-SHA run #53283234697 on parent f4cabda was queued at last inspection; this correction needs its own Firewall Startup run. Other f4cabda workflows were also largely queued; no new CI/L3/L4 claims.
+
 # 2027-01-02 — Preserve forwarding-disable errno during firewall rollback
 
 - Parent main SHA: `486b8dc51d5d414eb95da679170301bedc751238`; resulting commit: THIS COMMIT.
