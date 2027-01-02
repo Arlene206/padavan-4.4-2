@@ -1620,6 +1620,7 @@ jobs:
               for direct_reader in ("ip_conv(", "iprange_ex_conv(", "proto_conv(",
                                     "portrange_conv(", "firewall_read_indexed_string_setting("):
                   assert direct_reader not in builder, (signature, direct_reader)
+          startup_source = body(firewall_source, "start_firewall_ex_locked(void)")
           vts_snapshot_reader = "firewall_vts_entry_snapshot_read("
           assert vts_snapshot_reader in startup_source
           assert startup_source.index(vts_snapshot_reader) < startup_source.index(
