@@ -59,7 +59,7 @@
   - XY-C1 #53233006623 completed SUCCESS: Build XY-C1, TRX verification and artifact upload all PASS. Artifact #18439511323, `XY-C1-firmware-90bebddb1fc6c493583f005caf0896e02d76e11a`, 13,101,870 bytes.
   - Wireless DBDC #53233006688 completed SUCCESS on both boards. JCG-Q10Pro/MT7915 Build, binary/TRX verification and upload PASS; artifact #18438354905 (18,557,687 bytes). JCG-836PRO/MT7615 Build, binary/TRX verification and upload PASS; artifact #18439438127 (21,690,370 bytes).
   - These exact production-source Build/TRX/artifact runs establish firmware L3 for XY-C1 and both DBDC boards. They do not establish hardware L4.
-- Latest checker-only main SHA `118a38aeba0f21ebd67972d0abc31a73f7e20899`:
+- Historical checker-only descendant SHA `118a38aeba0f21ebd67972d0abc31a73f7e20899` (superseded by the WAN callback work recorded above):
   - Process inventory/lifecycle #53233879692 completed SUCCESS. Relevant steps: service lifecycle all-target preflight #17 PASS; watchdog signal notification #72 PASS; firmware-update notification status propagation #133 PASS.
   - HTTPD security #53233879707, Service lifecycle ESRCH race #53233879754 and LLTD lifecycle #53233879702 completed SUCCESS.
   - Earlier checker synchronization: watchdog #53233449900 PASS and GPIO #53233449840 PASS on `e086378`; GPIO #53233537196 PASS on `7d34685`; HTTPD #53233673138, AI handoff #53233673162 and workflow-size guard #53233673190 PASS on `bd992c5`.
