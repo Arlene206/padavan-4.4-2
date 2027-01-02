@@ -7867,7 +7867,7 @@ assert supervisor_stop in stop_misc_compact
 assert supervisor_record in stop_misc_compact
 assert dependent_gate in stop_misc_compact
 assert stop_misc_compact.index(supervisor_stop) < stop_misc_compact.index(supervisor_record) < stop_misc_compact.index(dependent_gate)
-assert stop_misc_compact.count("RECORD_SERVICE_STOP(") == 1
+assert stop_misc_compact.count("RECORD_SERVICE_STOP(") == 3
 assert stop_misc_compact.rindex("errno=stop_errno;") < stop_misc_compact.rindex("returnstop_status;")
 print("RC service-stop aggregators preserve the first failing errno: PASS")
 
