@@ -1133,7 +1133,7 @@ inventory_gate = start_stop_main.index(
     close_dir
 )
 empty_inventory = start_stop_main.index('bb_error_msg_and_die("nothing in /proc - not mounted?")', inventory_gate)
-scan_failure = start_stop_main.index('bb_perror_msg_and_die("can\\'t scan /proc")', empty_inventory)
+scan_failure = start_stop_main.index("""bb_perror_msg_and_die("can't scan /proc")""", empty_inventory)
 require(pidfile_gate < pidfile_return < proc_open < readdir_call < entry_error <
         parse_pid < non_init_scan < non_init_mark < check_pid < close_dir <
         inventory_gate < empty_inventory < scan_failure,
