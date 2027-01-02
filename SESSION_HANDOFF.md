@@ -2,7 +2,7 @@
 
 ## Repository state
 - Repository: Arlene206/padavan-4.4-2; authorized branch: main.
-- Main immediately before this documentation correction: 69828419126fd1e7875c3cdc116da859b0e10431.
+- Main immediately before this CI/handoff refresh: b16e6ca45bee08a93e6462f56408087f448245da.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
 - Startup recovery, protocol and branch-state verification were completed once this session. Do not repeat the broad audit.
 - This session's production-source commit is `ef08f6f27d1afdf682ac4d87405fdb0491072e71`; the workflow-contract follow-up is `f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b`.
@@ -18,22 +18,23 @@
 
 ## Exact-SHA verification
 - Product source SHA `ef08f6f27d1afdf682ac4d87405fdb0491072e71`:
-  - NVRAM transaction boundary audit #53302076026 PASS.
-  - Process inventory/lifecycle regression #53302076081 PASS.
-  - AP/router checked-consumer #53302076145, iNIC signal lifecycle #53302076020, Wireless 802.1X rollback #53302076082, process inventory #53302076015, USB modem identity #53302076006, wireless restart marker #53302076096, HTTPD security #53302076144 and watchdog signal lifecycle #53302076086 PASS.
-  - Wireless radio-state #53302076113 FAIL was an obsolete workflow assertion; corrected in the descendant workflow-only commit `f47168b`, whose corresponding exact run #53302184331 PASS.
-  - XY-C1 Firmware Validation #53302076143 was still IN_PROGRESS at the last poll, active at `Build XY-C1`; TRX verification and artifact upload pending.
-  - Wireless DBDC #53302075994 was still IN_PROGRESS, both JCG-Q10Pro and JCG-836PRO jobs active at `Cross-build firmware`; RC/TRX verification and artifact uploads pending.
+  - XY-C1 Firmware Validation #53302076143 PASS: Build XY-C1, TRX verification and artifact upload; artifact #18468161273 (`XY-C1-firmware-ef08f6f27d1afdf682ac4d87405fdb0491072e71`, 13,105,277 bytes).
+  - Wireless DBDC production build #53302075994 PASS on both targets: JCG-Q10Pro Build + DBDC RC/TRX + artifact #18468250360 (18,560,654 bytes); JCG-836PRO Build + DBDC RC/TRX + artifact #18468265386 (21,694,247 bytes).
+  - Repository-standard combined firmware L3 gate is CLOSED for this exact production source SHA. These XY-C1/DBDC images do not establish physical RT3352/MII hardware behavior; target-specific macro coverage still needs confirmation. Hardware L4 is NOT VERIFIED.
+  - NVRAM transaction boundary audit #53302076026, Process inventory/lifecycle #53302076081, AP/router checked-consumer #53302076145, iNIC signal lifecycle #53302076020, Wireless 802.1X rollback #53302076082, process inventory #53302076015, USB modem identity #53302076006, wireless restart marker #53302076096, HTTPD security #53302076144 and watchdog signal lifecycle #53302076086 PASS.
+  - Wireless radio-state #53302076113 initially failed only because its embedded contract expected the old RT3352 preprocessor branch. The assertion was corrected in workflow-only commit `f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b`; exact Wireless radio-state #53302184331 PASS with the new shared DOWN-VIF fallback contract.
 - Workflow-only SHA `f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b`:
   - Wireless radio-state #53302184331 PASS; HTTPD security #53302183847 PASS; workflow-size #53302183923 PASS; AI handoff validation #53302184078 PASS.
   - XY-C1 host workflow #53302183894 PASS but intentionally skipped firmware Build/TRX/artifact because this commit changes only workflow text. It is not a firmware L3 result.
-- Do not claim firmware L3 for `ef08f6f` until its own XY-C1 Build + TRX + artifact and both DBDC board build + RC/TRX + artifact all PASS on that same source SHA. Hardware L4 remains NOT VERIFIED.
-- AI handoff run #53302844233 exposed a 175-byte roadmap overage (131247 > 131072); the roadmap entry was compacted in this checkpoint. Recheck the exact documentation-validation run after publication.
+- Documentation checkpoint:
+  - Initial AI handoff run #53302844233 failed because REFACTOR_ROADMAP.md was 131247 bytes (175 bytes above its 131072-byte cap).
+  - The roadmap entry was compacted in `b16e6ca45bee08a93e6462f56408087f448245da`; exact AI handoff validation #53303027999 PASS. MiniUPnP text-policy #53303028055 and SSDP-header #53303027985 also PASS on this docs SHA.
+- The exact XY-C1 and dual-DBDC L3 evidence above belongs only to production source SHA `ef08f6f`. Hardware L4 remains NOT VERIFIED.
 
 ## First task for the next session
-1. Poll exact push runs #53302076143 and #53302075994 for source SHA `ef08f6f27d1afdf682ac4d87405fdb0491072e71`. Confirm XY-C1 Build, TRX verification and artifact upload, plus both DBDC board builds, RC/TRX checks and artifacts. If any fail, inspect the first failing step and fix the cause; do not treat the host-only descendant as a substitute.
-2. While long firmware jobs are pending, proceed with another distinct caller-backed P1 source defect; do not repeat the lifecycle/procfs audit already completed.
-3. Keep the exact-SHA run states current in the handoff. PENDING is not PASS.
+1. Determine whether any supported board profile actually defines `USE_RT3352_MII`. The shared source and caller test are covered, and the repository-standard XY-C1/DBDC L3 gate passed, but those builds do not prove an RT3352/MII target configuration compiled or ran this conditional path. Add a targeted compile/test gate if a supported profile exists; otherwise record the configuration gap without inventing a target.
+2. Continue with a distinct caller-backed P1 defect in the network/wireless/router-state queue. Do not repeat the completed service-lifecycle, broad procfs or RT3352 radio-wake audit.
+3. Keep exact-SHA CI states and this handoff current; PENDING is not PASS.
 
 ## Commit and compatibility rules
 - For each logical production change: finish all blobs, create one complete Git tree, one parented commit, then update `main` with `force:false` and the current `expected_sha`.
