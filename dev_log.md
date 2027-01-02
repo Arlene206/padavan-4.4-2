@@ -1,3 +1,10 @@
+## 2027-01-02 — Keep the NFS regression banner aligned with its workflow contract
+
+- Parent main: `04e035f399915ef1648baffe3b2fe18650e8491d`. On exact SHA `04e035f399915ef1648baffe3b2fe18650e8491d`, NFS workflow #53326905366 passed shell syntax, NFS lifecycle failure/rollback, GNU89 NFS export-policy compilation and execution, EINTR wait policy, and module-unload postconditions. The last source-contract step failed at inline Python assertion 463 because the test's success banner had been renamed while the existing workflow still checks its established text.
+- Restored the existing regression success banner; test behavior and production NFS formatter/writer are unchanged. This corrects a checker-contract mismatch rather than weakening or deleting the assertion.
+- Exact-child NFS workflow, XY-C1 Build/TRX/artifact, and other relevant Actions are pending after push. Parent AI handoff #53326905350 and AP/router mode checked-consumer #53326905425 passed; parent Process, NVRAM, USB storage and 802.1x workflows were still running at last observation. Hardware L4 NOT VERIFIED.
+
+
 ## 2027-01-02 — Fix NFS export regression NUL character constants
 
 - Parent main: `ccb67bc4e1a7ff5c01175e5c4936295697815eaa`. Exact-SHA NFS workflow #53326583010 failed in GNU89 compilation of `storage_nfs_export_policy.c`: seven new assertions used the C multi-character literal `'\\0'` (two source backslashes) rather than the NUL character literal `'\0'`. Corrected those seven test literals; production formatter and writer are unchanged.

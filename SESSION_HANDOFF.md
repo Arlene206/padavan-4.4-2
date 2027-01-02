@@ -13,31 +13,29 @@ Before ending a development session or handing work to the next session, perform
 
 ## Current repository state
 
-- Parent main SHA for the NFS test-compiler correction: `ccb67bc4e1a7ff5c01175e5c4936295697815eaa`; this commit is the next atomic main-only update. Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and read-only. PR #1 remains closed and unmerged.
-- The immutable archive `docs/dev-log/2027/01/part-103.md` remains 100 oldest complete records (139390 UTF-8 bytes; blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`), indexed by `docs/dev-log/INDEX.md`. Root `dev_log.md` had 27 dated records at parent main; this correction adds record 28. Current log size remains well below the 384 KiB early rotation target.
-- Exact parent run `#53326583010` (SHA `ccb67bc4e1a7ff5c01175e5c4936295697815eaa`) failed at `Compile and exercise NFS IPv4/IPv6 export ACL policy`: seven test assertions had multi-character `'\\0'` constants. Earlier NFS shell syntax and start/reload lifecycle steps passed; regression execution was skipped after compile failure.
-- Exact parent run `#53326583012` Firefly configuration credential/INI regression PASS. Process inventory `#53326583460`, storage-enable snapshot `#53326583352`, Samba share stability `#53326583116`, and NVRAM transaction audit `#53326583049` were IN_PROGRESS at last observation. Reconcile their final state only if useful.
-- The prior ancestor `cec864816bd76cb585ad1d857d4c164726c9f861` had exact-SHA GFWList, AI handoff, Process inventory, Process fail-closed and XY-C1 Build/TRX/artifact PASS. Those ancestor results do not validate the NFS source change on parent or this child.
-- Hardware L4 remains NOT VERIFIED.
+- Parent main SHA for the NFS workflow-contract correction: `04e035f399915ef1648baffe3b2fe18650e8491d`; this is the next atomic main-only update. Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and read-only. PR #1 remains closed and unmerged.
+- Immutable archive `docs/dev-log/2027/01/part-103.md` remains 100 oldest complete records (139390 UTF-8 bytes; blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`), indexed by `docs/dev-log/INDEX.md`. Root `dev_log.md` had 28 dated records at parent main; this correction adds record 29, still well below the rotation threshold.
+- Parent NFS workflow `#53326905366` (exact SHA `04e035f399915ef1648baffe3b2fe18650e8491d`) compiled and executed the NFS export-policy regression successfully; shell syntax, NFS lifecycle failure/rollback, EINTR wait policy and module-unload postconditions also passed. The final inline source-contract check failed at assertion 463 because the test's PASS banner was renamed but the workflow still expected the established banner. This child restores that text only.
+- Parent AI handoff `#53326905350` and AP/router mode checked-consumer `#53326905425` PASS. Process inventory `#53326905471`, NVRAM transaction audit `#53326905509`, USB storage hotplug `#53326905486`, and 802.1x `#53326905322` were IN_PROGRESS at last observation. XY-C1 `#53326905317` was IN_PROGRESS.
+- The earlier NFS source SHA `ccb67bc4e1a7ff5c01175e5c4936295697815eaa` failed before regression execution due seven multi-character `'\\0'` literals; child `04e035f399915ef1648baffe3b2fe18650e8491d` corrected them and got the policy compile/test PASS. Its checker banner mismatch is what this commit resolves.
+- Prior ancestor `cec864816bd76cb585ad1d857d4c164726c9f861` had exact-SHA GFWList, AI handoff, Process inventory, Process fail-closed and XY-C1 Build/TRX/artifact PASS. Hardware L4 remains NOT VERIFIED.
 
-## Active task — NFS export pathname regression compile fix
+## Active task — NFS export workflow source-contract correction
 
-- The production NFS export writer formats procfs mountpoint tokens with `storage_nfs_export_format_mountpoint()` before writing `/etc/exports`; the raw exports(5) metacharacter issue is in parent `ccb67bc4e1a7ff5c01175e5c4936295697815eaa`.
-- The first exact-SHA NFS CI compile exposed a test-authoring error: seven assertions used the multi-character C constant `'\\0'` rather than `'\0'`. This commit changes only those seven literals in `tests/storage_nfs_export_policy.c`; production policy/writer implementation is unchanged.
-- The regression covers octal escaping for #, parentheses, semicolon, quote, backslash and procfs whitespace/control escapes; rejects malformed escapes and invalid/dot paths; and checks output-buffer truncation. Existing workflow source contract checks formatted-path output and forbids raw `mpname` output.
-- After the compiler fix passes, continue the P2 privileged-storage review on a distinct publication surface; do not repeat NFS path escaping.
+- Production source on parent `04e035f399915ef1648baffe3b2fe18650e8491d` correctly formats /proc/mounts paths using `storage_nfs_export_format_mountpoint()` before writing /etc/exports; the raw exports(5) metacharacter issue is in the parent.
+- The only remaining NFS failure was the existing inline workflow source contract requiring the original success banner `Storage NFS override, source-port policy, inventory, IPv6 ACL and start gate: PASS`. The test had unnecessarily renamed its output to advertise the new coverage, so this commit restores the established banner.
+- No assertion is removed or weakened. The formatter regression still covers exports(5) metacharacter octal escaping, procfs escapes, malformed/dot paths and output-size bounds. Production C remains unchanged in this test-contract fix.
 
 ## Verification boundary
 
-- Exact parent NFS workflow `#53326583010` FAILED at GNU89 compile because of seven malformed test literals. Shell syntax and NFS lifecycle failure/rollback regression steps passed; policy regression, wait-policy, module unload and source-contract steps were skipped after the compile error.
-- No local full checkout/compiler run is claimed. Exact-child NFS workflow must compile with `-std=gnu89 -Wall -Wextra -Werror -DUSE_IPV6` and execute the policy test. Child Actions are pending until push.
-- This is a test-only correction to the parent production C change. Exact-child XY-C1 Build, TRX validation and artifact upload remain required before L3; hardware L4 NOT VERIFIED.
+- Exact parent NFS workflow `#53326905366`: shell syntax PASS; NFS lifecycle failure/rollback PASS; GNU89 `-Wall -Wextra -Werror -DUSE_IPV6` export-policy compile and test PASS; EINTR service-wait and module-unload postcondition tests PASS; final RC/source-contract assertion 463 FAILED because of the test banner mismatch.
+- Exact-child Actions are pending after this one-line regression banner restoration. No local checkout/compiler result is claimed. Exact-child XY-C1 Build, TRX validation and artifact upload remain required for L3; hardware L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-child push Actions, especially `NFS daemon start and reload lifecycle regression` and `XY-C1 Firmware Validation`. The NFS job must compile and execute the policy test; on any FAIL, inspect the first causal step and logs and repair atomically. Record Build, TRX and artifact upload separately.
-2. Reconcile parent SHA `ccb67bc4` Process inventory `#53326583460`, Storage application checked enable snapshot `#53326583352`, Samba share configuration stability `#53326583116`, and NVRAM transaction boundary audit `#53326583049` if their final state adds information; do not wait idle.
-3. Once NFS test correction is green, resume a distinct P2 privileged-storage publication/rollback audit. Keep `backup/pre-plugin-overhaul-2026-11-14` frozen.
+1. Fetch live `main` and inspect exact-child push Actions: `NFS daemon start and reload lifecycle regression`, `XY-C1 Firmware Validation`, AI handoff, Process inventory, NVRAM transaction, USB storage and 802.1x. The NFS workflow should now pass the existing banner assertion; inspect the first failure/log if it does not.
+2. For exact-child XY-C1, record Build, TRX verification and artifact upload separately; do not infer L3 from the parent run. Reconcile parent runs `#53326905471`, `#53326905509`, `#53326905486` and `#53326905322` only as useful evidence.
+3. With the NFS slice validated, resume a distinct unfinished roadmap issue. Keep backup branch frozen and hardware L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

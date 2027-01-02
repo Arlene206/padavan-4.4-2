@@ -875,6 +875,6 @@ main(void)
 	assert(storage_nfs_start_status(0, 17) == -1);
 	assert(storage_nfs_start_status(-1, 17) == -1);
 
-	puts("Storage NFS export path escaping, override, source-port policy, inventory, ACL and start gate: PASS");
+	puts("Storage NFS override, source-port policy, inventory, IPv6 ACL and start gate: PASS");
 	return 0;
 }
