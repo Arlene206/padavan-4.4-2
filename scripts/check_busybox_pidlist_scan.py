@@ -1604,8 +1604,14 @@ background_start = start_stop_start.index("if (opt & OPT_BACKGROUND)")
 publish_pid = start_stop_start.index("start_stop_daemon_write_pidfile(pidfile)", background_start)
 require(parse_chuid < parse_nice < background_start < publish_pid,
         "start-stop-daemon must validate --chuid and --nicelevel before backgrounding so the caller receives input errors")
-setgid_start = start_stop_start.index("setgid(ugid.gid)", publish_pid)
+supplementary_groups_start = start_stop_start.index(
+    "start_stop_daemon_prepare_supplementary_groups(", publish_pid
+)
+end_group_database = start_stop_start.index("endgrent()", supplementary_groups_start)
+setgid_start = start_stop_start.index("setgid(group_id)", end_group_database)
 setuid_start = start_stop_start.index("setuid(ugid.uid)", setgid_start)
+require(supplementary_groups_start < end_group_database < setgid_start < setuid_start,
+        "start-stop-daemon must replace supplementary groups and close NSS state before changing primary credentials")
 nice_read = start_stop_start.index("current_priority = getpriority(PRIO_PROCESS, 0)", setuid_start)
 nice_classify = start_stop_start.index("start_stop_daemon_getpriority_error(", nice_read)
 nice_cleanup = start_stop_start.index("remove_pidfile(pidfile)", nice_classify)
