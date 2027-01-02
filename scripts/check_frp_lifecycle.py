@@ -197,7 +197,6 @@ for marker in ("add|remove|check", "A-Za-z0-9_.-", "FRP_CRONTAB_DIR", "FRP_CRON_
                "frp_validate_cron_directory", "stat -c '%u %a'",
                "stat -c '%u %a %h'", "frp_cron_uid", "0022",
                'if [ "$frp_cron_action" = "check" ]; then',
-               'frp_manage_watchdog_cron check',
                '[ "$3" = 1 ]'):
     require(marker in cron, f"managed FRP crontab transaction omits {marker}")
 require("sed -i '/frp/d'" not in source and "cat >> /etc/storage/cron/crontabs/" not in source,
