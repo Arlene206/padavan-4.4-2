@@ -852,8 +852,9 @@ def main() -> None:
     ))
     require(
         "if(primary_status>0)returnprimary_status;" in failure_errno and
-        "if(primary_status<0&&primary_status!=-1)return-primary_status;" in failure_errno and
+        "if(primary_status<0&&primary_status!=-1)returnwireless_radio_error_errno(primary_status);" in failure_errno and
         "if(cleanup_status>0)returncleanup_status;" in failure_errno and
+        "if(cleanup_status<0&&cleanup_status!=-1)returnwireless_radio_error_errno(cleanup_status);" in failure_errno and
         "fallback_errno>0?fallback_errno:EIO" in failure_errno,
         "AP-client failure errno must prefer the primary status and use cleanup/fallback only when appropriate",
     )
@@ -863,6 +864,7 @@ def main() -> None:
         "wireless_apcli_start_failure_errno(0,-EBUSY,EINTR)!=EBUSY",
         "wireless_apcli_start_failure_errno(-1,-EBUSY,ENOENT)!=ENOENT",
         "wireless_apcli_start_failure_errno(-1,-EBUSY,0)!=EIO",
+        "wireless_apcli_start_failure_errno(INT_MIN,-EBUSY,EINTR)!=EIO",
     ):
         require(marker in compact_tests,
                 "missing AP-client primary/cleanup errno regression: " + marker)

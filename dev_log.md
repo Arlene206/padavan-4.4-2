@@ -1,3 +1,11 @@
+# 2027-01-02 — Align AP-client errno checker with INT_MIN-safe conversion
+
+- Parent main: `820aaef5afe214b1630b7f1bca4c3f15fd75b8ab`; result: THIS COMMIT.
+- Exact SHA `820aaef5afe214b1630b7f1bca4c3f15fd75b8ab` passed the GNU89 + ASan/UBSan wireless radio policy binary and earlier source contracts, then failed in `scripts/check_wireless_radio_control_error.py:853`. The checker still required direct `return -primary_status;` and did not recognize the new `wireless_radio_error_errno()` converter used by the primary/cleanup error paths.
+- Updated the checker to require the safe converter for both primary and cleanup negative statuses, preserving the raw -1 captured-errno and positive-errno checks. Added an explicit marker for the INT_MIN primary-status regression already present in `wireless_radio_policy.c`.
+- Pre-commit source/checker string assertions passed. Exact-SHA Actions required.
+- On parent `820aaef...`: AI handoff #53287501203 PASS; 802.1X #53287501190 PASS; AP/router #53287501395 PASS. Wireless radio #53287501248 failed at the stale checker. XY-C1 #53287501252 and NVRAM audit #53287501208 were IN_PROGRESS at last poll.
+
 # 2027-01-02 — Repair wireless radio CI source assertion after exact-SHA failure
 
 - Parent main: `9f125cf6618fd326438a12532a5dbeb24d0b6090`; result: THIS COMMIT.
