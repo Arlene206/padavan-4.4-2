@@ -1802,6 +1802,13 @@ jobs:
           assert "get_ap_mode_status(&is_ap_mode)" in rt_rollback
           assert "wireless_guest_rt_bridge_cleanup_mask(" in rt_rollback
           assert "wireless_guest_rt_interface_ifname()" in rt_rollback
+          rt_cleanup = function_body(guest_policy, "wireless_guest_rt_bridge_cleanup_mask(")
+          rt_cleanup_compact = "".join(rt_cleanup.split())
+          assert (
+              "*cleanup_mask=WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP|"
+              "WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER;"
+          ) in rt_cleanup_compact
+          assert "test_rt_rollback_always_cleans_both_bridge_candidates" in guest_tests
           rt_bridge = function_body(source, "wireless_guest_rt_bridge_ifname(int is_ap_mode)")
           assert "if (!is_ap_mode)" in rt_bridge and "IFNAME_INIC_GUEST_VLAN" in rt_bridge
 

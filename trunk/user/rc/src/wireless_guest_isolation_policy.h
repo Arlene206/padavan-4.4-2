@@ -90,9 +90,11 @@ enum {
 };
 
 /*
- * RT3352 MII places its guest VIF on different bridge ports in AP and router
- * mode. If wan_route_x cannot be read, detach from both possible ports:
- * br_add_del_if() treats a confirmed non-membership as an idempotent success.
+ * RT3352 MII moves the guest VIF between different bridge ports in AP and
+ * router mode. During rollback, wan_route_x describes the requested/current
+ * mode, not necessarily the mode that attached the VIF before a failed
+ * transition. Always detach both possible ports; br_add_del_if() treats a
+ * confirmed non-membership or absent port as an idempotent success.
  */
 static inline int
 wireless_guest_rt_bridge_cleanup_mask(int mode_status, int is_ap_mode,
@@ -101,14 +103,9 @@ wireless_guest_rt_bridge_cleanup_mask(int mode_status, int is_ap_mode,
 	if (!cleanup_mask)
 		return -EINVAL;
 	*cleanup_mask = 0;
-	if (mode_status != 0) {
-		*cleanup_mask = WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP |
-			WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER;
-		return 0;
-	}
-	if (is_ap_mode != 0 && is_ap_mode != 1)
+	if (mode_status == 0 && is_ap_mode != 0 && is_ap_mode != 1)
 		return -EINVAL;
-	*cleanup_mask = is_ap_mode ? WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP :
+	*cleanup_mask = WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP |
 		WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER;
 	return 0;
 }

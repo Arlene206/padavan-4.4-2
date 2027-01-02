@@ -795,20 +795,24 @@ test_failed_local_guest_rollback_escalates_globally(void)
 }
 
 static void
-test_rt_rollback_bridge_plan_covers_unknown_mode(void)
+test_rt_rollback_always_cleans_both_bridge_candidates(void)
 {
+	const unsigned int both = WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP |
+		WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER;
 	unsigned int mask = 0U;
 
+	/* The current selector cannot identify a stale pre-transition bridge. */
 	assert(wireless_guest_rt_bridge_cleanup_mask(0, 1, &mask) == 0);
-	assert(mask == WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP);
+	assert(mask == both);
 	assert(wireless_guest_rt_bridge_cleanup_mask(0, 0, &mask) == 0);
-	assert(mask == WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER);
+	assert(mask == both);
+
+	/* Unknown mode still cleans both candidates and keeps the read error. */
 	assert(wireless_guest_rt_bridge_cleanup_mask(EIO, 0, &mask) == 0);
-	assert(mask == (WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP |
-			WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER));
+	assert(mask == both);
 	assert(wireless_guest_rt_bridge_cleanup_mask(-EACCES, 1, &mask) == 0);
-	assert(mask == (WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP |
-			WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER));
+	assert(mask == both);
+
 	assert(wireless_guest_rt_bridge_cleanup_mask(0, 2, &mask) == -EINVAL);
 	assert(mask == 0U);
 	assert(wireless_guest_rt_bridge_cleanup_mask(0, 1, NULL) == -EINVAL);
@@ -1024,7 +1028,7 @@ main(void)
 	test_guest_bridge_membership_preserves_syscall_errno();
 	test_guest_bridge_detach_preserves_syscall_errno();
 	test_failed_local_guest_rollback_escalates_globally();
-	test_rt_rollback_bridge_plan_covers_unknown_mode();
+	test_rt_rollback_always_cleans_both_bridge_candidates();
 	test_guest_ipv6_input_allows_only_neighbor_and_router_discovery();
 	test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps();
 	test_startup_rollback_tracks_only_interfaces_started_here();
