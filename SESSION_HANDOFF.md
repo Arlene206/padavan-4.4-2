@@ -1,9 +1,9 @@
-## 2027-01-02 — Correct missing VTS-count read expectation
+## 2027-01-02 — Restore checked SSH brute-force protection in IPv6 rules
 
-- Parent main: `7fe31d6305775bd7269037dd21a7d2db6f88e6f3`.
-- Exact Firewall #53250285886 compiled the new auxiliary snapshot test successfully. It then failed one assertion because the VTS-missing-count fixture correctly performs three reads: Battlenet gate, VTS gate, and the absent count (default zero). The regression expected only two.
-- Corrected the expected getter count; no firmware source changed. Exact-head Actions for THIS COMMIT: PENDING.
-- Next action: verify the auxiliary regression, then integrate the snapshot into IPv4 NAT/filter and IPv6 filter builders.
+- Parent main: `d7e32c15dc6fbd33e08582ef568a1dd09141cdf2`.
+- Exact Firewall #53250393963 reached the final source-contract step and reported that `ip6t_filter_rules` lacked the checked `sshd_wbfp` read. The builder already creates the SSH brute-force chain and jump when the remote listener is open, but left `i_bfp_mode` at zero, silently disabling its mode-specific recent-list rules.
+- Added the IPv4-equivalent checked BFP read under the same enabled-SHD/open-listener condition, before IPv6 rule-file staging. Targeted source-order check: PASS; exact-head Actions for THIS COMMIT: PENDING.
+- Next action: verify exact-head Firewall Startup Stability, then integrate the coherent Battlenet/VTS/Transmission/Aria snapshot into the rule builders.
 - Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
 
 # Cross-session execution mandate

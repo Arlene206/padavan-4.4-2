@@ -1,3 +1,13 @@
+## 2027-01-02 — Restore checked SSH brute-force protection in IPv6 rules
+
+- Parent main: `d7e32c15dc6fbd33e08582ef568a1dd09141cdf2`; exact Firewall Startup Stability #53250393963 failed its existing source contract at `ip6t_filter_rules`: the IPv6 builder had the BFP chain and SSH listener jump but never read `sshd_wbfp`, leaving `i_bfp_mode` at zero. IPv4 already performed the checked read.
+- Added the same conditional checked integer read to IPv6 when the SSH daemon is enabled and its WAN listener is open, before rule-file creation. Backend read errors now abort IPv6 rule generation rather than silently dropping the BFP policy.
+- Targeted source-order and condition checks: PASS. Exact-head Actions for THIS COMMIT: PENDING.
+- Next action: verify the firewall run; then continue integrating the auxiliary service snapshot into all IPv4 NAT/filter and IPv6 filter builders.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Correct missing VTS-count read expectation
 
 - Parent main: `7fe31d6305775bd7269037dd21a7d2db6f88e6f3`; exact Firewall Startup Stability #53250285886 compiled the auxiliary regression successfully, then failed one test assertion. The missing-VTS-count fixture enables NAT and VTS, so the checked transaction correctly reads `sp_battle_ips`, `vts_enable_x`, and the absent `vts_num_x` (default zero): three getter calls, not two.

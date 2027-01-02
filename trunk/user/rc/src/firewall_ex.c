@@ -3658,6 +3658,14 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 		return firewall_restore_transaction_encode_builder_error(ret);
 	}
 
+#if defined (APP_SSHD)
+	if (is_sshd_enabled && is_sshd_wopen) {
+		/* A failed BFP mode read must not silently disable IPv6 SSH protection. */
+		ret = firewall_read_integer_setting("sshd_wbfp", 0, &i_bfp_mode);
+		if (ret != 0)
+			return firewall_restore_transaction_encode_builder_error(ret);
+	}
+#endif
 
 	/* Remote listener fields were captured with the IPv4 NAT/filter policy. */
 	if (is_fw_enabled) {
