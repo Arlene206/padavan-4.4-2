@@ -1,10 +1,9 @@
-## 2027-01-02 — Narrow auxiliary policy dependencies and align URL snapshot checks
+## 2027-01-02 — Fix auxiliary snapshot test indentation warnings
 
-- Parent main: `449b5b063f73c70905c547b2a6035a56b228e26b`.
-- Exact Firewall run #53249993523 on the new auxiliary policy commit reached the new GNU89 step but failed compilation with `-Werror=unused-function`: including the broad `firewall_filter_policy.h` also declared unrelated static PPP-interface helpers. The two tiny validators used by the auxiliary snapshot have been moved into `firewall_filter_entry_policy.h` as inline shared helpers; the new policy now depends on the narrow header only.
-- Corrected another stale source checker: IPv4 and IPv6 filter builders already consume URL enabled/inverse/count from the shared filter snapshot. The checker now validates those three snapshot assignments before rule-file creation while retaining the live lightweight-filter check.
-- Static dependency/source-contract checks: PASS. Exact-head Actions for THIS COMMIT: PENDING.
-- Next action: inspect exact-head Firewall Startup Stability and verify the auxiliary snapshot GNU89/ASan/UBSan test. Then wire the snapshot into IPv4 NAT/filter and IPv6 filter builders.
+- Parent main: `1ef09376465387d1983a272c514ff123a6147560`.
+- Exact Firewall #53250151678 ran every earlier snapshot regression successfully; the new auxiliary-service test failed to compile on two misleading-indentation warnings in the fake NVRAM getter. The conditions and following returns/assignments are now placed on separate lines.
+- The URL source checker in this parent already verifies `url_enabled`, `url_inverse` and `url_entry_count` from the shared snapshot before rule-file creation, retaining the IPv4 lightweight-filter reader requirement.
+- Exact-head Actions for THIS COMMIT: PENDING. Next action: verify the new auxiliary GNU89/ASan/UBSan test; after it passes, integrate the snapshot into the IPv4 NAT/filter and IPv6 filter builders.
 - Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
 
 # Cross-session execution mandate

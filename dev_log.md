@@ -1,3 +1,13 @@
+## 2027-01-02 — Fix auxiliary snapshot test indentation warnings
+
+- Parent main: `1ef09376465387d1983a272c514ff123a6147560`; exact Firewall Startup Stability #53250151678 passed the preceding host snapshot suites, then the new auxiliary-service regression failed under `-Werror=misleading-indentation` on two compact fake-getter statements.
+- Split both statements so the generation-switch condition is visually and syntactically unambiguous. No policy or production behavior changed.
+- Test source warning-pattern check: PASS. Exact-head Actions for THIS COMMIT: PENDING.
+- Next action: verify the GNU89/ASan/UBSan auxiliary snapshot test and the corrected URL/shared-filter source contract on this exact SHA; then integrate the policy into the three firewall builders.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. Firmware L3/L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Narrow auxiliary policy dependencies and align URL snapshot checks
 
 - Parent main: `449b5b063f73c70905c547b2a6035a56b228e26b`; exact Firewall Startup Stability #53249993523 reached the newly added auxiliary policy test, but its GNU89 compile failed under `-Werror=unused-function` because the broad `firewall_filter_policy.h` pulled in unrelated static PPP validators.

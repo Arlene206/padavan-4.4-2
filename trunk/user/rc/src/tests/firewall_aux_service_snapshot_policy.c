@@ -25,9 +25,14 @@ static int fake_get(void *p,const char *name,char **value){
  for(i=0;i<f->setting_count[f->active_generation];++i)
   if(!strcmp(f->generation[f->active_generation][i].name,name)){
    *value=(char *)f->generation[f->active_generation][i].value;
-   if(n==0)f->current_generation=1;return *value?1:0;
+   if(n==0)
+    f->current_generation=1;
+   return *value?1:0;
   }
- if(n==0)f->current_generation=1;*value=NULL;return 0;
+ if(n==0)
+  f->current_generation=1;
+ *value=NULL;
+ return 0;
 }
 static int fake_end(void *p){
  struct fake_nvram *f=p;++f->end_calls;assert(f->active);f->active=0;
