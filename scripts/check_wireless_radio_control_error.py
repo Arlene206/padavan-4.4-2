@@ -62,6 +62,11 @@ def main() -> None:
             "5GHz MLME apply must forward the normalized transition status")
 
     rt_apply = compact(function_body(source, "mlme_radio_rt_apply(int is_on)"))
+    require(
+        "wifname=find_wlan_if_for_radio_control(0);" in rt_apply and
+        "find_wlan_if_up(" not in rt_apply,
+        "2.4GHz radio control must fall back to a registered DOWN VIF after scheduled-off startup",
+    )
     require("if(!wifname)return-ENODEV;" in rt_apply,
             "missing 2.4GHz control interface must remain a failure, not become a no-op success")
     inic_call = rt_apply.index("wireless_inic_radio_transition_report_cleanup(")

@@ -1115,11 +1115,7 @@ mlme_radio_rt_apply(int is_on)
 	wireless_mlme_radio_context_t context;
 #endif
 
-#if defined(USE_RT3352_MII)
-	wifname = find_wlan_if_up(0);
-#else
 	wifname = find_wlan_if_for_radio_control(0);
-#endif
 
 	if (!wifname)
 		return -ENODEV;
