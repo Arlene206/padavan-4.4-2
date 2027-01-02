@@ -234,9 +234,13 @@ require(stop_snapshot_read in stop_wan and
         "WAN stop must retain protocol errors from its transactional snapshot and use conservative WAN-down cleanup")
 
 wan_down = "".join(body(source, "wan_down_internal(char *wan_ifname, int unit, int is_static,").split())
-down_proto_read = "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto)"
-require(down_proto_read in wan_down and
-        "status=route_status_accumulate(status,proto_status)" in wan_down and
+down_identity_call = "identity_status=wan_modem_identity_snapshot_status(wan_ifname,unit,USB_MODEM_WAN_IDENTITY_RUNTIME,&modem_unit_id,&wan_proto,&is_manual);"
+require(down_identity_call in wan_down and
+        "proto_status=identity_status;" in wan_down and
+        "modem_status=identity_status;" in wan_down and
+        "status=route_status_accumulate(status,identity_status)" in wan_down and
+        "get_wan_unit_proto_checked_status(unit,&wan_proto)" not in wan_down and
+        "is_ifunit_modem_status(wan_ifname,unit,&modem_unit_id)" not in wan_down and
         "(!modem_unit_id&&(proto_status!=0||wan_proto==IPV4_WAN_PROTO_IPOE_DHCP))" in wan_down and
         "if(modem_status!=0||(!modem_unit_id&&(proto_status!=0||wan_proto==IPV4_WAN_PROTO_IPOE_STATIC||wan_proto==IPV4_WAN_PROTO_IPOE_DHCP)))" in wan_down and
         "wan_dns_read_status=route_status_accumulate(proto_status,modem_status)" in wan_down and
@@ -244,11 +248,11 @@ require(down_proto_read in wan_down and
         "if(modem_status==0&&!modem_unit_id&&proto_status==0&&wan_proto==IPV4_WAN_PROTO_IPOE_STATIC)" in wan_down,
         "WAN down must clean lease/auth state conservatively but preserve DNS/IP on unknown protocol")
 require("del_dhcp_routes_by_prefix(prefix,wan_ifname,0)" in wan_down and
-        wan_down.index(down_proto_read) < wan_down.index("del_dhcp_routes_by_prefix(prefix,wan_ifname,0)") <
+        wan_down.index(down_identity_call) < wan_down.index("del_dhcp_routes_by_prefix(prefix,wan_ifname,0)") <
         wan_down.index("del_static_wan_routes(wan_ifname)") and
         wan_down.index("del_static_wan_routes(wan_ifname)") < wan_down.index("refresh_resolvconf_nonfatal") <
         wan_down.index("flush_conntrack_table(wan_addr)"),
-        "WAN down route, resolver and conntrack cleanup must remain after protocol errors")
+        "WAN down route, resolver and conntrack cleanup must remain after snapshot errors")
 
 # Resolver refresh failures must be returned to WAN/MAN callers without undoing
 # already-established links. Match the C source without stripping spaces inside

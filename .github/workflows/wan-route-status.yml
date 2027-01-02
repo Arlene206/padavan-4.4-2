@@ -1799,9 +1799,17 @@ jobs:
           wan_down = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
           vpn_stop_notify = wan_down.index('route_status = notify_rc_status("stop_vpn_client");')
           vpn_stop_merge = wan_down.index("status = route_status_accumulate(status, route_status);", vpn_stop_notify)
-          vpn_stop_continue = wan_down.index("proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);")
+          vpn_stop_continue = wan_down.index(
+              "identity_status = wan_modem_identity_snapshot_status("
+          )
           assert "notify_rc(\"stop_vpn_client\")" not in wan_down
           assert vpn_stop_notify < vpn_stop_merge < vpn_stop_continue
+          wan_down_compact = "".join(wan_down.split())
+          assert "USB_MODEM_WAN_IDENTITY_RUNTIME" in wan_down
+          assert "proto_status = identity_status;" in wan_down
+          assert "modem_status = identity_status;" in wan_down
+          assert "get_wan_unit_proto_checked_status(" not in wan_down
+          assert "is_ifunit_modem_status(" not in wan_down
           assert "wan_proto = get_wan_proto(unit);" not in wan_down
           wan_down_compact = "".join(wan_down.split())
           assert "check_if_file_exist_status(script_postw,&post_script_exists)" in wan_down_compact

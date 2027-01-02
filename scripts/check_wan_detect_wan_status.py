@@ -520,14 +520,42 @@ require(
     and "return status;" in manual_disconnect,
     "manual WAN disconnect must report stop_wan/stop_wan_ppp failures",
 )
+manual_disconnect_compact = "".join(manual_disconnect.split())
+manual_snapshot_call = "status=wan_manual_disconnect_snapshot_read_with("
 require(
-    "ap_mode_status = get_ap_mode_status(&is_ap_mode);" in manual_disconnect
-    and "if (ap_mode_status != 0)" in manual_disconnect
-    and "return ap_mode_status;" in manual_disconnect
-    and "if (is_ap_mode)" in manual_disconnect
-    and "return 0;" in manual_disconnect,
-    "manual WAN disconnect must fail closed on unknown mode and remain a no-op in AP mode",
+    manual_snapshot_call in manual_disconnect_compact
+    and "if(status!=0)" in manual_disconnect_compact
+    and "returnstatus;" in manual_disconnect_compact
+    and "if(snapshot.is_ap_mode)" in manual_disconnect_compact
+    and "return0;" in manual_disconnect_compact
+    and "wan_nvram_transaction_begin_callback" in manual_disconnect
+    and "wan_nvram_transaction_get_callback" in manual_disconnect
+    and "wan_nvram_transaction_end_callback" in manual_disconnect
+    and "get_ap_mode_status(" not in manual_disconnect,
+    "manual WAN disconnect must fail closed on coherent selector snapshot and remain a no-op in AP mode",
 )
+wan_down = body(WAN, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
+wan_down_compact = "".join(wan_down.split())
+down_identity_call = (
+    "identity_status=wan_modem_identity_snapshot_status("
+    "wan_ifname,unit,USB_MODEM_WAN_IDENTITY_RUNTIME,"
+    "&modem_unit_id,&wan_proto,&is_manual);"
+)
+require(
+    down_identity_call in wan_down_compact
+    and "proto_status=identity_status;" in wan_down_compact
+    and "modem_status=identity_status;" in wan_down_compact
+    and "if(identity_status!=0)" in wan_down_compact
+    and "get_wan_unit_proto_checked_status(unit,&wan_proto)" not in wan_down_compact
+    and "is_ifunit_modem_status(wan_ifname,unit,&modem_unit_id)" not in wan_down_compact
+    and wan_down_compact.index(down_identity_call) <
+        wan_down_compact.index("del_dhcp_routes_by_prefix(prefix,wan_ifname,0)")
+    and wan_down_compact.index(down_identity_call) <
+        wan_down_compact.index("if(modem_status!=0||modem_unit_id==2")
+    and "cleaningleaseroutesandauthstateconservatively" in wan_down_compact,
+    "WAN-down teardown must use one runtime modem/protocol snapshot before cleanup decisions",
+)
+
 manual_disconnect_dispatch = body(RC_SOURCE, "handle_notifications(void)")
 manual_disconnect_action = manual_disconnect_dispatch.split(
     'else if(!strcmp(entry->d_name, "manual_wan_disconnect"))', 1

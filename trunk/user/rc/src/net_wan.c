@@ -7617,6 +7617,7 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 	char wan_addr[16], wan_gate[16], wan_mask[16];
 	char script_postw[] = SCRIPT_POST_WAN;
 	int wan_proto = 0, proto_status, modem_unit_id, modem_status;
+	int identity_status, is_manual = 0;
 	int ppp_index, gateway_valid, address_valid, netmask_valid, gateway_off_subnet;
 	int status = 0, route_status, interface_cleanup_status;
 	int first_failure_errno = 0;
@@ -7693,19 +7694,16 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 	}
 #endif
 
-	proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);
-	if (proto_status != 0) {
-		status = route_status_accumulate(status, proto_status);
+	identity_status = wan_modem_identity_snapshot_status(
+		wan_ifname, unit, USB_MODEM_WAN_IDENTITY_RUNTIME,
+		&modem_unit_id, &wan_proto, &is_manual);
+	proto_status = identity_status;
+	modem_status = identity_status;
+	if (identity_status != 0) {
+		status = route_status_accumulate(status, identity_status);
 		logmessage(LOGNAME,
-			   "cannot determine WAN protocol during teardown on %s (status=%d); preserving protocol-dependent state",
-			   wan_ifname, proto_status);
-	}
-	modem_status = is_ifunit_modem_status(wan_ifname, unit, &modem_unit_id);
-	if (modem_status != 0) {
-		status = route_status_accumulate(status, modem_status);
-		logmessage(LOGNAME,
-			   "cannot read USB modem identity during WAN teardown on %s (status=%d); cleaning DHCP lease routes conservatively",
-			   wan_ifname, modem_status);
+			   "cannot read coherent WAN modem/protocol snapshot during teardown on %s (status=%d); cleaning lease routes and auth state conservatively",
+			   wan_ifname, identity_status);
 	}
 
 	/* Remove only the lease-derived routes that this WAN path installed. */

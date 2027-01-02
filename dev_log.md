@@ -1,3 +1,15 @@
+## 2027-01-02 — Use one modem/protocol snapshot during WAN-down teardown
+
+- Base main SHA: `ddb8bc00da8e879d77efb511e61ffea00b6f7a6b`; resulting commit: THIS COMMIT.
+- On exact SHA `ddb8bc00da8e879d77efb511e61ffea00b6f7a6b`, WAN route #53260367704 failed in `check_wan_detect_wan_status.py`: its manual-disconnect contract still required the deleted standalone `get_ap_mode_status()` call. The production snapshot implementation was fail-closed; this commit updates that source contract.
+- Source review found a generation race in `wan_down_internal()`: it read configured WAN protocol and modem identity through separate NVRAM transactions, then combined them to decide lease-route deletion and authenticator cleanup.
+- Replaced those reads with one `wan_modem_identity_snapshot_status(..., USB_MODEM_WAN_IDENTITY_RUNTIME, ...)` call. Wired WAN protocol is read under that same transaction only when no modem is selected. Both previous defensive status variables receive the same snapshot status, preserving conservative lease-route/auth cleanup and returned error aggregation.
+- Updated `check_wan_detect_wan_status.py`, `check_wan_dns_read_status.py` and the WAN route workflow's embedded Python contracts for manual-disconnect and WAN-down snapshots. Existing `test_runtime_snapshot_reads_protocol_only_for_non_modem_wan()` covers runtime mode: wired WAN needs protocol, modem identities 1/2 skip it. WAN route workflow recompiles the USB modem policy regression for these changed paths.
+- Local checkout/compiler unavailable; local tests NOT RUN. Exact-head host Actions are the verification gate. Firmware Build/TRX/artifact and hardware L4 are NOT VERIFIED.
+- Next: inspect exact-head WAN route/AI docs/USB modem/XY-C1 Actions; fix the first causal failure, then review whether `stop_wan_locked()` still makes a separate-generation modem/protocol decision.
+
+---
+
 ## 2027-01-02 — Remove the second stale link-restored checker contract
 
 - Base main SHA: `80991d4e3c7a170dc65cf86c64e291e0e2e21e8b`; resulting commit: THIS COMMIT.

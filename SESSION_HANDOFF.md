@@ -2,35 +2,36 @@
 
 ## Current repository state
 
-- Live `main` immediately before this checkpoint: `80991d4e3c7a170dc65cf86c64e291e0e2e21e8b`; fetch it again before every write.
-- Product source `2d0aeeac28901b276c7f51265310e8cd59d614c5` adds the link-restored DHCP selector snapshot; test fixture correction `372911960b4c4e19688849bddfe7f5e6b2527716` fixes fake NVRAM fields, helper call arguments and missing-selector fallback.
-- `80991d4e3c7a170dc65cf86c64e291e0e2e21e8b` updated the first link-restored checker and mandatory handoff headings. The AI handoff checker passed, but WAN route exposed a second duplicated stale selector contract. This commit replaces that duplicate assertion; no product C changes.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Never modify it. PR #1 remains closed/legacy.
-- Main-only. Complete blobs → full tree → one parented commit → non-force expected-SHA ref update. No branches, partial commits or force pushes.
-- No local checkout/compiler/toolchain or physical router. Local tests NOT RUN; firmware L4 NOT VERIFIED.
+- Live `main` immediately before this checkpoint: `ddb8bc00da8e879d77efb511e61ffea00b6f7a6b`; fetch again before every write.
+- Product commit `2d0aeeac28901b276c7f51265310e8cd59d614c5` adds coherent link-restored DHCP renew selector sampling. Test fixture correction `372911960b4c4e19688849bddfe7f5e6b2527716` fixes the GNU89 fake backend. Checker commits `80991d4e3c7a170dc65cf86c64e291e0e2e21e8b` and `ddb8bc00da8e879d77efb511e61ffea00b6f7a6b` repaired first and duplicate link-restored contracts.
+- On `ddb8bc...`, WAN route #53260367704 failed because `check_wan_detect_wan_status.py` still expected standalone `get_ap_mode_status()` even though manual disconnect uses the coherent snapshot. This commit fixes that contract and changes product behavior: `wan_down_internal()` now captures modem identity and wired-WAN protocol in one runtime snapshot.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Never touch it. PR #1 stays closed/legacy.
+- Main-only. Complete blob set → tree → one parented commit → non-force expected-SHA update. No branches, partial commits or force push.
+- No local checkout/compiler/toolchain/router. Local tests NOT RUN; hardware L4 NOT VERIFIED.
 
 ## Active task
 
-### Link-restored DHCP snapshot CI contract reconciliation
+### WAN-down modem/protocol generation consistency (P1 network)
 
-- `notify_on_wan_ether_link_restored()` reads protocol, global manual-DHCP override and the transport ifname needed for dynamic renew decisions in one checked NVRAM transaction.
-- Static WAN skips unused manual/interface fields; disabled manual DHCP skips interface lookup; missing `x_DHCPClient` retains the previous false default. First read error wins over close error; failure clears snapshot output.
-- The GNU89 fake fixture now supports both new selector keys, uses the correct helper signature and tests missing selector defaults. XY-C1 host validation on SHA `372911...` passed the WAN IPv4 snapshot regression and source contract under ASan/UBSan.
-- This commit repairs the second copy of the stale link-restored getter contract in `scripts/check_wan_dns_read_status.py`; product source/tests remain unchanged.
+- `wan_down_internal()` previously read `wanN_proto` and modem identity using separate NVRAM transactions, then used potentially mixed values to choose lease-route deletion and authenticator cleanup.
+- It now invokes `wan_modem_identity_snapshot_status(wan_ifname, unit, USB_MODEM_WAN_IDENTITY_RUNTIME, ...)` once. The runtime helper captures modem selector, interface identity and protocol (only for wired/non-modem WAN) in one transaction.
+- Both prior defensive status variables inherit the same snapshot result. Any read failure still conservatively cleans lease-derived routes and auth state and contributes to returned status; modem paths never require the protocol value they do not use.
+- Existing GNU89 `test_runtime_snapshot_reads_protocol_only_for_non_modem_wan()` verifies runtime mode semantics. Source contracts now bind the WAN-down callsite to the runtime snapshot and preserve route/auth cleanup ordering.
+- Manual WAN disconnect and link-restored DHCP snapshot fixes remain intact.
 
 ## Verification boundary
 
-- XY-C1 Firmware Validation #53259943201 on SHA `372911960b4c4e19688849bddfe7f5e6b2527716`: PASS for host validations, including “Compile and run WAN IPv4 startup snapshot policy regression” and “Verify WAN IPv4 startup snapshot source contract”. Firmware `Build XY-C1`, `Verify TRX output` and artifact upload were SKIPPED; L3 is NOT VERIFIED.
-- On exact SHA `80991d4e3c7a170dc65cf86c64e291e0e2e21e8b`: AI handoff docs #53260126244 PASS; WAN route #53260126144 FAIL at a second obsolete assertion in `check_wan_dns_read_status.py` (the earlier new snapshot contract passed). The failure was `ValueError: substring not found` for the removed manual-DHCP NVRAM getter. Other listed HTTPD, MiniUPnP and 802.1x checks passed.
-- The new checker-only fix is not yet validated; inspect exact-head runs. Product C/test files have not changed since the XY-C1 host regression PASS above. No local tests were run; hardware L4 remains NOT VERIFIED.
-- Earlier SHA `01b868ee43da2904d545d33eddbc78ca89894bc1` integration runs passed WAN DHCP, WAN DNS and WAN teardown; they predate the link-restored change and are not direct evidence for it.
+- Exact SHA `372911960b4c4e19688849bddfe7f5e6b2527716`: XY-C1 host-only validation #53259943201 PASS; WAN IPv4 startup snapshot regression and source checker passed GNU89 + ASan/UBSan. Firmware Build, TRX verification and artifact upload were SKIPPED, so L3 is NOT VERIFIED.
+- Exact SHA `80991d4e3c7a170dc65cf86c64e291e0e2e21e8b`: AI handoff #53260126244 PASS; WAN route #53260126144 failed on duplicate stale link-restored getter contract. On child `ddb8bc...`, WAN route #53260367704 failed on a separate stale manual-disconnect AP-mode getter assertion; this commit repairs it.
+- Earlier SHA `01b868ee43da2904d545d33eddbc78ca89894bc1`: WAN DHCP #53259402419, WAN DNS #53259402209, WAN teardown #53259402528, AI docs #53259402211, HTTPD #53259402482 and process inventory #53259402443 PASS, but these predate later link-restored / WAN-down changes.
+- New source/checker/workflow changes have not yet run in Actions. No local build/test run. Firmware Build/TRX/artifact and physical-router L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
 1. Fetch live `main` and verify frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact-head WAN route and AI handoff Actions for this duplicate-contract fix; check the first failing log if either remains red.
-3. Then inspect `wan_down_internal()`: it currently reads protocol and modem identity in separate NVRAM transactions. Replace that pair with `wan_modem_identity_snapshot_status(..., USB_MODEM_WAN_IDENTITY_RUNTIME, ...)` so modem identity and (for wired WAN only) protocol come from one generation. Preserve conservative cleanup on snapshot failure; add GNU89 regression/source contract.
-4. Keep the WAN-down route cleanup and auth-stop rules unchanged unless a regression proves otherwise. Update handoff with exact SHA/test/CI evidence before moving on.
+2. Inspect exact-head WAN route, WAN DNS and AI handoff Actions. Route tests must pass both coherent manual-disconnect and WAN-down runtime snapshot contracts. Read first causal job log for any failure.
+3. Check XY-C1/USB modem actions for GNU89 + ASan/UBSan identity policy test. Confirm Build, TRX and artifact upload before any L3 claim.
+4. After this slice passes, inspect `stop_wan_locked()` for a separate-generation modem/protocol decision. Preserve conservative cleanup/error aggregation, and update handoff with exact SHA/tests/CI states.
 
 ## Mandatory handoff checkpoint
 
