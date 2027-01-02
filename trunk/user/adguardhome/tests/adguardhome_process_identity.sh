@@ -423,13 +423,41 @@ write_stat 123 91
 printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
   "${ADG_EXECUTABLE##*/}" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
 
-# Lifecycle locking also invokes flock directly and reports a genuinely
-# missing applet immediately instead of waiting through the contention timeout.
-ADG_TEST_LOCK="$TMP_DIR/.adguardhome.lifecycle.lock"
+# The production lock must live in a boot-provisioned private namespace,
+# never in sticky /tmp or the world-writable /var/run directory.
+[ "$(adg_lifecycle_lock_path)" = "/var/lock/adguardhome/lifecycle.lock" ] ||
+  fail "AdGuardHome lifecycle lock path is not the private /var/lock namespace"
+if grep -Fq '/tmp/.adguardhome.lifecycle.lock' "$SCRIPT"; then
+  fail "AdGuardHome lifecycle lock still uses squattable /tmp"
+fi
+
+# Model the root-created 0700 child directory provisioned by PID 1.
+ADG_TEST_LOCK_DIR="$TMP_DIR/adguardhome-lock"
+mkdir "$ADG_TEST_LOCK_DIR"
+chmod 700 "$ADG_TEST_LOCK_DIR"
+ADG_TEST_LOCK="$ADG_TEST_LOCK_DIR/lifecycle.lock"
 adg_lifecycle_lock_path() { printf '%s\n' "$ADG_TEST_LOCK"; }
+logger() { :; }
 [ "$(adg_lifecycle_lock_path)" = "$ADG_TEST_LOCK" ] ||
   fail "lifecycle lock path fixture did not return the exact path"
-adg_lifecycle_lock_prepare() { :; }
+adg_lifecycle_lock_prepare "$ADG_TEST_LOCK" ||
+  fail "private root-owned lifecycle lock directory was rejected"
+[ -f "$ADG_TEST_LOCK" ] && [ ! -L "$ADG_TEST_LOCK" ] ||
+  fail "private lifecycle lock inode was not created as a regular file"
+[ "$(stat -c '%a' "$ADG_TEST_LOCK")" = 600 ] ||
+  fail "private lifecycle lock inode is not mode 0600"
+
+# Sticky /tmp protects unlinking existing files, but not first-writer squatting.
+ADG_TEST_STICKY_DIR="$TMP_DIR/adguardhome-sticky"
+mkdir "$ADG_TEST_STICKY_DIR"
+chmod 1777 "$ADG_TEST_STICKY_DIR"
+ADG_TEST_STICKY_LOCK="$ADG_TEST_STICKY_DIR/lifecycle.lock"
+if adg_lifecycle_lock_prepare "$ADG_TEST_STICKY_LOCK"; then
+  fail "sticky world-writable lifecycle lock directory accepted a first-writer squat"
+fi
+[ ! -e "$ADG_TEST_STICKY_LOCK" ] && [ ! -L "$ADG_TEST_STICKY_LOCK" ] ||
+  fail "rejected sticky-directory lock was nevertheless created"
+
 adg_lifecycle_locked_action() { [ "$1" = start ]; }
 (
   command() { return 127; }

@@ -310,6 +310,8 @@ required_dir 700 /var/lock/frp || exit 1
 required_dir 700 /var/lock/wireguard || exit 1
 # ZeroTier lifecycle lock must not be squattable before the first daemon transition.
 required_dir 700 /var/lock/zerotier || exit 1
+# AdGuardHome first creates its flock inode inside a private child, not sticky /tmp.
+required_dir 700 /var/lock/adguardhome || exit 1
 
 required_dir 755 /dev/pts || exit 1
 required_mount -t devpts devpts /dev/pts || exit 1

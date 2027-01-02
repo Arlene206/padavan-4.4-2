@@ -6,7 +6,7 @@ ADG_EXECUTABLE='/usr/bin/AdGuardHome'
 ADG_WORKDIR='/etc/storage/AdGuardHome'
 
 adg_lifecycle_lock_path() {
-  echo /tmp/.adguardhome.lifecycle.lock
+  echo /var/lock/adguardhome/lifecycle.lock
 }
 
 # Keep the lock inode stable. A stale file is harmless: flock(2) releases the
@@ -33,9 +33,11 @@ adg_lifecycle_lock_prepare() {
     return 1
   fi
   adg_dir_mode=$((0$2))
-  if [ $((adg_dir_mode & 0022)) -ne 0 ] &&
-     [ $((adg_dir_mode & 01000)) -eq 0 ]; then
-    logger -t "AdGuardHome" "生命周期锁目录可被其他用户写入且没有sticky保护"
+  # Sticky directories still let another user squat on a predictable name
+  # before this service creates its lock inode. Require a non-writable,
+  # root-owned leaf directory instead of treating the sticky bit as sufficient.
+  if [ $((adg_dir_mode & 0022)) -ne 0 ]; then
+    logger -t "AdGuardHome" "生命周期锁目录不能由其他用户写入"
     return 1
   fi
 

@@ -18,6 +18,7 @@ storage_lock_line=$(grep -nF 'required_lock_file /var/lock/storage.lock || exit 
 frp_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/frp || exit 1' "$dev_init_source" | cut -d: -f1)
 wireguard_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/wireguard || exit 1' "$dev_init_source" | cut -d: -f1)
 zerotier_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/zerotier || exit 1' "$dev_init_source" | cut -d: -f1)
+adguardhome_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/adguardhome || exit 1' "$dev_init_source" | cut -d: -f1)
 detect_wan_lock_line=$(grep -nF 'required_lock_file /tmp/detect_wan.lock || exit 1' "$dev_init_source" | cut -d: -f1)
 detect_link_lock_line=$(grep -nF 'required_lock_file /tmp/detect_link.lock || exit 1' "$dev_init_source" | cut -d: -f1)
 detect_internet_lock_line=$(grep -nF 'required_lock_file /tmp/detect_internet.lock || exit 1' "$dev_init_source" | cut -d: -f1)
@@ -210,6 +211,16 @@ required_dir 700 /var/lock/zerotier
 [ "$mkdir_calls" -eq 9 ] && [ "$chmod_calls" -eq 7 ] || exit 68
 [ "$mkdir_last_args" = "-p /var/lock/zerotier" ] || exit 69
 [ "$chmod_last_args" = "700 /var/lock/zerotier" ] || exit 70
+[ -n "$adguardhome_lock_dir_line" ] &&
+[ "$zerotier_lock_dir_line" -lt "$adguardhome_lock_dir_line" ] &&
+[ "$adguardhome_lock_dir_line" -lt "$mdev_scan_line" ] || {
+  echo "AdGuardHome private lock namespace must be provisioned before mdev coldplug" >&2
+  exit 72
+}
+required_dir 700 /var/lock/adguardhome
+[ "$mkdir_calls" -eq 10 ] && [ "$chmod_calls" -eq 8 ] || exit 73
+[ "$mkdir_last_args" = "-p /var/lock/adguardhome" ] || exit 74
+[ "$chmod_last_args" = "700 /var/lock/adguardhome" ] || exit 75
 
 # Mirror the boot-created /var/lock/storage.lock using the same helper.
 required_lock_file "$tmpdir/storage.lock"

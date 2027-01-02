@@ -216,6 +216,8 @@ var_run_guard = normalized.index("required_dir 777 /var/run || exit 1")
 var_lock_guard = normalized.index("required_dir 1777 /var/lock || exit 1")
 storage_lock_provision = normalized.index(
     "required_lock_file /var/lock/storage.lock || exit 1")
+adguardhome_lock_dir_provision = normalized.index(
+    "required_dir 700 /var/lock/adguardhome || exit 1")
 var_mount = normalized.index(
     "required_mount -t tmpfs tmpfs /var -o size=$size_var,mode=0755 || exit 1"
 )
@@ -246,8 +248,8 @@ assert '#define BIN_SEM_LOCK_DIR "/var/lock"' in file_lock_source
 assert '#define STORAGE_OPERATION_LOCK_TAG "storage"' in storage_operation_lock
 assert "file_lock_directory_policy_validate(&lock_dir_status)" in file_lock
 assert 'path_length = snprintf(fn, sizeof(fn), "%s/%s.lock", BIN_SEM_LOCK_DIR, tag);' in file_lock_compact
-assert var_mount < var_run_guard < var_lock_guard < storage_lock_provision < mdev_scan, (
-    "the exact /var/lock/storage.lock used by file_lock(\"storage\") must be root-provisioned before coldplug")
+assert var_mount < var_run_guard < var_lock_guard < storage_lock_provision < adguardhome_lock_dir_provision < mdev_scan, (
+    "storage and AdGuardHome private lock namespaces must be root-provisioned before coldplug")
 assert tmp_guard < dhcp_route_state_provision < watchdog_lock_provision < mdev_scan, (
     "DHCP route ownership namespace must be root-provisioned before coldplug"
 )
