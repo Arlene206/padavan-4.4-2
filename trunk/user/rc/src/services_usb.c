@@ -325,6 +325,30 @@ usb_printer_daemon_scan(void *context, int *scan_error)
 }
 
 /*
+ * A legacy p910nd process is the same default TCP/9100 service as p9100d.
+ * A port-zero launch must account for both executable-bound process names;
+ * an unknown alias scan must never be collapsed into confirmed absence.
+ */
+static enum process_presence
+usb_printer_p910nd_start_presence(void *context, int *scan_error)
+{
+	const char *process_name = (const char *)context;
+	enum process_presence current_presence, legacy_presence =
+		PROCESS_PRESENCE_ABSENT;
+	int current_error = 0, legacy_error = 0;
+
+	current_presence = usb_printer_daemon_scan(context, &current_error);
+	if (current_presence == PROCESS_PRESENCE_ABSENT &&
+	    process_name && strcmp(process_name, "p9100d") == 0)
+		legacy_presence = usb_printer_daemon_scan(
+			(void *)"p910nd", &legacy_error);
+
+	return usb_printer_p910nd_presence_merge(
+		current_presence, current_error, legacy_presence, legacy_error,
+		scan_error);
+}
+
+/*
  * Firmware-update snapshots are part of the same process-identity boundary as
  * normal printer startup. Expose an errno-coded tri-state check so callers do
  * not mistake a same-argv0 impostor for the ROMFS printer executable.
@@ -948,7 +972,7 @@ start_p910nd(char *devlp)
 	 * executable-bound inventory before starting another daemon.
 	 */
 	if (usb_printer_start_policy_preflight(
-		    usb_printer_daemon_scan, usb_printer_start_retry_wait,
+		    usb_printer_p910nd_start_presence, usb_printer_start_retry_wait,
 		    (void *)process_name, &presence, &scan_error,
 		    &start_status) != 0) {
 		errno = start_status;

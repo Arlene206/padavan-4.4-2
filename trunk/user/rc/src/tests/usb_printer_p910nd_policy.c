@@ -71,6 +71,56 @@ test_process_name_tracks_port_number(void)
 }
 
 static int
+test_legacy_p910nd_alias_presence_is_fail_closed(void)
+{
+    int scan_error = -1;
+
+    CHECK(usb_printer_p910nd_presence_merge(
+              PROCESS_PRESENCE_RUNNING, 0,
+              PROCESS_PRESENCE_UNKNOWN, EIO, &scan_error) ==
+          PROCESS_PRESENCE_RUNNING);
+    CHECK(scan_error == 0 && errno == 0);
+
+    CHECK(usb_printer_p910nd_presence_merge(
+              PROCESS_PRESENCE_ABSENT, 0,
+              PROCESS_PRESENCE_RUNNING, 0, &scan_error) ==
+          PROCESS_PRESENCE_RUNNING);
+    CHECK(scan_error == 0 && errno == 0);
+
+    CHECK(usb_printer_p910nd_presence_merge(
+              PROCESS_PRESENCE_ABSENT, 0,
+              PROCESS_PRESENCE_ABSENT, 0, &scan_error) ==
+          PROCESS_PRESENCE_ABSENT);
+    CHECK(scan_error == 0 && errno == 0);
+
+    CHECK(usb_printer_p910nd_presence_merge(
+              PROCESS_PRESENCE_ABSENT, 0,
+              PROCESS_PRESENCE_UNKNOWN, EAGAIN, &scan_error) ==
+          PROCESS_PRESENCE_UNKNOWN);
+    CHECK(scan_error == EAGAIN && errno == EAGAIN);
+
+    CHECK(usb_printer_p910nd_presence_merge(
+              PROCESS_PRESENCE_UNKNOWN, EACCES,
+              PROCESS_PRESENCE_RUNNING, 0, &scan_error) ==
+          PROCESS_PRESENCE_UNKNOWN);
+    CHECK(scan_error == EACCES && errno == EACCES);
+
+    CHECK(usb_printer_p910nd_presence_merge(
+              (enum process_presence)99, 0,
+              PROCESS_PRESENCE_RUNNING, 0, &scan_error) ==
+          PROCESS_PRESENCE_UNKNOWN);
+    CHECK(scan_error == EIO && errno == EIO);
+
+    errno = 0;
+    CHECK(usb_printer_p910nd_presence_merge(
+              PROCESS_PRESENCE_ABSENT, 0,
+              PROCESS_PRESENCE_ABSENT, 0, NULL) ==
+          PROCESS_PRESENCE_UNKNOWN);
+    CHECK(errno == EINVAL);
+    return 0;
+}
+
+static int
 test_invalid_process_names_fail_without_mutation(void)
 {
     char process_name[sizeof("p9100d")] = "xxxxxx";
@@ -95,6 +145,7 @@ main(void)
     CHECK(test_invalid_device_paths_fail_without_mutation() == 0);
     CHECK(test_process_name_tracks_port_number() == 0);
     CHECK(test_invalid_process_names_fail_without_mutation() == 0);
+    CHECK(test_legacy_p910nd_alias_presence_is_fail_closed() == 0);
     puts("USB p910nd per-device port identity policy: PASS");
     return 0;
 }

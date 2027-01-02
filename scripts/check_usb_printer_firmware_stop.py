@@ -12,6 +12,8 @@ services = (RC_DIR / "services.c").read_text()
 rc_header = (RC_DIR / "rc.h").read_text()
 policy = (RC_DIR / "usb_printer_stop_rollback_policy.h").read_text()
 test = (RC_DIR / "tests/usb_printer_stop_rollback_policy.c").read_text()
+p910nd_policy = (RC_DIR / "usb_printer_p910nd_policy.h").read_text()
+p910nd_test = (RC_DIR / "tests/usb_printer_p910nd_policy.c").read_text()
 
 
 def function_body(source, signature):
@@ -209,5 +211,19 @@ for marker in (
     "test_original_stop_errno_wins_over_rollback_failure",
 ):
     assert marker + "();" in test
+
+p910nd_scan = function_body(
+    usb, "usb_printer_p910nd_start_presence(void *context, int *scan_error)"
+)
+p910nd_start = function_body(usb, "int\nstart_p910nd(char *devlp)")
+assert "usb_printer_daemon_scan(context, &current_error)" in p910nd_scan
+assert 'strcmp(process_name, "p9100d") == 0' in p910nd_scan
+assert 'usb_printer_daemon_scan(\n\t\t\t(void *)"p910nd", &legacy_error)' in p910nd_scan
+assert "usb_printer_p910nd_presence_merge(" in p910nd_scan
+assert "usb_printer_p910nd_start_presence" in p910nd_start
+assert "usb_printer_p910nd_presence_merge" in p910nd_policy
+assert "current_presence != PROCESS_PRESENCE_ABSENT" in p910nd_policy
+assert "legacy_error > 0 ? legacy_error : EIO" in p910nd_policy
+assert "test_legacy_p910nd_alias_presence_is_fail_closed" in p910nd_test
 
 print("USB printer firmware-stop rollback source contract: PASS")
