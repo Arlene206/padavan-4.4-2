@@ -1,3 +1,28 @@
+# 2027-01-02 — network startup/teardown snapshot consistency
+
+Main at entry to this handoff update: `9e3bb2550fe922e30e77d3eecb5d874eae2f8b54`. Backup ref remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
+Implemented on main:
+- DHCPv6 DUID/IAID MAC now shares one NVRAM startup generation with DHCP flags and DNS mode for both normal WAN startup and exported `start_dhcp6c()`.
+- DHCPv4 WAN startup now snapshots optional IPv6 service selector with hostname, VCI and dynamic-route intent, so 6rd options cannot be selected from a different NVRAM generation.
+- WAN IPv6 teardown now snapshots `ip6_service` and `wanN_ifname6` together before deciding which interfaces to flush.
+- Added host regressions for generation flips, omitted/legacy values, transaction begin/read/end failures, invalid arguments, IPv4-only behavior, and unknown IPv6 service behavior.
+- Updated CI source contracts, sanitizer include paths and workflow path filters. Fixed stale DHCP buffer macro references that broke XY/DBDC builds.
+
+Commit sequence:
+`8e3cc6a`, `e134542`, `d760c16`, `67c49be`, `50cc78e`, `9a222c4`, `73cab2a`, `76fccb7`, `40d3e4b`, `f2fdb33`, `91fabab`, `065dfba`, `84b34c5`, `c4e7faf`, `a347801`, `98bd95b`, `9e3bb2550fe922e30e77d3eecb5d874eae2f8b54`.
+
+Exact SHA Actions snapshot:
+- FRP asynchronous startup lifecycle regression: completed / success (run 53275251675, 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54)
+- HTTPD Authentication and Security Regression: completed / success (run 53275251627, 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54)
+- Process lifecycle inventory - 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54: completed / success (run 53275251678, 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54)
+
+No target firmware toolchain run was performed locally. L3 is not claimed without same-SHA XY-C1 + TRX + artifact evidence; physical L4 remains NOT VERIFIED.
+
+Next: recheck Actions on the handoff commit, then continue RC/PID1 startup-result propagation from `init_router_result_policy.h` and its production consumers. Implement a concrete defect and host regression; don't repeat completed NVRAM snapshot work.
+ 
+---
+
 ## 2027-01-02 — Align FRP publication checker with the injected mv wrapper
 
 - Parent main SHA: 5d6af476ec46e25562d7b5ac01d9b4bb2162b1a8; resulting commit: THIS COMMIT.
