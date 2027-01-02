@@ -1,3 +1,13 @@
+## 2027-01-02 — Restore LAN DHCP checker’s normalized argument spacing
+
+- Base main SHA: `e7cbb4cb6d0dd1d27a1ef286a3cccb56d048feeb`; resulting commit: THIS COMMIT.
+- Exact-head WAN DHCP callback #53261007575 failed at `scripts/check_lan_dhcp_deconfig.py:1107` after its preceding DHCP callback, interface-name, lease-policy and udhcpc release-policy regressions passed. The checker applies `" ".join(source.split())`, which collapses whitespace runs but retains one space after opening parentheses and commas. Its expected SIGUSR2 and PID-scoped stop tokens had incorrectly removed those spaces, rejecting the correct existing `stop_udhcpc_lan()` implementation.
+- Restored the argument spacing produced by the checker’s own normalization. No production C, runtime policy or regression executable changed; no behavior assertion was weakened.
+- A focused local Python reproduction of the exact normalization/token assertions passed. The full checker and full host suite were not run locally; no full local checkout/toolchain is available.
+- On exact current checker tree `e7cbb4c`, WAN route #53261007591 PASS, USB modem identity #53261007476 PASS, AI handoff #53261007426 PASS and workflow-size guard #53261007557 PASS. WAN DHCP #53261007575 failed only at the checker assertion above. XY-C1 #53261007489 was still building; TRX and artifact steps were pending at last inspection. L3 remains unverified; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Align WAN-down integration contracts and repair LAN checker tokenization
 
 - Base main SHA: `1a5197d2a005bb51664a1697cd1cad7ce2733775`; resulting commit: THIS COMMIT.

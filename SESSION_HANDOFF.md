@@ -2,11 +2,11 @@
 
 ## Current repository state
 
-- Live `main` immediately before this checkpoint: `1a5197d2a005bb51664a1697cd1cad7ce2733775`; fetch it again before every write.
-- Product commit `1a5197d2a005bb51664a1697cd1cad7ce2733775` changed `wan_down_internal()` to capture modem identity and wired-WAN protocol through one `USB_MODEM_WAN_IDENTITY_RUNTIME` NVRAM snapshot. This commit only repairs integration contracts.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Never modify it. PR #1 remains closed/legacy.
+- Live `main` at the start of this slice: `e7cbb4cb6d0dd1d27a1ef286a3cccb56d048feeb`; fetch it again before every write.
+- Product-source baseline `1a5197d2a005bb51664a1697cd1cad7ce2733775` contains the WAN-down coherent modem/protocol snapshot in `wan_down_internal()`. Descendant `e7cbb4cb6d0dd1d27a1ef286a3cccb56d048feeb` contains the integration-contract corrections plus the remaining LAN DHCP checker-token defect being corrected in this commit.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; the live ref and its preservation marker were read and match. Never modify it. PR #1 remains closed/legacy.
 - Main-only: complete blobs → one tree → one parented commit → non-force expected-SHA ref update. No branches, partial commits or force push.
-- No local checkout, compiler/toolchain or physical router. Local tests NOT RUN; hardware L4 NOT VERIFIED.
+- No full local source checkout, firmware compiler/toolchain or physical router is available. Only the focused Python checker-token reproduction was run locally; hardware L4 NOT VERIFIED.
 
 ## Active task
 
@@ -20,20 +20,21 @@
 ## Verification boundary
 
 - Exact source SHA `1a5197d2a005bb51664a1697cd1cad7ce2733775`:
-  - USB modem identity #53260692143 FAIL: stale WAN-down accumulator assertion.
-  - WAN route #53260692291 FAIL: duplicate PPPoE-MWAN lifecycle contracts still expected the old standalone protocol getter.
-  - WAN DHCP callback #53260692275 FAIL: LAN stop checker compared spaced expected strings against a compacted function body.
-  - AI handoff docs #53260692141 PASS; workflow-size guard #53260692171 PASS; WAN DNS static-mode snapshot #53260692293 PASS; numerous other lifecycle/HTTPD/MiniUPnP checks passed.
-  - XY-C1 #53260692213, Wireless DBDC #53260692134, NVRAM audit #53260692131 and WAN teardown #53260692177 were still running at the last exact-head query. Firmware L3 not verified.
-- Older SHA `372911960b4c4e19688849bddfe7f5e6b2527716`: XY-C1 host validation passed the WAN IPv4 startup snapshot GNU89 + ASan/UBSan test, but firmware Build/TRX/artifact steps were skipped; that does not validate current WAN-down source.
-- This commit only changes checkers/workflow/docs; fresh exact-head Actions are required. No local tests were executed.
+  - WAN DHCP callback #53260692275 FAIL, WAN route #53260692291 FAIL and USB modem identity #53260692143 FAIL on the first integration-contract attempt.
+  - WAN teardown #53260692177 PASS, NVRAM transaction audit #53260692131 PASS, Wireless DBDC #53260692134 PASS (both JCG-Q10Pro and JCG-836PRO firmware cross-build, TRX verification and artifact upload succeeded).
+  - XY-C1 #53260692213 stopped before firmware build because its PPPoE-MWAN lifecycle contract still expected the old split WAN-down protocol read.
+- Exact descendant checker tree `e7cbb4cb6d0dd1d27a1ef286a3cccb56d048feeb`:
+  - WAN route #53261007591 PASS; USB modem identity #53261007476 PASS; WAN DHCP callback #53261007575 FAIL at `scripts/check_lan_dhcp_deconfig.py:1107`, caused by the incorrect whitespace-free expected call tokens. Its preceding WAN callback, interface-name, DHCP lease and udhcpc release-policy steps passed.
+  - AI handoff docs #53261007426 PASS; workflow-size guard #53261007557 PASS; HTTPD, MiniUPnP and 802.1x workflows PASS.
+  - XY-C1 #53261007489 was IN_PROGRESS at `Build XY-C1`; TRX verification and artifact upload were PENDING at the last inspection. No L3 claim until the current product-source descendant completes all target stages.
+- This commit corrects only the LAN source-contract tokens plus the log and handoff. The focused local Python reproduction passed; full local checker/host suite NOT RUN. Firmware L3 for the WAN-down product slice remains NOT VERIFIED; physical L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and verify frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact-head WAN DHCP callback #, WAN route, and USB modem identity Actions. Confirm the LAN stop checker, both PPPoE-MWAN snapshot contracts and USB WAN-down assertion all pass.
-3. Recheck XY-C1 and Wireless DBDC by exact `head_sha`; inspect build, TRX validation and artifact-upload steps. Also inspect WAN teardown, NVRAM audit and source guard Actions.
-4. Fix the first causal new failure atomically; do not treat PENDING or older-SHA results as current validation. Keep firmware L3 and physical L4 claims bounded by actual evidence.
+1. Fetch live `main` and verify the frozen backup still points to `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect the WAN DHCP callback push Action for the new exact commit SHA; confirm the LAN deconfig checker passes this time and the remaining workflow steps complete.
+3. Reconcile the XY-C1 run for the latest product-source tree: Build XY-C1, TRX verification and artifact upload must all pass on a single matching SHA before calling L3 verified. The exact-source DBDC run for `1a5197d2a005bb51664a1697cd1cad7ce2733775` already passed both board builds, TRX checks and artifact uploads.
+4. Once the WAN snapshot integration gate closes, inspect `stop_wan_locked()` for any remaining cross-generation modem/protocol selector reads before selecting another P1 slice.
 
 ## Mandatory handoff checkpoint
 
