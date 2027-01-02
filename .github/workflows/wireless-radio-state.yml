@@ -1750,10 +1750,11 @@ jobs:
           assert "wireless_guest_bridge_detach_status" in guest_policy
           rt_guest_control = function_body(source, "control_guest_rt(int guest_on, int manual)")
           rt_guest_control_compact = "".join(rt_guest_control.split())
-          assert "unsignedintfailures_before=control_status.failure_count;" in rt_guest_control_compact
+          assert "unsignedintrollback_failures_before;" in rt_guest_control_compact
+          assert "rollback_failures_before=control_status.failure_count;" in rt_guest_control_compact
           assert (
               "wireless_guest_rollback_failure_requires_global_rollback("
-              "failures_before,control_status.failure_count)"
+              "rollback_failures_before,control_status.failure_count)"
           ) in rt_guest_control_compact
           assert "wireless_guest_ap_rollback(ifname_ap,IFNAME_2G_GUEST,IFNAME_INIC_GUEST_VLAN,&control_status);" in rt_guest_control_compact
           detach_compact = "".join(detach.split())
