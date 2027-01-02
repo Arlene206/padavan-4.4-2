@@ -1,3 +1,10 @@
+## 2027-01-01 — Fix second compact-form assertion in firewall recovery checker
+
+- The follow-up Firewall Startup Stability run on `8bbe68d2cee1a34a802d8851049c26c23a5f48eb` passed the earlier condition but reached line 702 and failed because the checker searched compacted source using the whitespace-preserving token `return rc_first_service_start_status(`.
+- Corrected the token to `returnrc_first_service_start_status(`. The failure is confined to the source-contract checker; production C and its behavior are unchanged. The next exact-SHA Firewall Startup Stability run is authoritative.
+
+---
+
 ## 2027-01-01 — Align DNSMasq KMS checker with the new recovery latch
 
 - The DNSMasq lifecycle workflow on `027a9bb341fe06266a9753eca2a84c247ad41857` failed at `check_dnsmasq_integer_options.py:239`. Its prior order assertion searched the first `if (!allow_listeners)`, which is now the new pre-stop latch assignment for VLMCSD recovery, rather than the later guarded DNS refresh block.

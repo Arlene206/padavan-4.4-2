@@ -699,7 +699,7 @@ assert "vlmcsd_restore_start_status" in refresh_compact[
     refresh_compact.index("if(remote_authorization_status!=0)"):
 ]
 assert "vlmcsd_dns_refresh_status" in refresh_compact[
-    refresh_compact.index("return rc_first_service_start_status("):
+    refresh_compact.index("returnrc_first_service_start_status("):
 ]
 assert "test_protected_listener_runtime_recovery_requires_grant_and_containment" in startup_test
 assert "test_protected_listener_restore_retries_until_start_and_dns_converge" in startup_test
