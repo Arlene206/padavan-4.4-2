@@ -1,3 +1,16 @@
+# 2027-01-02 会话记录
+
+- main 起点/接力点：`8f2fbe11d5654a16a37a1510ee045fcbd08fe0e5`；备份分支：`72f4f157a084f8184b9597ca5bf334b8080e5807`。
+- FRP：`a3891aabbde6ff109cb306c1af8a4e4cc7c6f301` 调整 watchdog cron 只读预检先于 config prepare 发布；回归测试覆盖 cron 失败不发布配置、prepare 失败不 teardown、成功路径顺序。
+- Wireless: `5a93b2b9ef6858b78637e79cd9271a3c1066b29b` 修正 checker 的 compact 字符串匹配（空白压缩会作用于字符串字面量）；更早提交包括 schedule 读取错误分类和 guest schedule 七字段快照读取。
+- WAN6：修复/迁移多个 callback-aware teardown source contract，避免旧的 public down helper 边界造成误报。
+- 当前精确 main SHA 的关联 Actions：
+  - Wireless radio state regression: completed/success (53313107301, undefined)
+  - XY-C1 Firmware Validation: completed/success (53313107332, undefined)
+- 后续第一项：审计 FRP 配置读路径的跨字段快照原子性，补可复现回归测试后再改代码。
+
+---
+
 # 2027-01-02 — Complete strict radio schedule source-contract migration
 
 - Exact Wireless run #53312960158 on a5e2c06d22ac40e8041f10207f8b5de78ec4032f progressed through the compiled radio-policy, EEPROM/LED, Ralink config, bridge, and guest isolation checks (all PASS), then failed at embedded source-checker line 645. A second, older assertion still required wireless_apcli_snapshot_int() inside wireless_radio_schedule_state_status_internal(); changed it to require the strict binary helper. Other integer snapshot assertions in the same block are for mode/apply/count, not radio selectors, and remain untouched.
