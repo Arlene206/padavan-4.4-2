@@ -263,6 +263,40 @@ stop_return = stop_sit_compact.index("return-1;", stop_restore)
 assert stop_probe < stop_failure < stop_capture < stop_log < stop_restore < stop_return
 
 
+# IPv6 teardown must not combine a service selector and saved runtime
+# interface read from different NVRAM generations.
+teardown_policy = (ROOT / "trunk/user/rc/src/wan6_teardown_policy.h").read_text(encoding="utf-8")
+teardown_test = (ROOT / "trunk/user/rc/src/tests/wan6_teardown_policy.c").read_text(encoding="utf-8")
+teardown_reader = function_body(
+    teardown_policy, "wan6_teardown_config_snapshot_read_with("
+)
+teardown_fields = teardown_reader.index('fields[0].param_name = "ip6_service"')
+teardown_ifname = teardown_reader.index("fields[1].param_name = ifname_key")
+teardown_transaction = teardown_reader.index("rc_wan_nvram_copy_snapshot(")
+assert teardown_fields < teardown_ifname < teardown_transaction
+assert "wan%d_ifname6" in teardown_reader
+assert "ipv6_service_type_parse_value_status(" in teardown_reader
+wan_down = function_body(SOURCE, "int wan6_down(")
+wan_down_compact = "".join(wan_down.split())
+teardown_snapshot_call = wan_down_compact.index(
+    "wan6_teardown_config_snapshot_read_with("
+)
+teardown_service = wan_down_compact.index("ipv6_type=teardown_snapshot.ipv6_type")
+teardown_previous_ifname = wan_down_compact.index(
+    "previous_ifname=teardown_snapshot.previous_ifname"
+)
+assert teardown_snapshot_call < teardown_service < teardown_previous_ifname
+assert "get_ipv6_type_status(" not in wan_down
+assert 'get_wan_unit_value_copy_status(unit,"ifname6"' not in wan_down_compact
+for case in (
+    "test_teardown_selector_and_runtime_ifname_share_one_generation",
+    "test_teardown_snapshot_read_failure_closes_and_discards",
+    "test_teardown_snapshot_close_and_begin_failures_are_visible",
+):
+    assert case in teardown_test and case + "();" in function_body(
+        teardown_test, "int\nmain(void)"
+    )
+
 # Runtime metadata cleanup preserves the errno paired with its first nonzero
 # status even though it always attempts the independent interface-name clear.
 metadata_clear = function_body(POLICY, "wan6_clear_runtime_metadata(")

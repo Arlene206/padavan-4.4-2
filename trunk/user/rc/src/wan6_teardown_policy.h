@@ -3,6 +3,74 @@
 
 #include <errno.h>
 #include <string.h>
+#include <stdio.h>
+#include "ipv6_service_type_policy.h"
+#include "wan_nvram_status_policy.h"
+
+#define WAN6_TEARDOWN_SERVICE_VALUE_SIZE 32U
+#define WAN6_TEARDOWN_IFNAME_SIZE 16U
+
+struct wan6_teardown_config_snapshot {
+	int ipv6_type;
+	char previous_ifname[WAN6_TEARDOWN_IFNAME_SIZE];
+};
+
+/*
+ * Service type and the saved runtime interface jointly determine which
+ * device wan6_down() is allowed to flush. Read both while one NVRAM
+ * transaction is held; independent reads can combine a newly selected
+ * service with the previous generation's interface identity.
+ */
+static inline int
+wan6_teardown_config_snapshot_read_with(
+	int unit, int disabled_type, int first_enabled_type,
+	struct wan6_teardown_config_snapshot *snapshot,
+	rc_wan_nvram_transaction_fn begin_transaction,
+	rc_wan_nvram_get_fn get_value,
+	rc_wan_nvram_transaction_fn end_transaction, void *context)
+{
+	struct wan6_teardown_config_snapshot candidate;
+	struct rc_wan_nvram_snapshot_field fields[2];
+	char service_value[WAN6_TEARDOWN_SERVICE_VALUE_SIZE];
+	char ifname_key[32];
+	int length, status;
+
+	if (!snapshot)
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+	if (unit < 0 || !begin_transaction || !get_value ||
+	    !end_transaction)
+		return EINVAL;
+	memset(&candidate, 0, sizeof(candidate));
+
+	length = snprintf(ifname_key, sizeof(ifname_key),
+			  "wan%d_ifname6", unit);
+	if (length < 0)
+		return errno > 0 ? errno : EIO;
+	if ((size_t)length >= sizeof(ifname_key))
+		return ENAMETOOLONG;
+
+	fields[0].param_name = "ip6_service";
+	fields[0].destination = service_value;
+	fields[0].destination_size = sizeof(service_value);
+	fields[1].param_name = ifname_key;
+	fields[1].destination = candidate.previous_ifname;
+	fields[1].destination_size = sizeof(candidate.previous_ifname);
+	status = rc_wan_nvram_copy_snapshot(
+		fields, 2U, begin_transaction, get_value,
+		end_transaction, context);
+	if (status == 0)
+		status = ipv6_service_type_parse_value_status(
+			service_value, disabled_type, first_enabled_type,
+			&candidate.ipv6_type);
+	if (status != 0) {
+		memset(snapshot, 0, sizeof(*snapshot));
+		return status;
+	}
+
+	*snapshot = candidate;
+	return 0;
+}
 
 /*
  * Select the interface that actually owns the IPv6 state being torn down.

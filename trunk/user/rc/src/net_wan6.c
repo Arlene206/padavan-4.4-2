@@ -2371,11 +2371,12 @@ native_failed:
 
 int wan6_down(char *wan_ifname, int unit)
 {
+	struct wan6_teardown_config_snapshot teardown_snapshot;
+	struct nvram_transaction transaction;
 	int ipv6_type, stop_status, stop_errno, status, operation_status;
 	int failure_errno = 0;
 	int clear_status, previous_if_exists, sit_if_exists, ipv6_sit;
 	int presence_status;
-	char previous_ifname_buffer[IFNAMSIZ] = {0};
 	char *previous_ifname, *wan6_ifname;
 
 	errno = 0;
@@ -2388,29 +2389,20 @@ int wan6_down(char *wan_ifname, int unit)
 		return stop_status;
 	}
 	errno = 0;
-	status = get_ipv6_type_status(&ipv6_type);
+	status = wan6_teardown_config_snapshot_read_with(
+		unit, IPV6_DISABLED, IPV6_NATIVE_STATIC, &teardown_snapshot,
+		wan6_snapshot_transaction_begin, wan6_snapshot_transaction_get,
+		wan6_snapshot_transaction_end, &transaction);
 	if (status != 0) {
 		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		logmessage("WAN IPv6",
-			   "refusing IPv6 teardown because service configuration cannot be read (status=%d)",
-			   status);
-		errno = failure_errno;
-		return status;
-	}
-
-	errno = 0;
-	status = get_wan_unit_value_copy_status(
-		unit, "ifname6", previous_ifname_buffer,
-		sizeof(previous_ifname_buffer));
-	if (status != 0) {
-		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
-		logmessage("WAN IPv6",
-			   "refusing IPv6 teardown because previous interface identity cannot be read for unit %d (status=%d)",
+			   "refusing IPv6 teardown because coherent service/interface identity cannot be read for unit %d (status=%d)",
 			   unit, status);
 		errno = failure_errno;
 		return status;
 	}
-	previous_ifname = previous_ifname_buffer;
+	ipv6_type = teardown_snapshot.ipv6_type;
+	previous_ifname = teardown_snapshot.previous_ifname;
 	previous_if_exists = 0;
 	if (previous_ifname[0]) {
 		errno = 0;
