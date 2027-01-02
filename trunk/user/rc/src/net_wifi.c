@@ -2712,6 +2712,41 @@ check_inic_mii_rebooted(void)
 }
 #endif
 
+/*
+ * The watchdog must distinguish an overlong stored schedule from a failed
+ * NVRAM transaction. rc_wan_nvram_copy_value() intentionally collapses both
+ * into errno-style statuses, so read the checked value first and tag only the
+ * bounded-copy overflow that is proven to originate in the stored string.
+ */
+static int
+wireless_watchdog_schedule_read_value(struct nvram_transaction *transaction,
+                                      const char *name, char *buffer,
+                                      size_t buffer_size)
+{
+	char *stored_value = NULL;
+	int api_result, saved_errno, status;
+
+	if (!transaction || !name || !name[0] || !buffer || buffer_size == 0)
+		return EINVAL;
+
+	errno = 0;
+	api_result = wireless_apcli_snapshot_get(transaction, name, &stored_value);
+	saved_errno = errno;
+	status = rc_wan_nvram_read_status(api_result, saved_errno);
+	if (status != 0)
+		return status;
+	if (api_result == 0)
+		stored_value = "";
+	else if (!stored_value)
+		return EIO;
+
+	status = wireless_guest_schedule_value_copy_status(
+		stored_value, buffer, buffer_size);
+	if (status == EOVERFLOW)
+		return watchdog_wireless_schedule_config_error_tag(ENAMETOOLONG);
+	return status;
+}
+
 /* Read a radio schedule value from the caller's checked NVRAM snapshot. */
 static int
 wireless_radio_schedule_read_value(struct nvram_transaction *transaction,
@@ -2909,19 +2944,16 @@ wireless_watchdog_schedule_snapshot_status(int is_5g, int *enabled_state,
 	radio_read_status = wireless_apcli_snapshot_int(
 		&transaction, radio_key, &radio_enabled);
 	if (radio_read_status == 0 && radio_enabled) {
-		radio_schedule_status = wireless_radio_schedule_read_value(
+		radio_schedule_status = wireless_watchdog_schedule_read_value(
 			&transaction, radio_date_key, radio_date, sizeof(radio_date));
 		if (radio_schedule_status == 0)
-			radio_schedule_status = wireless_radio_schedule_read_value(
+			radio_schedule_status = wireless_watchdog_schedule_read_value(
 				&transaction, radio_weekday_key, radio_weekday_time,
 				sizeof(radio_weekday_time));
 		if (radio_schedule_status == 0)
-			radio_schedule_status = wireless_radio_schedule_read_value(
+			radio_schedule_status = wireless_watchdog_schedule_read_value(
 				&transaction, radio_weekend_key, radio_weekend_time,
 				sizeof(radio_weekend_time));
-		if (radio_schedule_status == ENAMETOOLONG)
-			radio_schedule_status = watchdog_wireless_schedule_config_error_tag(
-				radio_schedule_status);
 		if (radio_schedule_status == 0) {
 			radio_schedule_status = wireless_guest_schedule_config_status(
 				radio_date, radio_weekday_time, radio_weekend_time);
@@ -2956,9 +2988,6 @@ wireless_watchdog_schedule_snapshot_status(int is_5g, int *enabled_state,
 				guest_schedule_status = wireless_guest_schedule_read_value(
 					&transaction, guest_weekend_key, guest_weekend_time,
 					sizeof(guest_weekend_time));
-			if (guest_schedule_status == ENAMETOOLONG)
-				guest_schedule_status = watchdog_wireless_schedule_config_error_tag(
-					guest_schedule_status);
 			if (guest_schedule_status == 0) {
 				guest_schedule_status = wireless_guest_schedule_config_status(
 					guest_date, guest_weekday_time, guest_weekend_time);
