@@ -555,7 +555,14 @@ assert "wan6_teardown_needs_previous_interface_cleanup(" in down
 
 
 callback = function_body(wan6, "int dhcp6c_main(int argc, char **argv)")
-cr = callback.index("wan6_read_dhcp_callback_snapshot(&callback_snapshot)")
+cr = callback.index(
+    "settings_status = wan6_read_dhcp_callback_snapshot("
+)
+cr_end = callback.index(";", cr)
+callback_snapshot_call = callback[cr:cr_end]
+assert 'callback_reason = getenv("REASON");' in callback[:cr]
+assert "&callback_snapshot" in callback_snapshot_call
+assert 'strcmp(callback_reason, "LAN_PD_EXPIRE") == 0' in callback_snapshot_call
 ce = callback.index("if (settings_status != 0)", cr)
 csaved = callback.index("saved_errno = settings_status;", ce)
 cu = callback.index("dhcp6c_callback_session_unlock(callback_fd)", csaved)
