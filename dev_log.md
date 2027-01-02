@@ -1,3 +1,10 @@
+## 2027-01-02 — Scope AP-mode checker assertion to the split-reader caller
+
+- Parent main SHA: e4456a767cf473c835842f8aed85fc85912a654b; resulting commit: THIS COMMIT.
+- Reviewing the prior manual-disconnect checker repair caught a second adjacent assertion that still applied the standalone `ap_mode_status` return contract to every function except `get_wan_ip4()`. `manual_wan_disconnect()` intentionally consumes AP mode from its combined WAN/modem transaction snapshot and has no standalone `ap_mode_status` variable.
+- Scoped that assertion specifically to `try_wan_reconnect()`, the remaining function in this loop that uses the separate checked mode reader. Kept the full snapshot/fail-closed/manual stop-path assertions added by the parent commit. No production C changes.
+- Exact-head process validation for parent `e4456a767cf473c835842f8aed85fc85912a654b` was still running at last poll; its checker may reach this second stale assertion before this correction. Revalidate the replacement SHA.
+
 ## 2027-01-02 — Align process lifecycle contract with manual WAN disconnect snapshot
 
 - Base main SHA: 444efb02feb9cad92ee930de30b43a74513d0cff; resulting commit: THIS COMMIT.

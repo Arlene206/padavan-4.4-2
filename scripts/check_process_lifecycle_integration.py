@@ -7004,9 +7004,8 @@ for signature in (
             < function_compact.index(full_restart_errno_capture)
             < function_compact.index(full_restart_l2tp_merge)
         )
-    elif signature != "get_wan_ip4(int only_broadband_wan)":
-        # get_wan_ip4() handles the checked route-mode/WAN snapshot failure
-        # above and deliberately returns INADDR_ANY with errno=status.
+    elif signature == "try_wan_reconnect(int try_use_modem, long pause_in_seconds)":
+        # This function still consumes the standalone checked mode reader.
         assert "if (ap_mode_status != 0)" in function, signature
         assert "return ap_mode_status;" in function, signature
 
