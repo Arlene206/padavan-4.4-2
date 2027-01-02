@@ -70,13 +70,14 @@ require('DDNSTO_START_WAIT_ATTEMPTS=5' in script and
         '1) ;;' in wait_started_body and '*) return 2 ;;' in wait_started_body and
         'if ! sleep 1; then' in wait_started_body and 'return 1' in wait_started_body,
         "startup must retry only confirmed ABSENT and fail closed on UNKNOWN/wait errors")
-require('[ ! -x "$DDNSTO_BIN" ]' in prepare_start_body and
-        'ddnsto_start_id=$(nvram get_checked ddnsto_id)' in prepare_start_body and
+require('ddnsto_start_snapshot=$(nvram get_snapshot_checked -- ddnsto_enable ddnsto_id)' in prepare_start_body and
+        'ddnsto_start_snapshot_status=$?' in prepare_start_body and
+        'return "$ddnsto_start_snapshot_status"' in prepare_start_body and
         '[ -z "$ddnsto_start_id" ]' in prepare_start_body and
         'DDNSTO_START_CONFIG_READY=1' in prepare_start_body and
-        'return "$ddnsto_start_id_status"' in prepare_start_body and
+        'ddnsto_enable_value=' in clear_start_body and
         'ddnsto_start_id=' in clear_start_body,
-        "DDNSTO executable and identity must be captured in a reusable preflight before teardown")
+        "DDNSTO executable and identity must be captured in a reusable transaction-backed preflight before teardown")
 require('ddnsto_prepare_start_config || return $?' in start_body and
         'if ! kill_z; then' in start_body and
         'ddnsto_clear_start_config' in start_body and
@@ -195,8 +196,9 @@ require('ddnsto_start_snapshot=$(nvram get_snapshot_checked -- ddnsto_enable ddn
         "DDNSTO enable selector and identity must come from one status-bearing NVRAM snapshot")
 require('ddnsto_decode_snapshot_field()' in script and 'base64 -d' in script and
         'ddnsto_decode_snapshot_field "$1"' in prepare_start_body and
-        'ddnsto_decode_snapshot_field "$2"' in prepare_start_body,
-        "DDNSTO snapshot fields must be validated and decoded before process changes")
+        'ddnsto_decode_snapshot_field "$2"' in prepare_start_body and
+        "-e '/^ddnsto_decode_snapshot_field() {$/,/^}/p'" in test,
+        "DDNSTO snapshot fields must be imported, validated and decoded before process changes")
 require('case "$ddnsto_enable_value" in' in prepare_start_body and
         "''|0|1)" in prepare_start_body and
         'DDNSTO启用选择值无效' in prepare_start_body and
