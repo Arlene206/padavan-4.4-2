@@ -549,6 +549,31 @@ jobs:
           assert "metadata_status = 1;" in net
           assert "return metadata_status;" in net
           assert net.count("modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0") == 3
+          def assert_identity_rejection_fails(function_source, gate):
+              begin = function_source.index(gate)
+              finish = function_source.index("goto out_unlock;", begin)
+              rejected = function_source[begin:finish]
+              assert "metadata_status = 1;" in rejected
+              assert rejected.index("metadata_status = 1;") < rejected.index(
+                  "modem_node_file_remove(MODEM_NODE_DIR, device_name)"
+              )
+
+          assert_identity_rejection_fails(
+              net, "if (!get_usb_port_by_device(device_name"
+          )
+          assert_identity_rejection_fails(
+              net, "if (!modem_node_usb_identity_is_valid(usb_port_id, devnum))"
+          )
+          tty = body(hotplug, "int mdev_tty_main(")
+          assert_identity_rejection_fails(
+              tty, "if (!get_usb_interface_by_device(device_name"
+          )
+          assert_identity_rejection_fails(
+              tty, "if (!get_usb_port_by_interface_string(usb_interface_id"
+          )
+          assert_identity_rejection_fails(
+              tty, "if (!modem_node_usb_identity_is_valid(usb_port_id, devnum))"
+          )
           modem_notify = body(hotplug, "static int\nnotify_usb_hotplug_event(")
           assert "notify_rc_status(event_name)" in modem_notify
           assert "errno > 0 ? errno : EIO" in modem_notify

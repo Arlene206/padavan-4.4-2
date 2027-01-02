@@ -1,3 +1,11 @@
+## 2027-01-02 — Fail hotplug when USB modem identity metadata cannot be resolved
+
+- Parent main SHA: 93f5e16e21504406d84477c920eab14ea2be7872; resulting commit: THIS COMMIT.
+- Reviewed NDIS and control-TTY hotplug ADD handlers after the NDIS fail-closed change. Five identity-discovery failure branches (NDIS USB-parent lookup, NDIS devnum/port validation, TTY interface lookup, TTY USB-parent lookup and TTY devnum/port validation) removed stale metadata but only set `metadata_status = 1` if that cleanup itself failed. When cleanup succeeded, each handler returned zero even though it had deliberately refused to publish the new physical identity and skipped the modem hotplug notification.
+- Set the failure result before the best-effort stale-metadata removal in all five branches. Cleanup failure continues to preserve the nonzero result. This matches WDM hotplug's fail-closed behavior and the existing TTY endpoint-inventory rejection path.
+- Extended the exact USB modem workflow source-contract regression to check that the nonzero status is set before stale-file cleanup in each NDIS/TTY identity-rejection branch.
+- Exact parent XY-C1 firmware run #53265967511 remains in progress; exact parent USB WDM/NDIS workflow #53265967657 PASS. Revalidate all firmware and hotplug checks on this commit. Physical router L4 remains NOT VERIFIED.
+
 ## 2027-01-02 — Preserve the USB sysfs lookup pointer type
 
 - Parent main SHA: 2883326e378bd89dfcf00b8548066f7e37edc88f; resulting commit: THIS COMMIT.

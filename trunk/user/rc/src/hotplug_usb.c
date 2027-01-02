@@ -627,6 +627,7 @@ int mdev_net_main(int argc, char **argv)
 	/* Resolve the physical USB identity before publishing a preferred NDIS node. */
 	usb_port_id[0] = '\0';
 	if (!get_usb_port_by_device(device_name, usb_port_id, sizeof(usb_port_id))) {
+		metadata_status = 1;
 		usb_dbg("(%s): USB parent topology is not ready; refusing modem metadata.\n", device_name);
 		if (modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0) {
 			usb_dbg("(%s): Failed to remove stale NDIS metadata.\n", device_name);
@@ -637,6 +638,7 @@ int mdev_net_main(int argc, char **argv)
 	usb_port_id[sizeof(usb_port_id) - 1] = '\0';
 	devnum = get_usb_devnum(usb_port_id);
 	if (!modem_node_usb_identity_is_valid(usb_port_id, devnum)) {
+		metadata_status = 1;
 		usb_dbg("(%s): USB device number is invalid; refusing modem metadata.\n", device_name);
 		if (modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0) {
 			usb_dbg("(%s): Failed to remove stale NDIS metadata.\n", device_name);
@@ -737,6 +739,7 @@ int mdev_tty_main(int argc, char **argv)
 	usb_port_id[0] = '\0';
 	usb_interface_id[0] = '\0';
 	if (!get_usb_interface_by_device(device_name, usb_interface_id, sizeof(usb_interface_id))) {
+		metadata_status = 1;
 		usb_dbg("(%s): USB interface topology is not ready; refusing modem metadata.\n", device_name);
 		if (modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0) {
 			usb_dbg("(%s): Failed to remove stale TTY metadata.\n", device_name);
@@ -746,6 +749,7 @@ int mdev_tty_main(int argc, char **argv)
 	}
 	usb_interface_id[sizeof(usb_interface_id) - 1] = '\0';
 	if (!get_usb_port_by_interface_string(usb_interface_id, usb_port_id, sizeof(usb_port_id))) {
+		metadata_status = 1;
 		usb_dbg("(%s): USB parent topology is not ready; refusing modem metadata.\n", device_name);
 		if (modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0) {
 			usb_dbg("(%s): Failed to remove stale TTY metadata.\n", device_name);
@@ -756,6 +760,7 @@ int mdev_tty_main(int argc, char **argv)
 	usb_port_id[sizeof(usb_port_id) - 1] = '\0';
 	devnum = get_usb_devnum(usb_port_id);
 	if (!modem_node_usb_identity_is_valid(usb_port_id, devnum)) {
+		metadata_status = 1;
 		usb_dbg("(%s): USB device number is invalid; refusing modem metadata.\n", device_name);
 		if (modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0) {
 			usb_dbg("(%s): Failed to remove stale TTY metadata.\n", device_name);
