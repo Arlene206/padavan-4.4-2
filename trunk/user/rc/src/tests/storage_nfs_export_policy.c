@@ -483,27 +483,27 @@ test_nfs_export_mountpoint_escapes_path_metacharacters(void)
 	errno = 0;
 	assert(storage_nfs_export_format_mountpoint(
 		"/media/bad\\057escape", export_path, sizeof(export_path)) == -1);
-	assert(errno == EINVAL && export_path[0] == '\\0');
+	assert(errno == EINVAL && export_path[0] == '\0');
 	assert(storage_nfs_export_format_mountpoint(
 		"/media/../etc", export_path, sizeof(export_path)) == -1);
-	assert(errno == EINVAL && export_path[0] == '\\0');
+	assert(errno == EINVAL && export_path[0] == '\0');
 	assert(storage_nfs_export_format_mountpoint(
 		"/media/./disk", export_path, sizeof(export_path)) == -1);
-	assert(errno == EINVAL && export_path[0] == '\\0');
+	assert(errno == EINVAL && export_path[0] == '\0');
 	assert(storage_nfs_export_format_mountpoint(
 		"/media//disk", export_path, sizeof(export_path)) == -1);
-	assert(errno == EINVAL && export_path[0] == '\\0');
+	assert(errno == EINVAL && export_path[0] == '\0');
 	assert(storage_nfs_export_format_mountpoint(
 		"/media/disk/", export_path, sizeof(export_path)) == -1);
-	assert(errno == EINVAL && export_path[0] == '\\0');
+	assert(errno == EINVAL && export_path[0] == '\0');
 	assert(storage_nfs_export_format_mountpoint(
 		"/tmp/disk", export_path, sizeof(export_path)) == -1);
-	assert(errno == EINVAL && export_path[0] == '\\0');
+	assert(errno == EINVAL && export_path[0] == '\0');
 
 	errno = 0;
 	assert(storage_nfs_export_format_mountpoint(
 		"/media/AiDisk_1", too_small, sizeof(too_small)) == -1);
-	assert(errno == ENAMETOOLONG && too_small[0] == '\\0');
+	assert(errno == ENAMETOOLONG && too_small[0] == '\0');
 }
 
 static void

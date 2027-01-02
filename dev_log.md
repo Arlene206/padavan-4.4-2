@@ -1,3 +1,10 @@
+## 2027-01-02 — Fix NFS export regression NUL character constants
+
+- Parent main: `ccb67bc4e1a7ff5c01175e5c4936295697815eaa`. Exact-SHA NFS workflow #53326583010 failed in GNU89 compilation of `storage_nfs_export_policy.c`: seven new assertions used the C multi-character literal `'\\0'` (two source backslashes) rather than the NUL character literal `'\0'`. Corrected those seven test literals; production formatter and writer are unchanged.
+- The same workflow's shell-syntax and NFS start/reload lifecycle steps passed. The policy test executable did not run because compilation stopped at the malformed character constants. Firefly configuration credential/INI regression #53326583012 passed on the parent; other independent parent workflows were still running at last observation.
+- Exact-child Actions for this test correction are pending after push. No firmware build result is inferred from the parent. Hardware L4 NOT VERIFIED.
+
+
 ## 2027-01-02 — Escape removable-media mountpoints before writing NFS exports
 
 - Parent main: `cec864816bd76cb585ad1d857d4c164726c9f861`. `write_nfsd_exports()` copied the `/proc/mounts` token directly into `/etc/exports`. Procfs escapes whitespace and backslashes, but leaves exports-file syntax characters such as `#`, parentheses and quotes untouched; Linux `exports(5)` specifies backslash plus three octal digits for spaces and unusual pathname characters.
