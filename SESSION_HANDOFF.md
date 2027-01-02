@@ -1,18 +1,18 @@
-## 2027-01-02 — Isolate shared firewall snapshot validator dependencies
+## 2027-01-02 — Correct shared-snapshot checker signature/body boundary
 
-- Current main before this checkpoint: `4ee096d57c4adf7f270a1982465b0acf020d4444`.
-- Exact Firewall Startup Stability Regression `#53246651403` failed at step 16, `Compile and run firewall shared filter NVRAM snapshot regression`. Steps 6–15, including the repaired IP/NVRAM checker and NAT/DMZ contracts, passed. The dedicated GNU89 ASan/UBSan snapshot test did not compile.
-- Compiler cause: `firewall_filter_shared_snapshot_policy.h` included the broad `firewall_filter_policy.h`, pulling unrelated `static` helpers and their PPP/netmask dependencies into a focused host test. `-Werror=unused-function` correctly rejected those unrelated functions; no runtime assertion ran at step 16.
-- Fix moves the three validators actually shared by this snapshot (URL entry count, MAC filter mode, MAC entry count) into the small `firewall_filter_entry_policy.h` as `static inline` functions. The broad policy and snapshot policy include this narrow header; the shared snapshot no longer imports the large filter-helper surface. Workflow path filters and the source contract now cover the new header. No compiler warning flags were relaxed.
-- Targeted dependency/self-check: PASS. Exact-main validation for the follow-up commit is PENDING until Actions are created.
-- PR #1 inventory: closed/unmerged, head `ba48e22609e0c81ad757b06756fe91d05f39cbf6`; its AliDDNS HMAC/CA bootstrap work is already present on main in expanded form (OpenSSL 3 EVP_MAC helper with bounded EINTR, session helper, transactional CA-stage rollback, expanded tests/workflow/checker). The PR ref itself is gone; immutable head SHA was inspected. No additional PR code needs porting.
-- Next action: inspect the follow-up exact-main Firewall Startup Stability run and continue at the first failing step. After this shared snapshot test and remaining steps pass, resume the Transmission/Aria multi-table generation audit noted below. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Current main before this checkpoint: `be8280d0cf53dffe68397eb2c90e3f892f6aca7e`.
+- Exact Firewall Startup Stability Regression `#53246895661` failed at step 16 after the GNU89 ASan/UBSan shared-filter snapshot test itself printed `Firewall shared filter snapshot: PASS`.
+- Root cause: `check_firewall_filter_shared_snapshot.py` extracted only the function body with `body(...)`, but then searched that body for the C function's parameter declaration. The production signature does include `const struct firewall_filter_shared_snapshot *shared_snapshot`; it is outside the extracted body. This was a checker bug, not a C/test failure.
+- Fix moves the signature assertion to a bounded source slice from the function name through its opening brace; the body assertion remains separate and still requires `shared_snapshot->multicast_enabled`. Targeted signature/body boundary check against fetched C: PASS.
+- On exact SHA `be8280d...`, Firewall steps 1–15 passed, including the previously failing NAT/DMZ contract and the shared-filter GNU89/ASan/UBSan test. Only the source checker at step 16 failed; subsequent firewall steps were skipped. AI handoff contract `#53246895631`, workflow size guard `#53246895379`, process lifecycle inventory `#53246895664`, AP/router consumer regression `#53246895517`, HTTPD `#53246895348`, and the listed MiniUPnP/802.1x checks passed. NVRAM audit `#53246895412`, XY-C1 `#53246895686` and Wireless DBDC `#53246895584` were still IN_PROGRESS at last read.
+- Next action: inspect exact-main Firewall Startup Stability for the checker repair and complete steps after 16. If the whole firewall suite passes, resume the cross-table settings audit (Transmission/Aria and VTS gates) and make the next production/test slice.
+- Firmware L3 and physical-router L4 are not claimed here; the exact SHA firmware checks above were still running at last poll.
 
 # Cross-session execution mandate
 
 ## Current repository state
 
-- Live `main`: `81e340439c3fd83cead53c7dacb90552ece8729c`.
+- Live `main`: `be8280d0cf53dffe68397eb2c90e3f892f6aca7e` (the parent of this active handoff checkpoint).
 - Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Historical refs and PR #1 remain untouched.
 - Main-only development. Build every logical slice as complete blobs + one tree + one commit; update `main` non-force with `expected_sha`. Never create partial per-file commits or force-push.
 - No local full firmware toolchain/build environment or physical router is available. Physical hardware L4 is NOT VERIFIED.

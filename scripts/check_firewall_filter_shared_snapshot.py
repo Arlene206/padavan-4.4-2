@@ -76,7 +76,10 @@ for marker in (
     "return count >= 0 && count <= 64;",
 ):
     assert marker in entry_policy, marker
-assert "const struct firewall_filter_shared_snapshot *shared_snapshot" in mangle
+mangle_signature_start = source.index("ipt_mangle_rules(")
+mangle_signature_end = source.index("{", mangle_signature_start)
+mangle_signature = source[mangle_signature_start:mangle_signature_end]
+assert "const struct firewall_filter_shared_snapshot *shared_snapshot" in mangle_signature
 assert "shared_snapshot->multicast_enabled" in mangle
 for helper in (
     "firewall_filter_shared_snapshot_read(",

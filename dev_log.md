@@ -1,3 +1,12 @@
+## 2027-01-02 — Fix shared-firewall checker signature extraction
+
+- Base main `be8280d0cf53dffe68397eb2c90e3f892f6aca7e`; exact Firewall Startup Stability run `#53246895661` passed steps 1–15, including the firewall shared-filter GNU89 ASan/UBSan regression (`Firewall shared filter snapshot: PASS`), then failed in `check_firewall_filter_shared_snapshot.py:79`.
+- The checker searched the extracted function body for the parameter declaration `const struct firewall_filter_shared_snapshot *shared_snapshot`; brace-aware extraction starts after the opening brace, so that declaration cannot appear in the returned body. The actual production signature was correct.
+- Moved the parameter assertion to a bounded signature slice ending at the function's opening brace. The body separately continues to require shared multicast consumption. Targeted signature/body source check: PASS.
+- Subsequent firewall steps were skipped after step 16; no full firewall workflow PASS yet. Other exact-head run outcomes are summarized in `SESSION_HANDOFF.md`; NVRAM audit, XY-C1 and Wireless DBDC were PENDING at last poll.
+- Commit: THIS COMMIT. Firmware L3 / physical-router L4: NOT VERIFIED.
+
+---
 ## 2027-01-02 — Narrow firewall shared-snapshot policy test dependencies
 
 - Base main `4ee096d57c4adf7f270a1982465b0acf020d4444`; exact Firewall Startup Stability run `#53246651403` passed the IP, NAT/DMZ and subsequent remote/VPN snapshot checks, then failed compiling the shared-filter snapshot regression.
