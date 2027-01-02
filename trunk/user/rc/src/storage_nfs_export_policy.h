@@ -36,16 +36,11 @@ storage_nfs_export_ipv6_service_type_status(
 	const struct storage_nfs_export_acl_snapshot *snapshot,
 	int disabled_value, int first_enabled_value, int *service_type)
 {
-	static const char *const service_names[] = {
-		"static", "dhcp6", "6in4", "6to4", "6rd"
-	};
-
 	if (!snapshot)
 		return EINVAL;
-	return ipv6_service_type_parse_status(
-		1, 0, snapshot->ipv6_service, service_names,
-		(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
-		disabled_value, first_enabled_value, service_type);
+	return ipv6_service_type_parse_value_status(
+		snapshot->ipv6_service, disabled_value,
+		first_enabled_value, service_type);
 }
 
 /*

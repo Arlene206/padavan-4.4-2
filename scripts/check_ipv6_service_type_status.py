@@ -895,6 +895,31 @@ assert "nvram_get_int(" not in nfs_exports
 assert "get_ap_mode()" not in nfs_exports
 assert "get_ipv6_type()" not in nfs_exports
 
+# vsftpd.conf must select its IPv4/IPv6 listener from the same transaction
+# generation as the FTP settings; a separate getter can cross an NVRAM update.
+ftp_config = function_body(storage, "int" + chr(10) + "write_vsftpd_conf(void)")
+ftp_ipv6_read = ftp_config.index(
+    'storage_read_transaction_string_status(&transaction, "ip6_service"'
+)
+ftp_transaction_end = ftp_config.index(
+    "transaction_end_status = nvram_transaction_end(&transaction);"
+)
+ftp_ipv6_parse = ftp_config.index(
+    "ipv6_service_type_parse_value_status("
+)
+ftp_config_stage = ftp_config.index(
+    'ftp_config_file_open("/etc/vsftpd.conf", &staged, &fp)'
+)
+assert (
+    ftp_config.index("nvram_transaction_begin(&transaction)") <
+    ftp_ipv6_read < ftp_transaction_end < ftp_ipv6_parse < ftp_config_stage
+)
+assert "get_ipv6_type_status(" not in ftp_config
+assert "ipv6_service_status" in ftp_config
+assert "test_standard_value_parser_preserves_service_type_compatibility" in (
+    ROOT / "trunk/user/shared/src/tests/ipv6_service_type_policy.c"
+).read_text()
+
 
 wan_vlan = function_body(net_wan, "config_vinet_wan(void)")
 wan_ipv6_read = wan_vlan.index("get_ipv6_type_status(&ipv6_type)")

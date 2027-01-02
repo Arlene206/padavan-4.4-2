@@ -41,4 +41,24 @@ ipv6_service_type_parse_status(int api_result, int saved_errno,
 	return 0;
 }
 
+/*
+ * Parse a successfully copied ip6_service value with the same compatibility
+ * rules as get_ipv6_type_status(): a missing/empty or unknown legacy selector
+ * means IPv6 disabled, while callers must pass read failures separately.
+ */
+static inline int
+ipv6_service_type_parse_value_status(const char *value,
+				     int disabled_value,
+				     int first_enabled_value,
+				     int *service_type)
+{
+	static const char *const service_names[] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
+	};
+
+	return ipv6_service_type_parse_status(
+		value ? 1 : 0, 0, value, service_names,
+		(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
+		disabled_value, first_enabled_value, service_type);
+}
 #endif

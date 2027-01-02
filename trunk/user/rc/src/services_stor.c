@@ -1258,7 +1258,8 @@ write_vsftpd_conf(void)
 	int config_status, saved_errno, i_ftp_mode, ftp_anon_rate_status;
 	int banner_product_status, transaction_end_status, transaction_end_errno;
 #if defined (USE_IPV6)
-	int ipv6_type, ipv6_type_status;
+	char ipv6_service_value[NVRAM_MAX_VALUE_LEN + 1] = {0};
+	int ipv6_type, ipv6_type_status, ipv6_service_status;
 #endif
 	const char *banner_product;
 
@@ -1303,11 +1304,22 @@ write_vsftpd_conf(void)
 	banner_product_status = storage_read_transaction_string_status(
 		&transaction, "productid", banner_product_value,
 		sizeof(banner_product_value));
+#if defined (USE_IPV6)
+	ipv6_service_status = storage_read_transaction_string_status(
+		&transaction, "ip6_service", ipv6_service_value,
+		sizeof(ipv6_service_value));
+#endif
 
 	config_status = ftp_mode_status != 0 ? ftp_mode_status :
 		ftp_log_status != 0 ? ftp_log_status :
 		max_user_status != 0 ? max_user_status :
-		ftp_passive_port_status != 0 ? ftp_passive_port_status : ftp_anon_rate_status;
+		ftp_passive_port_status != 0 ? ftp_passive_port_status :
+		ftp_anon_rate_status != 0 ? ftp_anon_rate_status :
+#if defined (USE_IPV6)
+		ipv6_service_status;
+#else
+		0;
+#endif
 
 	/* Release the shared snapshot before doing filesystem publication work. */
 	errno = 0;
@@ -1326,7 +1338,8 @@ write_vsftpd_conf(void)
 	}
 
 #if defined (USE_IPV6)
-	ipv6_type_status = get_ipv6_type_status(&ipv6_type);
+	ipv6_type_status = ipv6_service_type_parse_value_status(
+		ipv6_service_value, IPV6_DISABLED, IPV6_NATIVE_STATIC, &ipv6_type);
 	if (ipv6_type_status != 0) {
 		saved_errno = ipv6_type_status > 0 ? ipv6_type_status : EIO;
 		logmessage("FTP server",
