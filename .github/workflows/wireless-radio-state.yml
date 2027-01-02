@@ -423,7 +423,7 @@ jobs:
           watchdog_snapshot_compact = "".join(watchdog_snapshot.split())
           assert watchdog_snapshot_compact.count("nvram_transaction_begin(&transaction)") == 1
           assert watchdog_snapshot_compact.count("nvram_transaction_end(&transaction)") == 1
-          assert "wireless_apcli_snapshot_int(&transaction,radio_key,&radio_enabled)" in watchdog_snapshot_compact
+          assert "wireless_apcli_snapshot_binary_flag(&transaction,radio_key,&radio_enabled)" in watchdog_snapshot_compact
           assert "wireless_guest_schedule_band_keys(is_5g,&guest_enabled_key,&guest_date_key,&guest_weekday_key,&guest_weekend_key)" in watchdog_snapshot_compact
           assert "wireless_watchdog_schedule_read_value(&transaction,guest_enabled_key,guest_enabled_value,sizeof(guest_enabled_value))" in watchdog_snapshot_compact
           assert "watchdog_wireless_guest_enable_status(guest_read_status,guest_parse_status)" in watchdog_snapshot_compact

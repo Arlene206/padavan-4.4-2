@@ -561,7 +561,7 @@ _wireless_snapshot = function_body(
 _wireless_snapshot_compact = "".join(_wireless_snapshot.split())
 assert _wireless_snapshot_compact.count("nvram_transaction_begin(&transaction)") == 1
 assert _wireless_snapshot_compact.count("nvram_transaction_end(&transaction)") == 1
-assert "wireless_apcli_snapshot_int(&transaction,radio_key,&radio_enabled)" in _wireless_snapshot_compact
+assert "wireless_apcli_snapshot_binary_flag(&transaction,radio_key,&radio_enabled)" in _wireless_snapshot_compact
 assert _wireless_snapshot_compact.count("wireless_watchdog_schedule_read_value(&transaction,") == 7
 assert "wireless_radio_schedule_read_value(&transaction," not in _wireless_snapshot_compact
 assert "wireless_guest_schedule_band_keys(is_5g,&guest_enabled_key,&guest_date_key,&guest_weekday_key,&guest_weekend_key)" in _wireless_snapshot_compact

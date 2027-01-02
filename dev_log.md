@@ -1,4 +1,9 @@
-# 2027-01-02 — Align wireless and watchdog schedule contracts with strict radio snapshots
+# 2027-01-02 — Align watchdog snapshot contracts with strict binary radio reader
+
+- Exact wireless workflow `#53312544713` on `5288528795821aefecded5755f615690acdff28f` failed at step 5, embedded assertion line 95: the combined `wireless_watchdog_schedule_snapshot_status()` contract still expected generic `wireless_apcli_snapshot_int()` for its `radio_key`. The separate radio-schedule assertion already expected the strict reader. Updated the combined watchdog assertion too.
+- Exact watchdog workflow `#53312544671` failed at step 14 after all preceding scheduler/NTP tests printed PASS. `scripts/check_watchdog_ntp_lifecycle.py` also had a stale assertion at line 564 requiring the generic parser. It now expects `wireless_apcli_snapshot_binary_flag()`.
+- These are checker-only mismatches from the f1 strict-reader production change; no runtime test failure was observed in these steps. XY-C1 `#53312544513` remained in progress at dependency installation; Build/TRX/artifact still pending.
+
 
 - Exact wireless run `#53312289174` on `f1c70d74bafc0099c7d52a8fe34c02da18b1e558` failed at step 5 because the schedule source assertion still searched for `wireless_apcli_snapshot_int()` on `radio_key`. Exact watchdog run `#53312289021` failed at step 13 on the same stale marker. The production readers now deliberately use `wireless_apcli_snapshot_binary_flag()`; both workflow contracts are updated to require it.
 - These are source-checker mismatches caused by the new strict consumer; no runtime regression was reported by these steps. The standalone wireless checker and the inline strict-radio contract already pin all four transactional consumers.

@@ -1,5 +1,12 @@
 # Session handoff — 2027-01-02
 
+## Latest checker correction — watchdog radio schedule snapshot
+- Parent main: `5a93b2b9ef6858b78637e79cd9271a3c1066b29b`. Wireless run `#53312544713` failed step 5 at the inline combined-watchdog assertion (line 95), which still expected generic `wireless_apcli_snapshot_int()` on `radio_key`. Watchdog run `#53312544671` failed step 14 because `scripts/check_watchdog_ntp_lifecycle.py` contained the same stale expectation. Both now require `wireless_apcli_snapshot_binary_flag()`.
+- The strict transactional radio-reader production slice remains `f1c70d74bafc0099c7d52a8fe34c02da18b1e558`; this commit only changes checker expectations and session notes.
+- On `5288528`, XY-C1 `#53312544513` was installing build dependencies; Build XY-C1, TRX verification and artifact upload had not yet started. DBDC builds from `f1c70d7` were still active previously; recheck exact run results before any L3 claim.
+- Next: verify new exact-SHA wireless and watchdog runs, inspect XY-C1 build/TRX/artifact and DBDC outcomes, then continue strict radio/config consumer audit. Physical router L4 remains NOT VERIFIED.
+
+
 ## Latest Actions contract repair — radio schedule snapshot consumers
 - Parent main: `f1c70d74bafc0099c7d52a8fe34c02da18b1e558`. Wireless run `#53312289174` step 5 and watchdog run `#53312289021` step 13 both failed only because their inline source assertions still expected generic `wireless_apcli_snapshot_int()` for the `radio_key`. The actual code uses the new strict binary transaction reader; both checks now require `wireless_apcli_snapshot_binary_flag()`.
 - The strict-reader production change in `f1c70d74bafc0099c7d52a8fe34c02da18b1e558` is unchanged. Its exact XY-C1 run `#53312289062` was still at cache setup, and DBDC `#53312289326` was compiling both boards; TRX/artifact verification not yet available. iNIC `#53312289037` passed.
