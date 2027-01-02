@@ -224,7 +224,7 @@ test_missing_values_keep_defaults_and_bad_pool_is_rejected(void)
     assert(snapshot.vpnc_type == 0 && snapshot.vpnc_sfw == 0);
 
     fake_init(&fake);
-    fake.values[0][14].value = "not-an-ipv4-subnet";
+    fake.values[0][14].value = "not-an-ipv4";
     memset(&snapshot, 0x5a, sizeof(snapshot));
     assert(read_snapshot(&fake, 1, &snapshot) == EINVAL);
     assert(fake.end_calls == 1 && !fake.active);
