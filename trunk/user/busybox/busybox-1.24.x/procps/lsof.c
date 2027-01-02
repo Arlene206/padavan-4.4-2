@@ -25,6 +25,7 @@
 
 #include "libbb.h"
 #include "lsof_fd_path_policy.h"
+#include "procps_pidlist_policy.h"
 
 /*
  * Examples of "standard" lsof output:
@@ -53,6 +54,7 @@ int lsof_main(int argc UNUSED_PARAM, char **argv UNUSED_PARAM)
 {
 	procps_status_t *proc = NULL;
 	int scan_error = 0;
+	int non_init_pid_seen = 0;
 
 	errno = 0;
 	while ((proc = procps_scan(proc, PSSCAN_PID|PSSCAN_EXE|PSSCAN_COMM)) != NULL) {
@@ -62,6 +64,8 @@ int lsof_main(int argc UNUSED_PARAM, char **argv UNUSED_PARAM)
 		char *fdlink;
 		struct dirent *entry;
 
+		if (proc->pid > 1)
+			non_init_pid_seen = 1;
 		if (getpid() == proc->pid)
 			continue;
 
@@ -121,6 +125,11 @@ int lsof_main(int argc UNUSED_PARAM, char **argv UNUSED_PARAM)
 		return EXIT_FAILURE;
 	}
 	if (errno != 0) {
+		bb_perror_msg("can't scan /proc");
+		return EXIT_FAILURE;
+	}
+	if (!procps_pidlist_inventory_is_complete(0, non_init_pid_seen)) {
+		errno = EIO;
 		bb_perror_msg("can't scan /proc");
 		return EXIT_FAILURE;
 	}

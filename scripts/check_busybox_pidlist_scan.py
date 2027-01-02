@@ -628,11 +628,22 @@ require('bb_perror_msg("can\'t scan /proc")' in pgrep,
 
 lsof = body(LSOF, "int lsof_main(")
 lsof_loop = lsof.index("while ((proc = procps_scan(")
-lsof_guard = lsof.index("if (errno != 0)", lsof_loop)
-require(lsof_loop < lsof_guard and
+lsof_non_init_scan = lsof.index("if (proc->pid > 1)", lsof_loop)
+lsof_non_init_mark = lsof.index("non_init_pid_seen = 1;", lsof_non_init_scan)
+lsof_self_skip = lsof.index("if (getpid() == proc->pid)", lsof_non_init_mark)
+lsof_scan_error = lsof.index("if (scan_error != 0)", lsof_self_skip)
+lsof_errno_guard = lsof.index("if (errno != 0)", lsof_scan_error)
+lsof_inventory_gate = lsof.index(
+    "if (!procps_pidlist_inventory_is_complete(0, non_init_pid_seen))",
+    lsof_errno_guard
+)
+require(lsof_loop < lsof_non_init_scan < lsof_non_init_mark < lsof_self_skip <
+        lsof_scan_error < lsof_errno_guard < lsof_inventory_gate and
+        '#include "procps_pidlist_policy.h"' in LSOF and
+        "errno = EIO;" in lsof[lsof_inventory_gate:] and
         'bb_perror_msg("can\'t scan /proc")' in lsof and
-        "return EXIT_FAILURE;" in lsof[lsof_guard:],
-        "lsof must fail rather than print a success result for a partial inventory")
+        "return EXIT_FAILURE;" in lsof[lsof_inventory_gate:],
+        "lsof must reject empty/PID-1-only procfs inventories and fail on partial scans")
 
 require(PS.count("if (errno != 0)") >= 2 and
         PS.count('bb_perror_msg("can\'t scan /proc")') >= 2 and
