@@ -19,6 +19,7 @@ VTS_LPORT_POLICY = (ROOT / "trunk/user/rc/src/firewall_vts_lport_policy.h").read
 VTS_LPORT_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_vts_lport_policy.c").read_text()
 VTS_ROW_POLICY = (ROOT / "trunk/user/rc/src/firewall_vts_entry_snapshot_policy.h").read_text()
 VTS_ROW_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_vts_entry_snapshot_policy.c").read_text()
+FIREWALL_WORKFLOW = (ROOT / ".github/workflows/firewall-startup-stability.yml").read_text()
 SCHEDULE_POLICY = (ROOT / "trunk/user/rc/src/firewall_filter_policy.h").read_text()
 SCHEDULE_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_filter_policy.c").read_text()
 
@@ -91,6 +92,17 @@ assert "include_vts_filter(fp,lan_ip,logaccept,vts_snapshot,1)" in "".join(SOURC
 assert "include_vts_nat(fp,vts_snapshot)" in "".join(SOURCE.split())
 assert "!snapshot" in vts_filter_emitter
 assert "!snapshot" in vts_nat_emitter
+
+# Keep the Actions contracts aligned with the rule-builder snapshot ABI and
+# exercise the policy regression on every firewall-source/checker change.
+workflow_compact = "".join(FIREWALL_WORKFLOW.split())
+assert "conststructfirewall_vts_entry_snapshot*vts_snapshot,constchar*dmz_ip)" in workflow_compact
+assert "&aux_service_snapshot,&vts_entry_snapshot,dmz_ip);" in workflow_compact
+assert "tests/firewall_vts_entry_snapshot_policy.c" in FIREWALL_WORKFLOW
+assert "test_rows_and_count_share_one_nvram_generation" in FIREWALL_WORKFLOW
+assert "test_enable_and_count_must_match_the_row_generation" in FIREWALL_WORKFLOW
+assert "test_disabled_nat_skips_optional_vts_reads" in FIREWALL_WORKFLOW
+assert "i_vts_count = aux_snapshot->vts_entry_count;" not in FIREWALL_WORKFLOW
 
 startup = body(SOURCE, "start_firewall_ex_locked(void)")
 # LAN address and netmask must be copied as one NVRAM generation.
