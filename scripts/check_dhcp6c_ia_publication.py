@@ -1086,6 +1086,7 @@ required_paths = (
     ".github/workflows/dhcp6c-ia-publication-stability.yml",
     "scripts/check_dhcp6c_ia_publication.py",
     BASE + "dhcp6c_ia.c",
+    BASE + "dhcp6c_script.c",
     BASE + "dhcp6c.c",
     BASE + "udhcp_select_fd_policy.h",
     BASE + "signalpipe.c",
@@ -1182,7 +1183,8 @@ assert "dhcp6c_ia_pd_expiry_retry_required" in policy
 pd_expiry_callback = function_body(ia, "static int run_pd_expiry_callback(struct ia *ia)")
 assert "fill_envp_client6_event(\"LAN_PD_EXPIRE\", ia->ifp->ifname)" in pd_expiry_callback
 assert "dhcp6_script(ia->ifp->scriptpath, envp)" in pd_expiry_callback
-assert "if (ia->ifp->scriptpath == NULL" in pd_expiry_callback
+assert "ia->ifp->scriptpath == NULL" in pd_expiry_callback
+assert "ia->ifp->scriptpath[0] == '\\0'" in pd_expiry_callback
 schedule_pd_expiry = function_body(ia, "static void schedule_pd_expiry_callback(struct ia *ia)")
 assert "dhcp6_timer_add(pd_expiry_timo, ia)" in schedule_pd_expiry
 assert "DHCP6C_IA_CLEANUP_RETRY_DELAY_MS" in schedule_pd_expiry
