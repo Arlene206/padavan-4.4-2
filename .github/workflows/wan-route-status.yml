@@ -1213,7 +1213,7 @@ jobs:
           lan_start_at = lan_restart.index("start_lan(is_ap_mode, 1)")
           assert power_down < power_wait < wait_failure < wait_errno < wait_record < power_up < lan_start_at
           assert "sleep(1);" not in lan_restart
-          ipv6_restart = body(net6, "full_restart_ipv6(int ipv6_type_old)")
+          ipv6_restart = body(net6, "full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled)")
           assert "operation_status = reload_lan_addr6();" in ipv6_restart
           assert "rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);" in ipv6_restart
           assert "test_clear_failure_prevents_new_address_publication" in lan6_reload_test
@@ -2275,7 +2275,10 @@ jobs:
           assert '#include "service_start_status.h"' in net6
           assert '#include "ipv6_restart_policy.h"' in rc_source
           assert "int full_restart_ipv6(int ipv6_type_old);" in header
-          full_ipv6 = body(net6, "full_restart_ipv6(int ipv6_type_old)")
+          assert "int full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled);" in header
+          full_ipv6 = body(net6, "full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled)")
+          legacy_full_ipv6 = body(net6, "full_restart_ipv6(int ipv6_type_old)")
+          assert "return full_restart_ipv6_with_forwarding(ipv6_type_old, 1);" in legacy_full_ipv6
           for call in (
               "stop_lltd()", "stop_httpd()", "stop_nfsd()", "stop_upnp()",
               "stop_dhcp6c()", "stop_dns_dhcpd_locked()", "stop_sit_tunnel()",
@@ -2327,7 +2330,7 @@ jobs:
           assert "ipv6_cleanup_policy.h" in workflow
           assert "ipv6_cleanup_policy.c" in workflow
           assert "ipv6-cleanup-policy" in workflow
-          ipv6_restart = body(net6, "full_restart_ipv6(int ipv6_type_old)")
+          ipv6_restart = body(net6, "full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled)")
           ipv6_restart_compact = " ".join(ipv6_restart.split())
           ipv6_restart_tokens = "".join(ipv6_restart.split())
           assert "rc_ipv6_disable_cleanup_apply(clear_all_route6,clear_all_addr6,clear_if_neigh6,IFNAME_BR)" in ipv6_restart_tokens
@@ -2353,12 +2356,16 @@ jobs:
           mode_read = ipv6_case.index("get_ap_mode_status(&is_ap_mode)")
           mode_error = ipv6_case.index("if (ap_mode_status != 0)", mode_read)
           mode_error_merge = ipv6_case.index("action_result, ap_mode_status)", mode_error)
-          restart_call = ipv6_case.index("full_restart_ipv6(")
+          mode_error_restart = ipv6_case.index("full_restart_ipv6_with_forwarding(nvram_ipv6_type, 0);", mode_error)
+          mode_router_branch = ipv6_case.index("} else {", mode_error_restart)
+          forwarding_policy = ipv6_case.index("ipv6_boot_policy_forwarding_enabled_status(", mode_router_branch)
+          restart_call = ipv6_case.index("full_restart_ipv6_with_forwarding(nvram_ipv6_type, ipv6_forwarding_enabled);", forwarding_policy)
           restart_merge = ipv6_case.index("action_result, ipv6_restart_status);", restart_call)
           runtime_read = ipv6_case.index("type_read_status = get_ipv6_type_status(&updated_ipv6_type);")
           runtime_gate = ipv6_case.index("if (type_read_status == 0)", runtime_read)
           runtime_publish = ipv6_case.index("nvram_ipv6_type = updated_ipv6_type;", runtime_gate)
-          assert mode_read < mode_error < mode_error_merge < restart_call < restart_merge < runtime_read < runtime_gate < runtime_publish
+          assert "full_restart_ipv6(" not in ipv6_case
+          assert mode_read < mode_error < mode_error_merge < mode_error_restart < mode_router_branch < forwarding_policy < restart_call < restart_merge < runtime_read < runtime_gate < runtime_publish
           for marker in (
               "check_runtime_type(EBUSY, 0, 1, 0)",
               "check_runtime_type(EIO, 1, 0, 1)",

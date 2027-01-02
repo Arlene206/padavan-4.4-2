@@ -865,7 +865,9 @@ assert "status = set_libc_gai(1);" in sysctl
 assert 'init_sysctl_record_status(first_status, "/etc/gai.conf", status)' in sysctl
 ipv6_init = c_function(net6, "init_ipv6_with_type_and_forwarding(int ipv6_type, int forwarding_enabled)")
 ipv6_entry = c_function(net6, "init_ipv6(void)")
-ipv6_restart = c_function(net6, "full_restart_ipv6(int ipv6_type_old)")
+ipv6_restart = c_function(net6, "full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled)")
+ipv6_legacy_restart = c_function(net6, "full_restart_ipv6(int ipv6_type_old)")
+assert "return full_restart_ipv6_with_forwarding(ipv6_type_old, 1);" in ipv6_legacy_restart
 assert "gai_status = set_libc_gai(" in ipv6_init
 assert "rc_first_service_start_status(conf_status, gai_status)" in ipv6_init
 assert "return init_ipv6_with_type(ipv6_type);" in ipv6_entry
@@ -1652,7 +1654,7 @@ assert "status = set_libc_gai(1);" in sysctl
 assert 'init_sysctl_record_status(first_status, "/etc/gai.conf", status)' in sysctl
 ipv6_init = c_function(net6, "init_ipv6_with_type_and_forwarding(int ipv6_type, int forwarding_enabled)")
 ipv6_entry = c_function(net6, "init_ipv6(void)")
-ipv6_restart = c_function(net6, "full_restart_ipv6(int ipv6_type_old)")
+ipv6_restart = c_function(net6, "full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled)")
 assert "gai_status = set_libc_gai(" in ipv6_init
 assert "rc_first_service_start_status(conf_status, gai_status)" in ipv6_init
 assert "return init_ipv6_with_type(ipv6_type);" in ipv6_entry
@@ -2079,7 +2081,7 @@ assert "status = set_libc_gai(1);" in sysctl
 assert 'init_sysctl_record_status(first_status, "/etc/gai.conf", status)' in sysctl
 ipv6_init = c_function(net6, "init_ipv6_with_type_and_forwarding(int ipv6_type, int forwarding_enabled)")
 ipv6_entry = c_function(net6, "init_ipv6(void)")
-ipv6_restart = c_function(net6, "full_restart_ipv6(int ipv6_type_old)")
+ipv6_restart = c_function(net6, "full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled)")
 assert "gai_status = set_libc_gai(" in ipv6_init
 assert "rc_first_service_start_status(conf_status, gai_status)" in ipv6_init
 assert "return init_ipv6_with_type(ipv6_type);" in ipv6_entry
@@ -2654,7 +2656,7 @@ assert "status = set_libc_gai(1);" in sysctl
 assert 'init_sysctl_record_status(first_status, "/etc/gai.conf", status)' in sysctl
 ipv6_init = c_function(net6, "init_ipv6_with_type_and_forwarding(int ipv6_type, int forwarding_enabled)")
 ipv6_entry = c_function(net6, "init_ipv6(void)")
-ipv6_restart = c_function(net6, "full_restart_ipv6(int ipv6_type_old)")
+ipv6_restart = c_function(net6, "full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled)")
 assert "gai_status = set_libc_gai(" in ipv6_init
 assert "rc_first_service_start_status(conf_status, gai_status)" in ipv6_init
 assert "return init_ipv6_with_type(ipv6_type);" in ipv6_entry

@@ -340,9 +340,11 @@ assert public_settings_failure < public_settings_capture < public_settings_log <
 
 # full_restart_ipv6 records the first error and errno for every lifecycle
 # operation, including the early DHCPv6 stop gate.
-restart_start = NET6_SOURCE.index("full_restart_ipv6(int ipv6_type_old)")
+restart_start = NET6_SOURCE.index("full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled)")
 restart_end = NET6_SOURCE.index("int ipv6_from_string(", restart_start)
 restart_body = "".join(NET6_SOURCE[restart_start:restart_end].split())
+legacy_restart_body = function_body(NET6_SOURCE, "full_restart_ipv6(int ipv6_type_old)")
+assert "return full_restart_ipv6_with_forwarding(ipv6_type_old, 1);" in legacy_restart_body
 assert "intrestart_status=0,restart_errno=0,operation_status,operation_errno,lock_release_status;" in restart_body
 restart_stop = restart_body.index("operation_status=stop_dhcp6c();")
 restart_capture = restart_body.index("operation_errno=errno;", restart_stop)

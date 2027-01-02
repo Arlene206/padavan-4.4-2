@@ -876,7 +876,9 @@ jobs:
           assert 'ret = restart_dhcpd();' not in rc
           assert "return ret;" in rc
 
-          ipv6_restart = function_body(net6, "full_restart_ipv6(int ipv6_type_old)")
+          ipv6_restart = function_body(net6, "full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled)")
+          legacy_ipv6_restart = function_body(net6, "full_restart_ipv6(int ipv6_type_old)")
+          assert "return full_restart_ipv6_with_forwarding(ipv6_type_old, 1);" in legacy_ipv6_restart
           assert '#include "dnsmasq_lifecycle_lock.h"' in net6
           assert "dnsmasq_lock = dnsmasq_lifecycle_lock_acquire();" in ipv6_restart
           assert "dnsmasq_stop_status = stop_dns_dhcpd_locked();" in ipv6_restart
