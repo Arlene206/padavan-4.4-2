@@ -1727,7 +1727,8 @@ assert "rc_ipv6_conf_operation_status(operation_status,errno)" in ipv6_init
 assert "errno=conf_status;returnconf_status;" in ipv6_init
 header_tokens = compact_tokens(HEADER)
 assert "intcontrol_if_ipv6_all(intenable);" in header_tokens and "voidcontrol_if_ipv6_all(intenable);" not in header_tokens
-assert NET6_SOURCE.count("operation_status = control_if_ipv6_all(") == 2
+assert NET6_SOURCE.count("operation_status = control_if_ipv6_all(") == 1
+assert NET6_SOURCE.count("operation_status = control_if_ipv6_all_with_forwarding(1, forwarding_enabled);") == 1
 assert "IPv6 disable could not apply global sysctls (status=%d)" in NET6_SOURCE
 assert "IPv6 enable could not apply global sysctls (status=%d)" in NET6_SOURCE
 
