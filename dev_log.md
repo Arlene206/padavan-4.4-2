@@ -1,3 +1,9 @@
+# 2027-01-02 — Follow callback-aware WAN6 teardown in route-status integration
+
+- Exact run `#53309349578` for commit `e7ade2ba1ee87f049d977ea9a6efaa19e63af4c7` failed in the WAN route-operation source-contract job at the legacy extractor `body(wan6, "int wan6_down(...)")`. Its earlier route/bridge policy and compiled regressions passed; the failure is a stale source boundary introduced by the callback-aware core refactor.
+- Updated this workflow to inspect `wan6_down_internal()`, assert PPP callback saved-owner read/match/stale return precede the global DHCPv6 stop, and assert the separate generic administrative snapshot follows that stop. The existing identity/read-failure and teardown ordering checks continue against the captured admin snapshot.
+- This is workflow-only. Verify the exact head's route-status and XY-C1 runs; do not count the failed prior SHA as validation.
+
 # 2027-01-02 — Separate callback-owner and administrative teardown contracts
 
 - Parallel main commits `ca6969bc1231a93476a8fa4ff2a503bbdf5bab7c` and `69f8952ae4ff81e9502f916ae7654a007aefc6fe` independently advanced the WAN-DHCP/HTTPD workflow checks. Completed remaining stale assertions: WAN-DHCP now distinguishes the callback preflight snapshot from the generic administrative post-stop snapshot, parses the internal teardown in its second check, and retains the public wrapper presence check; HTTPD's second embedded PPP-down tuple now expects `wan6_down_for_ppp_callback()`.

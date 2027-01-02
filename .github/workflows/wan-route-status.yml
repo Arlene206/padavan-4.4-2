@@ -2398,11 +2398,18 @@ jobs:
           assert "dhcp6_start_attempted" not in wan6_up
           assert "sleep(2);" not in native_dhcp6
 
-          wan6_down = body(wan6, "int wan6_down(char *wan_ifname, int unit)")
+          wan6_down = body(wan6, "wan6_down_internal(char *wan_ifname, int unit,")
           wan6_down_compact = "".join(wan6_down.split())
           assert '#include "wan6_teardown_policy.h"' in wan6
-          teardown_snapshot_read = wan6_down_compact.index(
+          callback_snapshot_read = wan6_down_compact.index(
               "wan6_teardown_config_snapshot_read_with(")
+          callback_owner_match = wan6_down_compact.index(
+              "wan6_teardown_callback_owner_matches(", callback_snapshot_read)
+          callback_stale_return = wan6_down_compact.index(
+              "return0;", callback_owner_match)
+          stop_client_call = wan6_down_compact.index("stop_status=stop_dhcp6c();")
+          teardown_snapshot_read = wan6_down_compact.index(
+              "wan6_teardown_config_snapshot_read_with(", stop_client_call)
           teardown_snapshot_error = wan6_down_compact.index(
               "if(status!=0)", teardown_snapshot_read)
           teardown_snapshot_return = wan6_down_compact.index(
@@ -2416,7 +2423,9 @@ jobs:
               identity_snapshot)
           sit_identity_probe = wan6_down_compact.index(
               "wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)", first_identity_probe)
-          assert teardown_snapshot_read < teardown_snapshot_error < teardown_snapshot_return
+          assert callback_snapshot_read < callback_owner_match < callback_stale_return < stop_client_call
+          assert "snapshot_ready=1;" in wan6_down_compact[callback_owner_match:stop_client_call]
+          assert stop_client_call < teardown_snapshot_read < teardown_snapshot_error < teardown_snapshot_return
           assert teardown_snapshot_return < service_snapshot < identity_snapshot
           assert identity_snapshot < first_identity_probe < sit_identity_probe
           assert wan6_down_compact.count("if(presence_status!=0)") == 2
@@ -2425,8 +2434,10 @@ jobs:
           assert 'get_wan_unit_value(unit, "ifname6")' not in wan6_down
           assert "get_ipv6_type_status(" not in wan6_down
           assert 'get_wan_unit_value_copy_status(unit,"ifname6"' not in wan6_down_compact
-          assert wan6_down.index("stop_status = stop_dhcp6c();") < wan6_down.index(
-              "wan6_teardown_config_snapshot_read_with(")
+          stop_client_call = wan6_down.index("stop_status = stop_dhcp6c();")
+          admin_snapshot_call = wan6_down.index(
+              "wan6_teardown_config_snapshot_read_with(", stop_client_call)
+          assert stop_client_call < admin_snapshot_call
           assert "wan6_teardown_select_ifname(" in wan6_down
           assert "if (ipv6_type == IPV6_DISABLED)" not in wan6_down
           select_at = wan6_down.index("wan6_teardown_select_ifname(")

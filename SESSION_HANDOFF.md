@@ -1,5 +1,11 @@
 # Session handoff — 2027-01-02
 
+## Latest route-status workflow follow-up
+- Exact WAN route-operation Actions run `#53309349578` failed only because `wan-route-status.yml` still extracted `int wan6_down(...)` as the full teardown implementation after it moved into `wan6_down_internal()`. Earlier route/bridge policy tests passed.
+- Updated its source contract to check callback saved-owner validation before global DHCPv6 stop and the administrative snapshot after stop, preserving existing identity and cleanup ordering checks. Workflow-only.
+- Exact-SHA route-status and XY-C1 status for this new commit remain to be verified.
+
+
 ## Latest workflow correction — split PPP callback and admin teardown assertions
 - Main advanced concurrently through `ca6969bc1231a93476a8fa4ff2a503bbdf5bab7c` and `69f8952ae4ff81e9502f916ae7654a007aefc6fe`; those commits updated parts of the HTTPD/WAN-DHCP checks. This follow-up finishes the remaining stale assertions.
 - WAN-DHCP now parses `wan6_down_internal()`, verifies callback owner snapshot/match/stale return precede global DHCPv6 stop, verifies the second generic admin snapshot follows stop, and retains the public `wan6_down()` wrapper. HTTPD's final embedded PPP IPv6-down tuple now checks the callback-aware API too.
