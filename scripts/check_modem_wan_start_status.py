@@ -2226,7 +2226,7 @@ assert "port_lookup_result=get_usb_port_by_device(" in ndis_control
 assert "port_lookup_errno=errno;" in ndis_control
 assert (
     "port_lookup_status=modem_ndis_usb_port_lookup_status("
-    "port_lookup_result,port_lookup_errno)" in ndis_control
+    "port_lookup_result!=NULL,port_lookup_errno)" in ndis_control
 )
 assert "wdm_node_status=port_lookup_status;" in ndis_control
 assert "manual_node_status=port_lookup_status;" in ndis_control

@@ -1,3 +1,10 @@
+## 2027-01-02 — Preserve the USB sysfs lookup pointer type
+
+- Parent main SHA: 2883326e378bd89dfcf00b8548066f7e37edc88f; resulting commit: THIS COMMIT.
+- Follow-up review of the new checked USB-parent lookup found that `get_usb_port_by_device()` returns `char *`, but the first implementation stored it in an `int`. That pointer-to-integer assignment is invalid C API usage, can truncate on wider-pointer builds, and can trigger compiler diagnostics even on the 32-bit target.
+- Keep the result as `char *` and explicitly pass `port_lookup_result != NULL` to the pure status policy. Updated both the Python integration checker and the workflow's inline assertion to enforce the pointer/bool contract. No change to fail-closed runtime semantics.
+- The parent exact-SHA USB modem workflow #53265914435 had just started when reviewed; exact-SHA XY-C1 build for the parent is pending. Re-run both on this commit before claiming validation.
+
 ## 2027-01-02 — Update USB modem workflow contract for checked topology lookup
 
 - Parent main SHA: 23b638ccb1d25e75ff5bdcb01bf8556a56f472c9; resulting commit: THIS COMMIT.

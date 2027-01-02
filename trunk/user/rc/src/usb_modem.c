@@ -1440,7 +1440,8 @@ ndis_control_network(char *ndis_ifname, int devnum, int is_start,
 		     int *control_required)
 {
 	int valid_node, manual_node_status = 0, wdm_node_status = 0;
-	int port_lookup_result, port_lookup_errno, port_lookup_status;
+	char *port_lookup_result;
+	int port_lookup_errno, port_lookup_status;
 	char control_node_wdm[16] = {0}, control_node_tty[16] = {0};
 	char ndis_port_id[64] = {0};
 
@@ -1459,7 +1460,7 @@ ndis_control_network(char *ndis_ifname, int devnum, int is_start,
 		ndis_ifname, ndis_port_id, sizeof(ndis_port_id));
 	port_lookup_errno = errno;
 	port_lookup_status = modem_ndis_usb_port_lookup_status(
-		port_lookup_result, port_lookup_errno);
+		port_lookup_result != NULL, port_lookup_errno);
 	if (port_lookup_status == 0) {
 		ndis_port_id[sizeof(ndis_port_id) - 1] = '\0';
 		valid_node = find_modem_node_by_usb_identity("cdc-wdm",

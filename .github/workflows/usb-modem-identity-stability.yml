@@ -881,7 +881,7 @@ jobs:
           assert usb_port_lookup < wdm_select < ndis_compact.index(tty_select)
           assert (
               "port_lookup_status=modem_ndis_usb_port_lookup_status("
-              "port_lookup_result,port_lookup_errno)" in ndis_compact
+              "port_lookup_result!=NULL,port_lookup_errno)" in ndis_compact
           )
           assert "wdm_node_status=port_lookup_status;" in ndis_compact
           assert "manual_node_status=port_lookup_status;" in ndis_compact
