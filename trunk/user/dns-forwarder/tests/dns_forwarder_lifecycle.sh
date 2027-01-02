@@ -143,16 +143,29 @@ chmod 700 "$tmp/dns-forwarder-glob-test.sh"
 
 cat > "$tmp/bin/nvram" <<'STUB'
 #!/bin/sh
-[ "$1" = get_checked ] || exit 2
-printf '%s\n' "$2" >> "$FAKE_NVRAM_LOG"
-[ "${FAKE_NVRAM_FAIL_KEY:-}" = "$2" ] && exit "${FAKE_NVRAM_FAIL_STATUS:-73}"
-case "$2" in
-  dns_forwarder_enable) printf '%s\n' "${FAKE_ENABLED-1}" ;;
-  dns_forwarder_bind) printf '%s\n' "127.0.0.1" ;;
-  dns_forwarder_port) printf '%s\n' "5353" ;;
-  dns_forwarder_server) printf '%s\n' "8.8.8.8" ;;
-  *) exit 2 ;;
-esac
+[ "$1" = get_snapshot_checked ] && [ "$2" = -- ] && [ "$#" -eq 6 ] || exit 2
+[ "$3" = dns_forwarder_enable ] &&
+[ "$4" = dns_forwarder_bind ] &&
+[ "$5" = dns_forwarder_port ] &&
+[ "$6" = dns_forwarder_server ] || exit 2
+printf '%s\n' "$*" >> "$FAKE_NVRAM_CALL_LOG"
+printf '%s\n' "$3" "$4" "$5" "$6" >> "$FAKE_NVRAM_LOG"
+for requested_key in "$3" "$4" "$5" "$6"; do
+  [ "${FAKE_NVRAM_FAIL_KEY:-}" != "$requested_key" ] ||
+    exit "${FAKE_NVRAM_FAIL_STATUS:-73}"
+done
+if [ "${FAKE_NVRAM_BAD_SNAPSHOT:-0}" = 1 ]; then
+  printf '%s\n' '%%%:invalid'
+  exit 0
+fi
+encode_snapshot_field() {
+  printf '%s' "$1" | base64 | tr -d '\n'
+}
+printf '%s:%s:%s:%s\n' \
+  "$(encode_snapshot_field "${FAKE_ENABLED-1}")" \
+  "$(encode_snapshot_field "${FAKE_BIND-127.0.0.1}")" \
+  "$(encode_snapshot_field "${FAKE_PORT-5353}")" \
+  "$(encode_snapshot_field "${FAKE_SERVER-8.8.8.8}")"
 STUB
 cat > "$tmp/bin/pidof" <<'STUB'
 #!/bin/sh
@@ -289,6 +302,7 @@ chmod 700 "$tmp/bin/"*
 
 export FAKE_RUNNING_FILE="$tmp/running"
 export FAKE_NVRAM_LOG="$tmp/nvram.log"
+export FAKE_NVRAM_CALL_LOG="$tmp/nvram-calls.log"
 export FAKE_LAUNCH_LOG="$tmp/launch.log"
 export FAKE_STOP_LOG="$tmp/stop.log"
 export FAKE_SIGNAL_LOG="$tmp/signal.log"
@@ -299,6 +313,7 @@ export FAKE_ROLLBACK_WAIT_COUNT_FILE="$tmp/rollback-grace-waits"
 : > "$FAKE_STOP_LOG"
 : > "$FAKE_SIGNAL_LOG"
 : > "$FAKE_LOG_FILE"
+: > "$FAKE_NVRAM_CALL_LOG"
 export FAKE_ENABLED=1 FAKE_KILL_FAIL=0 FAKE_KILL_KEEP=0
 export FAKE_START_FAIL=0 FAKE_START_NO_PID=0
 PATH="$tmp/bin:/usr/bin:/bin"
@@ -561,12 +576,26 @@ run_status 1 restart
 [ "$(launch_count)" = 1 ]
 
 # A completed stop allows exactly one replacement under the same lock.
+# All four settings are captured by one transaction and passed as one tuple.
 FAKE_KILL_KEEP=0
-export FAKE_KILL_KEEP
+FAKE_BIND=192.0.2.10
+FAKE_PORT=5354
+FAKE_SERVER=1.1.1.1
+export FAKE_KILL_KEEP FAKE_BIND FAKE_PORT FAKE_SERVER
 : > "$FAKE_NVRAM_LOG"
+: > "$FAKE_NVRAM_CALL_LOG"
 run_status 0 restart
 [ -s "$FAKE_RUNNING_FILE" ]
 [ "$(launch_count)" = 2 ]
+[ "$(cat "$FAKE_NVRAM_CALL_LOG")" = "get_snapshot_checked -- dns_forwarder_enable dns_forwarder_bind dns_forwarder_port dns_forwarder_server" ] || {
+  echo "successful restart did not use exactly one complete NVRAM snapshot transaction" >&2
+  exit 1
+}
+grep -F -- "-b 192.0.2.10 -p 5354 -s 1.1.1.1" "$FAKE_LAUNCH_LOG" >/dev/null || {
+  echo "restart mixed launch arguments instead of using one captured configuration tuple" >&2
+  exit 1
+}
+unset FAKE_BIND FAKE_PORT FAKE_SERVER
 for key in dns_forwarder_enable dns_forwarder_bind dns_forwarder_port dns_forwarder_server; do
   [ "$(grep -Fxc "$key" "$FAKE_NVRAM_LOG" || :)" = 1 ] || {
     echo "successful restart did not reuse one checked snapshot for $key" >&2
@@ -617,6 +646,26 @@ run_status 0 stop
 [ ! -e "$FAKE_RUNNING_FILE" ]
 FAKE_ENABLED=1
 export FAKE_ENABLED
+
+# Malformed or truncated snapshot output must fail closed before stop.
+printf '%s\n' 123 > "$FAKE_RUNNING_FILE"
+write_fake_stat 123 dns-forwarder 1550
+ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/123/exe"
+: > "$FAKE_SIGNAL_LOG"
+FAKE_NVRAM_BAD_SNAPSHOT=1
+export FAKE_NVRAM_BAD_SNAPSHOT
+run_status 22 restart
+[ -s "$FAKE_RUNNING_FILE" ] || {
+  echo "malformed startup snapshot stopped the active daemon" >&2
+  exit 1
+}
+[ ! -s "$FAKE_SIGNAL_LOG" ] || {
+  echo "malformed startup snapshot signalled the active daemon" >&2
+  exit 1
+}
+unset FAKE_NVRAM_BAD_SNAPSHOT
+run_status 0 stop
+rm -rf "$PL_PROC_ROOT/123"
 
 # Every startup selector must preserve NVRAM backend errors instead of
 # treating an empty read as a missing key (especially the enable flag).

@@ -179,37 +179,48 @@ assert "int stop_dnsforwarder(void);" in rc_header
 assert "int restart_dnsforwarder(void);" in rc_header
 
 # The UI is a binary selector. Missing remains legacy-disabled, while corrupt
-# values must fail closed; restart pins that checked value before stopping.
+# values must fail closed; every selector and launch argument is read under one
+# transaction before restart can stop the existing daemon.
 assert '<input type="radio" value="1" name="dns_forwarder_enable"' in dns_forwarder_ui
 assert '<input type="radio" value="0" name="dns_forwarder_enable"' in dns_forwarder_ui
-enable_state_body = function_body(launcher_script, "dns_forwarder_read_enable_state()")
-assert "dns_forwarder_read_nvram_checked dns_forwarder_enable" in enable_state_body
-assert 'case "$dns_forwarder_enable_value" in' in enable_state_body
-assert "''|0|1)" in enable_state_body
-assert "return 22" in enable_state_body
+assert "nvram get_snapshot_checked -- dns_forwarder_enable dns_forwarder_bind dns_forwarder_port dns_forwarder_server" in launcher_script
+assert "nvram get_checked" not in launcher_script
+assert "dns_forwarder_read_nvram_checked" not in launcher_script
+snapshot_decode_body = function_body(launcher_script, "dns_forwarder_decode_snapshot_field()")
+assert 'base64 -d' in snapshot_decode_body
+assert "return 22" in snapshot_decode_body
 start_body = function_body(launcher_script, "func_start()")
 prepare_body = function_body(launcher_script, "dns_forwarder_prepare_start_config()")
 clear_body = function_body(launcher_script, "dns_forwarder_clear_start_config()")
 prepared_body = function_body(launcher_script, "dns_forwarder_launch_prepared()")
-assert "dns_forwarder_read_enable_state" in start_body
-assert '[ "$dns_forwarder_enable_value" = "1" ] || return 0' in start_body
+assert "dns_forwarder_prepare_start_config || return $?" in start_body
 assert 'dns_forwarder_enable_snapshot' in start_body
-assert 'dns_forwarder_prepare_start_config || return $?' in start_body
+assert '[ "$dns_forwarder_enable_value" != "1" ]' in start_body
+assert "enabled service has no complete startup configuration snapshot" in start_body
 assert 'dns_forwarder_launch_prepared' in start_body
 assert 'dns_forwarder_clear_start_config' in start_body
-assert '[ ! -x "$dns_forwarder_bin" ]' in prepare_body
-assert "return 127" in prepare_body
-assert prepare_body.index('[ ! -x "$dns_forwarder_bin" ]') < prepare_body.index("dns_forwarder_read_nvram_checked dns_forwarder_bind")
-assert all(f"dns_forwarder_read_nvram_checked {key}" in prepare_body
-           for key in ("dns_forwarder_bind", "dns_forwarder_port", "dns_forwarder_server"))
-assert prepare_body.index("dns_forwarder_read_nvram_checked dns_forwarder_bind") < prepare_body.index("dns_forwarder_read_nvram_checked dns_forwarder_port") < prepare_body.index("dns_forwarder_read_nvram_checked dns_forwarder_server") < prepare_body.index("dns_forwarder_start_config_ready=1")
-assert all(f"dns_forwarder_{key}_snapshot=" in prepare_body
-           for key in ("bind", "port", "server"))
+assert prepare_body.index("nvram get_snapshot_checked -- dns_forwarder_enable") < prepare_body.index('IFS=:') < prepare_body.index('if [ "$#" -ne 4 ]')
+assert "dns_forwarder_decode_snapshot_field \"$1\"" in prepare_body
+assert "dns_forwarder_decode_snapshot_field \"$2\"" in prepare_body
+assert "dns_forwarder_decode_snapshot_field \"$3\"" in prepare_body
+assert "dns_forwarder_decode_snapshot_field \"$4\"" in prepare_body
+assert 'case "$dns_forwarder_enable_value" in' in prepare_body
+assert "''|0|1)" in prepare_body
+assert prepare_body.index('case "$dns_forwarder_enable_value" in') < prepare_body.index('[ "$dns_forwarder_enable_value" = "1" ] || return 0')
+assert prepare_body.index('[ "$dns_forwarder_enable_value" = "1" ] || return 0') < prepare_body.index('[ ! -x "$dns_forwarder_bin" ]')
+assert prepare_body.index('[ ! -x "$dns_forwarder_bin" ]') < prepare_body.index('dns_forwarder_decode_snapshot_field "$2"')
+assert "dns_forwarder_bind_snapshot=\"$dns_forwarder_snapshot_value\"" in prepare_body
+assert "dns_forwarder_port_snapshot=\"$dns_forwarder_snapshot_value\"" in prepare_body
+assert "dns_forwarder_server_snapshot=\"$dns_forwarder_snapshot_value\"" in prepare_body
+assert "dns_forwarder_enable_snapshot=1" in prepare_body
+assert "dns_forwarder_start_config_ready=1" in prepare_body
+assert "dns_forwarder_enable_snapshot=0" in clear_body
 assert "dns_forwarder_start_config_ready=0" in clear_body
 assert 'return 22' in prepared_body
 restart_body = function_body(launcher_script, "dns_forwarder_locked_action()")
 restart_case = restart_body[restart_body.index("restart)"):]
-assert restart_case.index("dns_forwarder_read_enable_state") < restart_case.index("dns_forwarder_enable_snapshot=1") < restart_case.index("dns_forwarder_prepare_start_config") < restart_case.index("if func_stop; then")
+assert restart_case.index("dns_forwarder_prepare_start_config") < restart_case.index("if func_stop; then")
+assert "dns_forwarder_read_enable_state" not in restart_case
 assert "dns_forwarder_clear_start_config" in restart_case
 assert restart_case.index("if func_stop; then") < restart_case.index("func_start")
 assert "FAKE_ENABLED=" in lifecycle_test
@@ -350,20 +361,19 @@ assert "return 1" not in restart_stop.split("func_start", 1)[0]
 assert "Restart must preserve the UNKNOWN result from its stop precondition" in lifecycle_test
 assert "run_status 2 restart" in lifecycle_test
 assert "FAKE_PIDOF_STATUS=2 FAKE_PIDOF_OUTPUT=" in lifecycle_test
-assert "nvram get_checked" in launcher_script
-assert "dns_forwarder_read_nvram_checked" in launcher_script
-assert "cannot read NVRAM setting" in launcher_script
-assert "nvram get dns_forwarder_enable" not in launcher_script
-assert all(
-    f"dns_forwarder_read_nvram_checked {key}" in launcher_script
-    for key in ("dns_forwarder_enable", "dns_forwarder_bind",
-                "dns_forwarder_port", "dns_forwarder_server")
-)
+assert "nvram get_snapshot_checked -- dns_forwarder_enable dns_forwarder_bind dns_forwarder_port dns_forwarder_server" in launcher_script
+assert "get_checked" not in launcher_script
+assert "FAKE_NVRAM_CALL_LOG" in lifecycle_test
+assert "get_snapshot_checked" in lifecycle_test
+assert "successful restart did not use exactly one complete NVRAM snapshot transaction" in lifecycle_test
+assert "restart mixed launch arguments instead of using one captured configuration tuple" in lifecycle_test
+assert "FAKE_NVRAM_BAD_SNAPSHOT" in lifecycle_test
 assert "FAKE_NVRAM_FAIL_KEY" in lifecycle_test
 assert "run_status 73 start" in lifecycle_test
 assert "run_status 73 restart" in lifecycle_test
 assert "restart stopped the active daemon before preflighting" in lifecycle_test
 assert "successful restart did not reuse one checked snapshot" in lifecycle_test
+assert 'get_snapshot_checked -- dns_forwarder_enable dns_forwarder_bind dns_forwarder_port dns_forwarder_server' in lifecycle_test
 assert "FAKE_NVRAM_LOG" in lifecycle_test
 assert '[ -s "$FAKE_RUNNING_FILE" ]' in lifecycle_test
 assert lifecycle_test.count('printf \'%s\\n\' 123 > "$FAKE_RUNNING_FILE"') >= 3

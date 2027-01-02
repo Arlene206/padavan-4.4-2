@@ -9,6 +9,7 @@ fi
 
 # Match the exact executable, not merely a process comm name accepted by pidof.
 dns_forwarder_bin="/usr/bin/dns-forwarder"
+dns_forwarder_enable_snapshot=0
 dns_forwarder_start_config_ready=0
 dns_forwarder_lifecycle_lock_path() {
   echo /tmp/.dns-forwarder.lifecycle.lock
@@ -578,73 +579,105 @@ EOF
     sleep 1
   done
 }
-# Keep missing NVRAM keys distinct from backend read failures. The
-# checked API returns success with an empty value for a missing key, and a
-# nonzero status when the NVRAM backend could not be read.
-dns_forwarder_read_nvram_checked() {
-  dns_forwarder_nvram_value="$(nvram get_checked "$1")"
-  dns_forwarder_nvram_status=$?
-  if [ "$dns_forwarder_nvram_status" -ne 0 ]; then
-    logger -t "DNS Forwarder" "cannot read NVRAM setting $1 (status=$dns_forwarder_nvram_status)"
-    return "$dns_forwarder_nvram_status"
-  fi
-  return 0
-}
-
-# The UI exposes a binary selector. Preserve the legacy missing-key value as
-# disabled, but never collapse a malformed non-empty value into "off".
-dns_forwarder_read_enable_state() {
-  if dns_forwarder_read_nvram_checked dns_forwarder_enable; then
-    dns_forwarder_enable_value="$dns_forwarder_nvram_value"
-  else
-    return $?
-  fi
-  case "$dns_forwarder_enable_value" in
-    ''|0|1) return 0 ;;
-    *)
-      logger -t "DNS Forwarder" "invalid dns_forwarder_enable selector; expected 0 or 1"
+# Decode one field from nvram get_snapshot_checked. "-" represents a
+# missing/empty key; every other field must be valid Base64.
+dns_forwarder_decode_snapshot_field() {
+  dns_forwarder_snapshot_value=
+  case "$1" in
+    -) return 0 ;;
+    ''|*[!A-Za-z0-9+/=]*)
       return 22
       ;;
   esac
+
+  dns_forwarder_snapshot_value="$(printf '%s' "$1" | base64 -d 2>/dev/null)" || {
+    logger -t "DNS Forwarder" "NVRAM snapshot contains an invalid Base64 field"
+    return 22
+  }
+  return 0
 }
 
-# Capture a complete start configuration before a restart can stop the live daemon.
+# Clear both the enable decision and its coupled launch arguments together.
 dns_forwarder_clear_start_config() {
+  dns_forwarder_enable_snapshot=0
+  dns_forwarder_enable_value=
   dns_forwarder_bind_snapshot=
   dns_forwarder_port_snapshot=
   dns_forwarder_server_snapshot=
   dns_forwarder_start_config_ready=0
 }
 
+# Capture the enable selector and every launch argument in one NVRAM
+# transaction, so independent key reads cannot straddle a concurrent update.
 dns_forwarder_prepare_start_config() {
-  # Restart must verify that the replacement image is still installable
-  # before tearing down an already-running resolver.
+  dns_forwarder_clear_start_config
+  dns_forwarder_nvram_snapshot="$(nvram get_snapshot_checked -- dns_forwarder_enable dns_forwarder_bind dns_forwarder_port dns_forwarder_server)"
+  dns_forwarder_snapshot_status=$?
+  if [ "$dns_forwarder_snapshot_status" -ne 0 ]; then
+    logger -t "DNS Forwarder" "cannot read startup NVRAM snapshot (status=$dns_forwarder_snapshot_status)"
+    return "$dns_forwarder_snapshot_status"
+  fi
+
+  case "$dns_forwarder_nvram_snapshot" in
+    ''|:*|*:|*::*|*[!A-Za-z0-9+/=:-]*)
+      logger -t "DNS Forwarder" "startup NVRAM snapshot has an invalid field layout"
+      return 22
+      ;;
+  esac
+
+  dns_forwarder_saved_ifs=$IFS
+  IFS=:
+  set -- $dns_forwarder_nvram_snapshot
+  IFS=$dns_forwarder_saved_ifs
+  if [ "$#" -ne 4 ]; then
+    logger -t "DNS Forwarder" "startup NVRAM snapshot must contain exactly four fields"
+    return 22
+  fi
+
+  if ! dns_forwarder_decode_snapshot_field "$1"; then
+    dns_forwarder_clear_start_config
+    return 22
+  fi
+  dns_forwarder_enable_value="$dns_forwarder_snapshot_value"
+  case "$dns_forwarder_enable_value" in
+    ''|0|1) ;;
+    *)
+      logger -t "DNS Forwarder" "invalid dns_forwarder_enable selector; expected 0 or 1"
+      dns_forwarder_clear_start_config
+      return 22
+      ;;
+  esac
+
+  # Keep the legacy missing/zero selector disabled. No executable or other
+  # configuration is required for a disabled service restart.
+  dns_forwarder_enable_snapshot=1
+  [ "$dns_forwarder_enable_value" = "1" ] || return 0
+
+  # Verify the replacement image before a restart can stop the current daemon.
   if [ ! -x "$dns_forwarder_bin" ]; then
     logger -t "DNS Forwarder" "daemon executable is missing or not executable; refusing startup"
+    dns_forwarder_clear_start_config
     return 127
   fi
-  dns_forwarder_clear_start_config
-  if dns_forwarder_read_nvram_checked dns_forwarder_bind; then
-    dns_forwarder_bind_snapshot="$dns_forwarder_nvram_value"
-  else
-    dns_forwarder_config_status=$?
+
+  if ! dns_forwarder_decode_snapshot_field "$2"; then
     dns_forwarder_clear_start_config
-    return "$dns_forwarder_config_status"
+    return 22
   fi
-  if dns_forwarder_read_nvram_checked dns_forwarder_port; then
-    dns_forwarder_port_snapshot="$dns_forwarder_nvram_value"
-  else
-    dns_forwarder_config_status=$?
+  dns_forwarder_bind_snapshot="$dns_forwarder_snapshot_value"
+
+  if ! dns_forwarder_decode_snapshot_field "$3"; then
     dns_forwarder_clear_start_config
-    return "$dns_forwarder_config_status"
+    return 22
   fi
-  if dns_forwarder_read_nvram_checked dns_forwarder_server; then
-    dns_forwarder_server_snapshot="$dns_forwarder_nvram_value"
-  else
-    dns_forwarder_config_status=$?
+  dns_forwarder_port_snapshot="$dns_forwarder_snapshot_value"
+
+  if ! dns_forwarder_decode_snapshot_field "$4"; then
     dns_forwarder_clear_start_config
-    return "$dns_forwarder_config_status"
+    return 22
   fi
+  dns_forwarder_server_snapshot="$dns_forwarder_snapshot_value"
+
   dns_forwarder_start_config_ready=1
   return 0
 }
@@ -777,15 +810,19 @@ dns_forwarder_launch_prepared() {
 }
 
 func_start() {
-  # restart pins the checked selector before stopping the existing daemon.
   if [ "${dns_forwarder_enable_snapshot:-0}" != 1 ]; then
-    dns_forwarder_read_enable_state || return $?
-  fi
-  [ "$dns_forwarder_enable_value" = "1" ] || return 0
-
-  if [ "${dns_forwarder_start_config_ready:-0}" != 1 ]; then
     dns_forwarder_prepare_start_config || return $?
   fi
+  if [ "$dns_forwarder_enable_value" != "1" ]; then
+    dns_forwarder_clear_start_config
+    return 0
+  fi
+  if [ "${dns_forwarder_start_config_ready:-0}" != 1 ]; then
+    logger -t "DNS Forwarder" "enabled service has no complete startup configuration snapshot"
+    dns_forwarder_clear_start_config
+    return 22
+  fi
+
   if dns_forwarder_launch_prepared; then
     dns_forwarder_launch_status=0
   else
@@ -804,13 +841,9 @@ dns_forwarder_locked_action() {
       func_stop
       ;;
     restart)
-      # Validate the enable selector and full replacement config before stopping.
-      dns_forwarder_clear_start_config
-      dns_forwarder_read_enable_state || return $?
-      dns_forwarder_enable_snapshot=1
-      if [ "$dns_forwarder_enable_value" = "1" ]; then
-        dns_forwarder_prepare_start_config || return $?
-      fi
+      # Pin the enable selector and all launch arguments in one NVRAM snapshot
+      # before stopping the current daemon.
+      dns_forwarder_prepare_start_config || return $?
       # Never launch a replacement over a process which failed to stop.
       if func_stop; then
         :
