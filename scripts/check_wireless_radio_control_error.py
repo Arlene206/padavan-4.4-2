@@ -1327,9 +1327,14 @@ def main() -> None:
             "manual radio control must not use legacy truthiness")
     require("test_radio_nvram_binary_flag_status_rejects_nonbinary_values" in tests,
             "missing strict binary flag parser regression")
-    require('wireless_radio_nvram_flag_status(1, 0, " 2 ", &enabled) != 0' not in tests and
-            'wireless_radio_nvram_flag_status(1, 0, " 2 ", &enabled) != 0' not in tests,
-            "legacy generic test may not be rewritten to reject 2")
+    legacy_flag_test = compact(function_body(
+        tests, "test_radio_nvram_flag_status_fails_closed(void)"
+    ))
+    require(
+        'wireless_radio_nvram_flag_status(1,0," 2 ",&enabled)!=0||enabled!=1'
+        in legacy_flag_test,
+        "legacy generic flag parser must continue accepting nonzero values",
+    )
 
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 

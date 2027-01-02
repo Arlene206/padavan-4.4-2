@@ -1,4 +1,8 @@
-# 2027-01-02 — Enforce binary NVRAM values for internal radio state
+# 2027-01-02 — Correct legacy radio-flag compatibility assertion
+
+- Reviewed the newly queued wireless Actions for `04b45ca6c84e1ab8244791856f94e524daaab2e2` before relying on them and found a mistake in the added Python contract: it rejected the exact generic `"2" => enabled` assertion that must remain for guest/schedule compatibility. Replaced that contradictory negative check with an explicit compacted assertion of the existing legacy test, while keeping strict 0/1 behavior confined to the new binary helper and internal radio-state call sites.
+- No production source changed in this follow-up. The `04b45ca` wireless-radio, DBDC and XY-C1 runs were queued/in progress when this was corrected; the new SHA's exact Actions must be checked.
+
 
 - The shared `wireless_radio_nvram_flag_status()` intentionally retains historical truthiness for guest/schedule flags (its existing regression explicitly accepts `"2"` as enabled). However, `rt_radio_x`, `wl_radio_x`, and the internally-published `mlme_radio_rt`/band state are WebUI/internal binary selectors. These call sites previously interpreted any nonzero integer as radio-on, allowing corrupt persisted state to suppress a required transition or trigger iNIC recovery.
 - Added `wireless_radio_nvram_binary_flag_status()` on top of the same checked parser, preserving missing/empty defaults and backend/malformed errors while rejecting values outside 0/1. Applied it only to MLME state reads, iNIC MII health checking, manual radio-state reads, and failed-write readback. Guest/schedule consumers remain on the legacy parser.

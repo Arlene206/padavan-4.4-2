@@ -1,5 +1,11 @@
 # Session handoff — 2027-01-02
 
+## Latest checker correction — retain generic radio flag compatibility
+- Parent main: `04b45ca6c84e1ab8244791856f94e524daaab2e2`. The checker added with `04b45ca6c84e1ab8244791856f94e524daaab2e2` had an inverted/duplicated negative assertion that contradicted the intentionally retained generic `"2" => enabled` test. It now positively asserts the legacy generic contract; the new strict binary helper remains limited to MLME/radio-enable state consumers.
+- No production source changed here. Exact-SHA wireless radio, DBDC and XY-C1 Actions for the new head need verification. Preceding `04b45ca` Actions were queued/in progress at the time of correction.
+- Next: inspect this head's wireless-radio regression and exact XY-C1 Build/TRX/artifact; then continue the checked NVRAM consumer audit. Physical router L4 remains NOT VERIFIED.
+
+
 ## Latest production slice — strict radio/MLME NVRAM booleans
 - Parent main: `a3891aabbde6ff109cb306c1af8a4e4cc7c6f301`. The old `wireless_radio_nvram_flag_status()` deliberately retains legacy truthiness for guest/schedule settings. Added a separate strict binary wrapper and applied it only to the internally-published MLME radio state, iNIC MII health check, `rt_radio_x`/`wl_radio_x` state reads, manual toggle preflight, and failed-write readback. Persisted values other than 0/1 now return `EINVAL` rather than being misinterpreted as radio-on.
 - Added unit regressions for `-1`, `2`, `256`, `INT_MIN`, and `INT_MAX`, while preserving the generic helper's existing `"2" => enabled` compatibility test. Updated source checker to enforce strict call-site selection and separate parser modes.
