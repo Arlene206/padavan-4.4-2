@@ -1196,7 +1196,7 @@ jobs:
           assert "test_disabled_ipv6_requires_verified_global_disable" in startup_test
           assert "Blocking WAN startup: IPv6 forwarding must remain disabled but initialization could not verify containment" in startup
           router_init_compact = "".join(router_init.split())
-assert 'ipv6_forward_disable_status=set_interface_conf_int("ipv6","all","forwarding",0);' in router_init_compact
+          assert 'ipv6_forward_disable_status=set_interface_conf_int("ipv6","all","forwarding",0);' in router_init_compact
 
           nat_gate = policy.index("if (nat_required && nat_restore_status != 0)")
           firewall_bypass = policy.index("if (!firewall_enabled)")

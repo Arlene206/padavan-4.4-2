@@ -2,38 +2,36 @@
 
 ## Verified repository state
 - Repository: Arlene206/padavan-4.4-2.
-- Parent main: bc5d38a980d733bdb1b52fb5d9263216f90456c7; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- Startup protocol/branch recovery was completed once; do not repeat.
-- Main-only, full Git tree + parent commit + non-force expected-SHA ref update.
+- Parent main: 45740aea745dbe9c95f3fde8009efb0a363c9c2f; frozen backup branch remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Startup protocol and branch recovery were completed once; do not repeat.
+- Main-only, complete tree + parent commit + non-force expected-SHA ref update.
 
-## Completed source slices
-- FRP archive digest integrity: 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54.
+## Completed slices
+- FRP archive integrity: 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54.
 - SSH firewall selector strict parsing: ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc.
-- IPv6 router WAN fail-closed gate: 6ae4da098e4d43cc70cd40357f8afe8ffefabad3.
-- HTTPD stale diagnostic assertion: eeb83a089cd24e439932fe1edb651335c842f2b1.
-- AP pre-bridge containment: 62e21af37ac8371d97d202974709c9276fc72fb0.
-- All unauthorized IPv6 forwarding modes pre-bridge containment: 6ec24bf92a228bb97b590c6661679b6d490854b1.
-- PID 1 IPv4/IPv6 forwarding errno preservation: 486b8dc51d5d414eb95da679170301bedc751238.
-- Runtime firewall rollback errno preservation: f4cabda8e145e1f3baeeadaf94631c28143b4682.
-- Firewall Startup first assertion update: 72de1cb9ec98097a5f0060e24ee76fb9e21af0bd.
-- HTTPD first assertion update: bc5d38a980d733bdb1b52fb5d9263216f90456c7.
-- This follow-up corrects both assertion source scopes: Firewall Startup's startup_compact was later reassigned to another function, so it now creates a dedicated compacted init_router body; HTTPD's boot_compact only covered post-init services, while IPv6 forwarding disable is in router_boot, also extracted from init_router.
+- IPv6 router WAN gate: 6ae4da098e4d43cc70cd40357f8afe8ffefabad3.
+- HTTPD prior stale diagnostic fix: eeb83a089cd24e439932fe1edb651335c842f2b1.
+- AP pre-bridge and all unauthorized IPv6-forwarding containment: 62e21af37ac8371d97d202974709c9276fc72fb0, 6ec24bf92a228bb97b590c6661679b6d490854b1.
+- PID1 and runtime firewall IPv4/IPv6 errno preservation: 486b8dc51d5d414eb95da679170301bedc751238, f4cabda8e145e1f3baeeadaf94631c28143b4682.
+- Firewall Startup and HTTPD CI assertion source-scope corrections: 72de1cb9ec98097a5f0060e24ee76fb9e21af0bd, bc5d38a980d733bdb1b52fb5d9263216f90456c7, 45740aea745dbe9c95f3fde8009efb0a363c9c2f.
+- This commit fixes an indentation defect in the Firewall Startup heredoc introduced with the dedicated router_init_compact assertion. The second Python line had lost the heredoc's ten-space indentation, making the workflow invalid and causing GitHub to create a failed filename-named run with zero jobs. The assertion is now indented consistently.
 
 ## Validation checkpoint
-- 486b8dc Firewall Startup #53283089520 had a stale one-line matcher. 72de1 changed formatting but still failed at embedded line 286 because startup_compact had been reassigned to another body.
-- f4cabda HTTPD Authentication #53283234348 failed because the assertion searched the post-init service boot slice instead of init_router. bc5d changed it to boot_compact, which remained the wrong body. This commit points it to router_boot.
-- bc5d38 exact-SHA HTTPD #53283531881 queued; AI handoff docs #53283531886 queued; workflow-size #53283531839 in progress at last observation. Firewall Startup did not run for bc5d. Both workflow files are modified in this follow-up to request their tests.
-- Local IPv4 forwarding errno regression on 486b8dc passed GNU89, -Wall -Wextra -Werror, ASan and UBSan. No local MIPS/uClibc build or hardware test.
+- On 45740, HTTPD Authentication #53283722743 PASS; AI handoff docs #53283722547 PASS; workflow-size #53283722557 PASS.
+- Firewall workflow file run #53283720460 failed as a filename-named workflow with zero jobs: embedded Python's added assertion line was unindented. The source workflow now has matched heredoc indentation; exact-SHA validation is required.
+- Earlier Firewall Startup run #53283405790 on 72de1 and HTTPD #53283531881 on bc5d failed on wrong source-variable scope. 45740 corrected the semantic scopes; the HTTPD test passed.
+- IPv4 forwarding policy regression passed GNU89, -Wall -Wextra -Werror, ASan and UBSan on 486b8dc. No local MIPS/uClibc toolchain or router hardware.
+- XY-C1 #53283234469 and DBDC #53283234362 on f4cabda were still in progress at last inspection; reconcile exact results before any firmware readiness claim.
 
-## First tasks for the next GPT
-1. Fetch live main and exact-SHA Firewall Startup and HTTPD Authentication results for this dual workflow-contract fix. Confirm both inspect init_router source and move past previous assertion.
-2. Reconcile pending bc5d38 HTTPD #53283531881, AI handoff #53283531886 and workflow-size #53283531839. Also inspect XY-C1/DBDC on f4cabda when complete.
-3. Continue P1 lifecycle/rollback review for remaining negative syscall returns aggregated without immediate errno capture.
+## First tasks for next GPT
+1. Fetch live main, check the Firewall Startup workflow after the indentation fix, plus exact-SHA HTTPD/docs/workflow-size checks. Inspect any subsequent embedded assertion failures.
+2. Reconcile the f4cabda XY-C1 and DBDC cross-builds.
+3. Continue searching lifecycle/rollback paths for negative syscall results whose errno is not captured before diagnostics or aggregation; make a small source + regression fix.
 
 ## Verification discipline
 - Preserve GNU89, firmware compatibility and fail-closed behavior.
-- Exact-SHA Actions only; no unsupported CI/L3/L4 claims.
-- Retain historical continuity below.
+- Exact-SHA Actions only; no inferred CI, firmware L3 or hardware L4 claims.
+- Preserve historical continuity below.
 
 ## Continuity
 The older handoff material below is historical and is superseded by this current section. Preserve the frozen backup and archives. No force-push; construct complete trees and update `main` with a non-force expected-SHA lease.

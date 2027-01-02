@@ -1,3 +1,10 @@
+# 2027-01-02 — Fix Firewall Startup heredoc indentation
+
+- Parent SHA: 45740aea745dbe9c95f3fde8009efb0a363c9c2f; resulting commit: THIS COMMIT.
+- The Firewall Startup event on 45740 appeared as a failed workflow named ".github/workflows/firewall-startup-stability.yml" and GitHub exposed zero jobs. Inspection found the added router_init_compact assertion's continuation line had no indentation, unlike all surrounding Python in the YAML heredoc.
+- Restored the required ten-space heredoc indentation on the assertion. No C source changes.
+- On 45740, HTTPD Authentication #53283722743, AI handoff docs #53283722547 and workflow-size guard #53283722557 passed. Firewall validation must be checked again on THIS exact SHA. f4cabda XY-C1 #53283234469 and DBDC #53283234362 were still active at last inspection.
+
 # 2027-01-02 — Point forwarding source assertions at init_router
 
 - Parent SHA: bc5d38a980d733bdb1b52fb5d9263216f90456c7; resulting commit: THIS COMMIT.
