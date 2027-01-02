@@ -1,4 +1,9 @@
-# 2027-01-02 — Reject non-binary wireless radio enable selectors before bridge setup
+# 2027-01-02 — Fix bridge checker and reject corrupt iNIC MLME radio state
+
+- Exact LAN bridge run `#53310531530` on `41f7f13af73f4fd34933e037853ab18875e40a65`: the GNU89 bridge/VLAN policy binary compiled with ASan/UBSan and printed PASS, but the source checker then failed with `NameError: compact is not defined`. The checker used a helper that does not exist in this script; replaced it with explicit whitespace normalization. The C policy regression itself passed.
+- Follow-up review found another unsafe consumer of persisted radio state: `rc_bridge_init_inic_isolation_reset_required()` treated any nonzero `mlme_radio_rt` as radio-on and could clear iNIC switch isolation. It now requires strict `0`/`1` after a successful checked read; absent/down iNIC still bypasses the read, and read failures retain precedence. Added invalid `-1`, `2`, `256`, `INT_MIN`, and `INT_MAX` regressions.
+- Pre-commit source-order assertions PASS. The previous `41f7f13` LAN run is FAIL due solely to the checker NameError; its compiled C policy regression PASS. Exact-SHA Actions and XY-C1 build/TRX for this production follow-up remain pending.
+
 
 - Production fix: `rc_bridge_wireless_state_read()` consumed `rt_radio_x` and `wl_radio_x` through a full-integer parser but treated every nonzero value as enabled. The WebUI exposes only literal `0`/`1`; corrupt values such as `-1`, `2` or integer extremes could otherwise enter radio startup as enabled. Both bands now pass the shared strict boolean validator before their `mode_x` reads. Invalid state returns `EINVAL`, still closes the NVRAM transaction, and clears the whole snapshot before any bridge/switch side effects. Missing/empty values retain the existing disabled default.
 - Added GNU89 policy regressions for both bands and the single-band MII path, including early-stop read counts, transaction close, cleared outputs and first-error precedence over a close error. `check_bridge_init_waits.py` pins the selector-validation order. Pre-commit source assertions: PASS; runtime/ASan/UBSan and exact-SHA Actions are pending.

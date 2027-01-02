@@ -597,7 +597,7 @@ rc_bridge_init_inic_interface_probe_status(int probe_result, int probe_errno)
 /*
  * During runtime VLAN reconfiguration, clear the iNIC switch isolation only
  * when the main interface is up and the checked MLME state confirms radio-on.
- * An unreadable radio state must not be collapsed into radio-off.
+ * An unreadable or non-binary radio state must not be collapsed into radio-off.
  */
 static inline int
 rc_bridge_init_inic_isolation_reset_required(int interface_up,
@@ -612,7 +612,9 @@ rc_bridge_init_inic_isolation_reset_required(int interface_up,
 		return 0;
 	if (radio_read_status != 0)
 		return radio_read_status;
-	*required = !!radio_enabled;
+	if (rc_bridge_init_boolean_selector_status(radio_enabled) != 0)
+		return EINVAL;
+	*required = radio_enabled;
 	return 0;
 }
 

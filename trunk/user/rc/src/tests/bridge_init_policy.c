@@ -1344,7 +1344,9 @@ test_required_inic_module_failure_blocks_bridge_up(void)
 static void
 test_inic_isolation_reset_requires_checked_mlme_state(void)
 {
+	static const int invalid_radio_states[] = { -1, 2, 256, INT_MIN, INT_MAX };
 	int required = 1;
+	unsigned int i;
 
 	/* A successful flags query may report either up or down regardless of stale errno. */
 	assert(rc_bridge_init_inic_interface_probe_status(0, EIO) == 0);
@@ -1374,6 +1376,14 @@ test_inic_isolation_reset_requires_checked_mlme_state(void)
 	assert(rc_bridge_init_inic_isolation_reset_required(
 		1, 0, 0, &required) == 0);
 	assert(required == 0);
+
+	/* Corrupt non-binary MLME values must not clear iNIC switch isolation. */
+	for (i = 0; i < sizeof(invalid_radio_states) / sizeof(invalid_radio_states[0]); ++i) {
+		required = 1;
+		assert(rc_bridge_init_inic_isolation_reset_required(
+			1, 0, invalid_radio_states[i], &required) == EINVAL);
+		assert(required == 0);
+	}
 
 	/* Unknown MLME state never silently means radio-off. */
 	assert(rc_bridge_init_inic_isolation_reset_required(

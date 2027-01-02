@@ -72,6 +72,16 @@ assert "return operation_status;" in inic_reset
 assert "probe_errno == ENODEV || probe_errno == ENXIO" in policy
 assert "return probe_errno > 0 ? probe_errno : EIO;" in policy
 assert "radio_read_status != 0" in policy
+inic_selector_policy = "".join(function_body(
+    policy, "rc_bridge_init_inic_isolation_reset_required("
+).split())
+assert (
+    inic_selector_policy.index("if(radio_read_status!=0)returnradio_read_status;") <
+    inic_selector_policy.index(
+        "if(rc_bridge_init_boolean_selector_status(radio_enabled)!=0)returnEINVAL;"
+    ) <
+    inic_selector_policy.index("*required=radio_enabled;")
+)
 assert "return reset_status > 0 ? reset_status : EIO;" in policy
 for marker in (
     "test_required_inic_module_failure_blocks_bridge_up",
@@ -81,6 +91,8 @@ for marker in (
     "rc_bridge_init_inic_interface_probe_status(-1, 0) == EIO",
     "rc_bridge_init_inic_isolation_reset_required(\n\t\t1, EIO, 0, &required) == EIO",
     "rc_bridge_init_inic_isolation_reset_required(\n\t\t0, EIO, 0, &required) == 0",
+    "static const int invalid_radio_states[] = { -1, 2, 256, INT_MIN, INT_MAX };",
+    "invalid_radio_states[i], &required) == EINVAL",
     "rc_bridge_init_inic_isolation_reset_status(1, EOPNOTSUPP) == EOPNOTSUPP",
     "rc_bridge_init_inic_isolation_reset_status(1, -1) == EIO",
     "rc_bridge_init_inic_isolation_reset_status(0, EOPNOTSUPP) == 0",
@@ -1176,9 +1188,9 @@ for marker in (
     assert marker in test, marker
 
 # Persisted wireless radio-enable selectors are strict binary NVRAM values.
-wireless_snapshot = compact(function_body(
+wireless_snapshot = "".join(function_body(
     policy, "rc_bridge_wireless_state_read("
-))
+).split())
 rt_radio_read = 'status=ops->read_int(context,"rt_radio_x",&state->rt_radio_on);'
 rt_radio_validate = 'status=rc_bridge_init_boolean_selector_status(state->rt_radio_on);'
 rt_mode_read = 'status=ops->read_int(context,"rt_mode_x",&state->rt_mode_x);'

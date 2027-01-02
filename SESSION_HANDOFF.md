@@ -1,5 +1,12 @@
 # Session handoff — 2027-01-02
 
+## Latest follow-up — repair LAN checker and validate iNIC MLME radio state
+- Parent main for this slice: `41f7f13af73f4fd34933e037853ab18875e40a65`. The prior production slice `41f7f13af73f4fd34933e037853ab18875e40a65` added strict `rt_radio_x`/`wl_radio_x` validation; its LAN bridge C policy regression passed under GNU89 + ASan/UBSan, but the following Python source checker failed with `NameError: compact is not defined`. That checker-only failure is fixed here.
+- Related production hardening: runtime iNIC VLAN reset also consumed checked `mlme_radio_rt` as a truthy integer and could clear switch isolation for corrupt non-binary values. The policy now requires exact `0`/`1` before requesting that reset; invalid values return `EINVAL`, while read failures and absent/down-interface short-circuit semantics remain intact. Added boundary-value regressions and source-order assertions.
+- Pre-commit source assertions PASS. This new commit's LAN bridge and XY-C1 Actions still need exact-SHA verification. The `41f7f13` XY-C1 job was in progress when checked; do not attribute its result to this follow-up.
+- Next: inspect the new SHA's LAN bridge workflow first, then XY-C1 Build/TRX/artifact and DBDC results; fix genuine failures. Continue P1 checked-config review afterward. Physical router L4 remains NOT VERIFIED.
+
+
 ## Latest production slice — strict wireless radio selectors
 - Parent main before this slice: `aa20c3dc54c18bb32943c916f641bb860f5e4a96`. Production change: `rc_bridge_wireless_state_read()` now validates both `rt_radio_x` and `wl_radio_x` as literal binary selectors before reading each band's `mode_x`; invalid values abort the bridge preflight with `EINVAL`, close the transaction, clear outputs, and cause no switch/interface side effects. Missing/empty retains the legacy disabled default.
 - Added executable bridge-policy cases for `-1`, `2`, `256`, `INT_MIN`, and `INT_MAX` on each band, including the single-band MII path, early termination and transaction-close/error precedence. The source checker asserts validation-before-mode ordering. Pre-commit source assertions PASS; Actions for the resulting SHA remain to be checked.
