@@ -4432,6 +4432,7 @@ init_router(void)
 #if defined (USE_IPV6)
 	int ipv6_enabled = 0;
 	int ipv6_boot_type_status = 0;
+	int ipv6_forwarding_init_failure_status = 0;
 #endif
 
 #if defined (USE_RTL8367)
@@ -4897,6 +4898,13 @@ init_router(void)
 				switch_wan_status,
 				ipv6_disable_required,
 				ipv6_init_status);
+#if defined (USE_IPV6)
+		ipv6_forwarding_init_failure_status =
+			ipv6_boot_policy_forwarding_initialization_failure_status(
+				ipv6_forwarding_enabled, ipv6_init_status);
+		firewall_startup_status = rc_first_service_start_status(
+			firewall_startup_status, ipv6_forwarding_init_failure_status);
+#endif
 		if (firewall_startup_status != 0) {
 			boot_services_status = rc_first_service_start_status(
 				boot_services_status, firewall_startup_status);
@@ -4907,8 +4915,8 @@ init_router(void)
 			else if (switch_wan_status != 0)
 				logmessage(LOGNAME, "Blocking WAN startup: switch VLAN isolation or WAN PHY readiness could not be verified (status=%d)",
 					   switch_wan_status);
-			else if (ipv6_disable_required && ipv6_init_status != 0)
-				logmessage(LOGNAME, "Blocking WAN startup: IPv6 is configured disabled but global disable sysctls could not be verified (status=%d)",
+			else if (!ipv6_forwarding_enabled && ipv6_init_status != 0)
+				logmessage(LOGNAME, "Blocking WAN startup: IPv6 forwarding must remain disabled but initialization could not verify containment (status=%d)",
 					   ipv6_init_status);
 			else
 				logmessage(LOGNAME, "Blocking WAN startup: required NAT table or restrictive IPv4/IPv6 firewall filters could not be verified");

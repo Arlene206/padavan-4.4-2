@@ -1115,6 +1115,9 @@ jobs:
           assert "ipv6_init_status=init_ipv6_with_type(nvram_ipv6_type);" not in startup_compact_for_ipv6
           assert "ipv6_init_status=init_ipv6();" not in startup_compact_for_ipv6
           assert startup_compact_for_ipv6.index(ipv6_forwarding_policy) < startup_compact_for_ipv6.index(ipv6_init_call) < startup_compact_for_ipv6.index("firewall_startup_policy_wan_failure_status(")
+          forwarding_failure_call = "ipv6_forwarding_init_failure_status=ipv6_boot_policy_forwarding_initialization_failure_status("
+          assert forwarding_failure_call in startup_compact_for_ipv6
+          assert startup_compact_for_ipv6.index("firewall_startup_policy_wan_failure_status(") < startup_compact_for_ipv6.index(forwarding_failure_call) < startup_compact_for_ipv6.index("firewall_startup_status=rc_first_service_start_status(") < startup_compact_for_ipv6.index("if(firewall_startup_status!=0)")
           assert startup.index("if (firewall_startup_status != 0)") < startup.index("start_wan_with_remote_service_status(")
           assert "set_ipv4_forward(0);" in startup
           # A failed firewall/WAN-readiness preflight must not fall through
@@ -1180,7 +1183,7 @@ jobs:
           firewall_bypass = policy.index("if (!firewall_enabled)")
           assert switch_vlan_gate < nat_gate < ipv6_disable_gate < firewall_bypass
           assert "test_disabled_ipv6_requires_verified_global_disable" in startup_test
-          assert "Blocking WAN startup: IPv6 is configured disabled but global disable sysctls could not be verified" in startup
+          assert "Blocking WAN startup: IPv6 forwarding must remain disabled but initialization could not verify containment" in startup
           assert 'ipv6_forward_disable_status = set_interface_conf_int("ipv6", "all", "forwarding", 0);' in startup
 
           nat_gate = policy.index("if (nat_required && nat_restore_status != 0)")

@@ -100,7 +100,9 @@ assert "errno = status;" in legacy
 assert "get_ipv6_type_status(int *ipv6_type)" in netutils_h
 
 assert "ipv6_boot_policy_enabled_status(" in ipv6_boot_policy
+assert "ipv6_boot_policy_forwarding_initialization_failure_status" in ipv6_boot_policy
 assert "test_ipv6_boot_snapshot_drives_both_sysctl_and_wan_policy" in ipv6_boot_test
+assert "test_unverified_disabled_forwarding_blocks_wan_startup" in ipv6_boot_test
 init_with_type = function_body(
     net6, "int init_ipv6_with_type_and_forwarding(int ipv6_type, int forwarding_enabled)"
 )
@@ -148,6 +150,22 @@ boot_apply = router_init_compact.index(
 )
 assert boot_decision < boot_gate < forwarding_policy < boot_apply
 assert "is_ap_mode" in router_init_compact[forwarding_policy:boot_apply]
+firewall_policy_call = router_init_compact.index(
+    "firewall_startup_policy_wan_failure_status(", boot_apply
+)
+forwarding_failure_call = router_init_compact.index(
+    "ipv6_forwarding_init_failure_status=ipv6_boot_policy_forwarding_initialization_failure_status(ipv6_forwarding_enabled,ipv6_init_status);",
+    firewall_policy_call,
+)
+forwarding_failure_merge = router_init_compact.index(
+    "firewall_startup_status=rc_first_service_start_status(firewall_startup_status,ipv6_forwarding_init_failure_status);",
+    forwarding_failure_call,
+)
+wan_failure_gate = router_init_compact.index(
+    "if(firewall_startup_status!=0)", forwarding_failure_merge
+)
+assert boot_apply < firewall_policy_call < forwarding_failure_call < forwarding_failure_merge < wan_failure_gate
+assert "Blocking WAN startup: IPv6 forwarding must remain disabled but initialization could not verify containment" in rc
 assert "control_if_ipv6_all_with_forwarding" in net6
 assert "test_ap_mode_never_enables_ipv6_forwarding" in ipv6_boot_test
 assert "ipv6_disable_required=(nvram_ipv6_type==IPV6_DISABLED);" not in router_init_compact

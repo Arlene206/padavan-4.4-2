@@ -72,11 +72,29 @@ test_ap_mode_never_enables_ipv6_forwarding(void)
 		1, 0, NULL) == EINVAL);
 }
 
+static void
+test_unverified_disabled_forwarding_blocks_wan_startup(void)
+{
+	assert(ipv6_boot_policy_forwarding_initialization_failure_status(
+		0, EIO) == EIO);
+	assert(ipv6_boot_policy_forwarding_initialization_failure_status(
+		0, 0) == 0);
+	assert(ipv6_boot_policy_forwarding_initialization_failure_status(
+		1, EIO) == 0);
+	assert(ipv6_boot_policy_forwarding_initialization_failure_status(
+		1, 0) == 0);
+	assert(ipv6_boot_policy_forwarding_initialization_failure_status(
+		-1, 0) == EINVAL);
+	assert(ipv6_boot_policy_forwarding_initialization_failure_status(
+		2, EIO) == EINVAL);
+}
+
 int
 main(void)
 {
 	test_ipv6_boot_snapshot_drives_both_sysctl_and_wan_policy();
 	test_ap_mode_never_enables_ipv6_forwarding();
+	test_unverified_disabled_forwarding_blocks_wan_startup();
 	puts("IPv6 boot snapshot policy: PASS");
 	return 0;
 }

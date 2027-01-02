@@ -43,4 +43,18 @@ ipv6_boot_policy_forwarding_enabled_status(int ipv6_enabled, int is_ap_mode,
 	return 0;
 }
 
+/*
+ * When forwarding is not authorized (AP mode, an unreadable-mode fallback,
+ * or IPv6 disabled), an IPv6 initialization error leaves global forwarding
+ * state unverified. Do not let a successful IPv6 filter mask that failure.
+ */
+static inline int
+ipv6_boot_policy_forwarding_initialization_failure_status(
+	int forwarding_enabled, int ipv6_init_status)
+{
+	if (forwarding_enabled != 0 && forwarding_enabled != 1)
+		return EINVAL;
+	return forwarding_enabled ? 0 : ipv6_init_status;
+}
+
 #endif /* RC_IPV6_BOOT_POLICY_H */
