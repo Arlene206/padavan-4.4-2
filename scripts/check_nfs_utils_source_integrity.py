@@ -14,7 +14,9 @@ assert "--no-check-certificate" not in makefile
 assert "all: download_test extract_test config_test" in makefile
 assert "https://*)" in helper
 assert "sha256sum -c -" in helper
-assert helper.index("sha256sum -c -") < helper.index('mv "$tmp" "$archive"')
+assert helper.index("sha256sum -c -") < helper.index('mv -fT "$tmp" "$archive"')
+assert 'rm -f "$archive"' not in helper
+assert 'mv -fT "$tmp" "$archive"' in helper
 assert "[ -L \"$archive\" ]" in helper
 assert "[ ! -f \"$archive\" ]" in helper
 assert "mktemp" in helper and "wget -t5 --timeout=20" in helper

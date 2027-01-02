@@ -1,3 +1,11 @@
+## 2027-01-02 — Preserve the previous NFS source archive on replacement failure
+
+- Parent main SHA: 811a9bf6160586a8ddb191992a8100f668828121; resulting commit: THIS COMMIT.
+- Found a concrete source-publication flaw in `trunk/user/nfs-utils/verify_source.sh`: after downloading and SHA-256 verifying a replacement archive, it ran `rm -f "$archive"` before `mv "$tmp" "$archive"`. The comment promised atomic replacement, but the unlink created a visibility gap and, if rename failed (permissions, filesystem or injected error), destroyed the previous archive even though a verified staged replacement was available.
+- Removed the pre-unlink and now use `mv -fT` directly from the same-directory temporary file. This uses the rename-over-destination path already used by the repository's BusyBox `nfsd.sh` publication code, atomically replaces a file or symlink itself, and leaves the previous destination intact when the rename fails.
+- Extended `verify_nfs_source_download.sh` with a failing-`mv` injection: the helper must return failure, preserve the old archive byte-for-byte, and remove its staged temporary file. Updated the source-integrity checker to prohibit pre-unlink and require the atomic move.
+- Exact-SHA NFS source integrity workflow will run on this commit. XY-C1 Build/TRX/artifact and both DBDC builds on parent 811a9bf6160586a8ddb191992a8100f668828121 are still pending at last poll; the USB modem workflow on 811a9bf6160586a8ddb191992a8100f668828121's ancestor 811a9bf6160586a8ddb191992a8100f668828121 was PASS. Current physical-router L4 remains NOT VERIFIED.
+
 ## 2027-01-02 — Fail hotplug when USB modem identity metadata cannot be resolved
 
 - Parent main SHA: 93f5e16e21504406d84477c920eab14ea2be7872; resulting commit: THIS COMMIT.

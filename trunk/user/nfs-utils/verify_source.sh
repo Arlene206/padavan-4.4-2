@@ -59,9 +59,9 @@ if ! printf '%s  %s\n' "$expected" "$tmp" | sha256sum -c -; then
     exit 1
 fi
 
-# rm only unlinks a symlink itself; it never follows a malicious link.
-rm -f "$archive"
-mv "$tmp" "$archive"
+# The temp file shares the archive directory, so mv -T uses one atomic rename.
+# Replacing a symlink replaces the link itself; it does not follow the target.
+mv -fT "$tmp" "$archive"
 tmp=
 trap - 0 HUP INT TERM
 

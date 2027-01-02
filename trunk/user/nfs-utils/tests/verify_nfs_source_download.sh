@@ -60,6 +60,22 @@ fi
 [ "$(cat "$tmp_root/cached.tar.xz")" = "keep prior archive" ]
 [ -z "$(find "$tmp_root" -name 'cached.tar.xz.tmp.*' -print -quit)" ]
 
+# A failed atomic replacement must retain the previous archive and clean its stage file.
+mkdir "$tmp_root/fail-mv-bin"
+cat > "$tmp_root/fail-mv-bin/mv" <<'EOF'
+#!/bin/sh
+exit 1
+EOF
+chmod 700 "$tmp_root/fail-mv-bin/mv"
+printf 'preserve on rename failure\n' > "$tmp_root/move-failure.tar.xz"
+if PATH="$tmp_root/fail-mv-bin:$PATH" "$helper" \
+    "$tmp_root/move-failure.tar.xz" https://example.invalid/nfs.tar.xz "$expected"; then
+    echo "failed archive replacement unexpectedly accepted" >&2
+    exit 1
+fi
+[ "$(cat "$tmp_root/move-failure.tar.xz")" = "preserve on rename failure" ]
+[ -z "$(find "$tmp_root" -name 'move-failure.tar.xz.tmp.*' -print -quit)" ]
+
 # A symlink cache path must be replaced without modifying its target.
 printf 'victim contents\n' > "$tmp_root/victim"
 ln -s "$tmp_root/victim" "$tmp_root/linked.tar.xz"
