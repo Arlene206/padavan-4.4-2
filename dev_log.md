@@ -1,3 +1,15 @@
+## 2027-01-02 — Align WAN modem snapshot contracts and repair callback CI gates
+
+- Base main SHA: `8fd144e4d1ca44a23bc5abd70f4cb65ef4c1d093`; resulting commit: THIS COMMIT.
+- Production commits `eea63bddc875471ffc4fa4c5e156716a370db881` and `8de85c9104ceecb273b919d76be8f2ce312ba22c` make WAN-up and DHCP callbacks consume a coherent modem/interface/protocol NVRAM snapshot; the latter preserves an earlier read error before snapshot-mode validation.
+- Exact-head Actions then exposed stale contracts: WAN DHCP runs #53258456574 and #53258499764 passed the GNU89 callback/subnet fixtures but failed in `check_wan_dhcp_retry_intent.py` because it still expected the removed `require_protocol` parameter; USB modem run #53258651299 had no job steps because the newly inserted Python assertions were dedented out of the workflow's `run: |` block. WAN route #53258221891 also still expected the removed two-call WAN-up sequence.
+- Updated the retry-intent checker to validate the explicit `USB_MODEM_WAN_IDENTITY_DHCP_CALLBACK` branch, ordering of both interface reads, protocol/manual validation and transaction close. Updated the WAN DNS checker for `USB_MODEM_WAN_IDENTITY_RUNTIME`, and strengthened the modem source checker to preserve first-error ordering. Corrected indentation in the USB identity workflow so the inline Python remains inside the step.
+- No product C changed in THIS COMMIT. The GitHub Actions host fixtures had passed before the stale checker failures above; no local clone/host suite is available because this environment cannot resolve github.com. Fresh exact-head push workflows are the required regression gate.
+- XY-C1 #53258221909 and Wireless DBDC #53258221938 remain IN_PROGRESS on product-source SHA `8de85c9104ceecb273b919d76be8f2ce312ba22c`; confirm Build, TRX and artifact upload before an L3 claim. Firmware L4 remains NOT VERIFIED.
+- Next: reconcile exact-head WAN DHCP, WAN route, USB modem, AI handoff and workflow-size Actions; fix the first causal failure if any. Recheck the two exact-source firmware gates, then move to a distinct P1 network-state defect.
+
+---
+
 ## 2027-01-02 — Use one NVRAM generation for watchdog radio and guest schedules
 
 - Parent main: `51a8687331c10ae0b63c394bf2621dd30476503c`.

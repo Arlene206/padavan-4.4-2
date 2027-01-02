@@ -2,37 +2,37 @@
 
 ## Current repository state
 
-- Product-source checkpoint: `d8a19777f83fae0374c4ca23e52dbd40bfcc5a00`; the docs checkpoint itself is commit `36bdffd018bf769dadf5ddb5900e9a1d22291c96`. Re-fetch live `main` before the next write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must not be modified. Historical refs and PR #1 remain untouched.
-- Main-only development. Build each logical slice as complete blobs + one tree + one commit; update `main` non-force with `expected_sha`. Never create partial per-file commits or force-push.
-- Latest product-source slice is based on `f3eebe6eb15f908dcba0f5ee63247f379ca48c67`; commits `30eee621`, `db29f59a`, `49a79b0c`, `74d73581`, and `d8a19777` after it only changed workflow/checker files.
-- No local full firmware toolchain or physical router is available in this session. Physical hardware L4 is NOT VERIFIED.
+- Live `main` immediately before this checkpoint: `8fd144e4d1ca44a23bc5abd70f4cb65ef4c1d093`; fetch the ref again before every write.
+- Latest production-source checkpoint: `8de85c9104ceecb273b919d76be8f2ce312ba22c` (WAN modem identity/protocol snapshot + first-error preservation). `8fd144e4d1ca44a23bc5abd70f4cb65ef4c1d093` is a checker/workflow-only descendant.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Never modify or delete it. PR #1 remains closed/legacy; do not use it as a workspace.
+- Main-only development. Each logical change is one complete blobs + tree + commit operation, then a non-forced `expected_sha` update. No feature/checkpoint branches, no partial multi-file commits, no force push.
+- No local repository checkout (this environment cannot resolve github.com), no local target toolchain and no physical router. Local host-suite execution is NOT VERIFIED; firmware L4 is NOT VERIFIED.
 
 ## Active task
 
-### Watchdog radio/guest schedule generation consistency (P1 network/wireless)
+### WAN modem identity/protocol generation consistency and CI contract repair (P1 network)
 
-- Fixed a real race: watchdog radio scheduling and guest-AP scheduling previously used separate NVRAM transactions. A concurrent WebUI update could let the watchdog combine a radio schedule from one generation with guest settings from another.
-- Added `wireless_watchdog_schedule_snapshot_status()` in `trunk/user/rc/src/net_wifi.c`, declared in `rc.h`; it samples local time once, reads radio and conditionally-needed guest settings under one NVRAM transaction, and resolves independent radio/guest status outputs.
-- Both `watchdog_wireless_band_timecheck()` and `watchdog_update_wireless_cache()` now consume the combined snapshot. Transaction-close failures invalidate requested consumers; an earlier read failure retains precedence; a guest-only failure does not suppress an otherwise valid radio transition.
-- Added `wireless_watchdog_schedule_snapshot_resolve()` and GNU89 policy cases for success, disabled/OFF short-circuiting, radio and guest read failures, transaction-close failures, first-error precedence and invalid output.
-- Source commit `f3eebe6eb15f908dcba0f5ee63247f379ca48c67`; checker/contract follow-ups: `30eee621a70e52f8f936ec94b39f083065b8262e`, `db29f59a9fb48f9c4d5bc15853ca1e15564c73db`, `49a79b0cd9157a2dd58607e7b83297fdfda2eb63`, `74d735812815e1f4345d10cb7af85ded780808c8`, `d8a19777f83fae0374c4ca23e52dbd40bfcc5a00`.
-- The earlier Firewall VTS per-entry snapshot is already complete: immutable indexed rows are read once and shared by IPv4 NAT/filter generation; selector/count are revalidated in the row transaction. Exact Firewall Startup Stability #53254841645 on source `9a2c80f123f9d1320fa0113912dd2dd5722c9a25` passed, including the VTS per-entry GNU89 regression and translation-port regression. Do not reopen this closed item without new evidence.
+- `wan_modem_identity_snapshot_status()` in `trunk/user/rc/src/net_wan.c` samples the modem selector, USB-net interface identity and required protocol under one NVRAM transaction.
+- WAN-up requests `USB_MODEM_WAN_IDENTITY_RUNTIME`: protocol is read from the same transaction only when the snapshot says the WAN is not a modem. This replaces separate modem-classification and protocol reads that could cross a configuration generation.
+- DHCP bound/renew use `USB_MODEM_WAN_IDENTITY_DHCP_CALLBACK` and validate configured logical interface, transport interface, protocol and PPPoE-manual selectors in the same transaction before lease side effects.
+- Commit `8de85c9104ceecb273b919d76be8f2ce312ba22c` fixed error precedence: an earlier modem/ifname read failure must not be overwritten by `usb_modem_wan_protocol_snapshot_required()`. The preceding source implementation is `eea63bddc875471ffc4fa4c5e156716a370db881`.
+- The current follow-up corrects the stale WAN retry/DNS source contracts and USB identity workflow indentation exposed by exact-head Actions; it changes no product C.
 
 ## Verification boundary
 
-- `NVRAM transaction boundary audit` #53256255851 on exact source SHA `f3eebe6eb15f908dcba0f5ee63247f379ca48c67`: SUCCESS.
-- `Firewall Startup Stability Regression` #53256255460 on the same exact source SHA: SUCCESS.
-- `Wireless radio state regression` #53256329001 on workflow/checker descendant `30eee621a70e52f8f936ec94b39f083065b8262e`: SUCCESS; wireless host policy/source checks passed. The separate XY-C1 workflow #53256329041 on that checker-only descendant explicitly SKIPPED Build XY-C1, TRX verification and artifact upload; it is host-only evidence, not L3.
-- `watchdog signal lifecycle stability regression` #53256783237 and `HTTPD Authentication and Security Regression` #53256783223 on exact current head `d8a19777f83fae0374c4ca23e52dbd40bfcc5a00`: SUCCESS.
-- Direct firmware gates on product source SHA `f3eebe6eb15f908dcba0f5ee63247f379ca48c67` were still IN_PROGRESS at the latest inspection: XY-C1 #53256255910 (Build XY-C1) and Wireless DBDC #53256255865 (both JCG-836PRO/MT7615_DBDC and JCG-Q10Pro/MT7915_DBDC builds). Recheck their jobs, TRX verification and artifact-upload steps before drawing an L3 conclusion.
-- No firmware L3 claim is made while those direct source gates are pending. Physical-router L4 is NOT VERIFIED.
+- On older product-source SHA `f3eebe6eb15f908dcba0f5ee63247f379ca48c67`, XY-C1 #53256255910 and Wireless DBDC #53256255865 both completed SUCCESS. This is prior product code and does not validate the newer WAN snapshot changes.
+- Exact production-source SHA `8de85c9104ceecb273b919d76be8f2ce312ba22c`: XY-C1 Firmware Validation #53258221909 and Wireless DBDC #53258221938 were still IN_PROGRESS at the last query. Inspect Build, TRX verification and artifact-upload steps before claiming L3.
+- WAN DHCP callback runs #53258456574 (SHA `9c142543a23819a0cefd97c358e86a15679d5581`) and #53258499764 (SHA `f1df21f55d996a2c15e59bf0f5ee63247f379ca48c67`) passed GNU89 callback/subnet policy tests but failed at `check_wan_dhcp_retry_intent.py`: the checker expected the removed `require_protocol` argument instead of the explicit callback snapshot mode.
+- USB modem identity run #53258651299 (SHA `8fd144e4d1ca44a23bc5abd70f4cb65ef4c1d093`) failed before jobs ran: the inline Python added to its workflow had lines dedented out of the YAML `run: |` block. The WAN route run #53258221891 on `8de85c9` failed because its checker still expected the old two-call WAN-up identity/protocol sequence.
+- On exact head `8fd144e4d1ca44a23bc5abd70f4cb65ef4c1d093`, AI handoff docs #53258653592, workflow size #53258653523 and HTTPD #53258653529 completed SUCCESS. Fresh exact-head regression runs are required after this checker/workflow repair. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Re-query XY-C1 run #53256255910 and DBDC run #53256255865, both tied to product source SHA `f3eebe6eb15f908dcba0f5ee63247f379ca48c67`. Inspect every job and, on failure, the first causal log; do not treat host-only run #53256329041 as firmware evidence.
-2. If either exact source run remains PENDING, continue an independent P1 network/wireless slice rather than waiting. The next concrete review target is the remaining multi-key WAN startup/runtime decisions in `trunk/user/rc/src/net_wan.c` downstream of the checked WAN IPv4 startup snapshot; verify selectors and dependent values are not re-read across separate NVRAM generations. Implement only a reproducible mismatch, with GNU89 regression and source-contract coverage.
-3. For any new slice, preserve first-error/close semantics, update the matching workflow push/PR filters, and use one complete tree + commit with non-force `expected_sha`; then inspect Actions attached to that exact SHA.
+1. Fetch live `main` and verify the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect exact-`head_sha` push Actions attached to the new main commit: WAN DHCP callback, WAN route status, USB modem identity, AI handoff documentation and workflow-size guard. Diagnose the first failed job/step; do not infer success from an older descendant.
+3. Recheck XY-C1 #53258221909 and DBDC #53258221938 on exact product-source SHA `8de85c9104ceecb273b919d76be8f2ce312ba22c`. Confirm both board builds, TRX verification and artifact uploads before any L3 claim; do not substitute the older `f3eebe6` success.
+4. Once the current CI gates are reconciled, continue a distinct P1 network-state consistency review in `trunk/user/rc/src/net_wan.c`: identify a concrete multi-key startup/runtime decision not already protected by the checked WAN startup or modem identity snapshots; add GNU89 regression and source-contract coverage only for a demonstrated mismatch. Do not reopen closed watchdog schedule or firewall VTS work without new evidence.
+5. Keep PENDING firmware checks from blocking independent safe host/source work. Preserve first-error/transaction-close behavior and update push/PR path filters for every changed dependency.
 
 ## Mandatory handoff checkpoint
 

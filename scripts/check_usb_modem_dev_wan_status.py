@@ -156,6 +156,13 @@ def main() -> None:
     end_at = compact_identity.index("wan_nvram_transaction_end_callback(&transaction)")
     require(begin_at < modem_at < ifname_at < proto_at < end_at,
             "WAN DHCP callback identity fields must share one NVRAM transaction")
+    resolve_guard = "if(status==0)status=usb_modem_wan_callback_identity_resolve("
+    mode_guard = "if(status==0)status=usb_modem_wan_protocol_snapshot_required("
+    require(
+        resolve_guard in compact_identity and mode_guard in compact_identity and
+        compact_identity.index(resolve_guard) < compact_identity.index(mode_guard),
+        "identity read/resolve errors must be retained before mode validation",
+    )
     for token in (
         "usb_modem_wan_format_nvram_key(",
         "usb_modem_wan_parse_devnum_status(",

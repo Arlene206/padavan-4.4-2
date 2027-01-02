@@ -660,29 +660,40 @@ assert 'get_wan_unit_value_int(unit, "auth_mode")' not in source
 wan_up_protocol = "".join(body(source, "wan_up_internal_with_route_status(char *wan_ifname, int unit,").split())
 modem_helper = "".join(body(source, "is_ifunit_modem_status(char *wan_ifname, int unit, int *modem_unit_id)").split())
 identity_snapshot = "".join(body(source, "wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,").split())
-identity_read = re.search(r"([A-Za-z_]\w*)=is_ifunit_modem_status\(wan_ifname,unit,&modem_unit_id\)", wan_up_protocol)
-require(identity_read is not None, "WAN-up must use status-returning modem identity")
-identity_status = identity_read.group(1)
-identity_error = "if(" + identity_status + "!=0)"
-identity_return = "errno=" + identity_status + ";return" + identity_status + ";"
-wan_up_proto_read = "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto)"
-require("wan_modem_identity_snapshot_status(wan_ifname,unit,0,modem_unit_id,&wan_proto,&is_manual)" in modem_helper and
-        "get_usb_modem_wan_status(" not in modem_helper and
-        "get_wan_unit_value_copy_status(" not in modem_helper,
-        "legacy modem identity entry point must use the atomic transaction helper")
-require("wan_nvram_transaction_begin_callback(&transaction)" in identity_snapshot and
-        "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,modem_key," in identity_snapshot and
-        "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,ifname_key," in identity_snapshot and
-        "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,proto_key," in identity_snapshot and
-        "wan_nvram_transaction_end_callback(&transaction)" in identity_snapshot,
-        "modem_dev, ifname_t, and proto must be sampled under one NVRAM transaction")
-require(identity_error in wan_up_protocol and identity_return in wan_up_protocol and
-        wan_up_protocol.index(identity_read.group(0)) < wan_up_protocol.index(identity_error) <
-        wan_up_protocol.index(identity_return) <
-        wan_up_protocol.index(wan_up_proto_read) <
-        wan_up_protocol.index("set_wan_unit_value(unit,\"uptime\"") and
-        "is_ifunit_modem(wan_ifname,unit)" not in wan_up_protocol,
-        "WAN-up must fail closed on unreadable modem identity before protocol/runtime changes")
+identity_call = "modem_status=wan_modem_identity_snapshot_status(wan_ifname,unit,USB_MODEM_WAN_IDENTITY_RUNTIME,&modem_unit_id,&wan_proto,&is_manual);"
+identity_error = "if(modem_status!=0)"
+identity_return = "errno=modem_status;returnmodem_status;"
+require(
+    identity_call in wan_up_protocol and identity_error in wan_up_protocol and
+    identity_return in wan_up_protocol and
+    wan_up_protocol.index(identity_call) < wan_up_protocol.index(identity_error) <
+    wan_up_protocol.index(identity_return) <
+    wan_up_protocol.index("set_wan_unit_value(unit,\"uptime\"") and
+    "is_ifunit_modem(" not in wan_up_protocol and
+    "get_wan_unit_proto_checked_status(" not in wan_up_protocol,
+    "WAN-up must use one checked modem/protocol snapshot and abort before runtime changes",
+)
+require(
+    "wan_modem_identity_snapshot_status(wan_ifname,unit,USB_MODEM_WAN_IDENTITY_ONLY,modem_unit_id,&wan_proto,&is_manual)" in modem_helper and
+    "get_usb_modem_wan_status(" not in modem_helper and
+    "get_wan_unit_value_copy_status(" not in modem_helper,
+    "legacy modem identity entry point must use the atomic transaction helper",
+)
+require(
+    "wan_nvram_transaction_begin_callback(&transaction)" in identity_snapshot and
+    "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,modem_key," in identity_snapshot and
+    "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,ifname_key," in identity_snapshot and
+    "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,proto_key," in identity_snapshot and
+    "wan_nvram_transaction_end_callback(&transaction)" in identity_snapshot,
+    "modem_dev, ifname_t, and proto must be sampled under one NVRAM transaction",
+)
+resolve_guard = "if(status==0)status=usb_modem_wan_callback_identity_resolve("
+mode_guard = "if(status==0)status=usb_modem_wan_protocol_snapshot_required("
+require(
+    resolve_guard in identity_snapshot and mode_guard in identity_snapshot and
+    identity_snapshot.index(resolve_guard) < identity_snapshot.index(mode_guard),
+    "identity snapshot must preserve an earlier read/resolve error before selecting mode",
+)
 print("EAPOL/Kabinet auth-mode reads are checked and whole-WAN teardown defers auth stop: PASS")
 
 

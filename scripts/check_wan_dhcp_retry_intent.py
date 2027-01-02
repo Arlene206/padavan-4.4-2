@@ -150,19 +150,41 @@ require(
 # dynamic mode before the second transaction closes and before side effects.
 identity_snapshot = function_region("wan_modem_identity_snapshot_status")
 identity_compact = "".join(identity_snapshot.split())
-mode_snapshot_gate = (
-    "if(!dhcp_wan_callback_mode_matches("
-    "proto_text,pppoe_manual_mode,manual_address_valid,0))"
-    "status=ENODEV;"
+mode_snapshot_required = identity_compact.index(
+    "if(status==0)status=usb_modem_wan_protocol_snapshot_required("
 )
-mode_snapshot_call = identity_compact.index(mode_snapshot_gate)
+mode_snapshot_branch = identity_compact.index(
+    "if(status==0&&snapshot_mode==USB_MODEM_WAN_IDENTITY_DHCP_CALLBACK){"
+)
+mode_snapshot_ifname = identity_compact.index(
+    "status=rc_wan_nvram_copy_value("
+    "wan_nvram_transaction_get_callback,&transaction,configured_ifname_key,"
+    "configured_ifname,sizeof(configured_ifname));"
+)
+mode_snapshot_transport = identity_compact.index(
+    "status=rc_wan_nvram_copy_value("
+    "wan_nvram_transaction_get_callback,&transaction,ifname_key,"
+    "configured_transport_ifname,sizeof(configured_transport_ifname));"
+)
+mode_snapshot_proto = identity_compact.index(
+    "status=rc_wan_nvram_copy_value("
+    "wan_nvram_transaction_get_callback,&transaction,proto_key,"
+    "proto_text,sizeof(proto_text));"
+)
+mode_snapshot_parse = identity_compact.index(
+    "status=wan_ipv4_startup_protocol_parse(proto_text,"
+)
+mode_snapshot_resolve = identity_compact.index(
+    "if(status==0&&*modem_unit_id==0)"
+    "status=usb_modem_wan_callback_identity_resolve("
+)
 mode_snapshot_address = identity_compact.index(
     "status=rc_wan_nvram_copy_value("
     "wan_nvram_transaction_get_callback,&transaction,manual_address_key,"
     "manual_address,sizeof(manual_address));"
 )
 mode_snapshot_selector = identity_compact.index(
-    "if(status==0&&dhcp_wan_callback_manual_selector_required(proto_text))"
+    "if(status==0&&dhcp_wan_callback_manual_selector_required(proto_text)){"
 )
 mode_snapshot_selector_read = identity_compact.index(
     "manual_mode_key,manual_mode_text,sizeof(manual_mode_text)"
@@ -170,28 +192,33 @@ mode_snapshot_selector_read = identity_compact.index(
 mode_snapshot_selector_parse = identity_compact.index(
     "rc_wan_nvram_parse_int_value(manual_mode_text,&pppoe_manual_mode)"
 )
+mode_snapshot_mode_check = identity_compact.index(
+    "if(!dhcp_wan_callback_mode_matches("
+    "proto_text,pppoe_manual_mode,manual_address_valid,0))status=ENODEV;"
+)
+mode_snapshot_interface_check = identity_compact.index(
+    "if(status==0&&!dhcp_wan_callback_interface_matches("
+    "wan_ifname,configured_ifname,configured_transport_ifname))status=ENODEV;"
+)
 mode_snapshot_close = identity_compact.index(
     "api_result=wan_nvram_transaction_end_callback(&transaction);"
 )
 require(
     'snprintf(manual_mode_key,sizeof(manual_mode_key),"wan%d_pppoe_man",unit)' in identity_compact and
     'snprintf(manual_address_key,sizeof(manual_address_key),"wan%d_man_ipaddr",unit)' in identity_compact and
-    "if(status==0&&require_protocol)" in identity_compact and
-    identity_compact.index("if(status==0&&require_protocol){") <
-    identity_compact.index("configured_ifname_key,configured_ifname,sizeof(configured_ifname)") <
-    identity_compact.index("ifname_key,configured_transport_ifname,sizeof(configured_transport_ifname)") <
-    identity_compact.index("proto_key,proto_text,sizeof(proto_text)") and
-    "if(status==0&&*modem_unit_id==0)status=usb_modem_wan_callback_identity_resolve(" in identity_compact and
-    mode_snapshot_address < mode_snapshot_selector < mode_snapshot_selector_read <
-    mode_snapshot_selector_parse < mode_snapshot_call < mode_snapshot_close and
-    "dhcp_wan_manual_endpoint_address_is_valid(manual_address)" in identity_compact and
-    "dhcp_wan_callback_manual_selector_required(proto_text)" in identity_compact and
     'snprintf(configured_ifname_key,sizeof(configured_ifname_key),"wan%d_ifname",unit)' in identity_compact and
     'snprintf(ifname_key,sizeof(ifname_key),"wan%d_ifname_t",unit)' in identity_compact and
+    mode_snapshot_required < mode_snapshot_branch < mode_snapshot_ifname <
+    mode_snapshot_transport < mode_snapshot_proto < mode_snapshot_parse <
+    mode_snapshot_resolve < mode_snapshot_address < mode_snapshot_selector <
+    mode_snapshot_selector_read < mode_snapshot_selector_parse <
+    mode_snapshot_mode_check < mode_snapshot_interface_check < mode_snapshot_close and
+    "dhcp_wan_manual_endpoint_address_is_valid(manual_address)" in identity_compact and
+    "dhcp_wan_callback_manual_selector_required(proto_text)" in identity_compact and
     "status=rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,configured_ifname_key,configured_ifname,sizeof(configured_ifname));" in identity_compact and
     "status=rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,ifname_key,configured_transport_ifname,sizeof(configured_transport_ifname));" in identity_compact and
     "if(status==0&&!dhcp_wan_callback_interface_matches(wan_ifname,configured_ifname,configured_transport_ifname))status=ENODEV;" in identity_compact,
-    "WAN DHCP lease identity revalidates protocol/manual mode and both logical/transport interfaces in the same NVRAM transaction",
+    "WAN DHCP callback mode, logical/transport identity, protocol and manual selectors must be revalidated in one checked transaction",
 )
 
 # An unchanged DHCP lease must still be checked against the *current* LAN
