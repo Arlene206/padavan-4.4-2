@@ -732,7 +732,7 @@ assert "test_lltd_restart_configuration_is_fail_closed" in wan6_teardown_test
 assert "test_lltd_restart_requires_successful_prior_stop" in wan6_teardown_test
 assert "wan6_teardown_config_snapshot_read_with(" in wan6_teardown_policy
 assert "test_teardown_selector_and_runtime_ifname_share_one_generation();" in wan6_teardown_test
-down = function_body(wan6, "int wan6_down(char *wan_ifname, int unit)")
+down = function_body(wan6, "static int" + chr(10) + "wan6_down_internal(")
 down_compact = "".join(down.split())
 ds = down_compact.index("stop_dhcp6c(")
 teardown_read = down_compact.index("wan6_teardown_config_snapshot_read_with(", ds)
@@ -1732,7 +1732,7 @@ for call, diagnostic in (
     ("wan6_teardown_config_snapshot_read_with(unit,IPV6_DISABLED,IPV6_NATIVE_STATIC,&teardown_snapshot,wan6_snapshot_transaction_begin,wan6_snapshot_transaction_get,wan6_snapshot_transaction_end,&transaction)",
      'logmessage("WANIPv6","refusingIPv6teardownbecausecoherentservice/interfaceidentitycannotbereadforunit%d(status=%d)",unit,status);'),
 ):
-    call_at = down_compact.index("errno=0;status=" + call)
+    call_at = down_compact.index("errno=0;status=" + call, down_compact.index("stop_status=stop_dhcp6c();"))
     fail_at = down_compact.index("if(status!=0){", call_at)
     capture_at = down_compact.index(
         "failure_errno=status>0?status:(errno>0?errno:EIO);", fail_at

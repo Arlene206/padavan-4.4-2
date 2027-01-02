@@ -1,4 +1,8 @@
 # Session handoff — 2027-01-02
+## IPv6 teardown checker follow-up
+- The first callback-owner refactor moved shared teardown into `wan6_down_internal()`. Updated the existing checker to inspect that core and distinguish the callback preflight snapshot from the administrative path's historical stop-before-snapshot ordering; no production change.
+- Exact-SHA IPv6 service-type workflow #53307898010 was queued on the preceding source SHA when this follow-up was made; verify the new head independently.
+
 ## Latest network fix — stale PPP IPv6-down callback ownership
 - `ppp_wan_unit()` maps all PPPoE-MWAN per-link `LINKNAME` values to one logical WAN unit 0; the defect was not separate NVRAM units. Each PPP callback still carries its own `IFNAME`, while the global DHCPv6 client and saved `wan0_ifname6` identify one active owner. A stale peer-link down callback could stop DHCPv6 and tear down a newer saved owner.
 - Added `wan6_down_for_ppp_callback()`, which reads the same coherent service/owner snapshot before stopping the global client and returns without side effects when the callback IFNAME does not match the saved owner. Generic WAN stop retains its original stop-before-snapshot ordering. Regression tests cover matching, stale, empty and missing names; source contract pins pre-stop ownership validation and the `ipv6down_main()` caller.

@@ -1,3 +1,8 @@
+# 2027-01-02 — Keep IPv6 teardown source checks aligned with callback-aware core
+
+- Corrected the legacy teardown checker to inspect `wan6_down_internal()` after the refactor and to anchor the administrative stop-before-snapshot assertion to the generic path after `stop_dhcp6c()`. This preserves the old generic teardown contract while separately checking the callback-specific pre-stop owner gate.
+- No production source changed in this follow-up. Exact-source IPv6 workflow #53307898010 was queued when this checker adjustment was prepared; check the replacement commit's own run rather than infer a result from the prior SHA.
+
 # 2027-01-02 — Fence PPP IPv6-down callbacks by saved DHCPv6 owner
 
 - Caller audit ruled out a separate logical WAN-unit mismatch: `ppp_wan_unit()` deliberately maps PPPoE-MWAN link names `wan0..wan254` to logical WAN unit 0. It did uncover a link-owner mismatch: each PPP callback carries its own `IFNAME`, while all links share one global DHCPv6 client and one saved `wan0_ifname6`. `ipv6up_main()` may move the shared client to a newer PPP link; a later peer-link `ipv6down_main()` previously stopped that global client and tore down the saved newer owner without checking callback identity.
