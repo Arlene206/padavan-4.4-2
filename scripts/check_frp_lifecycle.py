@@ -428,15 +428,22 @@ for marker in ("frp_start", "frp_close", "operator", "path-traversal",
     require(marker in cron_test, f"FRP managed crontab regression omits {marker}")
 
 
+base64_validation = function_body(source, "frp_base64_field_is_canonical()")
+for marker in ("frp_base64_length % 4", "frp_base64_payload", "A|Q|g|w",
+               "A|E|I|M|Q|U|Y|c|g|k|o|s|w|0|4|8"):
+    require(marker in base64_validation,
+            f"FRP Base64 canonical validation omits {marker}")
 refresh = function_body(source, "frp_refresh_nvram_state()")
-require('frp_state_snapshot=$(nvram get_snapshot_checked -- frpc_enable frps_enable http_username) || return $?' in refresh and
+require('frp_base64_field_is_canonical "$frp_state_username" || return 1' in refresh and
+        'frp_state_snapshot=$(nvram get_snapshot_checked -- frpc_enable frps_enable http_username) || return $?' in refresh and
         'frp_state_frpc=' in refresh and 'frp_state_frps=' in refresh and
         'frp_state_username=' in refresh and 'base64 -d' in refresh and
         'MQ==' in refresh and 'MA==' in refresh and '|| return $?' in refresh,
         "mutable FRP role and cron state must be decoded from one transactionally consistent snapshot")
 lifecycle_snapshot_test = (ROOT / "trunk/user/frp/tests/frp_lifecycle.sh").read_text()
 for marker in ("TEST_NVRAM_SNAPSHOT_FAIL=1", "snapshot frpc_enable frps_enable http_username",
-               "invalid FRP state snapshot"):
+               "invalid FRP state snapshot", "cm9vdA=", "cm9vdA===",
+               "cm9vdB==", "YQ==", "YWI=", "YWJj"):
     require(marker in lifecycle_snapshot_test,
             f"FRP lifecycle atomic-snapshot regression omits {marker}")
 

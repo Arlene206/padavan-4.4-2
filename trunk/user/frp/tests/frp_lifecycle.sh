@@ -83,7 +83,20 @@ frp_refresh_nvram_state || fail "valid NVRAM state snapshot was rejected"
 [ "$(cat "$TEST_NVRAM_READ_LOG")" = "snapshot frpc_enable frps_enable http_username" ] ||
 	fail "FRP lifecycle state was not fetched as one atomic snapshot"
 
-for invalid_snapshot in 'MQ==:-:cm9vdA==' 'MQ==:MQ==:invalid!' 'MQ==:MQ==:cm9vdA==:extra'; do
+TEST_NVRAM_SNAPSHOT='MQ==:MQ==:YQ=='
+frp_refresh_nvram_state || fail "canonical one-byte Base64 username was rejected"
+[ "$http_username" = a ] || fail "one-byte Base64 username decoded incorrectly"
+TEST_NVRAM_SNAPSHOT='MQ==:MQ==:YWI='
+frp_refresh_nvram_state || fail "canonical two-byte Base64 username was rejected"
+[ "$http_username" = ab ] || fail "two-byte Base64 username decoded incorrectly"
+TEST_NVRAM_SNAPSHOT='MQ==:MQ==:YWJj'
+frp_refresh_nvram_state || fail "canonical unpadded Base64 username was rejected"
+[ "$http_username" = abc ] || fail "unpadded Base64 username decoded incorrectly"
+
+for invalid_snapshot in 'MQ==:-:cm9vdA==' 'MQ==:MQ==:invalid!' \
+	'MQ==:MQ==:cm9vdA=' 'MQ==:MQ==:cm9vdA===' \
+	'MQ==:MQ==:cm9=vA==' 'MQ==:MQ==:cm9vdB==' \
+	'MQ==:MQ==:cm9vdA==junk' 'MQ==:MQ==:cm9vdA==:extra'; do
 	TEST_NVRAM_SNAPSHOT=$invalid_snapshot
 	: > "$TEST_NVRAM_READ_LOG"
 	if frp_refresh_nvram_state; then

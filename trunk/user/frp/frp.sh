@@ -920,6 +920,54 @@ frp_close ()
 	return "$frp_close_status"
 }
 
+frp_base64_field_is_canonical()
+{
+	frp_base64_value=${1-}
+	[ -n "$frp_base64_value" ] || return 1
+	frp_base64_length=${#frp_base64_value}
+
+	case "$frp_base64_value" in
+		*==)
+			frp_base64_payload=${frp_base64_value%==}
+			[ $((frp_base64_length % 4)) -eq 0 ] || return 1
+			[ $(("${#frp_base64_payload}" % 4)) -eq 2 ] || return 1
+			;;
+		*=)
+			frp_base64_payload=${frp_base64_value%=}
+			[ $((frp_base64_length % 4)) -eq 0 ] || return 1
+			[ $(("${#frp_base64_payload}" % 4)) -eq 3 ] || return 1
+			;;
+		*[=]*)
+			return 1
+			;;
+		*)
+			frp_base64_payload=$frp_base64_value
+			[ $((frp_base64_length % 4)) -eq 0 ] || return 1
+			;;
+	esac
+
+	case "$frp_base64_payload" in
+		''|*[!A-Za-z0-9+/]*) return 1 ;;
+	esac
+
+	case "$frp_base64_value" in
+		*==)
+			frp_base64_prefix=${frp_base64_payload%?}
+			frp_base64_last=${frp_base64_payload#"$frp_base64_prefix"}
+			case "$frp_base64_last" in A|Q|g|w) ;; *) return 1 ;; esac
+			;;
+		*=)
+			frp_base64_prefix=${frp_base64_payload%?}
+			frp_base64_last=${frp_base64_payload#"$frp_base64_prefix"}
+			case "$frp_base64_last" in
+				A|E|I|M|Q|U|Y|c|g|k|o|s|w|0|4|8) ;;
+				*) return 1 ;;
+			esac
+			;;
+	esac
+	return 0
+}
+
 frp_refresh_nvram_state()
 {
 	frp_state_snapshot=$(nvram get_snapshot_checked -- frpc_enable frps_enable http_username) || return $?
@@ -943,8 +991,10 @@ frp_refresh_nvram_state()
 	esac
 	case "$frp_state_username" in
 		-) http_username= ;;
-		''|*[!A-Za-z0-9+/=]*) return 1 ;;
-		*) http_username=$(printf '%s' "$frp_state_username" | base64 -d 2>/dev/null) || return $? ;;
+		*)
+			frp_base64_field_is_canonical "$frp_state_username" || return 1
+			http_username=$(printf '%s' "$frp_state_username" | base64 -d 2>/dev/null) || return $?
+			;;
 	esac
 	return 0
 }
