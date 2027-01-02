@@ -1,3 +1,9 @@
+## 2027-01-02 — Restore handoff documentation size headroom
+
+- Parent main SHA: 51c30690a4b238c5de259e3ec742b790b484cc9c; resulting commit: THIS COMMIT.
+- Exact AI handoff workflow #53270855160 failed because `REFACTOR_ROADMAP.md` measured 131,262 bytes, 190 bytes above the 131,072-byte guard. Removed a superseded maintenance note and compressed two historical checkpoints without changing the module matrix, priority queue, working rules or verification matrix.
+- Roadmap is now 129873 bytes (1199 bytes below the hard limit); the exact-SHA documentation workflow is the required confirmation.
+
 ## 2027-01-02 — Include shared IPv6 policy dependency in NFS export regression
 
 - Parent main SHA: 4f313f5a1d019e9dd051f6ee49ce808f69d893a4; resulting commit: THIS COMMIT.

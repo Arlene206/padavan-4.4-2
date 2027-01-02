@@ -244,11 +244,9 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - Exact source-SHA Wireless #46934381983 and WAN DHCP #46934381980 failed at the old function signature; HTTPD security #46934381815 retained old firewall gate/argument assertions. Firewall Startup's inline policy argument was corrected by checker-only commit `cb5b1c52c001805dc638ca66816394ebc8e7429a`. This repair updates the remaining consumers without weakening the status/order contract.
 - Rerun Wireless, WAN DHCP and HTTPD checks on this exact commit. XY-C1 #46934381965 was pending at last poll; no firmware L3 or physical-router L4 claim.
 
-## 2026-12-02 — Repair PID 1 source contracts and roadmap size
+## 2026-12-02 — Repair PID 1 source contracts
 
-- The PID 1 checker mixed whitespace-normalized call matching with raw source ordering, missing wrapped calls; ordering now uses a normalized loop view. Host policy tests passed.
-- The handoff guard found an oversized roadmap (131300 UTF-8 bytes); stale run snapshots were compressed while keeping the module dashboard. Earlier exact XY-C1 artifacts passed Build/TRX upload on `fee39ff8f081722e317936b261590cf8ac056039` and `9a8aae2685c3c53b8079b61e5f82465c29774187`; physical L4 remains unverified.
-- Follow-up `020d59b632ec791758adce98d3cc807fe7dff9ab`: process and handoff checks passed; mdev source-checker follow-ups are recorded in `dev_log.md` and Git history. Host-only results do not establish L3.
+Normalized source ordering now handles wrapped calls; host policy tests passed. Follow-up `020d59b6` passed process and handoff checks. Historical XY-C1 artifacts were validated on their recorded SHAs; physical L4 remains unverified.
 
 
 ## 2026-12-02 — Preserve chronological PID 1 boot initialization errors
@@ -332,12 +330,6 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - Extended the OOM regression to fresh database root creation and fixed `SkipDB_open()` to return failure whenever root loading closes UDB (`ebe1144`).
 - Exact `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700` host regression: Build PASS, CTest 59/59 PASS; Process inventory, NVRAM audit and handoff contract PASS. XY-C1 Build was still running; TRX/artifact pending, so L3 is not claimed.
 
-## 2026-12-02 — Restore AI roadmap size headroom after watchdog handoff update
-
-- AI handoff check #46771549111 failed only because REFACTOR_ROADMAP.md grew to 132,070 bytes, above the 131,072-byte limit. Compact redundant historical P1 narratives and remove the superseded 2026-11-25 checkpoint while retaining the module dashboard and priority queue.
-- Revised roadmap size: 125,348 bytes. The exact corrected AI handoff validation is triggered by this documentation commit; no L3/build claim is changed.
-
----
 ## 2026-12-01 — Preserve AP-client reconnect interface probe errors
 
 - `reconnect_apcli()` now distinguishes an absent optional interface (ENODEV) from permission/socket/ioctl probe failures and returns unknown-state errors before NVRAM mode reads or `iwpriv` mutation.
@@ -722,9 +714,7 @@ Detailed pre-dashboard notes through 2026-11-25 are superseded by the consolidat
 | L4 router/physical hardware | NOT VERIFIED. | Requires target-device boot and subsystem-specific runtime checks. |
 
 
-## 2026-12-31 — Wireless AP/router startup snapshot checkpoint
+## 2026-12-31 — Wireless startup snapshot checkpoint
 
-The RT3352 iNIC internal startup now consumes the AP/router mode selected by bridge initialization rather than re-reading `wan_route_x` after topology selection. Regression coverage checks the fail-closed mode resolver and the guest-isolation source contract. Source commit: `bf71f9018773845a9271c75fa30ba6d59c1af5b6`.
-
-The LAN runtime gateway selection fix remains in place at `a406595b188446fd0d9c2732159c1a4a36f2916a`: AP/router mode, DHCP enablement and LAN runtime metadata are captured in one NVRAM snapshot. Verify exact-SHA Actions before changing firmware/L3 status. Physical-router L4 is NOT VERIFIED.
+RT3352 iNIC startup consumes the bridge-selected AP/router snapshot (`bf71f901`); LAN gateway selection snapshots mode, DHCP and runtime metadata together (`a406595b`). Preserve exact-SHA L3 gating; physical-router L4 is NOT VERIFIED.
 
