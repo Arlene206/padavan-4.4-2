@@ -382,7 +382,7 @@ stage_pid = killall.index("pending[pending_count].pid = (pid_t)proc->pid", name_
 stage_time = killall.index("pending[pending_count].start_time = proc->start_time", stage_pid)
 complete_scan = killall.index("if (errno != 0)", stage_time)
 inventory_gate = killall.index(
-    "procps_killall_inventory_is_complete(scan_error, non_init_pid_seen, matched_self)",
+    "if (!procps_killall_inventory_is_complete(",
     complete_scan
 )
 preflight = killall.index("/* Preflight every candidate", inventory_gate)
@@ -402,7 +402,8 @@ require(name_preflight < name_signal_recheck < name_signal and
         killall.count("procps_pid_name_matches(") == 2 and
         "procps_pid_generation_is_current(" not in killall,
         "killall must revalidate the current process name both before the signal phase and immediately before kill(2)")
-require("procps_killall_inventory_is_complete(scan_error, non_init_pid_seen, matched_self)" in killall and
+killall_compact = " ".join(killall.split())
+require("procps_killall_inventory_is_complete(scan_error, non_init_pid_seen, matched_self)" in killall_compact and
         "procps_killall_inventory_is_complete(int scan_error, int non_init_pid_seen," in POLICY and
         "errno = EIO;" in POLICY and
         "procps_killall_name_result(signaled, error_count, matched_self)" in killall and
