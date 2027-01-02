@@ -1,78 +1,38 @@
 # Session handoff — 2027-01-02
 
-## Current repository state
-- Repository: `Arlene206/padavan-4.4-2`
-- Main before this handoff-documentation commit: `9e3bb2550fe922e30e77d3eecb5d874eae2f8b54`
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not modify).
-- This handoff update is a docs-only atomic commit. No feature branch, PR, or force push was used.
-- Latest source/checker changes are already on `main`; do not repeat the startup recovery or re-audit completed work below.
-
-## Completed source fixes in this work period
-1. `8e3cc6a24cb33db752df9b18b818aba9ba477b5f` — pin DHCPv6 DUID/IAID hardware identity to the same regular-WAN startup snapshot as its DHCP flags.
-2. `e1345425e314cd518cf9e412c0d12db7b414211e` — align exported DHCPv6 start checker with the captured MAC input.
-3. `d760c1651e0dec26365a8e77888de1c0cc1e6013` — use one shared checked reader for DHCPv6 flags, exact DNS mode selector and MAC in both regular WAN activation and exported `start_dhcp6c()`; add same-generation, no-op and error regressions.
-4. `67c49beaf36386907dec373bd8b1c121111e1a15` — update DHCPv6 source-contract workflow/checks for the shared reader.
-5. `50cc78eef99ce56db31e9858538a7942b04ed1b5` — move optional `ip6_service`/6rd option selection into the same DHCPv4 WAN startup NVRAM snapshot as hostname, VCI and dynamic-route intent; IPv4-only builds pass no IPv6 selector.
-6. `9a222c48e7b8cce5cbf4eb0e48fe5e3065d17cfa`, `73cab2a6a8cd5ab096f32f902cb36c3f84584c13` — update IPv6/DHCPv4 source-contract assertions and regression expectations.
-7. `76fccb77055a019903d234b23b639d0a85a8026a` — fix leftover removed DHCPv6 integer-buffer macro references which blocked XY/DBDC compilation.
-8. `40d3e4bba66700533d6c73c85befba9523f490c3`, `f2fdb3383e689c3b42b8854dcf3981065fc7750d`, `91fababce494b246ee51b02203e7d839b9c6ce77` — align DHCPv4 route/VLAN checkers with the expanded startup snapshot and fix checker ordering.
-9. `065dfba53b13d349b942000b1d023292d4425ffd` — make `wan6_down()` read `ip6_service` and unit-specific `wanN_ifname6` in one checked NVRAM transaction before selecting teardown interfaces; add host policy regressions for generation flips, missing legacy values, read/begin/end failures and argument validation.
-10. `84b34c5fb0b704c909f99b9fa783c78fb290071b`, `c4e7faf25dd0387fb0339b5a78181c29722b754c`, `a34780140804994acdc2832471d788f82c3f3d83`, `98bd95b8511ee692d6433b237ba245e1c332c263`, `9e3bb2550fe922e30e77d3eecb5d874eae2f8b54` — update workflows and source-contract checks for atomic teardown, correct sanitizer include paths, and deduplicate route-workflow path filters. The latest route-status inline checker was changed from split NVRAM reads to the new teardown snapshot order.
- 
-## Exact-SHA CI snapshot before this documentation commit
-- FRP asynchronous startup lifecycle regression: completed / success (run 53275251675, 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54)
-- HTTPD Authentication and Security Regression: completed / success (run 53275251627, 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54)
-- Process lifecycle inventory - 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54: completed / success (run 53275251678, 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54)
-
-Do not infer PASS from queued/in-progress runs or from an older SHA. Recheck the Actions associated with the new docs commit and then continue the current exact-SHA validation loop. The host regression binaries are wired into Actions; this assistant session did not run the target firmware toolchain locally. Do not claim L3 unless the required XY-C1 build, TRX validation and artifact upload all pass for the same SHA. Physical L4 remains NOT VERIFIED.
-
-## First next task
-1. Check the Actions for the documentation commit SHA and fix any genuine failing job/checker before proceeding. Do not wait on PENDING jobs; work on independent source items.
-2. Continue the roadmap's RC/PID1 startup-result propagation review, starting with `init_router_result_policy.h`, its production consumers in `init.c`/RC startup paths, and the existing host tests. Find and implement a concrete caller/aggregation defect with a regression test; do not stop at an audit report.
-3. Keep each logical source task atomic: source + regression test + source contract/workflow changes in one Git tree/commit, then update `main` with `expected_sha`. Verify the exact new SHA.
-4. Do not redo DHCPv6 flags/DUID snapshot, DHCPv4 6rd snapshot or WAN IPv6 teardown consistency work unless a new, specific regression demonstrates a defect.
-
-## Verification and constraints
-- Frozen backup branch is immutable.
-- Preserve GNU89 compatibility and existing architecture/legacy defaults.
-- Test with the repository's sanitizer-backed host workflows and target firmware Actions. Do not misreport a test/CI result.
-- No physical router/hardware verification was performed in this session.
-
----
-
-# Current session handoff — 2027-01-02
-
 ## Verified repository state
-- Live `main` at this checkpoint: `3c6e631c30085d1fe66651cee7d88934fa1b3fbd`. Fetch the live ref before every subsequent write; concurrent sessions are advancing main.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; rechecked unchanged. Do not modify.
-- No force-push. For every source or documentation slice: create all blobs, one complete Git tree, a parented commit, then non-force update `main` with `expected_sha`.
+- Repository: `Arlene206/padavan-4.4-2`
+- Live `main`: `ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc`
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not modify).
+- Startup recovery and protocol review were completed once. Continue from this head; do not repeat completed audits.
+- Main-only atomic commits; no force push, no feature branch or PR.
 
-## Current production work
-- `fe45baf44234c9f387767909f08d5e9b2570a645` fixes an RT3352 iNIC guest teardown hole: a disable request formerly detached only the bridge candidate implied by the current AP/router mode, which could leave stale membership on the other candidate after a mode transition. Disable and rollback now attempt both AP and router candidate detaches; unknown/invalid mode remains fail-closed. The GNU89 policy regression and source contracts were updated.
-- `f92cfc458be253770e0b6a4ec80d15b087f46da1` synchronizes the second, duplicate embedded wireless workflow contract with that dual-port cleanup behavior.
-- The current main descendant `3c6e631c30085d1fe66651cee7d88934fa1b3fbd` also contains the USB printer/modem notification retry fix from `3c6e631`; it reuses the existing deferred hotplug retry policy for add/remove events.
-- Frozen backup remains unchanged. PR #1 is closed/legacy.
+## Source changes completed in this work period
+1. `9e3bb2550fe922e30e77d3eecb5d874eae2f8b54` — FRP extraction now verifies the cached archive against the pinned SHA-256 at extraction time, snapshots one verified archive for list/extract, and no longer trusts an existing package merely because `frpc`/`frps` are nonempty. A reused package must match both binaries from the verified release. Added regressions for forged cache contents, pinned-digest enforcement, cache replacement races and safe reuse.
+2. `ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc` — firewall SSH listener snapshot now parses `sshd_enable` as the supported mode selector (0/1/2), accepts legacy missing-key behavior, treats an empty selector as disabled, and rejects malformed/out-of-range selectors instead of treating arbitrary nonzero text as permission to publish a WAN SSH rule. Added GNU89 regression cases and source-contract assertions.
 
-## Exact-SHA CI on current main
-The following runs are for the exact current head `3c6e631c30085d1fe66651cee7d88934fa1b3fbd`:
-- PASS: AI handoff documentation #53270393546; workflow-size guard #53270393694; AP/router mode consumer #53270393561; Process lifecycle inventory #53270393560; HTTPD security #53270393518; USB modem identity #53270393599; MiniUPnP receive framing #53270393515/#53270393567/#53270393578/#53270393589/#53270393607/#53270393566; 802.1x safety #53270393547.
-- PENDING at last inspection: XY-C1 firmware build #53270393551 (Build XY-C1 step); Wireless DBDC cross-build #53270393539 (both board cross-build steps); USB storage hotplug stability #53270393516 (BusyBox/Optware lifecycle step); NVRAM transaction boundary audit #53270393582 (raw ioctl/API audit step).
-- The RT3352 disable/rollback regression passed on ancestor `f92cfc4...`: Wireless radio state #53270213170 PASS, XY-C1 #53270213144 PASS. The USB hotplug production changes in current main make the current-head XY-C1/DBDC builds above the release evidence to reconcile.
-- Earlier failure on `fe45...` Wireless run #53270088897 was a stale assertion in the duplicate embedded workflow block. It was updated in `f92cfc4...`; exact descendant Wireless run #53270213170 passed. Do not reopen this unless a newer exact-head failure appears.
-- No local full firmware toolchain or physical router is available. Do not infer hardware behavior. L4 is NOT VERIFIED; current-main L3 is pending the current-head XY-C1 and both DBDC build/TRX/artifact outcomes.
+The VTS entry implementation was reviewed as the roadmap's next coherence item: it already revalidates `vts_enable_x` and `vts_num_x` inside the transaction that reads every indexed row; no additional VTS source defect was established in this pass.
 
-## Exact first action for the next GPT
-1. Fetch live `main` and confirm the frozen backup is still `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Reconcile exact-current-head Actions #53270393551 (XY-C1), #53270393539 (both DBDC boards), #53270393516 (USB storage), and #53270393582 (NVRAM audit). If any fails, inspect the first failed step/log and fix the concrete cause. Only claim L3 when XY-C1 Build + TRX verification + artifact upload, or both DBDC Build/TRX/artifact pipelines, pass on the same current C-bearing SHA.
-3. Continue the next independent roadmap source defect with regression tests and one atomic commit; do not wait on PENDING runs.
-4. Keep L4 marked NOT VERIFIED until a physical router is actually flashed and exercised.
+## Exact-SHA Actions for current main
+All runs below target `ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc` unless noted:
+- PASS: Firewall Startup Stability Regression #53275688527 (includes remote-listener and VTS entry snapshot regressions).
+- PASS: Process lifecycle inventory #53275688623.
+- PASS: AP/router mode checked-consumer regression #53275688580.
+- IN PROGRESS at handoff checkpoint: XY-C1 Firmware Validation #53275688615; NVRAM transaction boundary audit #53275688596; HTTPD Authentication and Security Regression #53275688554; Wireless DBDC production cross-build #53275688631.
+- Previous FRP commit `9e3bb255...`: FRP lifecycle regression #53275251675 PASS and Process inventory #53275251678 PASS.
 
-## Mandatory checkpoint and execution rules
-- At session end, inspect live main, frozen backup, and relevant exact-head Actions. Do not create a no-op commit if the checkpoint is already accurate.
-- Source change → regression test → atomic commit → exact-SHA Actions. PENDING does not block other work; FAIL must be diagnosed from first cause.
-- Preserve architecture, compatibility, safety, GNU89 constraints and required tests. Never invent test/build/artifact/hardware results.
-- The older material below is historical; retain it for continuity, but use the current section above as the active handoff.
+Do not infer PASS from in-progress runs or from an ancestor SHA. Do not claim XY-C1 L3 until the Build, TRX verification and artifact upload all complete successfully for the same production SHA. No local firmware toolchain was run in this session. Physical-router L4 remains NOT VERIFIED.
 
+## First tasks for the next GPT
+1. Fetch live `main` and the frozen backup before writing; recheck exact-SHA Actions #53275688615, #53275688596, #53275688554 and #53275688631. Investigate any first failing step/log; do not wait on pending work.
+2. Continue the roadmap's RC/PID1 startup-result propagation review, beginning with `init_router_result_policy.h` and its consumers in `init.c` and RC startup paths. Implement a concrete caller/aggregation defect with a host regression if found.
+3. Avoid redoing the completed FRP cache-integrity, SSH mode-selector, VTS transaction, DHCP/DHCPv6 startup snapshot and WAN IPv6 teardown work unless a new specific regression proves a defect.
+4. Keep changes small and atomic: source → regression test → one complete Git tree/commit → non-force `main` update with `expected_sha` → exact-SHA Actions. Update this handoff and `dev_log.md` after material changes.
+
+## Verification constraints
+- Preserve the frozen backup; GNU89 and existing architecture/compatibility rules remain mandatory.
+- Never claim local tests, CI, firmware build/artifact or hardware results that were not observed.
+- The historical records below are retained for continuity; use this section as the active checkpoint.
 
 ## Continuity
 The older handoff material below is historical and is superseded by this current section. Preserve the frozen backup and archives. No force-push; construct complete trees and update `main` with a non-force expected-SHA lease.
