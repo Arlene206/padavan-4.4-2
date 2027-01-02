@@ -394,7 +394,7 @@ int clear_all_route6(void)
 }
 
 int
-full_restart_ipv6(int ipv6_type_old)
+full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled)
 {
 	int ipv6_type, ipv6_type_status, ipv6_toggled;
 	int dnsmasq_status, dnsmasq_start_status, dnsmasq_stop_status, scan_error = 0;
@@ -407,6 +407,11 @@ full_restart_ipv6(int ipv6_type_old)
 #if defined (APP_NFSD)
 	int nfs_stop_status;
 #endif
+
+	if (forwarding_enabled != 0 && forwarding_enabled != 1) {
+		errno = EINVAL;
+		return EINVAL;
+	}
 
 	errno = 0;
 	ipv6_type_status = get_ipv6_type_status(&ipv6_type);
@@ -620,7 +625,7 @@ full_restart_ipv6(int ipv6_type_old)
 				   operation_status);
 		rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
 		errno = 0;
-		operation_status = control_if_ipv6_all(1);
+		operation_status = control_if_ipv6_all_with_forwarding(1, forwarding_enabled);
 		operation_errno = errno;
 		if (operation_status != 0)
 			logmessage(LOGNAME, "IPv6 enable could not apply global sysctls (status=%d)", operation_status);
@@ -765,6 +770,13 @@ full_restart_ipv6(int ipv6_type_old)
 	if (restart_errno != 0)
 		rc_service_lifecycle_restore_errno(restart_errno);
 	return restart_status;
+}
+
+int
+full_restart_ipv6(int ipv6_type_old)
+{
+	/* Preserve the historical router-mode entry point for existing callers. */
+	return full_restart_ipv6_with_forwarding(ipv6_type_old, 1);
 }
 
 int ipv6_from_string(const char *str, struct in6_addr *addr6)

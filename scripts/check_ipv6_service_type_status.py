@@ -165,11 +165,36 @@ for function_signature, command in (
     assert "errno=status;" in cleanup_compact
     assert "returnstatus;" in cleanup_compact
 
-restart = function_body(net6, "full_restart_ipv6(int ipv6_type_old)")
+restart = function_body(
+    net6,
+    "full_restart_ipv6_with_forwarding(int ipv6_type_old, int forwarding_enabled)"
+)
+restart_compact = "".join(restart.split())
+assert "forwarding_enabled != 0 && forwarding_enabled != 1" in restart
+assert "control_if_ipv6_all_with_forwarding(1,forwarding_enabled)" in restart_compact
+assert "control_if_ipv6_all(1)" not in restart
+legacy_restart = function_body(
+    net6, "int" + chr(10) + "full_restart_ipv6(int ipv6_type_old)"
+)
+assert "full_restart_ipv6_with_forwarding(ipv6_type_old, 1)" in legacy_restart
+
 rr = restart.index("get_ipv6_type_status(")
 re = restart.index("if (ipv6_type_status != 0)", rr)
 rl = restart.index("dnsmasq_lifecycle_lock_acquire(", re)
 assert rr < re < rl
+
+ipv6_notify_start = rc.index(
+    "else if (!strcmp(entry->d_name, RCN_RESTART_IPV6))"
+)
+ipv6_notify_end = rc.index(
+    "else if (strcmp(entry->d_name, RCN_RESTART_RADV)", ipv6_notify_start
+)
+ipv6_notify = rc[ipv6_notify_start:ipv6_notify_end]
+ipv6_notify_compact = "".join(ipv6_notify.split())
+assert "ipv6_boot_policy_forwarding_enabled_status(1,is_ap_mode,&ipv6_forwarding_enabled)" in ipv6_notify_compact
+assert "full_restart_ipv6_with_forwarding(nvram_ipv6_type,ipv6_forwarding_enabled)" in ipv6_notify_compact
+assert "full_restart_ipv6(nvram_ipv6_type)" not in ipv6_notify_compact
+assert "else if(!is_ap_mode)" not in ipv6_notify_compact
 
 lltd_reader = function_body(net6, "ipv6_lltd_restart_enabled_status(int *enabled)")
 assert 'nvram_get_checked("lltd_enable", &value)' in lltd_reader

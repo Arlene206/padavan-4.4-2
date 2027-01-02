@@ -5744,6 +5744,9 @@ handle_notifications(void)
 		else if (!strcmp(entry->d_name, RCN_RESTART_IPV6))
 		{
 			int is_ap_mode, ap_mode_status;
+			int ipv6_forwarding_enabled = 0, ipv6_forwarding_status;
+			int ipv6_restart_status;
+			int updated_ipv6_type, type_read_status;
 
 			ap_mode_status = get_ap_mode_status(&is_ap_mode);
 			if (ap_mode_status != 0) {
@@ -5752,24 +5755,40 @@ handle_notifications(void)
 					   ap_mode_status);
 				action_result = rc_notify_merge_action_result(
 					action_result, ap_mode_status);
-			} else if (!is_ap_mode) {
-				int ipv6_restart_status = full_restart_ipv6(nvram_ipv6_type);
-
-				action_result = rc_notify_merge_action_result(
-					action_result, ipv6_restart_status);
-				if (ipv6_restart_should_publish_type(ipv6_restart_status)) {
-					int updated_ipv6_type, type_read_status;
-
-					type_read_status = get_ipv6_type_status(&updated_ipv6_type);
-					if (type_read_status == 0)
-						nvram_ipv6_type = updated_ipv6_type;
-					else {
-						errno = type_read_status;
-						logmessage(LOGNAME,
-							   "IPv6 restart completed but service type cache could not be refreshed (status=%d)",
-							   type_read_status);
-						action_result = rc_notify_merge_action_result(
-							action_result, type_read_status);
+			} else {
+				/*
+				 * IPv6 host services still need restarting in AP mode, but
+				 * global forwarding must remain disabled after a router-to-AP
+				 * transition. The same policy keeps unreadable modes fail-closed
+				 * at boot and here.
+				 */
+				ipv6_forwarding_status =
+					ipv6_boot_policy_forwarding_enabled_status(
+						1, is_ap_mode, &ipv6_forwarding_enabled);
+				if (ipv6_forwarding_status != 0) {
+					errno = ipv6_forwarding_status;
+					logmessage(LOGNAME,
+						   "IPv6 restart skipped because forwarding mode could not be resolved (status=%d)",
+						   ipv6_forwarding_status);
+					action_result = rc_notify_merge_action_result(
+						action_result, ipv6_forwarding_status);
+				} else {
+					ipv6_restart_status = full_restart_ipv6_with_forwarding(
+						nvram_ipv6_type, ipv6_forwarding_enabled);
+					action_result = rc_notify_merge_action_result(
+						action_result, ipv6_restart_status);
+					if (ipv6_restart_should_publish_type(ipv6_restart_status)) {
+						type_read_status = get_ipv6_type_status(&updated_ipv6_type);
+						if (type_read_status == 0)
+							nvram_ipv6_type = updated_ipv6_type;
+						else {
+							errno = type_read_status;
+							logmessage(LOGNAME,
+								   "IPv6 restart completed but service type cache could not be refreshed (status=%d)",
+								   type_read_status);
+							action_result = rc_notify_merge_action_result(
+								action_result, type_read_status);
+						}
 					}
 				}
 			}
