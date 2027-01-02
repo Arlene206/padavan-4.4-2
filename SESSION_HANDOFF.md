@@ -76,4 +76,5 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - Develop on `main` only. One logical slice, one atomic main commit: create one complete Git tree and commit, then apply one expected-SHA non-forced ref update.
 - PENDING does not block independent work. Diagnose FAIL from the first causal step and continue independent work.
 - Preserve the frozen backup and historical archives byte-for-byte.
+- Before context exhaustion, inspect current exact-head Actions and record material PASS/FAIL/PENDING transitions in this handoff; do not leave a stale first action or verification status.
 - Never claim local tests, commits, builds, firmware artifacts or hardware results unless actually performed.
