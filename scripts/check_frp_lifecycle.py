@@ -106,7 +106,8 @@ for marker in (': "${FRP_SHA256:?FRP_SHA256 is required for package extraction}"
                'cat "$frp_archive" > "$frp_archive_snapshot"',
                'tar -tzf "$frp_archive_snapshot"',
                'tar -xzf "$frp_archive_snapshot" -C "$frp_stage"',
-               'mv "$frp_staged_package" "$frp_target"',
+               'mv -nT "$frp_staged_package" "$frp_target"',
+               '[ -e "$frp_staged_package" ] || [ -L "$frp_staged_package" ]',
                '*"/../"*', '*"/./"*', 'if [ -L "$frp_target" ]; then',
                'for frp_binary in frpc frps; do',
                '[ -f "$frp_staged_package/$frp_binary" ]',
@@ -121,6 +122,8 @@ require('cp "$repo_root/trunk/user/frp/frp_download.sh" "$fixture_dir/frp_downlo
         frp_extract_test.count('FRP_SHA256="$archive_sha256"') >= 6 and
         'FRP extraction rechecks the pinned archive digest: PASS' in frp_extract_test and
         'FRP extraction uses one verified archive snapshot across both tar passes: PASS' in frp_extract_test and
+        'FRP final publish refuses a raced symlink directory: PASS' in frp_extract_test and
+        'mv -nT' in frp_extract_test and
         'FRP_RACE_REPLACEMENT="$alternate_archive"' in frp_extract_test and
         'PATH="$mockbin:$PATH" FRP_NAME="$name" FRP_ARCHIVE="$name.tar.gz" /bin/sh ./frp_extract.sh' in frp_idempotence_case and
         'make --no-print-directory' not in frp_idempotence_case and

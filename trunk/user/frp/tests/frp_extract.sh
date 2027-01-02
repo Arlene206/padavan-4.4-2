@@ -6,6 +6,7 @@ script_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 repo_root=$(CDPATH= cd -- "$script_dir/../../../.." && pwd)
 test_root=$(mktemp -d /tmp/frp-extract-test.XXXXXX)
 real_tar=$(command -v tar)
+real_mv=$(command -v mv)
 trap 'rm -rf "$test_root"' 0 HUP INT TERM
 
 fail()
@@ -124,6 +125,43 @@ for stage in "$race_work"/."$name".extract.*; do
 	[ ! -e "$stage" ] || fail "archive-swap extraction leaked a staging directory"
 done
 echo "FRP extraction uses one verified archive snapshot across both tar passes: PASS"
+
+# An adversarial writer can create a symlinked directory at the final package
+# name after the preflight check. Publication must not follow it or overwrite
+# its referent; the no-clobber move must leave the stage for trap cleanup.
+publish_work="$test_root/publish-work"
+publish_bin="$test_root/publish-bin"
+publish_referent="$test_root/publish-referent"
+mkdir -p "$publish_work" "$publish_bin" "$publish_referent"
+copy_helpers "$publish_work"
+cp "$archive" "$publish_work/$name.tar.gz"
+cat > "$publish_bin/mv" <<'MOCK_RACED_PUBLISH'
+#!/bin/sh
+set -eu
+if [ "$1" = "-nT" ] && [ "$3" = "$FRP_PUBLISH_TARGET" ] &&
+   [ ! -e "$FRP_PUBLISH_MARKER" ]; then
+	ln -s "$FRP_PUBLISH_REFERENT" "$FRP_PUBLISH_TARGET"
+	: > "$FRP_PUBLISH_MARKER"
+fi
+exec "$FRP_REAL_MV" "$@"
+MOCK_RACED_PUBLISH
+chmod 0700 "$publish_bin/mv"
+if (
+	cd "$publish_work"
+	FRP_NAME="$name" FRP_ARCHIVE="$name.tar.gz" FRP_SHA256="$archive_sha256" \
+	FRP_REAL_MV="$real_mv" FRP_PUBLISH_TARGET="./$name" \
+	FRP_PUBLISH_REFERENT="$publish_referent" FRP_PUBLISH_MARKER="$test_root/publish-raced" \
+	PATH="$publish_bin:$PATH" /bin/sh ./frp_extract.sh
+) >/dev/null 2>&1; then
+	fail "package publish followed a symlink created after the destination check"
+fi
+[ -e "$test_root/publish-raced" ] || fail "final destination race was not injected"
+[ -L "$publish_work/$name" ] || fail "raced final symlink was overwritten"
+[ ! -e "$publish_referent/$name" ] || fail "extracted package escaped through the raced symlink"
+for stage in "$publish_work"/."$name".extract.*; do
+	[ ! -e "$stage" ] || fail "raced publish failure leaked a staging directory"
+done
+echo "FRP final publish refuses a raced symlink directory: PASS"
 
 # A complete package is reused by the extractor without any tar operation.
 cat > "$mockbin/tar" <<'MOCK_NO_TAR'

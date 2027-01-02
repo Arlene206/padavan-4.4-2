@@ -117,4 +117,10 @@ done
 if [ -e "$frp_target" ] || [ -L "$frp_target" ]; then
 	fail "package path appeared during extraction; refusing to overwrite it"
 fi
-mv "$frp_staged_package" "$frp_target" || fail "cannot publish extracted package"
+# -T prevents a destination directory/symlink from being treated as a
+# container for the staged directory. -n prevents clobbering a path that
+# appears after the preflight check; verify that the source was moved.
+if ! mv -nT "$frp_staged_package" "$frp_target" ||
+   [ -e "$frp_staged_package" ] || [ -L "$frp_staged_package" ]; then
+	fail "cannot publish extracted package without replacing a raced destination"
+fi

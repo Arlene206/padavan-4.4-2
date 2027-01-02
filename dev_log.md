@@ -1,3 +1,11 @@
+## 2027-01-02 — Make FRP package publication no-clobber and directory-safe
+
+- Parent main SHA: 8ee9d44e6ad70566df3e35ab207ec8c14761117c; resulting commit: THIS COMMIT.
+- A second publication-boundary race remained after the verified archive snapshot fix: the extractor checked that `./$FRP_NAME` was absent, then used plain `mv source target`. If another process created a symlink to a directory in that interval, normal `mv` could treat the symlink as a destination directory and move the package into its referent.
+- Changed publication to `mv -nT` and require the staged source directory to disappear. `-T` forbids directory-container semantics; `-n` avoids replacing a destination that appeared after preflight. A failed/no-op move leaves the private stage for the cleanup trap.
+- Added a fault-injected race that creates a symlink to an outside directory immediately before the publish syscall and asserts the symlink/referent remain untouched and the private stage is removed. Updated FRP source contracts.
+- Exact-SHA FRP lifecycle Actions are required; the previous snapshot-integrity commit's run is still pending. No local checkout/toolchain or router is available; hardware L4 is NOT VERIFIED.
+
 ## 2027-01-02 — Revalidate and snapshot the FRP archive at extraction time
 
 - Parent main SHA: 34eecccd3aab520403627a2d2a7e5829fbe75293; resulting commit: THIS COMMIT.
