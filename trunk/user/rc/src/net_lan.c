@@ -3470,11 +3470,13 @@ full_restart_lan(void)
 		saved_errno = errno;
 		lan_stp_status = rc_wan_nvram_read_int_status(
 			api_result, saved_errno, lan_stp_value, 0, &is_lan_stp);
+		if (lan_stp_status == 0)
+			lan_stp_status = rc_bridge_init_boolean_selector_status(is_lan_stp);
 		if (lan_stp_status != 0) {
 			restart_status = rc_first_service_start_status(
 				restart_status, lan_stp_status);
 			logmessage(LOGNAME,
-				   "LAN restart aborted because bridge STP state cannot be read (status=%d, first_status=%d)",
+				   "LAN restart aborted because bridge STP state cannot be read or validated (status=%d, first_status=%d)",
 				   lan_stp_status, restart_status);
 			errno = restart_status > 0 ? restart_status :
 				(lan_stp_status > 0 ? lan_stp_status : EIO);

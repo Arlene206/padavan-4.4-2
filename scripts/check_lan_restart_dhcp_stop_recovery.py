@@ -79,6 +79,23 @@ require(
 )
 
 restart_body = function_body(SOURCE, "full_restart_lan(void)")
+# LAN STP is a WebUI binary selector; do not accept arbitrary nonzero integers.
+stp_read = restart_body.index('api_result = nvram_get_checked("lan_stp", &lan_stp_value);')
+stp_parse = restart_body.index("lan_stp_status = rc_wan_nvram_read_int_status(", stp_read)
+stp_validate = restart_body.index(
+    "lan_stp_status = rc_bridge_init_boolean_selector_status(is_lan_stp);", stp_parse
+)
+stp_failure_gate = restart_body.index("if (lan_stp_status != 0)", stp_validate)
+require(
+    stp_read < stp_parse < stp_validate < stp_failure_gate,
+    "LAN STP selector must be validated before the restart continues",
+)
+bridge_test = (ROOT / "trunk/user/rc/src/tests/bridge_init_policy.c").read_text(encoding="utf-8")
+require(
+    "test_switch_base_boolean_selectors_reject_nonbinary_values" in bridge_test,
+    "missing boundary regression for the shared strict boolean selector",
+)
+
 require(
     "stop_lan_with_teardown_state(\n\t\tis_ap_mode, &lan_interface_teardown_started)" in restart_body,
     "full_restart_lan does not collect the stop_lan teardown stage",

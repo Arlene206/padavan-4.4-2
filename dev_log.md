@@ -1,4 +1,8 @@
-# 2027-01-02 — Fix bridge checker and reject corrupt iNIC MLME radio state
+# 2027-01-02 — Validate LAN STP selector before full restart
+
+- `full_restart_lan()` read `lan_stp` using the generic integer parser and later treated every nonzero value as enabled when restoring bridge STP. The WebUI selector exposes only `0`/`1`; corrupt values such as `2` or `-1` were silently accepted. The restart now validates the parsed value with the shared strict boolean policy and aborts preflight on an invalid selector, just as it does on a read failure. Missing values still retain the existing zero default.
+- Extended `check_lan_restart_dhcp_stop_recovery.py` to pin read → parse → strict validation → failure gate, using the existing GNU89 boundary regression for the shared boolean policy. Exact-SHA LAN bridge and XY-C1 Actions remain to be inspected.
+
 
 - Exact LAN bridge run `#53310531530` on `41f7f13af73f4fd34933e037853ab18875e40a65`: the GNU89 bridge/VLAN policy binary compiled with ASan/UBSan and printed PASS, but the source checker then failed with `NameError: compact is not defined`. The checker used a helper that does not exist in this script; replaced it with explicit whitespace normalization. The C policy regression itself passed.
 - Follow-up review found another unsafe consumer of persisted radio state: `rc_bridge_init_inic_isolation_reset_required()` treated any nonzero `mlme_radio_rt` as radio-on and could clear iNIC switch isolation. It now requires strict `0`/`1` after a successful checked read; absent/down iNIC still bypasses the read, and read failures retain precedence. Added invalid `-1`, `2`, `256`, `INT_MIN`, and `INT_MAX` regressions.

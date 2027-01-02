@@ -1,5 +1,12 @@
 # Session handoff — 2027-01-02
 
+## Latest LAN restart hardening — strict STP selector
+- Parent main for this slice: `6d1b22f36769c904a509e813dda08f49ea25701e`. `full_restart_lan()` previously accepted any successfully parsed integer for `lan_stp`, then treated all nonzero values as enabled during bridge STP restoration. The WebUI defines the selector as 0/1. The restart now uses the shared strict boolean validator and stops at preflight on corrupt non-binary values; missing still defaults to disabled.
+- The LAN restart checker now requires read → parse → boolean validation → failure gate. Existing GNU89 boundary tests cover the shared helper. Exact-SHA Actions for this new commit remain to be checked.
+- Prior slice `6d1b22f36769c904a509e813dda08f49ea25701e`: LAN bridge regression `#53310766985` PASS. XY-C1 `#53310767105` and DBDC `#53310767034` were still building when last checked; do not infer firmware success until the exact run completes.
+- Next: inspect exact-SHA LAN bridge, XY-C1 Build/TRX/artifact and DBDC; repair any true failure, then continue the P1 checked-config review. Physical router L4 remains NOT VERIFIED.
+
+
 ## Latest follow-up — repair LAN checker and validate iNIC MLME radio state
 - Parent main for this slice: `41f7f13af73f4fd34933e037853ab18875e40a65`. The prior production slice `41f7f13af73f4fd34933e037853ab18875e40a65` added strict `rt_radio_x`/`wl_radio_x` validation; its LAN bridge C policy regression passed under GNU89 + ASan/UBSan, but the following Python source checker failed with `NameError: compact is not defined`. That checker-only failure is fixed here.
 - Related production hardening: runtime iNIC VLAN reset also consumed checked `mlme_radio_rt` as a truthy integer and could clear switch isolation for corrupt non-binary values. The policy now requires exact `0`/`1` before requesting that reset; invalid values return `EINVAL`, while read failures and absent/down-interface short-circuit semantics remain intact. Added boundary-value regressions and source-order assertions.
