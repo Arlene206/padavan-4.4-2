@@ -291,6 +291,61 @@ test_bridge_wireless_mode_selectors_reject_unknown_values(void)
 	}
 }
 
+
+static void
+test_bridge_wireless_radio_selectors_reject_nonbinary_values(void)
+{
+	static const int invalid_radios[] = { -1, 2, 256, INT_MIN, INT_MAX };
+	struct bridge_wireless_reader_fixture fixture;
+	rc_bridge_wireless_state_t state;
+	unsigned int i;
+
+	for (i = 0; i < sizeof(invalid_radios) / sizeof(invalid_radios[0]); ++i) {
+		/* Invalid 2.4GHz selector must stop before rt_mode_x is consumed. */
+		memset(&fixture, 0, sizeof(fixture));
+		fixture.values[0] = invalid_radios[i];
+		fixture.values[1] = 3;
+		fixture.values[2] = 1;
+		fixture.values[3] = 3;
+		fixture.end_status = EIO;
+		memset(&state, 0x7f, sizeof(state));
+		assert(rc_bridge_wireless_state_read(
+			       &fake_bridge_wireless_snapshot_ops, &fixture, 1, 1, &state) == EINVAL);
+		assert(fixture.calls == 1 && fixture.begin_calls == 1 &&
+		       fixture.end_calls == 1 && !fixture.active);
+		assert(strcmp(fixture.seen_keys[0], "rt_radio_x") == 0);
+		assert(state.rt_radio_on == 0 && state.rt_mode_x == 0);
+		assert(state.wl_radio_on == 0 && state.wl_mode_x == 0);
+
+		/* Invalid 5GHz selector must stop before wl_mode_x is consumed. */
+		memset(&fixture, 0, sizeof(fixture));
+		fixture.values[0] = 1;
+		fixture.values[1] = 3;
+		fixture.values[2] = invalid_radios[i];
+		fixture.values[3] = 3;
+		fixture.end_status = EIO;
+		memset(&state, 0x7f, sizeof(state));
+		assert(rc_bridge_wireless_state_read(
+			       &fake_bridge_wireless_snapshot_ops, &fixture, 1, 1, &state) == EINVAL);
+		assert(fixture.calls == 3 && fixture.begin_calls == 1 &&
+		       fixture.end_calls == 1 && !fixture.active);
+		assert(strcmp(fixture.seen_keys[2], "wl_radio_x") == 0);
+		assert(state.rt_radio_on == 0 && state.rt_mode_x == 0);
+		assert(state.wl_radio_on == 0 && state.wl_mode_x == 0);
+	}
+
+	/* The single-band MII path must validate rt_radio_x as well. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.values[0] = 2;
+	memset(&state, 0x7f, sizeof(state));
+	assert(rc_bridge_wireless_state_read(
+		       &fake_bridge_wireless_snapshot_ops, &fixture, 0, 0, &state) == EINVAL);
+	assert(fixture.calls == 1 && fixture.begin_calls == 1 &&
+	       fixture.end_calls == 1 && !fixture.active);
+	assert(state.rt_radio_on == 0 && state.rt_mode_x == 0);
+	assert(state.wl_radio_on == 0 && state.wl_mode_x == 0);
+}
+
 static void
 test_bridge_wireless_selector_failure_aborts_and_clears_snapshot(void)
 {
@@ -1483,6 +1538,7 @@ main(void)
 	test_vlan_filter_selector_rejects_noncanonical_values();
 	test_bridge_wireless_selectors_are_snapshotted_before_startup();
 	test_bridge_wireless_mode_selectors_reject_unknown_values();
+	test_bridge_wireless_radio_selectors_reject_nonbinary_values();
 	test_bridge_wireless_selector_failure_aborts_and_clears_snapshot();
 	test_bridge_wireless_snapshot_begin_failure_discards_state();
 	test_bridge_wireless_snapshot_close_failure_discards_state();

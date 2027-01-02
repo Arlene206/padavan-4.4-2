@@ -30,6 +30,16 @@ typedef struct {
 } rc_bridge_wireless_state_snapshot_ops_t;
 
 /*
+ * Persisted radio-enable and switch on/off selectors are binary. Reject
+ * corrupt integers instead of treating every nonzero value as enabled.
+ */
+static inline int
+rc_bridge_init_boolean_selector_status(int selector)
+{
+	return selector == 0 || selector == 1 ? 0 : EINVAL;
+}
+
+/*
  * Resolve every bridge radio selector from one NVRAM generation before
  * changing hardware or interfaces. Always close a successful transaction;
  * the first selector-read error takes precedence over a close error.
@@ -56,6 +66,8 @@ rc_bridge_wireless_state_read(
 		goto fail;
 
 	status = ops->read_int(context, "rt_radio_x", &state->rt_radio_on);
+	if (status == 0)
+		status = rc_bridge_init_boolean_selector_status(state->rt_radio_on);
 	if (status == 0 && read_rt_mode) {
 		status = ops->read_int(context, "rt_mode_x", &state->rt_mode_x);
 		status = wireless_radio_mode_x_resolve(
@@ -63,6 +75,8 @@ rc_bridge_wireless_state_read(
 	}
 	if (status == 0 && has_wl) {
 		status = ops->read_int(context, "wl_radio_x", &state->wl_radio_on);
+		if (status == 0)
+			status = rc_bridge_init_boolean_selector_status(state->wl_radio_on);
 		if (status == 0) {
 			status = ops->read_int(context, "wl_mode_x", &state->wl_mode_x);
 			status = wireless_radio_mode_x_resolve(
@@ -625,13 +639,6 @@ static inline int
 rc_bridge_init_vlan_priority_status(int priority)
 {
 	return priority >= 0 && priority <= 7 ? 0 : EINVAL;
-}
-
-/* Switch base controls are binary on/off selectors in the hardware ABI. */
-static inline int
-rc_bridge_init_boolean_selector_status(int selector)
-{
-	return selector == 0 || selector == 1 ? 0 : EINVAL;
 }
 
 /*

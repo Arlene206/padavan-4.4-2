@@ -1,5 +1,12 @@
 # Session handoff — 2027-01-02
 
+## Latest production slice — strict wireless radio selectors
+- Parent main before this slice: `aa20c3dc54c18bb32943c916f641bb860f5e4a96`. Production change: `rc_bridge_wireless_state_read()` now validates both `rt_radio_x` and `wl_radio_x` as literal binary selectors before reading each band's `mode_x`; invalid values abort the bridge preflight with `EINVAL`, close the transaction, clear outputs, and cause no switch/interface side effects. Missing/empty retains the legacy disabled default.
+- Added executable bridge-policy cases for `-1`, `2`, `256`, `INT_MIN`, and `INT_MAX` on each band, including the single-band MII path, early termination and transaction-close/error precedence. The source checker asserts validation-before-mode ordering. Pre-commit source assertions PASS; Actions for the resulting SHA remain to be checked.
+- Previous follow-up status: WAN route-operation run `#53309572790` PASS on `aa20c3dc54c18bb32943c916f641bb860f5e4a96`; XY-C1 run `#53309572845` PASS but its Build/TRX/artifact steps were skipped because that commit contained only workflow/docs changes. This production header change is included by the XY-C1 firmware-input path filter and should exercise Build/TRX on its own SHA.
+- Next: inspect the exact new SHA's LAN bridge policy regression and XY-C1 cross-build, TRX verification and artifact upload. Repair any real failure; then continue the remaining P1 router/network configuration-snapshot review. Physical router L4 remains NOT VERIFIED.
+
+
 ## Latest route-status workflow follow-up
 - Exact WAN route-operation Actions run `#53309349578` failed only because `wan-route-status.yml` still extracted `int wan6_down(...)` as the full teardown implementation after it moved into `wan6_down_internal()`. Earlier route/bridge policy tests passed.
 - Updated its source contract to check callback saved-owner validation before global DHCPv6 stop and the administrative snapshot after stop, preserving existing identity and cleanup ordering checks. Workflow-only.

@@ -1175,6 +1175,29 @@ for marker in (
 ):
     assert marker in test, marker
 
+# Persisted wireless radio-enable selectors are strict binary NVRAM values.
+wireless_snapshot = compact(function_body(
+    policy, "rc_bridge_wireless_state_read("
+))
+rt_radio_read = 'status=ops->read_int(context,"rt_radio_x",&state->rt_radio_on);'
+rt_radio_validate = 'status=rc_bridge_init_boolean_selector_status(state->rt_radio_on);'
+rt_mode_read = 'status=ops->read_int(context,"rt_mode_x",&state->rt_mode_x);'
+wl_radio_read = 'status=ops->read_int(context,"wl_radio_x",&state->wl_radio_on);'
+wl_radio_validate = 'status=rc_bridge_init_boolean_selector_status(state->wl_radio_on);'
+wl_mode_read = 'status=ops->read_int(context,"wl_mode_x",&state->wl_mode_x);'
+assert rt_radio_read in wireless_snapshot and rt_radio_validate in wireless_snapshot
+assert wl_radio_read in wireless_snapshot and wl_radio_validate in wireless_snapshot
+assert wireless_snapshot.index(rt_radio_read) < wireless_snapshot.index(rt_radio_validate) < wireless_snapshot.index(rt_mode_read)
+assert wireless_snapshot.index(wl_radio_read) < wireless_snapshot.index(wl_radio_validate) < wireless_snapshot.index(wl_mode_read)
+for marker in (
+    "test_bridge_wireless_radio_selectors_reject_nonbinary_values",
+    "static const int invalid_radios[] = { -1, 2, 256, INT_MIN, INT_MAX };",
+    "fixture.calls == 1 && fixture.begin_calls == 1",
+    "fixture.calls == 3 && fixture.begin_calls == 1",
+    "fixture.end_status = EIO;",
+):
+    assert marker in test, marker
+
 # Invalid Ralink mode_x selectors cannot fall through AP-client/WDS cleanup gates.
 assert '#include "wireless_radio_policy.h"' in policy
 assert 'status, state->rt_mode_x, &state->rt_mode_x' in policy

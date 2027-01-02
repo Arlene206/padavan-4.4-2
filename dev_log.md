@@ -1,4 +1,9 @@
-# 2027-01-02 — Follow callback-aware WAN6 teardown in route-status integration
+# 2027-01-02 — Reject non-binary wireless radio enable selectors before bridge setup
+
+- Production fix: `rc_bridge_wireless_state_read()` consumed `rt_radio_x` and `wl_radio_x` through a full-integer parser but treated every nonzero value as enabled. The WebUI exposes only literal `0`/`1`; corrupt values such as `-1`, `2` or integer extremes could otherwise enter radio startup as enabled. Both bands now pass the shared strict boolean validator before their `mode_x` reads. Invalid state returns `EINVAL`, still closes the NVRAM transaction, and clears the whole snapshot before any bridge/switch side effects. Missing/empty values retain the existing disabled default.
+- Added GNU89 policy regressions for both bands and the single-band MII path, including early-stop read counts, transaction close, cleared outputs and first-error precedence over a close error. `check_bridge_init_waits.py` pins the selector-validation order. Pre-commit source assertions: PASS; runtime/ASan/UBSan and exact-SHA Actions are pending.
+- This production policy header is included in both LAN bridge regression and XY-C1 firmware input filters. Inspect the new commit's LAN bridge run and XY-C1 Build/TRX/artifact; do not reuse the workflow-only host pass on `aa20c3d` as a production build. Physical router L4 remains NOT VERIFIED.
+
 
 - Exact run `#53309349578` for commit `e7ade2ba1ee87f049d977ea9a6efaa19e63af4c7` failed in the WAN route-operation source-contract job at the legacy extractor `body(wan6, "int wan6_down(...)")`. Its earlier route/bridge policy and compiled regressions passed; the failure is a stale source boundary introduced by the callback-aware core refactor.
 - Updated this workflow to inspect `wan6_down_internal()`, assert PPP callback saved-owner read/match/stale return precede the global DHCPv6 stop, and assert the separate generic administrative snapshot follows that stop. The existing identity/read-failure and teardown ordering checks continue against the captured admin snapshot.
