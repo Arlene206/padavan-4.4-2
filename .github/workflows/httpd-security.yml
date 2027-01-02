@@ -1320,7 +1320,7 @@ jobs:
           assert 'refresh_resolvconf_nonfatal("PPP IPv6 down", 0);' in net_ppp
           ppp_ipv6_down = net_ppp[net_ppp.index("ipv6down_main(int argc, char **argv)"): ]
           ppp_refresh_at = ppp_ipv6_down.index('refresh_resolvconf_nonfatal("PPP IPv6 down", 0);')
-          assert ppp_ipv6_down.index("wan6_down(ppp_ifname, unit);") < ppp_refresh_at < ppp_ipv6_down.index("ppp_wan_session_state_unlock(callback_fd)", ppp_refresh_at)
+          assert ppp_ipv6_down.index("wan6_down_for_ppp_callback(ppp_ifname, unit);") < ppp_refresh_at < ppp_ipv6_down.index("ppp_wan_session_state_unlock(callback_fd)", ppp_refresh_at)
           assert "update_resolvconf(" not in net_wan6
           assert 'refresh_resolvconf_nonfatal("DHCPv6 DNS reconciliation", 0);' in net_wan6
           assert "update_resolvconf(" not in vpn_client
