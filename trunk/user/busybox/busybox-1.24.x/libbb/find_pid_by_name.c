@@ -410,6 +410,7 @@ pid_t* FAST_FUNC find_pid_by_name(const char *procName)
 	int matched_count = 0;
 	int i, status;
 	int alloc_error;
+	int non_init_pid_seen = 0;
 
 	/*
 	 * Enumeration results are only candidates: execve() preserves PID and
@@ -419,6 +420,8 @@ pid_t* FAST_FUNC find_pid_by_name(const char *procName)
 	errno = 0;
 	while ((p = procps_scan(p,
 			PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME))) {
+		if (p->pid > 1)
+			non_init_pid_seen = 1;
 		if (procps_status_matches_name(p, procName)) {
 			grown_pending = procps_pidlist_vector_grow_with(
 				pending, (size_t)pending_count, sizeof(*pending), 4U,
@@ -437,8 +440,10 @@ pid_t* FAST_FUNC find_pid_by_name(const char *procName)
 		}
 	}
 
-	if (errno != 0) {
+	if (!procps_pidlist_inventory_is_complete(errno, non_init_pid_seen)) {
+		int scan_error = errno ? errno : EIO;
 		free(pending);
+		errno = scan_error;
 		return NULL;
 	}
 

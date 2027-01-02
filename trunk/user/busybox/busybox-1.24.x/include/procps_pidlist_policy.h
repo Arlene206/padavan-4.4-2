@@ -90,6 +90,13 @@ procps_killall_name_result(int signaled, int errors, int matched_self)
 }
 
 
+/* Require an observed non-init PID before an empty match set means ABSENT. */
+static inline int
+procps_pidlist_inventory_is_complete(int scan_error, int non_init_pid_seen)
+{
+	return scan_error == 0 && non_init_pid_seen != 0;
+}
+
 enum procps_pidlist_result {
 	PROCPS_PIDLIST_SCAN_ERROR = -1,
 	PROCPS_PIDLIST_EMPTY = 0,

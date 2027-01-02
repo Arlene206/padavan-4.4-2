@@ -143,13 +143,21 @@ find_pid = body(FIND_PID, "pid_t* FAST_FUNC find_pid_by_name(")
 name_matcher = body(FIND_PID, "int FAST_FUNC procps_status_matches_name(")
 find_scan_errno_reset = find_pid.index("errno = 0;")
 find_scan = find_pid.index("while ((p = procps_scan(")
+find_non_init_scan = find_pid.index("if (p->pid > 1)", find_scan)
+find_non_init_mark = find_pid.index("non_init_pid_seen = 1;", find_non_init_scan)
 find_pending_grow = find_pid.index("grown_pending = procps_pidlist_vector_grow_with(")
 find_pending_failure = find_pid.index("if (!grown_pending)", find_pending_grow)
 find_pending_cleanup = find_pid.index("free_procps_scan(p)", find_pending_failure)
 find_stage_pid = find_pid.index("pending[pending_count].pid = p->pid", find_pending_failure)
 find_stage_generation = find_pid.index("pending[pending_count].start_time = p->start_time", find_stage_pid)
-find_scan_complete = find_pid.index("if (errno != 0)", find_stage_generation)
-find_pidlist_alloc = find_pid.index("pidList = calloc(1, sizeof(*pidList));", find_scan_complete)
+find_scan_complete = find_pid.index(
+    "if (!procps_pidlist_inventory_is_complete(errno, non_init_pid_seen))",
+    find_stage_generation
+)
+find_scan_error = find_pid.index("int scan_error = errno ? errno : EIO;", find_scan_complete)
+find_scan_cleanup = find_pid.index("free(pending);", find_scan_error)
+find_scan_return = find_pid.index("return NULL;", find_scan_cleanup)
+find_pidlist_alloc = find_pid.index("pidList = calloc(1, sizeof(*pidList));", find_scan_return)
 find_pidlist_initial_failure = find_pid.index("if (!pidList)", find_pidlist_alloc)
 find_revalidate = find_pid.index("procps_pid_name_matches(", find_pidlist_initial_failure)
 find_revalidate_error = find_pid.index("if (status < 0)", find_revalidate)
@@ -159,22 +167,32 @@ find_append = find_pid.index("pidList[matched_count++] = pending[i].pid", find_p
 pending_failure_body = find_pid[find_pending_failure:find_stage_pid]
 initial_failure_body = find_pid[find_pidlist_initial_failure:find_revalidate]
 pidlist_failure_body = find_pid[find_pidlist_failure:find_append]
-require(find_scan_errno_reset < find_scan < find_pending_grow <
-        find_pending_failure < find_pending_cleanup < find_stage_pid <
-        find_stage_generation < find_scan_complete < find_pidlist_alloc <
+require(find_scan_errno_reset < find_scan < find_non_init_scan < find_non_init_mark <
+        find_pending_grow < find_pending_failure < find_pending_cleanup < find_stage_pid <
+        find_stage_generation < find_scan_complete < find_scan_error <
+        find_scan_cleanup < find_scan_return < find_pidlist_alloc <
         find_pidlist_initial_failure < find_revalidate < find_revalidate_error <
         find_pidlist_grow < find_pidlist_failure < find_append and
         "PSSCAN_START_TIME" in find_pid and
+        "procps_pidlist_inventory_is_complete(errno, non_init_pid_seen)" in find_pid and
+        "p->pid > 1" in find_pid and
+        "non_init_pid_seen = 1;" in find_pid and
         "procps_status_matches_name(p, procName)" in find_pid and
         "free(pending);" in pending_failure_body and
         "free_procps_scan(p);" in pending_failure_body and
         "errno = alloc_error;" in pending_failure_body and
         "free(pending);" in initial_failure_body and
+        "errno = scan_error;" in find_pid[find_scan_error:find_scan_return] and
+        "free(pending);" in find_pid[find_scan_cleanup:find_scan_return] and
         "free(pidList);" in pidlist_failure_body and
         "free(pending);" in pidlist_failure_body and
         "errno = alloc_error;" in pidlist_failure_body,
         "find_pid_by_name must fail closed and release its scan and both staged arrays on allocation failure")
-require("procps_pidlist_vector_grow_with" in POLICY and
+require("procps_pidlist_inventory_is_complete(int scan_error, int non_init_pid_seen)" in POLICY and
+        "return scan_error == 0 && non_init_pid_seen != 0;" in POLICY and
+        "test_empty_procfs_inventory_is_not_an_empty_match_result" in TEST and
+        "procps_pidlist_inventory_is_complete(0, 0)" in TEST and
+        "procps_pidlist_vector_grow_with" in POLICY and
         "new_count > max_size / item_size" in POLICY and
         "errno = ENOMEM" in POLICY and
         "test_pidlist_vector_growth_and_zero_fill" in TEST and

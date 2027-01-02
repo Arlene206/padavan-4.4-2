@@ -152,6 +152,15 @@ test_killall_self_match_survives_candidate_exit_races(void)
 
 
 static void
+test_empty_procfs_inventory_is_not_an_empty_match_result(void)
+{
+	assert(procps_pidlist_inventory_is_complete(0, 1));
+	assert(!procps_pidlist_inventory_is_complete(0, 0));
+	assert(!procps_pidlist_inventory_is_complete(EIO, 1));
+	assert(!procps_pidlist_inventory_is_complete(EACCES, 0));
+}
+
+static void
 test_scan_error_is_not_an_empty_result(void)
 {
 	pid_t empty[] = { 0 };
@@ -254,6 +263,7 @@ main(void)
 	test_pidlist_vector_growth_rejects_overflow();
 	test_pidlist_vector_growth_rejects_invalid_arguments();
 	test_scan_error_is_not_an_empty_result();
+	test_empty_procfs_inventory_is_not_an_empty_match_result();
 	test_killall_self_match_survives_candidate_exit_races();
 	test_pid_generation_decisions();
 	test_timeout_parent_reuse_before_signal_is_skipped();
