@@ -1,3 +1,12 @@
+## 2027-01-02 — Retain VLMCSD recovery obligation across boot-time listener denial
+
+- Found a second path into the protected-listener stop registry that bypassed the runtime recovery latch: `init_router()` calls `services_prepare_boot_listener_policy()` before `start_services_once()`. When boot mode cannot be read, that preflight contains/stops VLMCSD and boot startup skips it. The existing runtime latch was only set in `services_refresh_protected_listeners_runtime_policy()`.
+- The firewall policy deliberately allows a later verified AP-mode refresh to recover local listeners even when boot-mode NVRAM was unreadable. Without a boot latch, that successful recovery promoted runtime authorization but left VLMCSD stopped and `_VLMCS._tcp` absent.
+- Centralized the pending-latch policy and apply it in both boot preflight and runtime revoke paths before containment. The obligation survives grants until both VLMCSD start and DNSMasq refresh succeed. Added GNU89 cases for initial boot denial, repeated denial, canonical grant preservation, and noncanonical allow fail-closed behavior; extended the firewall source contract to require boot-latch-before-containment ordering.
+- Firmware C change requires exact-SHA Firewall Startup, DNSMasq lifecycle, Process lifecycle and XY-C1 Build/TRX/artifact validation.
+
+---
+
 ## 2027-01-01 — Fix second compact-form assertion in firewall recovery checker
 
 - The follow-up Firewall Startup Stability run on `8bbe68d2cee1a34a802d8851049c26c23a5f48eb` passed the earlier condition but reached line 702 and failed because the checker searched compacted source using the whitespace-preserving token `return rc_first_service_start_status(`.

@@ -271,6 +271,15 @@ boot_preflight = body(
     SERVICES,
     "services_prepare_boot_listener_policy(int allow_protected_listeners,",
 )
+boot_preflight_compact = compact(boot_preflight)
+boot_revoke_latch = boot_preflight_compact.index(
+    "vlmcsd_runtime_restart_pending=firewall_startup_policy_protected_listener_restore_pending_after_revoke("
+)
+boot_containment_call = boot_preflight_compact.index(
+    "firewall_startup_policy_stop_boot_listener_groups_if_denied("
+)
+assert boot_revoke_latch < boot_containment_call
+assert "allow_protected_listeners" in boot_preflight_compact[boot_revoke_latch:boot_containment_call]
 assert "firewall_startup_policy_stop_boot_listener_groups_if_denied(" in boot_preflight
 for token in (
     "&protected_result", "&remote_result", "&upnp_result",
@@ -678,7 +687,7 @@ assert "start_status!=0||dns_refresh_status!=0" in protected_restore_pending_pol
 
 assert "static int vlmcsd_runtime_restart_pending;" in SERVICES
 revoke_latch = refresh_compact.index(
-    "if(!allow_listeners)vlmcsd_runtime_restart_pending=1;"
+    "vlmcsd_runtime_restart_pending=firewall_startup_policy_protected_listener_restore_pending_after_revoke("
 )
 protected_stop = refresh_compact.index(
     "stop_status=services_stop_protected_listeners_on_revoke(allow_listeners);"
@@ -701,6 +710,8 @@ assert "vlmcsd_restore_start_status" in refresh_compact[
 assert "vlmcsd_dns_refresh_status" in refresh_compact[
     refresh_compact.index("returnrc_first_service_start_status("):
 ]
+assert "test_protected_listener_restore_latch_records_boot_and_runtime_denials" in startup_test
+assert "test_protected_listener_restore_latch_records_boot_and_runtime_denials();" in startup_test
 assert "test_protected_listener_runtime_recovery_requires_grant_and_containment" in startup_test
 assert "test_protected_listener_restore_retries_until_start_and_dns_converge" in startup_test
 assert "test_protected_listener_runtime_recovery_requires_grant_and_containment();" in startup_test

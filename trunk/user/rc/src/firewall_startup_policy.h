@@ -487,6 +487,17 @@ firewall_startup_policy_remote_listener_restore_required(
 }
 
 /*
+ * Remember every denied boot/runtime containment pass. In particular, a
+ * later verified AP-mode read may recover a boot-time unknown mode decision.
+ */
+static inline int
+firewall_startup_policy_protected_listener_restore_pending_after_revoke(
+	int restart_pending, int listeners_allowed)
+{
+	return restart_pending != 0 || listeners_allowed != 1;
+}
+
+/*
  * Protected local listeners may be restored only after every containment
  * group has succeeded and the runtime authorization is a canonical grant.
  */

@@ -216,8 +216,9 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 			remote_runtime_start_allowed);
 	services_set_upnp_runtime_start_allowed(allow_upnp);
 #if defined(APP_VLMCSD)
-	if (!allow_listeners)
-		vlmcsd_runtime_restart_pending = 1;
+	vlmcsd_runtime_restart_pending =
+		firewall_startup_policy_protected_listener_restore_pending_after_revoke(
+			vlmcsd_runtime_restart_pending, allow_listeners);
 #endif
 	errno = 0;
 	stop_status = services_stop_protected_listeners_on_revoke(allow_listeners);
@@ -6621,6 +6622,16 @@ services_prepare_boot_listener_policy(int allow_protected_listeners,
 	struct firewall_startup_policy_listener_stop_result upnp_result;
 	int status, first_errno;
 
+#if defined(APP_VLMCSD)
+	/*
+	 * Boot can deny wildcard listeners before a later verified AP-mode
+	 * refresh recovers authorization. Preserve the same KMS restore obligation
+	 * as a runtime revoke so the grant can restore VLMCSD and its SRV record.
+	 */
+	vlmcsd_runtime_restart_pending =
+		firewall_startup_policy_protected_listener_restore_pending_after_revoke(
+			vlmcsd_runtime_restart_pending, allow_protected_listeners);
+#endif
 	errno = 0;
 	status = firewall_startup_policy_stop_boot_listener_groups_if_denied(
 		allow_protected_listeners,

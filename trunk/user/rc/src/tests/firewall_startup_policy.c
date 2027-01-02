@@ -354,6 +354,22 @@ test_remote_listener_runtime_recovery_restarts_only_after_grant(void)
 }
 
 static void
+test_protected_listener_restore_latch_records_boot_and_runtime_denials(void)
+{
+	assert(firewall_startup_policy_protected_listener_restore_pending_after_revoke(
+		0, 0) == 1);
+	assert(firewall_startup_policy_protected_listener_restore_pending_after_revoke(
+		0, 1) == 0);
+	assert(firewall_startup_policy_protected_listener_restore_pending_after_revoke(
+		1, 1) == 1);
+	assert(firewall_startup_policy_protected_listener_restore_pending_after_revoke(
+		1, 0) == 1);
+	/* A noncanonical grant is a denial and must not erase the obligation. */
+	assert(firewall_startup_policy_protected_listener_restore_pending_after_revoke(
+		0, 2) == 1);
+}
+
+static void
 test_protected_listener_runtime_recovery_requires_grant_and_containment(void)
 {
 	assert(!firewall_startup_policy_protected_listener_restore_required(0, 1, 1));
@@ -1110,6 +1126,7 @@ main(void)
 	test_remote_listener_start_requires_live_router_mode();
 	test_remote_listener_authorization_publication_failure_still_requires_revoke();
 	test_remote_listener_runtime_recovery_restarts_only_after_grant();
+	test_protected_listener_restore_latch_records_boot_and_runtime_denials();
 	test_protected_listener_runtime_recovery_requires_grant_and_containment();
 	test_protected_listener_restore_retries_until_start_and_dns_converge();
 	test_runtime_listener_mode_promotion_requires_every_group_contained();
