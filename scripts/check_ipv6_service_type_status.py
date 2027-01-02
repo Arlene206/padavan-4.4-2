@@ -203,7 +203,7 @@ containment_policy = function_body(
 containment_policy_compact = "".join(containment_policy.split())
 assert "if(forwarding_enabled)return0;" in containment_policy_compact
 assert "if(!disable_forwarding)returnEINVAL;" in containment_policy_compact
-assert "return disable_forwarding(context);" in containment_policy_compact
+assert "returndisable_forwarding(context);" in containment_policy_compact
 assert "test_ap_restart_disables_forwarding_before_other_work" in restart_test
 assert "test_ap_restart_disables_forwarding_before_other_work();" in function_body(
     restart_test, "int" + chr(10) + "main(void)"
