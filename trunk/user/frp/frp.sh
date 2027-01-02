@@ -456,9 +456,8 @@ frp_manage_watchdog_cron()
 		frp_validate_cron_directory "$FRP_CRONTAB_DIR" || exit 1
 		frp_cron_root_device=$(stat -c '%d' "$FRP_CRON_ROOT") || exit 1
 		frp_crontab_device=$(stat -c '%d' "$FRP_CRONTAB_DIR") || exit 1
-		case "$frp_cron_root_device:$frp_crontab_device" in
-			''|:*|*:*|*[!0-9:]*) exit 1 ;;
-		esac
+		case "$frp_cron_root_device" in ''|*[!0-9]*) exit 1 ;; esac
+		case "$frp_crontab_device" in ''|*[!0-9]*) exit 1 ;; esac
 		[ "$frp_cron_root_device" = "$frp_crontab_device" ] || {
 			logger -t "frp" "crontab目录与临时文件目录不在同一文件系统，拒绝非原子更新。"
 			exit 1

@@ -718,6 +718,8 @@ for allocator_body, owner in ((cron_allocator, "launcher"), (config_allocator, "
 cron_stage = function_body(source, "frp_manage_watchdog_cron()")
 require("stat -c '%d' \"$FRP_CRON_ROOT\"" in cron_stage and
         "stat -c '%d' \"$FRP_CRONTAB_DIR\"" in cron_stage and
+        'case "$frp_cron_root_device" in \'\'|*[!0-9]*) exit 1 ;; esac' in cron_stage and
+        'case "$frp_crontab_device" in \'\'|*[!0-9]*) exit 1 ;; esac' in cron_stage and
         'frp_create_private_stage_dir "$FRP_CRONTAB_DIR" "frp-crontab-target"' in cron_stage and
         'rmdir "$frp_cron_target_probe_dir"' in cron_stage and
         'frp_create_private_stage_dir "$FRP_CRON_ROOT" "frp-crontab"' in cron_stage and
