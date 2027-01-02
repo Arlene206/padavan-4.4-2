@@ -90,13 +90,15 @@ watchdog_wireless_reload_marker_status(int read_status, int marker,
 
 /*
  * Invalid persisted schedule fields are known-bad, not transient read failures.
- * rc_wan_nvram_copy_value() reports bounded-string truncation as ENAMETOOLONG.
+ * Schedule validation returns EINVAL and bounded-string truncation returns
+ * ENAMETOOLONG. Keep EOVERFLOW transient: localtime() can return it when the
+ * current time cannot be represented, and the watchdog must retry rather than
+ * mistake a clock-conversion failure for invalid persisted configuration.
  */
 static inline int
 watchdog_wireless_schedule_config_error_requires_shutdown(int status)
 {
-	return status == EINVAL || status == EOVERFLOW ||
-		status == ENAMETOOLONG;
+	return status == EINVAL || status == ENAMETOOLONG;
 }
 
 /*

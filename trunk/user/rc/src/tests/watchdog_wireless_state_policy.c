@@ -169,7 +169,7 @@ static void test_invalid_schedule_config_requests_fail_closed_off(void)
 	int requested = 1, changed = 0;
 
 	assert(watchdog_wireless_schedule_config_error_requires_shutdown(EINVAL));
-	assert(watchdog_wireless_schedule_config_error_requires_shutdown(EOVERFLOW));
+	assert(!watchdog_wireless_schedule_config_error_requires_shutdown(EOVERFLOW));
 	assert(watchdog_wireless_schedule_config_error_requires_shutdown(ENAMETOOLONG));
 	assert(!watchdog_wireless_schedule_config_error_requires_shutdown(EIO));
 	assert(!watchdog_wireless_schedule_config_error_requires_shutdown(EACCES));
@@ -180,6 +180,16 @@ static void test_invalid_schedule_config_requests_fail_closed_off(void)
 	assert(requested == 0 && changed == 1);
 	assert(watchdog_wireless_state_change(0, 0, 0, &requested, &changed) == 0);
 	assert(requested == 0 && changed == 0);
+}
+
+static void test_time_conversion_overflow_preserves_cached_state(void)
+{
+	int requested = 0, changed = 1;
+
+	/* localtime() may report EOVERFLOW; never force OFF on that transient error. */
+	assert(watchdog_wireless_state_change(
+		EOVERFLOW, 1, 0, &requested, &changed) == EOVERFLOW);
+	assert(requested == 1 && changed == 0);
 }
 
 static void test_guest_on_waits_for_verified_main_ap(void)
@@ -228,6 +238,7 @@ int main(void)
 	test_manual_cache_clear_failure_sets_shared_scheduler_pending();
 	test_reload_marker_rejects_non_boolean_values();
 	test_invalid_schedule_config_requests_fail_closed_off();
+	test_time_conversion_overflow_preserves_cached_state();
 	puts("watchdog wireless tri-state cache policy: PASS");
 	return 0;
 }

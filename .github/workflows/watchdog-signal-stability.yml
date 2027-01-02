@@ -302,7 +302,11 @@ jobs:
           assert guest_invalid < guest_shutdown < guest_off_queue < main_ap_probe
           assert "test_invalid_schedule_config_requests_fail_closed_off" in test
           assert "watchdog_wireless_schedule_config_error_requires_shutdown" in policy
-          assert "status==ENAMETOOLONG;" in "".join(policy.split())
+          policy_compact = "".join(policy.split())
+          config_error = body(policy, "watchdog_wireless_schedule_config_error_requires_shutdown(")
+          assert "returnstatus==EINVAL||status==ENAMETOOLONG;" in policy_compact
+          assert "EOVERFLOW" not in config_error
+          assert "test_time_conversion_overflow_preserves_cached_state" in test
           assert "watchdog_nvram_read_int_status(reload_key,0,&reload_marker)" in compact
           assert "watchdog_wireless_reload_marker_status(" in compact
           assert "if(reload_required)" in compact
