@@ -33,18 +33,28 @@ rc_tcp_tweaks_apply(rc_tcp_tweak_write_fn write_operation, void *context)
 {
 	size_t i;
 	int status;
+	int operation_errno;
 	int first_status = 0;
+	int first_errno = 0;
 
 	if (!write_operation)
 		return EINVAL;
 
 	for (i = 0; i < RC_TCP_TWEAK_COUNT; i++) {
+		/* Pair a raw -1 with the errno from that exact sysctl operation. */
+		errno = 0;
 		status = write_operation(context, rc_tcp_tweak_settings[i].name,
 					 rc_tcp_tweak_settings[i].value);
-		if (status != 0 && first_status == 0)
+		operation_errno = errno;
+		if (status != 0 && first_status == 0) {
 			first_status = status;
+			if (status == -1)
+				first_errno = operation_errno > 0 ? operation_errno : EIO;
+		}
 	}
 
+	if (first_status == -1)
+		errno = first_errno;
 	return first_status;
 }
 

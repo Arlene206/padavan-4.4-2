@@ -285,4 +285,39 @@ for path in ("trunk/user/rc/src/net.c","trunk/user/rc/src/rc.h",
              "trunk/user/rc/src/common_ex.c","trunk/user/rc/src/net_wan.c",
              "trunk/user/rc/src/network_sysctl_policy.h"):
     require('"'+path+'"' in xy,"XY-C1 filter missing "+path)
+# Boot-time TCP tweaks use the same first-raw-error/errno contract as WAN sysctls.
+INIT=(RC/"init.c").read_text()
+TCP_POLICY=(RC/"tcp_tweaks_policy.h").read_text()
+TCP_TEST=(RC/"tests/tcp_tweaks_policy.c").read_text()
+tcp_policy=body(TCP_POLICY,"rc_tcp_tweaks_apply(")
+tcp_writer=body(NET,"write_tcp_tweak(void")
+tcp_apply=body(NET,"set_tcp_tweaks(void)")
+init_sysctl=body(INIT,"init_sysctl(void)")
+require(
+    "errno = 0;" in tcp_policy and "operation_errno = errno;" in tcp_policy and
+    "int first_errno = 0;" in tcp_policy and
+    "first_errno = operation_errno > 0 ? operation_errno : EIO;" in tcp_policy and
+    "if (first_status == -1)" in tcp_policy and "errno = first_errno;" in tcp_policy,
+    "TCP tweak loop must retain the errno paired with its first raw -1 while attempting later writes")
+require(
+    "failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);" in tcp_writer and
+    tcp_writer.index("failure_errno =") < tcp_writer.index("logmessage(") <
+    tcp_writer.index("errno = failure_errno;"),
+    "TCP tweak diagnostics must not overwrite the original sysctl write errno")
+require("return rc_tcp_tweaks_apply(write_tcp_tweak, NULL);" in tcp_apply and
+        "status = set_tcp_tweaks();" in init_sysctl,
+        "PID 1 early sysctl initialization must use the checked TCP tweak policy")
+for token in (
+    "test_negative_failure_preserves_first_errno_across_later_writes",
+    "test_negative_failure_without_errno_uses_eio",
+    "assert(errno == ENOSPC);",
+    "assert(errno == EIO);",
+):
+    require(token in TCP_TEST, "TCP tweak errno regression missing " + token)
+require(
+    "trunk/user/rc/src/init.c" in WF and
+    "trunk/user/rc/src/tcp_tweaks_policy.h" in WF and
+    "trunk/user/rc/src/tests/tcp_tweaks_policy.c" in WF and
+    "Compile and run early TCP tweaks result policy regression" in WF,
+    "WAN route workflow must track the init caller, TCP policy/test and execute the errno regression")
 print("WAN startup/reload network sysctl result propagation: PASS")

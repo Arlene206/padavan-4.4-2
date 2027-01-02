@@ -8,6 +8,7 @@
 struct fake_writer {
 	size_t calls;
 	int status[RC_TCP_TWEAK_COUNT];
+	int error[RC_TCP_TWEAK_COUNT];
 };
 
 static int
@@ -23,6 +24,7 @@ fake_write_tcp_tweak(void *context, const char *name, int value)
 	assert(strcmp(name, rc_tcp_tweak_settings[call].name) == 0);
 	assert(value == rc_tcp_tweak_settings[call].value);
 	status = writer->status[call];
+	errno = writer->error[call];
 	writer->calls++;
 	return status;
 }
@@ -52,6 +54,41 @@ test_failures_do_not_skip_later_tweaks_and_preserve_first_error(void)
 }
 
 static void
+test_negative_failure_preserves_first_errno_across_later_writes(void)
+{
+	struct fake_writer writer;
+	int status;
+
+	memset(&writer, 0, sizeof(writer));
+	writer.status[1] = -1;
+	writer.error[1] = ENOSPC;
+	writer.status[4] = -1;
+	writer.error[4] = EIO;
+
+	errno = EBUSY;
+	status = rc_tcp_tweaks_apply(fake_write_tcp_tweak, &writer);
+	assert(status == -1);
+	assert(writer.calls == RC_TCP_TWEAK_COUNT);
+	assert(errno == ENOSPC);
+}
+
+static void
+test_negative_failure_without_errno_uses_eio(void)
+{
+	struct fake_writer writer;
+	int status;
+
+	memset(&writer, 0, sizeof(writer));
+	writer.status[2] = -1;
+	writer.status[5] = EACCES;
+
+	status = rc_tcp_tweaks_apply(fake_write_tcp_tweak, &writer);
+	assert(status == -1);
+	assert(writer.calls == RC_TCP_TWEAK_COUNT);
+	assert(errno == EIO);
+}
+
+static void
 test_missing_writer_is_rejected(void)
 {
 	assert(rc_tcp_tweaks_apply(NULL, NULL) == EINVAL);
@@ -62,6 +99,8 @@ main(void)
 {
 	test_success_attempts_every_tweak();
 	test_failures_do_not_skip_later_tweaks_and_preserve_first_error();
+	test_negative_failure_preserves_first_errno_across_later_writes();
+	test_negative_failure_without_errno_uses_eio();
 	test_missing_writer_is_rejected();
 	return 0;
 }

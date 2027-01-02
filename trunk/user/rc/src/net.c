@@ -2998,6 +2998,7 @@ write_tcp_tweak(void *context, const char *name, int value)
 	char path[96];
 	int path_len;
 	int status;
+	int failure_errno;
 
 	(void)context;
 	path_len = snprintf(path, sizeof(path), "/proc/sys/net/ipv4/%s", name);
@@ -3009,10 +3010,11 @@ write_tcp_tweak(void *context, const char *name, int value)
 		status = fput_int(path, value);
 
 	if (status != 0) {
-		if (status > 0)
-			errno = status;
+		/* Preserve a raw write errno across diagnostics just like a positive status. */
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		logmessage(LOGNAME, "failed to apply TCP sysctl %s=%d (status=%d)",
 			   name, value, status);
+		errno = failure_errno;
 	}
 	return status;
 }

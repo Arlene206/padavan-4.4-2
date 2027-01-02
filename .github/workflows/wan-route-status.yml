@@ -49,6 +49,9 @@ on:
       - "trunk/user/rc/src/network_sysctl.h"
       - "trunk/user/rc/src/tests/network_sysctl_policy.c"
       - "scripts/check_network_sysctl_status.py"
+      - "trunk/user/rc/src/init.c"
+      - "trunk/user/rc/src/tcp_tweaks_policy.h"
+      - "trunk/user/rc/src/tests/tcp_tweaks_policy.c"
       - "trunk/user/rc/src/xupnpd_config_file.h"
       - "trunk/user/rc/src/xupnpd_nvram_settings_policy.h"
       - "trunk/user/rc/src/tests/xupnpd_nvram_settings_policy.c"
@@ -457,6 +460,14 @@ jobs:
             trunk/user/rc/src/tests/network_sysctl_policy.c \
             -o /tmp/network-sysctl-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/network-sysctl-policy
+      - name: Compile and run early TCP tweaks result policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/tcp_tweaks_policy.c \
+            -o /tmp/tcp-tweaks-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/tcp-tweaks-policy
       - name: Compile and run NAT offload selector snapshot regression
         run: |
           set -eu
