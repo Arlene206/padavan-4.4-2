@@ -262,4 +262,24 @@ assert "func_status || fail" in test
 assert 'if func_status > "$TMP_DIR/spoof-status.out"' in test
 assert 'if func_status > "$TMP_DIR/unreadable-config-status.out"' in test
 assert 'Usage: $0 {status|start|stop|reload|restart}' in source
+
+# Pin the Transmission archive helper invocation and serialized make dependency graph.
+_transmission_makefile = (root / "trunk/user/transmission/Makefile").read_text(encoding="utf-8")
+_transmission_downloader = (root / "trunk/user/transmission/download_source.sh").read_text(encoding="utf-8")
+_transmission_download_test = (root / "trunk/user/transmission/tests/source_download.sh").read_text(encoding="utf-8")
+assert 'sh "$(THISDIR)/download_source.sh" "$(SRC_NAME).tar.xz" "$(SRC_URL)"' in _transmission_makefile
+assert "all: config_test" in _transmission_makefile.splitlines()
+assert "extract_test: download_test" in _transmission_makefile.splitlines()
+assert "config_test: extract_test" in _transmission_makefile.splitlines()
+assert 'tar -tJf "$candidate" > "$validation_listing" 2>/dev/null' in _transmission_downloader
+assert '[ -s "$validation_listing" ]' in _transmission_downloader
+assert 'mv -f "$temporary_archive" "$archive"' in _transmission_downloader
+assert 'sh "$FETCHER" "$ARCHIVE" "$url"' in _transmission_download_test
+for _path in (
+    "trunk/user/transmission/download_source.sh",
+    "trunk/user/transmission/tests/source_download.sh",
+):
+    assert workflow.count(f'"{_path}"') == 2, f"missing push/PR path filter: {_path}"
+assert "run: sh trunk/user/transmission/tests/source_download.sh" in workflow
+
 print("Transmission C/shell identity integration contract: PASS")

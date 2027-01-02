@@ -1,3 +1,9 @@
+## 2027-01-02 rolling-window rotation — part-103
+- [part-103.md](2027/01/part-103.md) — 100 complete records preserved verbatim in chronological order, from **2027-01-01 — VTS dormant NAT state and edge-case regression** through **2027-01-02 — Fail closed when NDIS USB-parent identity is unreadable**; 139390 UTF-8 bytes; Git blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`.
+- The pre-rotation root `dev_log.md` contained 120 dated records (source blob `0b72cfd68075729551ac2beba7c3f317d325c425`). The oldest 100 are preserved without rewriting; the newest 20 plus this new milestone remain at the root.
+
+| `docs/dev-log/2027/01/part-103.md` | 100 | 2027-01-01 — VTS dormant NAT state and edge-case regression → 2027-01-02 — Fail closed when NDIS USB-parent identity is unreadable | 139390 | `c4f3b629180e3fbcf13f7467fb84273630e0fde2` |
+
 ## 2027-01-01 rolling-window rotation — part-102
 - [part-102.md](2027/01/part-102.md) — 100 complete records preserved verbatim in chronological order, from **2027-01-01 — Repair Process lifecycle workflow YAML and fixture assertions** through **2027-01-01 — Align iNIC 802.1X auth-mode contract with the shared snapshot**; 114729 UTF-8 bytes; Git blob `bd2bed89008f560c90fc9277955f520903fb24b5`.
 - The pre-rotation root `dev_log.md` contained 119 dated records. The oldest 100 are archived without rewriting; the newest 20 complete records remain at the root.

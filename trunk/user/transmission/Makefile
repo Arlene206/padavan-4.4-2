@@ -4,14 +4,14 @@ CFLAGS   += -fvisibility=hidden -D_LARGEFILE64_SOURCE -D_LFS64_LARGEFILE -Wno-im
 
 THISDIR = $(shell pwd)
 
-all: download_test extract_test config_test
+all: config_test
 	$(MAKE) -j$(HOST_NCPU) -C $(SRC_NAME)/build && \
 	$(MAKE) -C $(SRC_NAME)/build install DESTDIR=$(THISDIR)/install
 
 download_test:
-	$(THISDIR)/download_source.sh "$(SRC_NAME).tar.xz" "$(SRC_URL)"
+	sh "$(THISDIR)/download_source.sh" "$(SRC_NAME).tar.xz" "$(SRC_URL)"
 
-extract_test:
+extract_test: download_test
 	( if [ ! -d $(SRC_NAME) ]; then \
 		tar -xf $(SRC_NAME).tar.xz; \
 		patch -p1 -d $(SRC_NAME) < $(SRC_NAME).patch; \
@@ -19,7 +19,7 @@ extract_test:
 		cp -r $(SRC_NAME)/third-party/miniupnpc/*.h $(SRC_NAME)/third-party/miniupnpc/include/miniupnp ; \
 	fi )
 
-config_test:
+config_test: extract_test
 	( if [ -f ./config_done ]; then \
 		echo "the same configuration"; \
 	else \

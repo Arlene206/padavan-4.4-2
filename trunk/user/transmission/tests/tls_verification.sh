@@ -21,7 +21,7 @@ if grep -Fq -- '--no-check-certificate' "$MAKEFILE"; then
 fi
 grep -Fq 'SRC_URL = https://' "$MAKEFILE" ||
     fail "Transmission source archive is not fetched over HTTPS"
-grep -Fq '$(THISDIR)/download_source.sh "$(SRC_NAME).tar.xz" "$(SRC_URL)"' "$MAKEFILE" ||
+grep -Fq 'sh "$(THISDIR)/download_source.sh" "$(SRC_NAME).tar.xz" "$(SRC_URL)"' "$MAKEFILE" ||
     fail "Transmission source download does not use the atomic verified downloader"
 grep -Fq 'wget -t5 --timeout=20 -O "$temporary_archive" "$url"' "$FETCHER" ||
     fail "Transmission downloader no longer uses certificate-verified wget"
@@ -29,6 +29,12 @@ grep -Fq 'tar -tJf "$candidate" > "$validation_listing" 2>/dev/null' "$FETCHER" 
     fail "Transmission downloader no longer fully reads the tar.xz member listing"
 grep -Fq '[ -s "$validation_listing" ]' "$FETCHER" ||
     fail "Transmission downloader accepts a tar.xz archive with no members"
+grep -Fqx 'all: config_test' "$MAKEFILE" ||
+    fail "Transmission build does not start from the serialized configuration target"
+grep -Fqx 'extract_test: download_test' "$MAKEFILE" ||
+    fail "Transmission extraction is not ordered after source download"
+grep -Fqx 'config_test: extract_test' "$MAKEFILE" ||
+    fail "Transmission configuration is not ordered after archive extraction"
 if grep -Fq -- '--no-check-certificate' "$FETCHER"; then
     fail "Transmission downloader disables TLS certificate validation"
 fi
