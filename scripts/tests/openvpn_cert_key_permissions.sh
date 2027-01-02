@@ -247,12 +247,16 @@ export OPENVPN_MKTEMP_LOG="$TMP/mktemp.log"
 # disposable copy; production retains its firmware/Entware executable paths.
 sed \
 	-e "s|^OPENVPN=/usr/sbin/openvpn$|OPENVPN=$TMP/bin/openvpn|" \
-	-e "s|^OPENSSL=/usr/bin/openssl$|OPENSSL=$TMP/bin/openssl|" \
-	-e "s|^OPENSSL=/opt/bin/openssl$|OPENSSL=$TMP/bin/openssl|" \
+	-e "s|^  OPENSSL=/usr/bin/openssl$|  OPENSSL=$TMP/bin/openssl|" \
+	-e "s|^  OPENSSL=/opt/bin/openssl$|  OPENSSL=$TMP/bin/openssl|" \
 	-e "s|^CRT_PATH=/etc/storage/openvpn$|CRT_PATH=$TMP/storage|" \
 	-e "s|^SSL_EXT_FILE=/etc/ssl/openssl_ext1.cnf$|SSL_EXT_FILE=$TMP/openssl-ext.cnf|" \
 	"$SOURCE" > "$TMP/openvpn-cert-test.sh"
 chmod 755 "$TMP/openvpn-cert-test.sh"
+grep -Fq "  OPENSSL=$TMP/bin/openssl" "$TMP/openvpn-cert-test.sh" || {
+	echo "OpenVPN test fixture did not replace the trusted OpenSSL path" >&2
+	exit 1
+}
 
 run_server()
 {

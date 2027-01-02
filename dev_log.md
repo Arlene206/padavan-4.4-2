@@ -1,3 +1,10 @@
+## 2027-01-02 — Correct OpenVPN test fixture's indented OpenSSL path rewrite
+
+- Parent main SHA: 21c23cb7e3d6d259cf9097d2280e1307c59a7036; resulting commit: THIS COMMIT.
+- OpenVPN certificate run #53271225656 passed `bash -n` but failed the new PATH-substitution regression. Production OpenSSL selection is indented inside its conditional, while the test fixture's sed patterns only matched column-one assignments; the system binary ran and the mock argument log stayed empty.
+- Updated both trusted-path substitutions to match the actual indentation and made fixture construction assert that the temporary script points to the mock executable before injecting hostile PATH.
+- Test-only correction; production pinning remains in `7263efd0`. Exact-SHA OpenVPN Actions must pass on this follow-up.
+
 ## 2027-01-02 — Pin OpenVPN crypto operations to the trusted executable
 
 - Parent main SHA: dcbfc203fe288e43f9662416244826b476cd4943; resulting commit: THIS COMMIT.
