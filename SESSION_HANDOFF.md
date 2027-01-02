@@ -13,26 +13,28 @@ Before ending a development session or handing work to the next session, perform
 
 ## Current repository state
 
-- Live main parent for this checkpoint: `a69fa4f397636a24dc9a6b59428f515cfeef0be3`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be changed. PR #1 is closed and unmerged.
-- Log rotation is present on main: `docs/dev-log/2027/01/part-103.md` preserves 100 oldest complete records verbatim in chronological order (139390 UTF-8 bytes, Git blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`); `docs/dev-log/INDEX.md` indexes it. Root `dev_log.md` retained its newest 20 and a current milestone (21 dated H2 entries, within the 20–119 window).
-- AdGuardHome lock-squatting, RWFS2UBI lock namespace, MTD pre-coldplug provisioning, APCLI strict binary selectors and FRP checked snapshot slices are already implemented; do not re-audit these completed slices absent a new failure.
+- Parent main SHA for the current CHNRoute slice: `c3ebd66747e0740a45eda186e839901a8efe0c64`. Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and is read-only. PR #1 is closed and unmerged.
+- The rolling log archive is valid: `docs/dev-log/2027/01/part-103.md` contains 100 oldest records in chronological order (139390 UTF-8 bytes; blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`), indexed by `docs/dev-log/INDEX.md`. Root `dev_log.md` had 22 dated records at this parent and remains below the 120-record rotation threshold.
+- Transmission slice `a69fa4f397636a24dc9a6b59428f515cfeef0be3`: exact Transmission #53321963587 PASS; process inventory #53321963551 PASS; process lifecycle regression #53321963601 PASS; vendor source-download TLS policy #53321963496 PASS. AI handoff #53321963597 FAILED on that SHA for missing checkpoint wording; the mandatory wording was fixed in `c3ebd667`, and exact AI handoff #53322352784 PASS on `c3ebd667`.
+- XY-C1 #53321963687 on `a69fa4f` remains IN_PROGRESS at Build XY-C1. Earlier vendor TLS source SHA `bd57c325`: XY-C1 #53321377166 and both DBDC builds #53321377182 remain IN_PROGRESS at their compile stages. Do not claim L3 unless the exact C-bearing source SHA completes Build, TRX verification and artifact upload.
 
-## Active task
+## Active task — CHNRoute source transport
 
-- Vendor source-download TLS hardening: commit `bd57c3256a580ad6bebd932bc2a8085701f6aa3c` removed `--no-check-certificate` from 17 HTTPS package Makefiles and added a Python stdlib checker, unit tests and a focused workflow. Exact Actions on that SHA: source TLS #53321377293 PASS; Process inventory #53321377310 PASS; workflow-size guard #53321377082 PASS.
-- Transmission source downloader: `eb791f030914524add740ca5c94b20aa99f64854` restored executable mode for `download_source.sh`. Follow-up `a69fa4f397636a24dc9a6b59428f515cfeef0be3` invokes the helper explicitly through POSIX `sh` and chains download → extract → configure prerequisites to serialize parallel make. Exact runs on `a69fa4f`: Transmission lifecycle regression #53321963587 PASS; Process inventory #53321963551 PASS (artifact #18475501312); source-download TLS policy #53321963496 PASS.
-- AI handoff validator #53321963597 on `a69fa4f` failed only because the handoff lacked the required `## Mandatory handoff checkpoint` heading and exact conditional-edit sentence. This commit adds both; verify its exact-SHA rerun rather than assuming success.
+- Source audit found two plaintext APNIC fetches: build-time `trunk/user/chnroute/Makefile` used HTTP, and runtime `scripts/update_chnroute.sh` used HTTP. The runtime helper also accepted arbitrary configured custom URLs and invoked curl without a protocol restriction.
+- This slice changes both APNIC defaults to the APNIC-published HTTPS endpoint `https://ftp.apnic.net/pub/stats/apnic/delegated-apnic-latest`; runtime custom/fallback URLs must be whitespace-free HTTPS, curl is pinned with `--proto '=https'`, and build-time wget uses `--https-only`.
+- Regression coverage now rejects HTTP, FTP and whitespace-bearing custom URLs, rejects an HTTP fallback before curl, and asserts the curl protocol restriction and build-time URL policy.
 
 ## Verification boundary
 
-- XY-C1 run #53321963687 on `a69fa4f` was in progress at the last poll, still installing/restoring ccache; Build XY-C1, TRX verification and artifact upload had not started. On earlier vendor-TLS SHA `bd57c325`, XY-C1 #53321377166 and DBDC #53321377182 were also still running at last check. Do not claim firmware L3 until the same C-bearing SHA completes Build, TRX verification and artifact upload.
-- Transmission and vendor Makefile changes are build-helper/package changes; no local repository checkout or local firmware build is claimed. Physical hardware L4 remains NOT VERIFIED.
+- Isolated mock-curl reproduction of the updated CHNRoute regression PASS; shell syntax checks PASS. These were run in a temporary scratch directory from the current source/test content, not a full repository checkout. Exact commit Actions remain the authority and must be checked after publication.
+- This slice changes scripts/Makefile only, not firmware C. Firmware L3 is not applicable to this source-download policy fix. Hardware L4 remains NOT VERIFIED.
+- APNIC's official RIR statistics specification documents HTTPS access using the `ftp.apnic.net/pub/stats/<registry>/delegated-<registry>-latest` path.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and check this commit's exact-SHA AI handoff documentation workflow. It must pass the mandatory checkpoint, root log-count, part-103 index/hash/byte-count and archive-inventory checks.
-2. Recheck XY-C1 #53321963687 and the earlier DBDC #53321377182 / XY-C1 #53321377166. If pending, continue independent work; on failure, inspect the exact failed job log. Only report XY-C1 L3 after Build, TRX and uploaded artifact all succeed on the same C-bearing SHA.
-3. Continue the source-download transport audit beyond direct package Makefiles (scripts and non-Makefile download helpers); the new checker does not cover those paths. Review each confirmed URL/command before changing TLS flags and add regression coverage.
+1. Fetch live `main` and inspect the exact-head `CHNRoute updater download and fallback regression` workflow. On FAIL, read the first failing step/job log and repair it; do not infer success from the temporary local mock.
+2. Reconcile pending XY-C1 #53321963687 and vendor-source builds #53321377166 / #53321377182. If pending, continue independent work; do not wait idly or report L3 before Build, TRX and artifact upload all pass on one C-bearing SHA.
+3. Continue the non-Makefile transport audit. A concrete next candidate is `trunk/user/shadowsocks/scripts/update_gfwlist.sh`: it passes the NVRAM-configured URL unquoted to curl and has no HTTPS scheme gate. Trace its configuration/default and callers, then add a targeted regression before changing behavior. The general scanner `scripts/check_source_download_tls.py` still only scans top-level package Makefiles.
 
 ## Mandatory handoff checkpoint
 

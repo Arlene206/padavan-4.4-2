@@ -1,9 +1,9 @@
-url = http://ftp.apnic.net/apnic/stats/apnic/delegated-apnic-latest
+url = https://ftp.apnic.net/pub/stats/apnic/delegated-apnic-latest
 THISDIR = $(shell pwd)
 
 all :
 	( if [ ! -f chnroute.bz2 ];then \
-		wget -t3 -4 --timeout=5 -O chnroute.txt.tmp '$(url)' && \
+		wget -t3 -4 --timeout=5 --https-only -O chnroute.txt.tmp '$(url)' && \
 		awk -F\| '/CN\|ipv4/ { printf("%s/%d\n", $$4, 32-log($$5)/log(2)) }' < chnroute.txt.tmp > chnroute.txt && \
 		rm -f chnroute.txt.tmp && tar jcf chnroute.bz2 chnroute.txt chnlist_mini.txt;\
 	fi )

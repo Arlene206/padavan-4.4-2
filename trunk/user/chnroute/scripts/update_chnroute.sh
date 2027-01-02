@@ -4,7 +4,7 @@ set -e -o pipefail
 
 NAME=chnroute
 CHNROUTE_URL="$(nvram get ss_chnroute_url)"
-CHNROUTE_APNIC_URL="http://ftp.apnic.net/apnic/stats/apnic/delegated-apnic-latest"
+CHNROUTE_APNIC_URL="https://ftp.apnic.net/pub/stats/apnic/delegated-apnic-latest"
 . /usr/bin/chnroute_download.sh
 
 log() {

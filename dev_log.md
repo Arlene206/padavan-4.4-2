@@ -1,3 +1,11 @@
+## 2027-01-02 — Enforce HTTPS for CHNRoute updates
+
+- Parent main: `c3ebd66747e0740a45eda186e839901a8efe0c64`. Audit found the APNIC feed downloaded over HTTP in both the CHNRoute package Makefile and runtime updater; custom NVRAM URLs were passed to curl without scheme validation or HTTPS protocol pinning.
+- Updated the build and runtime defaults to APNIC's published HTTPS path. The shared runtime helper now rejects non-HTTPS/whitespace URLs and constrains curl to HTTPS; build-time wget refuses insecure redirect protocols. Regression coverage verifies policy on both branches and rejects HTTP/FTP/custom whitespace.
+- Isolated mock-curl CHNRoute regression PASS; `sh -n` for helper/updater and `bash -n` for the regression PASS. Exact-SHA Actions pending. No firmware C change; L3 not applicable; hardware L4 NOT VERIFIED.
+
+
+
 ## 2027-01-02 — Require an end-of-session accuracy checkpoint in the handoff
 
 - Parent main: `1786494b53bfc8c5c5e6e07dcf68f25ea5be4b4f`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`. The log rotation is already complete in `docs/dev-log/2027/01/part-103.md` (100 complete chronological records; index at `docs/dev-log/INDEX.md`), leaving 21 dated records in the root before this entry.

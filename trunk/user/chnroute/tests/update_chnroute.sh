@@ -54,8 +54,16 @@ grep -Fqx '. /usr/bin/chnroute_download.sh' "$SCRIPT" || {
 	echo "CHNRoute downloader regression: FAIL: updater does not source the installed helper" >&2
 	exit 1
 }
-grep -Fqx 'CHNROUTE_APNIC_URL="http://ftp.apnic.net/apnic/stats/apnic/delegated-apnic-latest"' "$SCRIPT" || {
-	echo "CHNRoute downloader regression: FAIL: APNIC fallback URL changed" >&2
+grep -Fqx 'CHNROUTE_APNIC_URL="https://ftp.apnic.net/pub/stats/apnic/delegated-apnic-latest"' "$SCRIPT" || {
+	echo "CHNRoute downloader regression: FAIL: APNIC fallback URL is not HTTPS" >&2
+	exit 1
+}
+grep -Fqx 'url = https://ftp.apnic.net/pub/stats/apnic/delegated-apnic-latest' "$MAKEFILE" || {
+	echo "CHNRoute downloader regression: FAIL: build-time APNIC URL is not HTTPS" >&2
+	exit 1
+}
+grep -Fq 'wget -t3 -4 --timeout=5 --https-only -O' "$MAKEFILE" || {
+	echo "CHNRoute downloader regression: FAIL: build-time wget permits protocol downgrade" >&2
 	exit 1
 }
 grep -Fqx 'chnroute_download "$CHNROUTE_URL" "$CHNROUTE_APNIC_URL" /tmp/chinadns_chnroute.txt' "$SCRIPT" || {
@@ -74,17 +82,34 @@ grep -Fq '$(ROMFSINST) $(THISDIR)/scripts/ /usr/bin/' "$MAKEFILE" || {
 fail() { echo "CHNRoute downloader regression: FAIL: $*" >&2; exit 1; }
 called_url() { grep -Fqx "$1" "$CHNROUTE_CURL_ARGS" || fail "curl did not receive URL: $1"; }
 not_called_url() { if grep -Fqx "$1" "$CHNROUTE_CURL_ARGS"; then fail "curl unexpectedly received URL: $1"; fi; }
+assert_https_policy() {
+	grep -Fqx -- '--proto' "$CHNROUTE_CURL_ARGS" || fail "curl invocation did not restrict protocols"
+	grep -Fqx -- '=https' "$CHNROUTE_CURL_ARGS" || fail "curl invocation did not allow HTTPS only"
+}
 
 CUSTOM_URL='https://mirror.example.invalid/custom-chnroute.txt'
-APNIC_URL='http://apnic.example.invalid/delegated-apnic-latest'
+APNIC_URL='https://apnic.example.invalid/delegated-apnic-latest'
 CUSTOM_OUTPUT="$TMP_DIR/custom.txt"
 CHNROUTE_CURL_MODE=custom
 CHNROUTE_CURL_FAIL=0
 chnroute_download "$CUSTOM_URL" "$APNIC_URL" "$CUSTOM_OUTPUT"
 called_url "$CUSTOM_URL"
 not_called_url "$APNIC_URL"
+assert_https_policy
 grep -Fqx '198.51.100.0/24' "$CUSTOM_OUTPUT" || fail "custom URL content was not downloaded"
 grep -Fqx '203.0.113.0/24' "$CUSTOM_OUTPUT" || fail "custom URL content was truncated"
+
+# Reject plaintext, non-HTTPS, and whitespace-bearing configured URLs before curl.
+for invalid_url in 'http://mirror.example.invalid/list' 'ftp://mirror.example.invalid/list' 'https://mirror.example.invalid/bad path'; do
+	: > "$CHNROUTE_CURL_ARGS"
+	if chnroute_download "$invalid_url" "$APNIC_URL" "$TMP_DIR/invalid.txt"; then
+		fail "invalid custom URL was accepted: $invalid_url"
+	else
+		status=$?
+	fi
+	[ "$status" -eq 2 ] || fail "invalid custom URL returned $status instead of 2"
+	[ ! -s "$CHNROUTE_CURL_ARGS" ] || fail "invalid custom URL reached curl"
+done
 
 # Custom URL transport errors must be returned to the caller.
 CHNROUTE_CURL_FAIL=23
@@ -94,6 +119,7 @@ else
 	status=$?
 fi
 [ "$status" -eq 23 ] || fail "custom URL curl status $status was not preserved"
+assert_https_policy
 
 CHNROUTE_CURL_FAIL=0
 # An unset custom URL must select and parse APNIC's delegated-address feed.
@@ -102,9 +128,20 @@ CHNROUTE_CURL_MODE=apnic
 : > "$CHNROUTE_CURL_ARGS"
 chnroute_download "" "$APNIC_URL" "$APNIC_OUTPUT"
 called_url "$APNIC_URL"
+assert_https_policy
 grep -Fqx '1.0.1.0/24' "$APNIC_OUTPUT" || fail "APNIC /24 route was not derived"
 grep -Fqx '1.0.2.0/23' "$APNIC_OUTPUT" || fail "APNIC /23 route was not derived"
 [ "$(wc -l < "$APNIC_OUTPUT" | tr -d ' ')" -eq 2 ] || fail "non-CN records were not filtered"
+
+# Reject an HTTP fallback URL before invoking curl.
+: > "$CHNROUTE_CURL_ARGS"
+if chnroute_download "" 'http://ftp.apnic.net/delegated-apnic-latest' "$TMP_DIR/http-apnic.txt"; then
+	fail "HTTP APNIC fallback was accepted"
+else
+	status=$?
+fi
+[ "$status" -eq 2 ] || fail "HTTP APNIC fallback returned $status instead of 2"
+[ ! -s "$CHNROUTE_CURL_ARGS" ] || fail "HTTP APNIC fallback reached curl"
 
 # With pipefail enabled, a failed APNIC fetch must never publish as success.
 CHNROUTE_CURL_FAIL=22
@@ -114,5 +151,6 @@ else
 	status=$?
 fi
 [ "$status" -eq 22 ] || fail "APNIC curl status $status was not preserved"
+assert_https_policy
 
-echo "CHNRoute custom URL and APNIC fallback regression: PASS"
+echo "CHNRoute HTTPS-only custom URL and APNIC fallback regression: PASS"
