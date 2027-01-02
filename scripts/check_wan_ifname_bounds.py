@@ -180,9 +180,10 @@ assert "dhcp_wan_callback_interface_matches(" in callback_policy
 assert "test_dhcp_callback_requires_current_wan_interface_identity" in callback_test
 assert "test_dhcp_callback_requires_current_wan_interface_identity();" in callback_test
 
+# A forward declaration precedes this helper; inspect the implementation.
 identity_start = net_wan.index(
-    "wan_interface_callback_status(const char *callback_ifname, int required_mode)"
-)
+    "\\nstatic int\\nwan_interface_callback_status("
+) + 1
 identity_end = net_wan.index("\n}\n", identity_start) + 2
 identity_body = " ".join(net_wan[identity_start:identity_end].split())
 assert "dhcp_wan_callback_manual_selector_required(proto_text)" in identity_body
