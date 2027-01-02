@@ -258,9 +258,11 @@ assert "test_iptv_callback_requires_published_interface_identity" in callback_te
 assert "test_iptv_callback_requires_published_interface_identity();" in callback_test
 assert "test_iptv_callback_requires_current_dynamic_mode" in callback_test
 assert "test_iptv_callback_requires_current_dynamic_mode();" in callback_test
+# The helper has a forward declaration near the top of net_wan.c.
+# Select its definition, not the earlier prototype, before inspecting its body.
 iptv_identity_start = net_wan.index(
-    "wan_viptv_callback_interface_status(const char *callback_ifname,"
-)
+    "\\nstatic int\\nwan_viptv_callback_interface_status("
+) + 1
 iptv_identity_end = net_wan.index("\n}\n", iptv_identity_start) + 2
 iptv_identity_body = " ".join(net_wan[iptv_identity_start:iptv_identity_end].split())
 assert '"viptv_mode"' in iptv_identity_body
