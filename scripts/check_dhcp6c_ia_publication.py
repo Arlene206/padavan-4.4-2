@@ -734,8 +734,9 @@ prefix_cleanup_inventory = function_body(ia, "int dhcp6c_ia_has_timerless_prefix
 assert "dhcp6c_ia_prefix_cleanup_timerless_retry_required(" in prefix_cleanup_inventory
 assert "sp->cleanup_pending, sp->timer != NULL" in prefix_cleanup_inventory
 prefix_cleanup_retry = function_body(ia, "void dhcp6c_ia_retry_timerless_prefix_cleanup(")
-assert "expiry_callback_pending = sp->expiry_callback_pending;" in prefix_cleanup_retry
-assert "remove_iaprefix(sp, ia->ctl->type) == 0" in prefix_cleanup_retry
+prefix_cleanup_retry_compact = " ".join(prefix_cleanup_retry.split())
+assert "expiry_callback_pending = sp->expiry_callback_pending;" in prefix_cleanup_retry_compact
+assert "remove_iaprefix(sp, ia->ctl->type) == 0" in prefix_cleanup_retry_compact
 assert "queue_pd_expiry_callback(" in prefix_cleanup_retry
 assert "TAILQ_NEXT(sp, link)" in prefix_cleanup_retry
 assert "if (ia->ctl != NULL)" in prefix_cleanup_retry
@@ -1229,12 +1230,23 @@ free_ia = remove_ia_expiry.index("TAILQ_REMOVE(&iac->iadata, ia, link)")
 assert cleanup_done < expiry_gate < free_ia
 assert "if (ia->pd_expiry_timer != NULL)\n\t\t\treturn -1;" in remove_ia_expiry
 prefix_timeout = function_body(ia, "static struct dhcp6_timer *iapref_timo(void *arg)")
+expiry_latch = prefix_timeout.index(
+    "dhcp6c_ia_pd_expiry_callback_latch_required("
+)
+expiry_marker = prefix_timeout.index("sp->expiry_callback_pending = 1;", expiry_latch)
+prefix_timeout_compact = " ".join(prefix_timeout.split())
+expiry_capture = prefix_timeout_compact.index(
+    "expiry_callback_pending = sp->expiry_callback_pending;"
+)
 remove_prefix = prefix_timeout.index("remove_iaprefix(sp, sp->ctl->type)")
-expiry_required = prefix_timeout.index("dhcp6c_ia_pd_expiry_callback_required(")
-expiry_publish = prefix_timeout.index("run_pd_expiry_callback(ia)", expiry_required)
-assert remove_prefix < expiry_required < expiry_publish
+expiry_queue = prefix_timeout.index(
+    "queue_pd_expiry_callback(ia, expiry_callback_pending)", remove_prefix
+)
+expiry_publish = prefix_timeout.index(
+    "run_pd_expiry_callback_if_pending(ia)", expiry_queue
+)
+assert expiry_latch < expiry_marker < expiry_capture < remove_prefix < expiry_queue < expiry_publish
 assert "ia->conf->type == D6_OPT_IA_PD" in prefix_timeout
-assert "schedule_pd_expiry_callback(ia);" in prefix_timeout
 assert "pd_expiry_callback_pending" in ia[ia.index("struct ia {"):ia.index("struct iactl {")]
 timerless_scan = function_body(ia, "int dhcp6c_ia_has_timerless_prefix_cleanup(struct dhcp6_if *ifp)")
 timerless_retry = function_body(ia, "void dhcp6c_ia_retry_timerless_prefix_cleanup(struct dhcp6_if *ifp)")
