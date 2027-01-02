@@ -346,6 +346,12 @@ run_status() {
   fi
   [ "$actual" -eq "$expected" ] || {
     echo "expected status $expected, got $actual for $*" >&2
+    echo "DNS Forwarder fake NVRAM invocation log:" >&2
+    cat "$FAKE_NVRAM_CALL_LOG" >&2 || :
+    echo "DNS Forwarder fake NVRAM requested keys:" >&2
+    cat "$FAKE_NVRAM_LOG" >&2 || :
+    echo "DNS Forwarder fake logger output:" >&2
+    cat "$FAKE_LOG_FILE" >&2 || :
     exit 1
   }
 }
