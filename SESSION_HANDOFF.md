@@ -1,13 +1,12 @@
-## 2027-01-02 — Firewall shared-snapshot source contract repair
+## 2027-01-02 — Firewall NAT/DMZ inline contract follows shared snapshot arguments
 
-- Live `main` before this checkpoint: `edb074f4899a903d575fe4fbb87fdfe3e32f85e8` (documentation-only descendant of the last product-source commit `276e686106a0135966212f89530826fca83ac36e`).
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- Exact-source Firewall Startup Stability Regression `#53245901001` on `276e686106a0135966212f89530826fca83ac36e` failed in step 6, `Verify firewall IP inputs fail closed on NVRAM errors`: `scripts/check_firewall_ip_nvram_status.py:203` raised `ValueError: substring not found`.
-- Root cause was stale source-contract expectations after the shared firewall snapshot refactor: `mr_enable_x` is now read once by `firewall_filter_shared_snapshot_read()` and consumed by mangle via `shared_snapshot->multicast_enabled`; the checker also expected the old three-argument `ipt_mangle_rules()` invocation instead of its fourth snapshot argument.
-- Current atomic follow-up is checker-only: update the mangle contract to assert shared snapshot consumption/no reread and verify the snapshot transaction/read-failure gate precedes the four-argument mangle call, whose restore-transaction gate still precedes NAT. Production C, policy test and workflow path filters are unchanged.
-- A targeted source-contract self-check against the fetched production C verified the new call/read/abort ordering and absence of the multicast reread. The full firewall workflow remains the authoritative Python/C regression run.
-- Next action: inspect push-event Actions for the checker-fix commit's exact `main` SHA. Prioritize `Firewall Startup Stability Regression` and its step 6 onward; repair any new first-cause failure. Once green, continue the independent audit of remaining shared firewall inputs (especially Transmission/Aria listener enable/ports) and add coherent transaction-backed coverage only where the call graph proves shared-generation risk.
-- Host full firmware build and physical-router validation are not available in this session; L3 and L4 remain NOT VERIFIED for this checker-only checkpoint.
+- Current exact-main commit before this follow-up: `2084fec35093cd41367129971cc8da635724d709`; previous checker fix is committed and its mangle/read-order source checks pass.
+- Exact push run `#53246503918` failed at step 12, `Compile and run firewall NAT and DMZ NVRAM snapshot regression`. The GNU89 ASan/UBSan NAT/DMZ policy binary passed and earlier firewall checks (including the repaired IP/NVRAM checker) passed; a later inline Python source contract raised `AssertionError`.
+- Root cause: the NAT/DMZ workflow contract still expected the pre-shared-snapshot NAT and IPv4-filter function signatures/calls, omitting the new `const struct firewall_filter_shared_snapshot *shared_snapshot` argument. This is another stale source assertion; the actual C callers already pass the complete snapshot.
+- Current atomic repair updates both signature and caller-argument expectations in the workflow's two NAT/DMZ inline contracts. No production source or policy behavior changes; assertions remain enabled.
+- Targeted self-check confirmed the expected signatures/call fragments exist in fetched `firewall_ex.c` and all four workflow caller assertions plus both signatures were updated. Exact-main Actions for the new workflow-only commit are PENDING until triggered.
+- Next action: inspect the exact-main Firewall Startup Stability Regression run, continue from the first remaining failing/skipped step, and fix only stale contracts or true regressions. Do not start the Transmission/Aria cross-table snapshot implementation until this firewall slice validates.
+- Firmware L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 

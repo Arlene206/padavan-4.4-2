@@ -1,3 +1,11 @@
+## 2027-01-02 — Align NAT/DMZ workflow contract with shared snapshot arguments
+
+- Base main `2084fec35093cd41367129971cc8da635724d709`; exact push Firewall Startup Stability Regression `#53246503918` failed at step 12 after the NAT/DMZ GNU89 ASan/UBSan policy binary passed. The earlier IP/NVRAM checker and firewall snapshot stages passed.
+- The failing inline Python contract still expected NAT and IPv4 filter declarations/calls without the already-added shared filter snapshot pointer. Updated both function-signature and call-argument expectations to include `&filter_shared_snapshot`; retained the checks.
+- Targeted workflow/source marker self-check: PASS. No production C or runtime policy changed. New exact-main Actions: PENDING.
+- Commit: THIS COMMIT. Firmware L3 / hardware L4: NOT VERIFIED.
+
+---
 ## 2027-01-02 — Align firewall IP checker with shared mangle snapshot
 
 - Base main `edb074f4899a903d575fe4fbb87fdfe3e32f85e8`; product-source baseline `276e686106a0135966212f89530826fca83ac36e`.

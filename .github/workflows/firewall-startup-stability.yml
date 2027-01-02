@@ -361,8 +361,8 @@ jobs:
           assert "nat_dmz_snapshot.dmz_ip" in body
           assert 'firewall_read_enabled_setting("wan_nat_x"' not in body
           assert 'firewall_read_optional_ipv4_setting("dmz_ip"' not in body
-          assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);" in body
-          assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);" in body
+          assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);" in body
+          assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);" in body
           PY
       - name: Compile and run firewall WAN IPv4 NVRAM snapshot regression
         run: |
@@ -2125,10 +2125,10 @@ jobs:
           assert 'firewall_read_enabled_setting("wan_nat_x"' not in ipv4_filter_builder
           assert "firewall_ipv4_address_is_safe(dmz_ip)" in nat_builder
           assert "firewall_ipv4_address_is_safe(dmz_ip)" in ipv4_filter_builder
-          assert "int use_man, int wan_proto, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const char *dmz_ip)" in firewall_source_compact
-          assert "int tcp_mss_need, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const char *dmz_ip)" in firewall_source_compact
-          assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);" in firewall_source_compact
-          assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);" in firewall_source_compact
+          assert "int use_man, int wan_proto, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const struct firewall_filter_shared_snapshot *shared_snapshot, const char *dmz_ip)" in firewall_source_compact
+          assert "int tcp_mss_need, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const struct firewall_filter_shared_snapshot *shared_snapshot, const char *dmz_ip)" in firewall_source_compact
+          assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);" in firewall_source_compact
+          assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);" in firewall_source_compact
           assert "test_optional_ipv4_copy_preserves_present_and_missing_values" in firewall_nvram_test
           assert "test_optional_ipv4_copy_fails_closed_on_backend_and_invalid_results" in firewall_nvram_test
           assert "test_optional_ipv4_copy_disables_oversized_values" in firewall_nvram_test
