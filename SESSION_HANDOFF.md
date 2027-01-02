@@ -1,11 +1,10 @@
-## 2027-01-02 — Cover firewall-disabled, non-DMZ auxiliary read suppression
+## 2027-01-02 — Cover unsupported package listener-read suppression
 
-- Parent main: `b6b735ef0cfd0fc5e377d3ae554b643d55a8f9fa`.
-- Added an explicit GNU89 regression for NAT enabled with the firewall disabled and no DMZ listener consumer: the snapshot must read only `sp_battle_ips`, `vts_enable_x` and `vts_num_x`, and must not expose Transmission/Aria support or settings. This guards the app-service snapshot union gate against firewall-off behavior changes.
-- The current head's preceding VPN source-checker correction is present; the exact-head Actions result for parent `b6b735ef0cfd0fc5e377d3ae554b643d55a8f9fa` has not been conclusively observed in this handoff and is recorded as PENDING.
-- New exact-head Actions for this test commit: PENDING.
-- Next task: inspect the exact Actions result, then implement and test a coherent VTS per-entry row snapshot shared by IPv4 NAT and filter builders. Confirm the exact indexed-key format and preserve existing missing/invalid-row semantics before modifying the parsers.
-- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
+- Parent main: `7fbe6a96db32f7924ae139c7e4b6e89f2ee80437`.
+- Extended the auxiliary snapshot regression to cover both firewall-disabled/no-DMZ and package-unsupported cases. With NAT enabled, only Battlenet/VTS settings are read; absent Transmission/Aria support must suppress all daemon listener reads even when the app-policy gate is set.
+- Test runs in the existing GNU89/ASan/UBSan Actions step. Exact-head Actions for THIS COMMIT: PENDING.
+- First next task: continue the VTS row-level consistency audit. Capture the exact indexed key format and parser contracts; then share one checked row generation across IPv4 NAT and filter without changing missing/invalid row behavior.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
 
 # Cross-session execution mandate
 

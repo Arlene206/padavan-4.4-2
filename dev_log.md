@@ -1,3 +1,13 @@
+## 2027-01-02 — Cover unsupported package listener-read suppression
+
+- Parent main: `7fbe6a96db32f7924ae139c7e4b6e89f2ee80437`.
+- Extended the firewall-off/NAT-on auxiliary snapshot regression with the complementary supported-policy case where Transmission and Aria package probes both return unsupported. Even with app services enabled, the policy must read only the three NAT selectors and leave daemon support/listener fields disabled.
+- The existing GNU89/ASan/UBSan workflow step runs this fixture together with the complete read-failure matrix. Static fixture checks: PASS. Exact-head Actions for THIS COMMIT: PENDING.
+- Next: verify exact-head CI, then continue the distinct VTS per-entry consistency slice.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Cover firewall-disabled, non-DMZ auxiliary read suppression
 
 - Parent main: `b6b735ef0cfd0fc5e377d3ae554b643d55a8f9fa`.

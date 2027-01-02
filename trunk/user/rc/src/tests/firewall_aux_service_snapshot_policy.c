@@ -120,6 +120,12 @@ static void test_firewall_off_nat_snapshot_skips_daemon_keys(void){
  assert(!strcmp(f.names[2],"vts_num_x"));
  assert(s.battlenet_enabled&&s.vts_enabled&&s.vts_entry_count==4);
  assert(!s.trmd_supported&&!s.trmd_enabled&&!s.aria_supported&&!s.aria_enabled);
+
+ /* Package support checks can suppress listener reads even when app policy is enabled. */
+ fake_init(&f);
+ assert(read_snapshot(&f,1,1,0,0,&s)==0);
+ assert(f.read_calls==3&&f.end_calls==1&&!f.active);
+ assert(!s.trmd_supported&&!s.trmd_enabled&&!s.aria_supported&&!s.aria_enabled);
 }
 
 int main(void){
