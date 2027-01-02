@@ -558,7 +558,6 @@ assert "watchdog_wireless_state_change(" in _wireless_schedule
 _wireless_source = read("trunk/user/rc/src/net_wifi.c")
 _wireless_snapshot = function_body(
     _wireless_source, "wireless_watchdog_schedule_snapshot_status(int is_5g,")
-)
 _wireless_snapshot_compact = "".join(_wireless_snapshot.split())
 assert _wireless_snapshot_compact.count("nvram_transaction_begin(&transaction)") == 1
 assert _wireless_snapshot_compact.count("nvram_transaction_end(&transaction)") == 1
