@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include "config_file_sync.h"
 
 #ifdef STORAGE_FILE_OPS_TEST
 extern void storage_file_ops_test_before_open(int parent_fd, const char *name);
@@ -387,6 +388,23 @@ storage_file_ops_destination_safe(int parent_fd, const char *name,
 	return -1;
 }
 
+/* Delete only a single-link regular leaf, then persist its directory entry. */
+static inline int
+storage_file_ops_delete(int parent_fd, const char *name)
+{
+	struct stat parent_status;
+
+	if (!storage_file_ops_valid_leaf(name) ||
+	    storage_file_ops_parent_status(parent_fd, &parent_status) != 0)
+		return -1;
+	if (storage_file_ops_destination_safe(parent_fd, name,
+					      parent_status.st_dev, 1) != 0)
+		return -1;
+	if (storage_file_ops_unlink_if_present(parent_fd, name) != 0)
+		return -1;
+	return storage_file_ops_fsync_directory(parent_fd);
+}
+
 /* create uses linkat for atomic no-replace publication; publish uses renameat. */
 static inline int
 storage_file_ops_stage(int parent_fd, const char *name, mode_t mode,
@@ -490,6 +508,56 @@ out:
 		 * removed: the publication attempt did not finish cleanly.
 		 */
 		saved_errno = errno;
+	}
+	if (result != 0)
+		errno = saved_errno ? saved_errno : EIO;
+	return result;
+}
+
+/*
+ * Path-based entry points resolve the parent without following symlinks and
+ * keep its descriptor pinned through publication or deletion.
+ */
+static inline int
+storage_file_ops_stage_path(const char *target_path, mode_t mode, int publish)
+{
+	char target_name[PATH_MAX];
+	int parent_fd;
+	int result;
+	int saved_errno;
+
+	parent_fd = config_file_open_parent_dir(
+		target_path, target_name, sizeof(target_name));
+	if (parent_fd < 0)
+		return -1;
+	result = storage_file_ops_stage(parent_fd, target_name, mode, publish);
+	saved_errno = errno;
+	if (close(parent_fd) != 0 && result == 0) {
+		result = -1;
+		saved_errno = errno ? errno : EIO;
+	}
+	if (result != 0)
+		errno = saved_errno ? saved_errno : EIO;
+	return result;
+}
+
+static inline int
+storage_file_ops_delete_path(const char *target_path)
+{
+	char target_name[PATH_MAX];
+	int parent_fd;
+	int result;
+	int saved_errno;
+
+	parent_fd = config_file_open_parent_dir(
+		target_path, target_name, sizeof(target_name));
+	if (parent_fd < 0)
+		return -1;
+	result = storage_file_ops_delete(parent_fd, target_name);
+	saved_errno = errno;
+	if (close(parent_fd) != 0 && result == 0) {
+		result = -1;
+		saved_errno = errno ? errno : EIO;
 	}
 	if (result != 0)
 		errno = saved_errno ? saved_errno : EIO;

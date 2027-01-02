@@ -8,6 +8,10 @@ TARGET_CFLAGS += \
 	-I$(STAGING_DIR)/include/shared \
 	$(if $(STORAGE_ENABLED),-I$(STAGING_DIR)/include/libdisk,)
 
+ifeq ($(CONFIG_FIRMWARE_INCLUDE_ZEROTIER),y)
+TARGET_CFLAGS += -DUSE_STORAGE_FILE_OPS
+endif
+
 TARGET_LDFLAGS += -L$(STAGING_DIR)/lib
 
 $(eval $(call BuildPackage,rc))
@@ -126,6 +130,10 @@ ifeq ($(STORAGE_ENABLED),y)
 	$(LN) rc $(ROMFSDIR)/sbin/ejall
 	$(LN) rc $(ROMFSDIR)/sbin/storage_tree_permissions
 	$(LN) rc $(ROMFSDIR)/sbin/storage_file
+else
+ifeq ($(CONFIG_FIRMWARE_INCLUDE_ZEROTIER),y)
+	$(LN) rc $(ROMFSDIR)/sbin/storage_file
+endif
 endif
 ifdef CONFIG_ATA
 	$(LN) rc $(ROMFSDIR)/sbin/ejata

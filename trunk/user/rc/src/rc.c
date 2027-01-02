@@ -48,13 +48,15 @@
 #endif
 
 #include "rc.h"
-#if defined(USE_STORAGE)
+#if defined(USE_STORAGE) || defined(USE_STORAGE_FILE_OPS)
 #include <errno.h>
-#include <pwd.h>
 #include <stdlib.h>
 #include <string.h>
-#include "storage_tree_permissions.h"
 #include "storage_file_ops.h"
+#endif
+#if defined(USE_STORAGE)
+#include <pwd.h>
+#include "storage_tree_permissions.h"
 #endif
 #include "rc_eeprom_mac_cli_policy.h"
 #include "rc_led_cli_policy.h"
@@ -7055,7 +7057,7 @@ static const applet_rc_t applets_rc[] = {
 };
 
 
-#if defined(USE_STORAGE)
+#if defined(USE_STORAGE) || defined(USE_STORAGE_FILE_OPS)
 static int
 storage_file_ops_parse_mode(const char *text, mode_t *mode)
 {
@@ -7094,7 +7096,24 @@ storage_file_ops_main(int argc, char **argv)
 	int parent_fd;
 	int status;
 	mode_t mode = 0;
-	if (!argv || argc < 4 || !argv[1] || !argv[2] || !argv[3])
+
+	if (!argv || argc < 3 || !argv[1] || !argv[2])
+		return EINVAL;
+	if ((strcmp(argv[1], "create-path") == 0 ||
+	     strcmp(argv[1], "publish-path") == 0) && argc == 4) {
+		int publish = strcmp(argv[1], "publish-path") == 0;
+		if (storage_file_ops_parse_mode(argv[3], &mode) != 0)
+			return EINVAL;
+		if (storage_file_ops_stage_path(argv[2], mode, publish) == 0)
+			return 0;
+		return errno ? errno : EIO;
+	}
+	if (strcmp(argv[1], "delete-path") == 0 && argc == 3) {
+		if (storage_file_ops_delete_path(argv[2]) == 0)
+			return 0;
+		return errno ? errno : EIO;
+	}
+	if (argc < 4 || !argv[3])
 		return EINVAL;
 	parent_fd = storage_file_ops_parse_fd(argv[2]);
 	if (parent_fd < 0)
@@ -7163,6 +7182,9 @@ storage_file_ops_main(int argc, char **argv)
 	return EINVAL;
 }
 
+#endif
+
+#if defined(USE_STORAGE)
 static int
 storage_tree_permissions_main(int argc, char **argv)
 {
@@ -7698,14 +7720,16 @@ main(int argc, char **argv)
 	else if (!strcmp(base, "storage_tree_permissions")) {
 		ret = storage_tree_permissions_main(argc, argv);
 	}
-	else if (!strcmp(base, "storage_file")) {
-		ret = storage_file_ops_main(argc, argv);
-	}
 	else if (!strcmp(base, "ejall")) {
 		ret = storage_bulk_eject_cli_argument_status(argc);
 		if (ret == 0)
 			ret = safe_remove_all_stor_devices(1);
 }
+#endif
+#if defined(USE_STORAGE) || defined(USE_STORAGE_FILE_OPS)
+	else if (!strcmp(base, "storage_file")) {
+		ret = storage_file_ops_main(argc, argv);
+	}
 #endif
 	else if (!strcmp(base, "pids")) {
 		if (argc > 1)

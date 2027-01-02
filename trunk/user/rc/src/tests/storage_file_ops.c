@@ -720,6 +720,125 @@ storage_file_ops_stage_directory_fsync_error_test(int root_fd)
 	return 0;
 }
 
+
+static int
+storage_file_ops_path_api_test(int root_fd, const char *root_path,
+			       const char *temporary)
+{
+	char target[PATH_MAX];
+	char parent_link[PATH_MAX];
+	char parent_link_target[PATH_MAX];
+	char symlink_target[PATH_MAX];
+	char hardlink_target[PATH_MAX];
+	struct stat status;
+	int result;
+	int saved_errno;
+
+	if (snprintf(target, sizeof(target), "%s/path-api-file", root_path) >=
+	    (int)sizeof(target) ||
+	    snprintf(parent_link, sizeof(parent_link), "%s/root-link", temporary) >=
+	    (int)sizeof(parent_link) ||
+	    snprintf(parent_link_target, sizeof(parent_link_target), "%s/escaped",
+		     parent_link) >= (int)sizeof(parent_link_target) ||
+	    snprintf(symlink_target, sizeof(symlink_target), "%s/path-api-symlink",
+		     root_path) >= (int)sizeof(symlink_target) ||
+	    snprintf(hardlink_target, sizeof(hardlink_target), "%s/path-api-hardlink",
+		     root_path) >= (int)sizeof(hardlink_target))
+		return -1;
+
+	if (feed_stdin("path-api-created") != 0 ||
+	    storage_file_ops_stage_path(target, 0600, 0) != 0 ||
+	    !file_equals_at(root_fd, "path-api-file", "path-api-created"))
+		return -1;
+	if (fstatat(root_fd, "path-api-file", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    !S_ISREG(status.st_mode) || status.st_nlink != 1 ||
+	    (status.st_mode & 0777) != 0600)
+		return -1;
+
+	/* Create is no-replace; publish replaces the single-link regular leaf. */
+	errno = 0;
+	if (storage_file_ops_stage_path(target, 0600, 0) == 0 ||
+	    errno != EEXIST ||
+	    !file_equals_at(root_fd, "path-api-file", "path-api-created"))
+		return -1;
+	injected_directory_fsync_eintr = STORAGE_FILE_OPS_IO_RETRY_LIMIT;
+	observed_directory_fsync_eintr = 0;
+	if (feed_stdin("path-api-published") != 0 ||
+	    storage_file_ops_stage_path(target, 0600, 1) != 0 ||
+	    injected_directory_fsync_eintr != 0 ||
+	    observed_directory_fsync_eintr != STORAGE_FILE_OPS_IO_RETRY_LIMIT ||
+	    !file_equals_at(root_fd, "path-api-file", "path-api-published"))
+		return -1;
+
+	/* Parent components are pinned with O_NOFOLLOW, not resolved via symlinks. */
+	if (symlink(root_path, parent_link) != 0)
+		return -1;
+	if (storage_file_ops_stage_path(parent_link_target, 0600, 0) == 0 ||
+	    fstatat(root_fd, "escaped", &status, AT_SYMLINK_NOFOLLOW) == 0 ||
+	    errno != ENOENT)
+		return -1;
+
+	/* Neither publication nor delete may follow or consume unsafe leaves. */
+	if (symlink(outside_path, symlink_target) != 0)
+		return -1;
+	errno = 0;
+	if (storage_file_ops_stage_path(symlink_target, 0600, 1) == 0 ||
+	    errno == 0 || !file_equals_at(AT_FDCWD, outside_path, "outside") ||
+	    fstatat(root_fd, "path-api-symlink", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    !S_ISLNK(status.st_mode))
+		return -1;
+	errno = 0;
+	if (storage_file_ops_delete_path(symlink_target) == 0 ||
+	    errno == 0 ||
+	    fstatat(root_fd, "path-api-symlink", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    !S_ISLNK(status.st_mode))
+		return -1;
+
+	if (link(outside_path, hardlink_target) != 0)
+		return -1;
+	errno = 0;
+	if (storage_file_ops_stage_path(hardlink_target, 0600, 1) == 0 ||
+	    errno == 0 ||
+	    storage_file_ops_delete_path(hardlink_target) == 0 ||
+	    errno == 0 ||
+	    !file_equals_at(AT_FDCWD, outside_path, "outside") ||
+	    fstatat(root_fd, "path-api-hardlink", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    status.st_nlink != 2)
+		return -1;
+
+	/* A failed directory fsync is reported after unlink; retry is idempotent. */
+	if (write_text_at(root_fd, "path-api-delete", "delete-me") != 0)
+		return -1;
+	injected_directory_fsync_error = EIO;
+	observed_directory_fsync_error = 0;
+	observed_directory_fsync_calls = 0;
+	errno = 0;
+	result = storage_file_ops_delete_path(
+		/* Resolve a direct-child path through the same pinned parent walker. */
+		({ static char delete_path[PATH_MAX]; snprintf(delete_path, sizeof(delete_path),
+		   "%s/path-api-delete", root_path) >= (int)sizeof(delete_path) ? "" : delete_path; }));
+	saved_errno = errno;
+	injected_directory_fsync_error = 0;
+	if (result == 0 || saved_errno != EIO ||
+	    observed_directory_fsync_error != 1 ||
+	    fstatat(root_fd, "path-api-delete", &status, AT_SYMLINK_NOFOLLOW) == 0 ||
+	    errno != ENOENT)
+		return -1;
+	{
+		char delete_path[PATH_MAX];
+		if (snprintf(delete_path, sizeof(delete_path), "%s/path-api-delete",
+			     root_path) >= (int)sizeof(delete_path) ||
+		    storage_file_ops_delete_path(delete_path) != 0)
+			return -1;
+	}
+	if (unlinkat(root_fd, "path-api-file", 0) != 0 ||
+	    unlinkat(root_fd, "path-api-symlink", 0) != 0 ||
+	    unlinkat(root_fd, "path-api-hardlink", 0) != 0 ||
+	    unlink(parent_link) != 0)
+		return -1;
+	return 0;
+}
+
 static int
 storage_file_ops_exec_leaf_restore_case(int root_fd, int fd3_was_open)
 {
@@ -1019,7 +1138,9 @@ int main(void)
 	if (snprintf(outside_path, sizeof(outside_path), "%s", outside) >= (int)sizeof(outside_path))
 		goto out;
 	saved_stdin = dup(STDIN_FILENO);
-	if (saved_stdin < 0 || storage_file_ops_copy_fd_eintr_test(root_fd) != 0 ||
+	if (saved_stdin < 0 ||
+	    storage_file_ops_path_api_test(root_fd, root, temporary) != 0 ||
+	    storage_file_ops_copy_fd_eintr_test(root_fd) != 0 ||
 	    storage_file_ops_read_partial_write_test(root_fd) != 0 ||
 	    storage_file_ops_ensure_fsync_test(root_fd) != 0 ||
 	    storage_file_ops_ensure_dir_fsync_test(root_fd) != 0 ||
