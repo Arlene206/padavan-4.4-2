@@ -1224,7 +1224,13 @@ assert "dns6_auto = (callback_reason != NULL" in wan6_callback
 assert "if (dns6_auto)" in wan6_callback
 assert "lan6_auto = callback_snapshot.lan6_auto;" in wan6_callback
 assert "fill_envp_client6_event(const char *reason, const char *ifname);" in header
-assert "test_only_successful_ia_pd_expiry_requests_lan_reconciliation" in test
+assert "test_only_configured_ia_pd_expiry_requests_lan_reconciliation" in test
+no_script_guard = pd_expiry_callback.index("if (ia->ifp->scriptpath == NULL ||")
+no_script_return = pd_expiry_callback.index("return 0;", no_script_guard)
+event_build = pd_expiry_callback.index("fill_envp_client6_event(")
+assert no_script_guard < no_script_return < event_build
+assert "ia->ifp->scriptpath != NULL" in prefix_timeout
+assert "ia->ifp->scriptpath[0] !=" in prefix_timeout
 assert "test_pd_expiry_callback_without_timer_is_retried_by_event_loop" in test
 
 print("DHCPv6 IA, required packet-info and config-cleanup source contracts: PASS")

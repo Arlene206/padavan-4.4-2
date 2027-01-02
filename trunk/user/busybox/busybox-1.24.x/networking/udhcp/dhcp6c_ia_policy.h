@@ -333,11 +333,12 @@ dhcp6c_ia_prefix_expiry_timer_required(unsigned long valid_lifetime,
 	return valid_lifetime != 0UL && valid_lifetime != infinite_lifetime;
 }
 
-/* Publish LAN address changes only after a delegated prefix was removed. */
+/* Publish LAN address changes only after a configured IA_PD publisher loses a prefix. */
 static inline int
-dhcp6c_ia_pd_expiry_callback_required(int is_pd, int prefix_removed)
+dhcp6c_ia_pd_expiry_callback_required(int is_pd, int prefix_removed,
+					       int script_configured)
 {
-	return is_pd && prefix_removed;
+	return is_pd && prefix_removed && script_configured;
 }
 
 /* Event-loop fallback covers a failed callback whose watchdog could not persist. */

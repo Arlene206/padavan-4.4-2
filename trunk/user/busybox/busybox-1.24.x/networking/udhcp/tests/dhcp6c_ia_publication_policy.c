@@ -529,12 +529,13 @@ test_prefix_expiry_is_required_for_finite_lifetimes(void)
 }
 
 static void
-test_only_successful_ia_pd_expiry_requests_lan_reconciliation(void)
+test_only_configured_ia_pd_expiry_requests_lan_reconciliation(void)
 {
-	assert(dhcp6c_ia_pd_expiry_callback_required(1, 1));
-	assert(!dhcp6c_ia_pd_expiry_callback_required(1, 0));
-	assert(!dhcp6c_ia_pd_expiry_callback_required(0, 1));
-	assert(!dhcp6c_ia_pd_expiry_callback_required(0, 0));
+	assert(dhcp6c_ia_pd_expiry_callback_required(1, 1, 1));
+	assert(!dhcp6c_ia_pd_expiry_callback_required(1, 1, 0));
+	assert(!dhcp6c_ia_pd_expiry_callback_required(1, 0, 1));
+	assert(!dhcp6c_ia_pd_expiry_callback_required(0, 1, 1));
+	assert(!dhcp6c_ia_pd_expiry_callback_required(0, 0, 1));
 }
 
 static void
@@ -784,7 +785,7 @@ main(void)
 	test_zero_preferred_lifetime_uses_valid_lifetime_for_local_timers();
 	test_preferred_lifetime_uses_monotonic_elapsed_time();
 	test_prefix_expiry_is_required_for_finite_lifetimes();
-	test_only_successful_ia_pd_expiry_requests_lan_reconciliation();
+	test_only_configured_ia_pd_expiry_requests_lan_reconciliation();
 	test_pd_expiry_callback_without_timer_is_retried_by_event_loop();
 	test_pd_expiry_callback_preserves_failure_errno();
 	test_preferred_lifetime_greater_than_valid_is_discarded();

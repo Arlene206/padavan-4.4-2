@@ -625,11 +625,13 @@ static int run_pd_expiry_callback(struct ia *ia)
 	int status;
 
 	if (ia == NULL || ia->ifp == NULL || ia->ifp->ifname == NULL ||
-	    ia->ifp->ifname[0] == '\0' || ia->ifp->scriptpath == NULL ||
-	    ia->ifp->scriptpath[0] == '\0') {
+	    ia->ifp->ifname[0] == '\0') {
 		errno = EINVAL;
 		return -1;
 	}
+	/* No script means no external LAN-state publisher is configured. */
+	if (ia->ifp->scriptpath == NULL || ia->ifp->scriptpath[0] == '\0')
+		return 0;
 
 	envp = fill_envp_client6_event("LAN_PD_EXPIRE", ia->ifp->ifname);
 	if (envp == NULL)
@@ -1338,7 +1340,8 @@ static struct dhcp6_timer *iapref_timo(void *arg)
 		return NULL;
 
 	if (dhcp6c_ia_pd_expiry_callback_required(
-	    ia->conf->type == D6_OPT_IA_PD, 1) &&
+	    ia->conf->type == D6_OPT_IA_PD, 1,
+	    ia->ifp->scriptpath != NULL && ia->ifp->scriptpath[0] != '\0') &&
 	    !ia->pd_expiry_callback_pending) {
 		ia->pd_expiry_callback_pending = 1;
 		if (run_pd_expiry_callback(ia) == 0)
