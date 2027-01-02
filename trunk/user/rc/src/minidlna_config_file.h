@@ -202,7 +202,8 @@ minidlna_config_publish(const char *path,
 		goto out;
 	}
 	stage_created = 1;
-	if (fchmod(fd, 0600) != 0) {
+	/* start-stop-daemon already dropped to nobody before minidlnad opens this file. */
+	if (fchmod(fd, 0644) != 0) {
 		status = errno ? errno : EIO;
 		goto out;
 	}

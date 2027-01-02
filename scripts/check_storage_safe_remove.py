@@ -1653,7 +1653,9 @@ require('minidlna_config_printf(stream, "user=%s\\n", "nobody")' in minidlna_wri
         'minidlna_config_printf(stream, "wide_links=%s\\n", "no")' in minidlna_writer and
         'assert_contains(path, "user=nobody\\n")' in minidlna_config_test and
         'assert_contains(path, "wide_links=no\\n")' in minidlna_config_test and
-        'assert_not_contains(path, "wide_links=yes\\n")' in minidlna_config_test,
+        'assert_not_contains(path, "wide_links=yes\\n")' in minidlna_config_test and
+        "fchmod(fd, 0644)" in minidlna_config and
+        "assert((st.st_mode & 0777) == 0644)" in minidlna_config_test,
         "MiniDLNA must drop root to nobody and disallow links escaping configured media roots")
 
 minidlna_start = body(storage, "run_dms_with_enable_state(")

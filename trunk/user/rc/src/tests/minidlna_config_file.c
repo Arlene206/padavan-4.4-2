@@ -164,7 +164,8 @@ main(void)
 	assert_contains(path, "log_dir=/mnt/minidlna\n");
 	assert_contains(path, "model_number=1\n");
 	assert(stat(path, &st) == 0);
-	assert((st.st_mode & 0777) == 0600);
+	/* nobody can read the config, while non-root users cannot modify it. */
+	assert((st.st_mode & 0777) == 0644);
 	assert_no_temporary_files(directory);
 
 	/* Re-publishing replaces the complete old config, not a truncated prefix. */
