@@ -1217,7 +1217,8 @@ assert "dhcp6c_ia_pd_expiry_callback_promote(prefix_expiry_pending, 1)" in queue
 assert "dhcp6c_ia_pd_expiry_callback_required(" in queue_pd_expiry
 assert "ia->pd_expiry_callback_pending = 1;" in queue_pd_expiry
 run_pd_expiry = function_body(ia, "static void run_pd_expiry_callback_if_pending(")
-assert "run_pd_expiry_callback(ia)" in run_pd_expiry
+assert "if (!ia->pd_expiry_callback_pending || ia->pd_expiry_timer != NULL)" in run_pd_expiry
+assert run_pd_expiry.index("if (!ia->pd_expiry_callback_pending || ia->pd_expiry_timer != NULL)") < run_pd_expiry.index("run_pd_expiry_callback(ia)")
 assert "schedule_pd_expiry_callback(ia);" in run_pd_expiry
 pd_expiry_timer = function_body(ia, "static struct dhcp6_timer *pd_expiry_timo(void *arg)")
 assert "dhcp6_timer_remove(&ia->pd_expiry_timer)" in pd_expiry_timer

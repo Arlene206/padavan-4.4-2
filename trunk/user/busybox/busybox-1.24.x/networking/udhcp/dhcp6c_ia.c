@@ -670,7 +670,7 @@ static void queue_pd_expiry_callback(struct ia *ia, int prefix_expiry_pending)
 
 static void run_pd_expiry_callback_if_pending(struct ia *ia)
 {
-	if (!ia->pd_expiry_callback_pending)
+	if (!ia->pd_expiry_callback_pending || ia->pd_expiry_timer != NULL)
 		return;
 	if (run_pd_expiry_callback(ia) == 0)
 		ia->pd_expiry_callback_pending = 0;
