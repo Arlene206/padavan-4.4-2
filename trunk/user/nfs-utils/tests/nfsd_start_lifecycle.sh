@@ -49,8 +49,9 @@ case "$name" in
 		# Reproduce BusyBox 1.24: %y/%z contain whole-second timestamps.
 		if [ "${TRUNCATE_NFS_STAT_TIMESTAMPS:-}" = "1" ] &&
 		   [ "$1" = "-c" ] &&
-		   [ "$2" = "%d:%i:%h:%u:%a:%s:%y:%z" ]; then
-			/usr/bin/stat -c '%d:%i:%h:%u:%a:%s:%Y:%Z' "$3"
+		   [ "$2" = "%d:%i:%h:%u:%a:%s:%y:%z" ] &&
+		   [ "$3" = "$MUTATE_NFS_STATE_AFTER_HASH" ]; then
+			/usr/bin/stat -c '%d:%i:%h:%u:%a:%s:0:0' "$3"
 		else
 			/usr/bin/stat "$@"
 		fi
@@ -638,8 +639,7 @@ reset_fixture
 mark_running_process rpcbind
 : > "$tmp_dir/etc/exports"
 printf 'before\n' > "$tmp_dir/var/lib/nfs/etab"
-status=$(MUTATE_NFS_STATE_AFTER_HASH="$tmp_dir/var/lib/nfs/etab" \\
-	TRUNCATE_NFS_STAT_TIMESTAMPS=1 run_command "" "" start)
+status=$(MUTATE_NFS_STATE_AFTER_HASH="$tmp_dir/var/lib/nfs/etab" TRUNCATE_NFS_STAT_TIMESTAMPS=1 run_command "" "" start)
 assert_failed "$status" "NFS state target changed within BusyBox stat timestamp precision"
 [ "$(cat "$tmp_dir/var/lib/nfs/etab")" = "newer!" ] || {
 	echo "NFS state reset overwrote a same-second replacement of its target" >&2
