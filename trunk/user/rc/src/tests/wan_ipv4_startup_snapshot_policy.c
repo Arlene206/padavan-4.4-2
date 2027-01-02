@@ -115,6 +115,115 @@ static int read_snapshot(struct fake_nvram *fake,
 		0, fake_begin, fake_get, fake_end, fake, snapshot);
 }
 
+static int read_manual_disconnect_snapshot(
+	struct fake_nvram *fake,
+	struct wan_manual_disconnect_snapshot *snapshot)
+{
+	return wan_manual_disconnect_snapshot_read_with(
+		0, fake_begin, fake_get, fake_end, fake,
+		10, 11, 12, 13, 14, snapshot);
+}
+
+static void test_manual_disconnect_modem_transport_uses_one_transaction(void)
+{
+	struct fake_nvram fake;
+	struct wan_manual_disconnect_snapshot snapshot;
+	init_fake(&fake);
+#ifdef USE_USB_SUPPORT
+	fake.modem_dev = "2";
+	fake.modem_type = "3";
+	assert(read_manual_disconnect_snapshot(&fake, &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.read_calls == 3);
+	assert(strcmp(fake.names[0], "wan_route_x") == 0);
+	assert(strcmp(fake.names[1], "wan0_modem_dev") == 0);
+	assert(strcmp(fake.names[2], "modem_type") == 0);
+	assert(snapshot.is_ap_mode == 0);
+	assert(snapshot.modem_devnum == 2 && snapshot.modem_type == 3);
+	assert(snapshot.wan_proto == 0);
+#else
+	assert(read_manual_disconnect_snapshot(&fake, &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.read_calls == 2);
+	assert(strcmp(fake.names[0], "wan_route_x") == 0);
+	assert(strcmp(fake.names[1], "wan0_proto") == 0);
+	assert(snapshot.wan_proto == 10);
+#endif
+}
+
+static void test_manual_disconnect_wired_protocol_uses_one_transaction(void)
+{
+	struct fake_nvram fake;
+	struct wan_manual_disconnect_snapshot snapshot;
+	init_fake(&fake);
+#ifdef USE_USB_SUPPORT
+	fake.modem_dev = "0";
+#endif
+	fake.proto = "pptp";
+	assert(read_manual_disconnect_snapshot(&fake, &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+#ifdef USE_USB_SUPPORT
+	assert(fake.read_calls == 3);
+	assert(strcmp(fake.names[1], "wan0_modem_dev") == 0);
+	assert(strcmp(fake.names[2], "wan0_proto") == 0);
+#else
+	assert(fake.read_calls == 2);
+	assert(strcmp(fake.names[1], "wan0_proto") == 0);
+#endif
+	assert(snapshot.modem_devnum == 0);
+	assert(snapshot.wan_proto == 11);
+}
+
+static void test_manual_disconnect_ap_mode_skips_selectors(void)
+{
+	struct fake_nvram fake;
+	struct wan_manual_disconnect_snapshot snapshot;
+	init_fake(&fake);
+	fake.route_mode = "IP_Bridged";
+	assert(read_manual_disconnect_snapshot(&fake, &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.read_calls == 1);
+	assert(strcmp(fake.names[0], "wan_route_x") == 0);
+	assert(snapshot.is_ap_mode == 1);
+	assert(snapshot.modem_devnum == 0 && snapshot.modem_type == 0);
+	assert(snapshot.wan_proto == 0);
+}
+
+static void test_manual_disconnect_snapshot_read_failure_closes_and_discards(void)
+{
+	struct fake_nvram fake;
+	struct wan_manual_disconnect_snapshot snapshot;
+	init_fake(&fake);
+#ifdef USE_USB_SUPPORT
+	fake.modem_dev = "2";
+	fake.fail_read_at = 2;
+#else
+	fake.fail_read_at = 1;
+#endif
+	fake.read_errno = EACCES;
+	fake.end_errno = ENOSPC;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_manual_disconnect_snapshot(&fake, &snapshot) == EACCES);
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(snapshot.is_ap_mode == 0);
+	assert(snapshot.modem_devnum == 0 && snapshot.modem_type == 0);
+	assert(snapshot.wan_proto == 0);
+}
+
+static void test_manual_disconnect_snapshot_close_failure_discards(void)
+{
+	struct fake_nvram fake;
+	struct wan_manual_disconnect_snapshot snapshot;
+	init_fake(&fake);
+	fake.end_errno = EIO;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_manual_disconnect_snapshot(&fake, &snapshot) == EIO);
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(snapshot.is_ap_mode == 0);
+	assert(snapshot.modem_devnum == 0 && snapshot.modem_type == 0);
+	assert(snapshot.wan_proto == 0);
+}
+
 static void test_startup_tuple_uses_one_transaction(void)
 {
 	struct fake_nvram fake;
@@ -546,6 +655,11 @@ int main(void)
 	test_startup_identity_matches_same_generation();
 	test_startup_identity_rejects_changed_route_protocol_or_interface();
 	test_startup_identity_rejects_invalid_arguments();
+	test_manual_disconnect_modem_transport_uses_one_transaction();
+	test_manual_disconnect_wired_protocol_uses_one_transaction();
+	test_manual_disconnect_ap_mode_skips_selectors();
+	test_manual_disconnect_snapshot_read_failure_closes_and_discards();
+	test_manual_disconnect_snapshot_close_failure_discards();
 	puts("WAN IPv4 startup snapshot policy: PASS");
 	return 0;
 }

@@ -8562,44 +8562,34 @@ deferred_wan_connect(void)
 int
 manual_wan_disconnect(void)
 {
+	struct nvram_transaction transaction;
+	struct wan_manual_disconnect_snapshot snapshot;
 	int wan_proto, status, is_ndis_modem = 0;
-	int is_ap_mode, ap_mode_status, is_usb_modem;
 
 	logmessage(LOGNAME, "Perform WAN %s %s", "manual", "disconnect");
-	ap_mode_status = get_ap_mode_status(&is_ap_mode);
-	if (ap_mode_status != 0) {
-		logmessage(LOGNAME,
-			   "refusing manual WAN disconnect because AP/router mode cannot be verified (status=%d)",
-			   ap_mode_status);
-		return ap_mode_status;
-	}
-	if (is_ap_mode)
-		return 0;
-
-	status = get_usb_modem_wan_status(0, &is_usb_modem);
+	status = wan_manual_disconnect_snapshot_read_with(
+		0, wan_nvram_transaction_begin_callback,
+		wan_nvram_transaction_get_callback,
+		wan_nvram_transaction_end_callback, &transaction,
+		IPV4_WAN_PROTO_PPPOE, IPV4_WAN_PROTO_PPTP,
+		IPV4_WAN_PROTO_L2TP, IPV4_WAN_PROTO_IPOE_DHCP,
+		IPV4_WAN_PROTO_IPOE_STATIC, &snapshot);
 	if (status != 0) {
 		logmessage(LOGNAME,
-			   "refusing manual WAN disconnect because USB modem identity cannot be read (status=%d)",
+			   "refusing manual WAN disconnect because coherent WAN/modem selectors cannot be read (status=%d)",
 			   status);
 		errno = status;
 		return status;
 	}
-	if (!is_usb_modem) {
-		status = get_wan_unit_proto_checked_status(0, &wan_proto);
-		if (status != 0) {
-			logmessage(LOGNAME,
-				   "refusing manual WAN disconnect because configured protocol cannot be read (status=%d)",
-				   status);
-			errno = status;
-			return status;
-		}
-	}
+	if (snapshot.is_ap_mode)
+		return 0;
 
-	if (is_usb_modem) {
-		status = get_wan_modem_is_ndis_status(&is_ndis_modem);
+	if (snapshot.modem_devnum != 0) {
+		status = rc_wan_nvram_modem_is_ndis_status(
+			0, snapshot.modem_type, &is_ndis_modem);
 		if (status != 0) {
 			logmessage(LOGNAME,
-				   "refusing manual WAN disconnect because USB modem transport type cannot be read (status=%d)",
+				   "refusing manual WAN disconnect because USB modem transport type is invalid (status=%d)",
 				   status);
 			errno = status;
 			return status;
@@ -8608,12 +8598,14 @@ manual_wan_disconnect(void)
 			status = stop_wan();
 		else
 			status = stop_wan_ppp();
-	} else if (wan_proto == IPV4_WAN_PROTO_PPPOE ||
-		   wan_proto == IPV4_WAN_PROTO_PPTP ||
-		   wan_proto == IPV4_WAN_PROTO_L2TP) {
-		status = stop_wan_ppp();
 	} else {
-		status = stop_wan();
+		wan_proto = snapshot.wan_proto;
+		if (wan_proto == IPV4_WAN_PROTO_PPPOE ||
+		    wan_proto == IPV4_WAN_PROTO_PPTP ||
+		    wan_proto == IPV4_WAN_PROTO_L2TP)
+			status = stop_wan_ppp();
+		else
+			status = stop_wan();
 	}
 
 	if (status != 0)

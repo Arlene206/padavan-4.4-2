@@ -1,3 +1,15 @@
+## 2027-01-02 — Make manual WAN disconnect use a coherent selector snapshot
+
+- Base main SHA: `6760fd6d65b5bd984cacf21b0f5e329654d6b41d`; resulting commit: THIS COMMIT.
+- Exact-head integration gates on `6760fd6d65b5bd984cacf21b0f5e329654d6b41d` completed PASS: WAN DHCP callback #53258990123, WAN route status #53258990048, USB modem identity #53258990225, AI handoff #53258990142 and workflow-size guard #53258990119. Each inspected run's job concluded `success`.
+- Source review found a concrete generation race in `manual_wan_disconnect()`: it separately sampled AP/router mode, USB modem selection, WAN protocol and modem transport type, then chose `stop_wan()` versus `stop_wan_ppp()`. A concurrent modem/protocol update could therefore select a teardown path from mixed generations.
+- Added `wan_manual_disconnect_snapshot_read_with()` to sample AP mode, modem selection and modem type (or wired protocol) under one checked NVRAM transaction. Replaced the split reads in `manual_wan_disconnect()`; an earlier read error retains precedence over transaction-close errors and invalidates the complete output tuple.
+- Added GNU89 policy regressions for modem NDIS selection, wired PPP selection, AP-mode short-circuiting, read-error/close-error precedence and snapshot invalidation; extended `check_wan_ipv4_startup_snapshot.py` to forbid the previous split selector APIs.
+- No local full checkout or firmware toolchain is available; local C/Python suite is NOT RUN. The existing XY-C1 #53258221909 and Wireless DBDC #53258221938 runs remain tied to older production SHA `8de85c9104ceecb273b919d76be8f2ce312ba22c` and are not evidence for this new source. New exact-head Actions are required.
+- Next: inspect exact-head WAN/XY-C1/DBDC firmware actions for this source SHA; resolve first causal failure, then review the next concrete WAN teardown/reconnect multi-key selector consumer.
+
+---
+
 ## 2027-01-02 — Align WAN modem snapshot contracts and repair callback CI gates
 
 - Base main SHA: `8fd144e4d1ca44a23bc5abd70f4cb65ef4c1d093`; resulting commit: THIS COMMIT.

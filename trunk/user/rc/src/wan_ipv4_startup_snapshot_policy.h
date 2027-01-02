@@ -1,6 +1,7 @@
 #ifndef PADAVAN_WAN_IPV4_STARTUP_SNAPSHOT_POLICY_H
 #define PADAVAN_WAN_IPV4_STARTUP_SNAPSHOT_POLICY_H
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include "wan_nvram_status_policy.h"
@@ -23,6 +24,14 @@ struct wan_ipv4_startup_snapshot {
 	/* USB modem ownership and transport belong to this WAN generation. */
 	int modem_devnum;
 	int modem_type;
+};
+
+/* Values which select the manual WAN disconnect path must share one generation. */
+struct wan_manual_disconnect_snapshot {
+	int is_ap_mode;
+	int modem_devnum;
+	int modem_type;
+	int wan_proto;
 };
 
 /* Capture the selector, interface and mode-dependent values as one NVRAM generation. */
@@ -234,5 +243,107 @@ wan_ipv4_startup_protocol_parse(
 	else
 		return EINVAL;
 	return 0;
+}
+
+/*
+ * Manual disconnect chooses between PPP and NDIS teardown. Read AP mode,
+ * modem selection/transport and (only for a wired WAN) protocol together so
+ * a concurrent WebUI configuration update cannot mix three generations.
+ */
+static inline int
+wan_manual_disconnect_snapshot_read_with(
+	int unit,
+	rc_wan_nvram_transaction_fn begin_transaction,
+	rc_wan_nvram_get_fn get_value,
+	rc_wan_nvram_transaction_fn end_transaction,
+	void *context,
+	int pppoe_proto, int pptp_proto, int l2tp_proto,
+	int dhcp_proto, int static_proto,
+	struct wan_manual_disconnect_snapshot *snapshot)
+{
+	struct wan_manual_disconnect_snapshot candidate;
+	char route_mode[32] = {0};
+	char proto_name[64], proto_text[WAN_IPV4_STARTUP_PROTO_SIZE];
+#if defined (USE_USB_SUPPORT)
+	char modem_key[32], modem_dev_text[32], modem_type_text[32];
+#endif
+	int length, api_result, saved_errno, status, end_status;
+
+	if (!snapshot)
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+	memset(&candidate, 0, sizeof(candidate));
+	if (unit < 0 || !begin_transaction || !get_value || !end_transaction)
+		return EINVAL;
+
+	length = snprintf(proto_name, sizeof(proto_name), "wan%d_proto", unit);
+	if (length < 0)
+		return errno > 0 ? errno : EIO;
+	if ((size_t)length >= sizeof(proto_name))
+		return ENAMETOOLONG;
+#if defined (USE_USB_SUPPORT)
+	length = usb_modem_wan_format_nvram_key(
+		unit, modem_key, sizeof(modem_key));
+	if (length != 0)
+		return length;
+#endif
+
+	errno = 0;
+	api_result = begin_transaction(context);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0)
+		return status;
+
+	status = rc_wan_nvram_copy_value(
+		get_value, context, "wan_route_x", route_mode, sizeof(route_mode));
+	if (status == 0)
+		status = rc_ap_mode_read_status(1, 0, route_mode, &candidate.is_ap_mode);
+	if (status == 0 && !candidate.is_ap_mode) {
+#if defined (USE_USB_SUPPORT)
+		status = rc_wan_nvram_copy_value(
+			get_value, context, modem_key, modem_dev_text,
+			sizeof(modem_dev_text));
+		if (status == 0)
+			status = usb_modem_wan_parse_devnum_status(
+				1, 0, modem_dev_text, &candidate.modem_devnum);
+		if (status == 0 && candidate.modem_devnum != 0) {
+			status = rc_wan_nvram_copy_value(
+				get_value, context, "modem_type", modem_type_text,
+				sizeof(modem_type_text));
+			if (status == 0)
+				status = rc_wan_nvram_legacy_int_range_status(
+					1, 0, modem_type_text, INT_MIN, INT_MAX, 0,
+					&candidate.modem_type);
+		} else if (status == 0) {
+			status = rc_wan_nvram_copy_value(
+				get_value, context, proto_name, proto_text,
+				sizeof(proto_text));
+			if (status == 0)
+				status = wan_ipv4_startup_protocol_parse(
+					proto_text, pppoe_proto, pptp_proto, l2tp_proto,
+					dhcp_proto, static_proto, &candidate.wan_proto);
+		}
+#else
+		status = rc_wan_nvram_copy_value(
+			get_value, context, proto_name, proto_text, sizeof(proto_text));
+		if (status == 0)
+			status = wan_ipv4_startup_protocol_parse(
+				proto_text, pppoe_proto, pptp_proto, l2tp_proto,
+				dhcp_proto, static_proto, &candidate.wan_proto);
+#endif
+	}
+
+	errno = 0;
+	api_result = end_transaction(context);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status == 0)
+		status = end_status;
+	if (status == 0)
+		*snapshot = candidate;
+	else
+		memset(snapshot, 0, sizeof(*snapshot));
+	return status;
 }
 #endif

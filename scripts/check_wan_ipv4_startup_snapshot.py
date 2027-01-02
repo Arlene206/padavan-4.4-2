@@ -121,6 +121,37 @@ for name in ("test_startup_tuple_uses_one_transaction", "test_empty_interface_sk
              "test_ppp_mode_failure_closes_and_discards_tuple", "test_close_failure_invalidates_complete_tuple"):
     assert name in test
 
+manual_disconnect = body(source, "manual_wan_disconnect(void)")
+manual_disconnect_compact = "".join(manual_disconnect.split())
+assert "wan_manual_disconnect_snapshot_read_with(" in manual_disconnect
+assert "wan_nvram_transaction_begin_callback" in manual_disconnect
+assert "wan_nvram_transaction_get_callback" in manual_disconnect
+assert "wan_nvram_transaction_end_callback" in manual_disconnect
+assert "snapshot.is_ap_mode" in manual_disconnect
+assert "snapshot.modem_devnum" in manual_disconnect
+assert "snapshot.modem_type" in manual_disconnect
+assert "snapshot.wan_proto" in manual_disconnect
+assert "get_ap_mode_status(" not in manual_disconnect
+assert "get_usb_modem_wan_status(" not in manual_disconnect
+assert "get_wan_unit_proto_checked_status(" not in manual_disconnect
+assert "get_wan_modem_is_ndis_status(" not in manual_disconnect
+assert "rc_wan_nvram_modem_is_ndis_status(0,snapshot.modem_type,&is_ndis_modem)" in manual_disconnect_compact
+manual_policy_compact = "".join(policy.split())
+assert "structwan_manual_disconnect_snapshot" in manual_policy_compact
+assert '"wan_route_x"' in manual_policy_compact
+assert "usb_modem_wan_format_nvram_key(unit,modem_key,sizeof(modem_key))" in manual_policy_compact
+assert 'modem_key,modem_dev_text,sizeof(modem_dev_text)' in manual_policy_compact
+assert '"modem_type",modem_type_text,sizeof(modem_type_text)' in manual_policy_compact
+assert 'proto_name,proto_text,sizeof(proto_text)' in manual_policy_compact
+assert "end_transaction(context)" in manual_policy_compact
+for name in (
+    "test_manual_disconnect_modem_transport_uses_one_transaction",
+    "test_manual_disconnect_wired_protocol_uses_one_transaction",
+    "test_manual_disconnect_ap_mode_skips_selectors",
+    "test_manual_disconnect_snapshot_read_failure_closes_and_discards",
+    "test_manual_disconnect_snapshot_close_failure_discards",
+):
+    assert name in test
 static_snapshot = body(source, "wan_static_ipv4_snapshot(int unit,")
 static_signature_start = source.index("wan_static_ipv4_snapshot(int unit,")
 static_signature = source[static_signature_start:source.index("{", static_signature_start)]
