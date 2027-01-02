@@ -341,6 +341,22 @@ dhcp6c_ia_pd_expiry_callback_required(int is_pd, int prefix_removed,
 	return is_pd && prefix_removed && script_configured;
 }
 
+/* Latch only genuine PD expiry, not prefixes removed as part of IA teardown. */
+static inline int
+dhcp6c_ia_pd_expiry_callback_latch_required(int is_pd, int ia_cleanup_pending,
+					   int script_configured)
+{
+	return is_pd && !ia_cleanup_pending && script_configured;
+}
+
+/* Promote a latched notification only after kernel prefix deletion succeeds. */
+static inline int
+dhcp6c_ia_pd_expiry_callback_promote(int prefix_expiry_pending,
+				     int prefix_removed)
+{
+	return prefix_expiry_pending && prefix_removed;
+}
+
 /* Event-loop fallback covers a failed callback whose watchdog could not persist. */
 static inline int
 dhcp6c_ia_pd_expiry_retry_required(int callback_pending, int timer_present)

@@ -46,6 +46,7 @@ struct iaprefix {
 	unsigned long long updatetime_ms;
 	struct dhcp6_timer *timer;
 	int cleanup_pending; /* retry a failed kernel removal without a timer */
+	int expiry_callback_pending; /* preserve PD expiry notification across delete retries */
 	struct iactl *ctl;
 	int addr_owned; /* this IA successfully installed its NA address */
 
@@ -656,6 +657,30 @@ static void schedule_pd_expiry_callback(struct ia *ia)
 				ia->pd_expiry_timer);
 }
 
+static void queue_pd_expiry_callback(struct ia *ia, int prefix_expiry_pending)
+{
+	if (!dhcp6c_ia_pd_expiry_callback_promote(prefix_expiry_pending, 1))
+		return;
+	if (!dhcp6c_ia_pd_expiry_callback_required(
+	    ia->conf->type == D6_OPT_IA_PD, 1,
+	    ia->ifp->scriptpath != NULL && ia->ifp->scriptpath[0] != '\0'))
+		return;
+	ia->pd_expiry_callback_pending = 1;
+}
+
+static void run_pd_expiry_callback_if_pending(struct ia *ia)
+{
+	if (!ia->pd_expiry_callback_pending)
+		return;
+	if (run_pd_expiry_callback(ia) == 0)
+		ia->pd_expiry_callback_pending = 0;
+	else {
+		bb_error_msg("LAN PD expiry callback failed; retrying (errno=%d)",
+			     errno ? errno : EIO);
+		schedule_pd_expiry_callback(ia);
+	}
+}
+
 int dhcp6c_ia_has_timerless_prefix_cleanup(struct dhcp6_if *ifp)
 {
 	struct ia_conf *iac;
@@ -706,19 +731,21 @@ void dhcp6c_ia_retry_timerless_prefix_cleanup(struct dhcp6_if *ifp)
 					 */
 					if (dhcp6c_ia_prefix_cleanup_retry_required(
 					    ia->cleanup_pending, sp->cleanup_pending,
-					    sp->timer != NULL))
-						(void)remove_iaprefix(sp, ia->ctl->type);
+					    sp->timer != NULL)) {
+						int expiry_callback_pending =
+							sp->expiry_callback_pending;
+
+						if (remove_iaprefix(sp, ia->ctl->type) == 0)
+							queue_pd_expiry_callback(
+								ia, expiry_callback_pending);
+					}
 				}
 			}
 
 			if (dhcp6c_ia_pd_expiry_retry_required(
 			    ia->pd_expiry_callback_pending,
-			    ia->pd_expiry_timer != NULL)) {
-				if (run_pd_expiry_callback(ia) == 0)
-					ia->pd_expiry_callback_pending = 0;
-				else
-					schedule_pd_expiry_callback(ia);
-			}
+			    ia->pd_expiry_timer != NULL))
+				run_pd_expiry_callback_if_pending(ia);
 
 			/* Match iapref_timo(): an empty or invalid IA must be freed. */
 			if (ia->ctl == NULL || !pref_isvalid(ia->ctl))
@@ -770,11 +797,9 @@ static struct dhcp6_timer *pd_expiry_timo(void *arg)
 
 	if (ia->pd_expiry_timer != NULL)
 		dhcp6_timer_remove(&ia->pd_expiry_timer);
-	if (run_pd_expiry_callback(ia) != 0) {
-		schedule_pd_expiry_callback(ia);
+	run_pd_expiry_callback_if_pending(ia);
+	if (ia->pd_expiry_callback_pending)
 		return ia->pd_expiry_timer;
-	}
-	ia->pd_expiry_callback_pending = 0;
 
 	if (ia->cleanup_pending || ia->ctl == NULL || !pref_isvalid(ia->ctl))
 		(void)remove_ia(ia);
@@ -1088,9 +1113,18 @@ static int update_prefix6(struct ia *ia, struct dhcp6_listval *lv,
 	remaining_vltime = dhcp6c_ia_lifetime_remaining(
 		sp->pa.vltime, elapsed_ms, DHCP6_DURATION_INFINITE);
 	if (remaining_vltime == 0) {
+		int expiry_callback_pending;
+
+		if (dhcp6c_ia_pd_expiry_callback_latch_required(
+		    ia->conf->type == D6_OPT_IA_PD, ia->cleanup_pending,
+		    ia->ifp->scriptpath != NULL && ia->ifp->scriptpath[0] != '\0'))
+			sp->expiry_callback_pending = 1;
+		expiry_callback_pending = sp->expiry_callback_pending;
 		if (remove_iaprefix(sp, (lv->lvtype == DHCP6_LISTVAL_PREFIX6) ?
 				    D6_OPT_IA_PD : D6_OPT_IA_NA) != 0)
 			return -1;
+		queue_pd_expiry_callback(ia, expiry_callback_pending);
+		run_pd_expiry_callback_if_pending(ia);
 		return 0;
 	}
 	if (dhcp6c_ia_prefix_expiry_timer_required(remaining_vltime,
@@ -1280,11 +1314,14 @@ static uint32_t valid_duration(struct iactl *iac)
 static int pref_cleanup(struct iactl *iac)
 {
 	struct iaprefix *sp;
+	int expiry_callback_pending;
 
 	while ((sp = TAILQ_FIRST(&iac->iaprefix_head)) != NULL) {
 		/* remove_iaprefix() unlinks only after all kernel deletes succeed. */
+		expiry_callback_pending = sp->expiry_callback_pending;
 		if (remove_iaprefix(sp, iac->type) != 0)
 			return -1;
+		queue_pd_expiry_callback(iac->iactl_ia, expiry_callback_pending);
 	}
 
 	free(iac);
@@ -1326,6 +1363,7 @@ static struct dhcp6_timer *iapref_timo(void *arg)
 {
 	struct iaprefix *sp = (struct iaprefix *)arg;
 	struct ia *ia = sp->ctl->iactl_ia;
+	int expiry_callback_pending;
 #if defined CONFIG_UDHCP_DEBUG && CONFIG_UDHCP_DEBUG >= 1
 	char a[INET6_ADDRSTRLEN];
 
@@ -1336,22 +1374,16 @@ static struct dhcp6_timer *iapref_timo(void *arg)
 	if (sp->timer)
 		dhcp6_timer_remove(&sp->timer);
 
+	if (dhcp6c_ia_pd_expiry_callback_latch_required(
+	    ia->conf->type == D6_OPT_IA_PD, ia->cleanup_pending,
+	    ia->ifp->scriptpath != NULL && ia->ifp->scriptpath[0] != '\0'))
+		sp->expiry_callback_pending = 1;
+	expiry_callback_pending = sp->expiry_callback_pending;
 	if (remove_iaprefix(sp, sp->ctl->type) != 0)
 		return NULL;
 
-	if (dhcp6c_ia_pd_expiry_callback_required(
-	    ia->conf->type == D6_OPT_IA_PD, 1,
-	    ia->ifp->scriptpath != NULL && ia->ifp->scriptpath[0] != '\0') &&
-	    !ia->pd_expiry_callback_pending) {
-		ia->pd_expiry_callback_pending = 1;
-		if (run_pd_expiry_callback(ia) == 0)
-			ia->pd_expiry_callback_pending = 0;
-		else {
-			bb_error_msg("LAN PD expiry callback failed; retrying (errno=%d)",
-				     errno ? errno : EIO);
-			schedule_pd_expiry_callback(ia);
-		}
-	}
+	queue_pd_expiry_callback(ia, expiry_callback_pending);
+	run_pd_expiry_callback_if_pending(ia);
 
 	/* Continue release/auth cleanup even when other prefixes remain. */
 	if (ia->cleanup_pending || ia->ctl == NULL || !pref_isvalid(ia->ctl)) {

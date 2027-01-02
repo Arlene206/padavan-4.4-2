@@ -238,10 +238,18 @@ assert "if (refresh_lease || spcreate)" in update_prefix
 assert "sp->updatetime_ms = ia->reply.received_ms;" in update_prefix
 assert "remaining_pltime" in update_prefix and "remaining_vltime" in update_prefix
 zero_lifetime = update_prefix.index("if (remaining_vltime == 0)")
-zero_cleanup = update_prefix.index("remove_iaprefix(sp,", zero_lifetime)
-zero_return = update_prefix.index("return 0;", zero_cleanup)
+zero_latch = update_prefix.index(
+    "dhcp6c_ia_pd_expiry_callback_latch_required(", zero_lifetime
+)
+zero_marker = update_prefix.index("sp->expiry_callback_pending = 1;", zero_latch)
+zero_cleanup = update_prefix.index("remove_iaprefix(sp,", zero_marker)
+zero_queue = update_prefix.index(
+    "queue_pd_expiry_callback(ia, expiry_callback_pending)", zero_cleanup
+)
+zero_run = update_prefix.index("run_pd_expiry_callback_if_pending(ia)", zero_queue)
+zero_return = update_prefix.index("return 0;", zero_run)
 reconcile_start = update_prefix.index("/* Reconcile all configured downstream interfaces", zero_return)
-assert zero_lifetime < zero_cleanup < zero_return < reconcile_start
+assert zero_lifetime < zero_latch < zero_marker < zero_cleanup < zero_queue < zero_run < zero_return < reconcile_start
 
 assert "dhcp6c_ia_t2_from_duration(duration)" in ia
 assert "dhcp6c_ia_t1_from_t2(ia->t2)" in ia
@@ -603,8 +611,10 @@ assert "dhcp6_timer_set(DHCP6C_IA_CLEANUP_RETRY_DELAY_MS, sp->timer)" in remove_
 assert "TAILQ_REMOVE(&sp->u.ifprefix_list, ip, plink);" in remove_prefix
 
 cleanup = function_body(ia, "static int pref_cleanup(struct iactl *iac)")
+assert "expiry_callback_pending = sp->expiry_callback_pending;" in cleanup
 assert "if (remove_iaprefix(sp, iac->type) != 0)" in cleanup
-assert cleanup.index("if (remove_iaprefix") < cleanup.index("free(iac)")
+assert "queue_pd_expiry_callback(iac->iactl_ia, expiry_callback_pending);" in cleanup
+assert cleanup.index("if (remove_iaprefix") < cleanup.index("queue_pd_expiry_callback") < cleanup.index("free(iac)")
 assert "TAILQ_REMOVE(&iac->iaprefix_head, sp, link)" not in cleanup
 
 remove_ia = function_body(ia, "static int remove_ia(struct ia *ia)")
@@ -613,7 +623,12 @@ assert "if (ia->ctl && pref_cleanup(ia->ctl) != 0)" in remove_ia
 assert remove_ia.index("pref_cleanup(ia->ctl)") < remove_ia.index("TAILQ_REMOVE(&iac->iadata, ia, link)")
 
 expiry = function_body(ia, "static struct dhcp6_timer *iapref_timo(void *arg)")
+assert "dhcp6c_ia_pd_expiry_callback_latch_required(" in expiry
+assert "sp->expiry_callback_pending = 1;" in expiry
+assert "expiry_callback_pending = sp->expiry_callback_pending;" in expiry
 assert "if (remove_iaprefix(sp, sp->ctl->type) != 0)" in expiry
+assert "queue_pd_expiry_callback(ia, expiry_callback_pending);" in expiry
+assert "run_pd_expiry_callback_if_pending(ia);" in expiry
 assert "ia->cleanup_pending || ia->ctl == NULL || !pref_isvalid(ia->ctl)" in expiry
 
 assert "int addr_owned;" in ia
@@ -719,7 +734,9 @@ prefix_cleanup_inventory = function_body(ia, "int dhcp6c_ia_has_timerless_prefix
 assert "dhcp6c_ia_prefix_cleanup_timerless_retry_required(" in prefix_cleanup_inventory
 assert "sp->cleanup_pending, sp->timer != NULL" in prefix_cleanup_inventory
 prefix_cleanup_retry = function_body(ia, "void dhcp6c_ia_retry_timerless_prefix_cleanup(")
-assert "remove_iaprefix(sp, ia->ctl->type)" in prefix_cleanup_retry
+assert "expiry_callback_pending = sp->expiry_callback_pending;" in prefix_cleanup_retry
+assert "remove_iaprefix(sp, ia->ctl->type) == 0" in prefix_cleanup_retry
+assert "queue_pd_expiry_callback(" in prefix_cleanup_retry
 assert "TAILQ_NEXT(sp, link)" in prefix_cleanup_retry
 assert "if (ia->ctl != NULL)" in prefix_cleanup_retry
 assert "dhcp6c_ia_prefix_cleanup_retry_required(" in prefix_cleanup_retry
@@ -1176,10 +1193,14 @@ assert command_switch < invalid_command < socket_open
 
 
 # Natural IA_PD prefix expiry must reconcile automatic LAN address state.
+assert "int expiry_callback_pending;" in ia
 assert "int pd_expiry_callback_pending;" in ia
 assert "struct dhcp6_timer *pd_expiry_timer;" in ia
 assert "dhcp6c_ia_pd_expiry_callback_required" in policy
+assert "dhcp6c_ia_pd_expiry_callback_latch_required" in policy
+assert "dhcp6c_ia_pd_expiry_callback_promote" in policy
 assert "dhcp6c_ia_pd_expiry_retry_required" in policy
+assert "test_pd_expiry_notification_survives_prefix_delete_retry" in test
 assert "dhcp6c_ia_pd_callback_failure_errno" in policy
 pd_expiry_callback = function_body(ia, "static int run_pd_expiry_callback(struct ia *ia)")
 assert "fill_envp_client6_event(\"LAN_PD_EXPIRE\", ia->ifp->ifname)" in pd_expiry_callback
@@ -1190,10 +1211,17 @@ assert "ia->ifp->scriptpath[0] == '\\0'" in pd_expiry_callback
 schedule_pd_expiry = function_body(ia, "static void schedule_pd_expiry_callback(struct ia *ia)")
 assert "dhcp6_timer_add(pd_expiry_timo, ia)" in schedule_pd_expiry
 assert "DHCP6C_IA_CLEANUP_RETRY_DELAY_MS" in schedule_pd_expiry
+queue_pd_expiry = function_body(ia, "static void queue_pd_expiry_callback(")
+assert "dhcp6c_ia_pd_expiry_callback_promote(prefix_expiry_pending, 1)" in queue_pd_expiry
+assert "dhcp6c_ia_pd_expiry_callback_required(" in queue_pd_expiry
+assert "ia->pd_expiry_callback_pending = 1;" in queue_pd_expiry
+run_pd_expiry = function_body(ia, "static void run_pd_expiry_callback_if_pending(")
+assert "run_pd_expiry_callback(ia)" in run_pd_expiry
+assert "schedule_pd_expiry_callback(ia);" in run_pd_expiry
 pd_expiry_timer = function_body(ia, "static struct dhcp6_timer *pd_expiry_timo(void *arg)")
 assert "dhcp6_timer_remove(&ia->pd_expiry_timer)" in pd_expiry_timer
-assert "run_pd_expiry_callback(ia)" in pd_expiry_timer
-assert "ia->pd_expiry_callback_pending = 0;" in pd_expiry_timer
+assert "run_pd_expiry_callback_if_pending(ia)" in pd_expiry_timer
+assert "if (ia->pd_expiry_callback_pending)" in pd_expiry_timer
 remove_ia_expiry = function_body(ia, "static int remove_ia(struct ia *ia)")
 cleanup_done = remove_ia_expiry.index("pref_cleanup(ia->ctl)")
 expiry_gate = remove_ia_expiry.index("if (ia->pd_expiry_callback_pending)")
@@ -1211,8 +1239,8 @@ assert "pd_expiry_callback_pending" in ia[ia.index("struct ia {"):ia.index("stru
 timerless_scan = function_body(ia, "int dhcp6c_ia_has_timerless_prefix_cleanup(struct dhcp6_if *ifp)")
 timerless_retry = function_body(ia, "void dhcp6c_ia_retry_timerless_prefix_cleanup(struct dhcp6_if *ifp)")
 assert "dhcp6c_ia_pd_expiry_retry_required" in timerless_scan
-assert "run_pd_expiry_callback(ia)" in timerless_retry
-assert "schedule_pd_expiry_callback(ia)" in timerless_retry
+assert "run_pd_expiry_callback_if_pending(ia)" in timerless_retry
+assert "schedule_pd_expiry_callback(ia);" in run_pd_expiry
 event_builder = function_body(script_runner, "char **fill_envp_client6_event(")
 assert 'xasprintf("REASON=%s", reason)' in event_builder
 assert 'xasprintf("interface=%s", ifname)' in event_builder
