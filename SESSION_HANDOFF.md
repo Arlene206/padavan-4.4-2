@@ -1,5 +1,12 @@
 # Session handoff — 2027-01-02
 
+## Latest wireless checker correction — radio schedule target uses strict snapshot helper
+- Parent main: a5e2c06d22ac40e8041f10207f8b5de78ec4032f. Wireless run #53312960158 passed the earlier compiled policy, EEPROM/LED, Ralink config, bridge and guest-isolation regressions, then failed at inline checker line 645 because the older wireless_radio_schedule_state_status_internal() assertion still expected generic wireless_apcli_snapshot_int(). It now requires wireless_apcli_snapshot_binary_flag().
+- Previous inline helper-shadowing error was resolved: function_body() executed successfully and source checks reached line 645.
+- Exact XY-C1 #53312960216 remained active at checkout; Build XY-C1, TRX verification and artifact upload had not completed.
+- Next: verify the new wireless run, XY-C1 cross-build/TRX/artifact, and remaining DBDC builds; keep auditing strict radio selectors. Physical router L4 remains NOT VERIFIED.
+
+
 ## Latest wireless inline checker fix — avoid a shadowed helper
 - Parent main: `5c9a1f11f0f9f050fe3bdcb7025d55ede22fd49c`. Wireless run `#53312755298` passed the schedule snapshot step and preceding policy tests, then failed in step 8 due to `TypeError: 'str' object is not callable`: an earlier assignment shadowed the inline convenience helper `body()` with a string. New strict-radio snapshot assertions now use the stable `function_body()` parser, including all four migrated consumer checks.
 - Watchdog exact run `#53312755231` on `5c9a1f1` PASS after the watchdog parser assertion fix. XY-C1 `#53312755299` is still building; Build XY-C1, TRX verification and artifact upload have not yet been confirmed.

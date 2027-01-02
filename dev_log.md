@@ -1,4 +1,9 @@
-# 2027-01-02 — Fix wireless inline checker helper shadowing
+# 2027-01-02 — Complete strict radio schedule source-contract migration
+
+- Exact Wireless run #53312960158 on a5e2c06d22ac40e8041f10207f8b5de78ec4032f progressed through the compiled radio-policy, EEPROM/LED, Ralink config, bridge, and guest isolation checks (all PASS), then failed at embedded source-checker line 645. A second, older assertion still required wireless_apcli_snapshot_int() inside wireless_radio_schedule_state_status_internal(); changed it to require the strict binary helper. Other integer snapshot assertions in the same block are for mode/apply/count, not radio selectors, and remain untouched.
+- The earlier helper-shadowing TypeError is resolved: function_body() ran and all source checks up to line 645 passed. The exact new wireless run must be checked after this update.
+- XY-C1 #53312960216 is still active at checkout, Build/TRX/artifact pending.
+
 
 - Exact wireless run `#53312755298` on `5c9a1f11f0f9f050fe3bdcb7025d55ede22fd49c` passed its earlier radio/guest schedule snapshot step and all preceding policy regressions, then failed in step 8 at the newly added strict-snapshot source assertion with `TypeError: 'str' object is not callable`. The embedded checker had previously assigned a local string named `body`, shadowing its convenience function `body()`.
 - Changed only the new strict-snapshot assertions to call the unshadowed `function_body()` helper, including the four-consumer loop. The watchdog exact run `#53312755231` passed after its stale parser assertion was corrected. XY-C1 `#53312755299` remains in progress; Build/TRX/artifact are still pending.

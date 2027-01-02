@@ -1356,7 +1356,7 @@ jobs:
 
           radio_target = function_body(
               source, "wireless_radio_schedule_state_status_internal(int is_5g, int *enabled_state,")
-          assert "wireless_apcli_snapshot_int(" in radio_target
+          assert "wireless_apcli_snapshot_binary_flag(" in radio_target
           assert "&transaction, radio_key, &enabled" in radio_target
           assert "wireless_radio_snapshot_finish_status(" in radio_target
           assert "wireless_radio_schedule_read_value(" in radio_target
