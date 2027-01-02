@@ -712,6 +712,10 @@ test_successful_lease_refresh_cancels_stale_prefix_cleanup(void)
 	assert(cleanup_pending == 1);
 	dhcp6c_ia_prefix_cleanup_apply_complete(&cleanup_pending, 0);
 	assert(cleanup_pending == 0);
+	assert(dhcp6c_ia_pd_expiry_callback_cancel_required(1, 1, 1));
+	assert(!dhcp6c_ia_pd_expiry_callback_cancel_required(1, 0, 1));
+	assert(!dhcp6c_ia_pd_expiry_callback_cancel_required(0, 1, 1));
+	assert(!dhcp6c_ia_pd_expiry_callback_cancel_required(1, 1, 0));
 	dhcp6c_ia_prefix_cleanup_apply_complete(&cleanup_pending, 0);
 	assert(cleanup_pending == 0);
 }

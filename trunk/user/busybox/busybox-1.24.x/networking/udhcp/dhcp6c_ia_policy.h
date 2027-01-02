@@ -357,6 +357,14 @@ dhcp6c_ia_pd_expiry_callback_promote(int prefix_expiry_pending,
 	return prefix_expiry_pending && prefix_removed;
 }
 
+/* A successfully reconciled live lease cancels a deferred expiry notification. */
+static inline int
+dhcp6c_ia_pd_expiry_callback_cancel_required(int is_pd, int lease_active,
+					    int reconciliation_complete)
+{
+	return is_pd && lease_active && reconciliation_complete;
+}
+
 /* Event-loop fallback covers a failed callback whose watchdog could not persist. */
 static inline int
 dhcp6c_ia_pd_expiry_retry_required(int callback_pending, int timer_present)

@@ -1178,6 +1178,14 @@ static int update_prefix6(struct ia *ia, struct dhcp6_listval *lv,
 		}
 	}
 
+	/*
+	 * A live lease that has been fully reconciled supersedes an expiry event
+	 * deferred by an earlier failed kernel delete.
+	 */
+	if (dhcp6c_ia_pd_expiry_callback_cancel_required(
+	    ia->conf->type == D6_OPT_IA_PD, remaining_vltime != 0, 1))
+		sp->expiry_callback_pending = 0;
+
 	/* Reconcile succeeded: discard a stale delete retry from an older lease. */
 	dhcp6c_ia_prefix_cleanup_apply_complete(&sp->cleanup_pending, 0);
 	return 0;

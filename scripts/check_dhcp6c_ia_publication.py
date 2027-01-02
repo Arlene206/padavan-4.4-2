@@ -232,8 +232,12 @@ assert expiry_timer_set < update_prefix.index("ifaddrconf(IFADDRCONF_ADD,")
 cleanup_rearm = update_prefix.index("dhcp6c_ia_prefix_cleanup_apply_complete(&sp->cleanup_pending, 0)")
 last_pd_apply = update_prefix.index("add_ifprefix(sp, &install_info, pif)")
 last_na_apply = update_prefix.index("sp->addr_owned = 1;") if "sp->addr_owned = 1;" in update_prefix else -1
-assert cleanup_rearm > last_pd_apply
-assert last_na_apply < 0 or cleanup_rearm > last_na_apply
+expiry_cancel = update_prefix.index("dhcp6c_ia_pd_expiry_callback_cancel_required(")
+expiry_clear = update_prefix.index("sp->expiry_callback_pending = 0;", expiry_cancel)
+assert last_pd_apply < expiry_cancel < expiry_clear < cleanup_rearm
+assert last_na_apply < 0 or last_na_apply < expiry_cancel
+assert "dhcp6c_ia_pd_expiry_callback_cancel_required" in policy
+assert "dhcp6c_ia_pd_expiry_callback_cancel_required(1, 1, 1)" in test
 assert "if (refresh_lease || spcreate)" in update_prefix
 assert "sp->updatetime_ms = ia->reply.received_ms;" in update_prefix
 assert "remaining_pltime" in update_prefix and "remaining_vltime" in update_prefix
