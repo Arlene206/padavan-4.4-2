@@ -4868,9 +4868,9 @@ init_router(void)
 		int firewall_enable_status, nat_enable_status;
 		int firewall_snapshot_status;
 		int ipv6_filter_required = 0;
-		int ipv4_forward_disable_status;
+		int ipv4_forward_disable_status, ipv4_forward_disable_errno;
 #if defined (USE_IPV6)
-		int ipv6_forward_disable_status;
+		int ipv6_forward_disable_status, ipv6_forward_disable_errno;
 #endif
 
 		firewall_snapshot_status = rc_read_firewall_boot_enabled_snapshot(
@@ -4946,7 +4946,11 @@ init_router(void)
 					   ipv6_init_status);
 			else
 				logmessage(LOGNAME, "Blocking WAN startup: required NAT table or restrictive IPv4/IPv6 firewall filters could not be verified");
+			errno = 0;
 			ipv4_forward_disable_status = set_ipv4_forward(0);
+			ipv4_forward_disable_errno = errno;
+			ipv4_forward_disable_status = rc_service_start_status_with_errno(
+				0, ipv4_forward_disable_status, ipv4_forward_disable_errno);
 			if (ipv4_forward_disable_status != 0) {
 				logmessage(LOGNAME, "failed to disable IPv4 forwarding after firewall startup rejection (status=%d)",
 					   ipv4_forward_disable_status);
@@ -4956,7 +4960,12 @@ init_router(void)
 					firewall_forwarding_disable_status, ipv4_forward_disable_status);
 			}
 #if defined (USE_IPV6)
-			ipv6_forward_disable_status = set_interface_conf_int("ipv6", "all", "forwarding", 0);
+			errno = 0;
+			ipv6_forward_disable_status = set_interface_conf_int(
+				"ipv6", "all", "forwarding", 0);
+			ipv6_forward_disable_errno = errno;
+			ipv6_forward_disable_status = rc_service_start_status_with_errno(
+				0, ipv6_forward_disable_status, ipv6_forward_disable_errno);
 			if (ipv6_forward_disable_status != 0) {
 				logmessage(LOGNAME, "failed to disable IPv6 forwarding after firewall startup rejection (status=%d)",
 					   ipv6_forward_disable_status);

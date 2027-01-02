@@ -2,10 +2,10 @@
 
 ## Verified repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent `main` before this atomic source slice: `62e21af37ac8371d97d202974709c9276fc72fb0`. Fetch live `main` again before any write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged and immutable.
-- Startup protocol, handoff/roadmap and main/backup recovery was completed once. Do not repeat.
-- Main-only; complete tree + parented commit + non-force expected-SHA ref update. No branches, PRs or force pushes.
+- Parent `main` before this atomic source slice: `6ec24bf92a228bb97b590c6661679b6d490854b1`. Re-fetch live `main` before any write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and immutable.
+- Startup protocol, handoff/roadmap and main/backup recovery were completed once. Do not repeat.
+- Main-only; complete Git tree + parented commit + non-force expected-SHA ref update. No branches, PRs or force pushes.
 
 ## Completed source slices
 1. `9e3bb2550fe922e30e77d3eecb5d874eae2f8b54` — FRP extraction-time pinned-digest verification, private verified archive snapshot and binary-verified package reuse.
@@ -14,24 +14,24 @@
 4. `6ae4da098e4d43cc70cd40357f8afe8ffefabad3` — router-mode IPv6 initialization errors while forwarding is unauthorized feed the WAN firewall gate.
 5. `eeb83a089cd24e439932fe1edb651335c842f2b1` — corrected the HTTPD workflow's stale diagnostic assertion; exact child HTTPD #53281753591, handoff docs #53281753481 and workflow-size #53281753516 PASS.
 6. `62e21af37ac8371d97d202974709c9276fc72fb0` — added AP-mode pre-bridge forwarding containment.
-7. This follow-up extends pre-bridge containment to router mode with IPv6 configured disabled (and any invalid/unknown forwarding decision). Forwarding authorization is resolved once from the validated NVRAM snapshot before loopback/bridge creation; when forwarding is not authorized, `ipv6/all/forwarding=0` must be confirmed or init_router returns fatal. IPv6 host-stack application remains after bridge creation and reuses that decision.
+7. `6ec24bf92a228bb97b590c6661679b6d490854b1` — extended pre-bridge containment to every mode whose IPv6 boot snapshot does not authorize L3 forwarding (AP, disabled IPv6 and invalid/unknown policy state); the validated snapshot is reused after bridge creation.
+8. This slice preserves the actual errno when firewall rejection triggers IPv4/IPv6 forwarding-disable writes. The IPv4 result wrapper previously collapsed raw `-1` into `EIO`; the IPv6 result was passed to the final containment guard without capturing `errno`. Both operations now normalize the captured failure into a positive errno before diagnostics/aggregation, so the final fatal init restores the real cause rather than stale errno or generic EIO.
 
 ## Validation checkpoint
-- `62e21af...`: exact-SHA Firewall Startup #53282126035, WAN route #53282126096, AI handoff #53282126223 and workflow-size #53282126266 passed. IPv6 service-type #53282126356 and HTTPD #53282126111 were queued at last observation; XY-C1 #53282126069 was in progress; DBDC #53282126456 queued.
-- For `6ae4da...`: IPv6 service-type #53281450161, Firewall Startup #53281450517, WAN route #53281450531, process inventory #53281450038 and NVRAM transaction audit #53281450059 passed. XY-C1 #53281450080 and DBDC #53281450362 were still in progress at last inspection. HTTPD failure in #53281450389 was only a stale diagnostic assertion and was fixed on `eeb83a...`.
-- The follow-up GNU89/Werror/ASan/UBSan policy regression passes after expanding the predicate to all unauthorized-forwarding modes. Exact-source regressions for router/IPv6-disabled pre-bridge ordering are pending the new Actions run.
-- No local firmware toolchain or physical router was run. No new L3 claim without exact-source XY-C1 Build + TRX + artifact PASS; hardware L4 remains NOT VERIFIED.
-- No local repo checkout; the handoff docs contract is enforced by GitHub Actions.
+- Exact SHA `6ec24bf...`: IPv6 service-type #53282557732, Firewall Startup #53282557636, WAN route #53282557491, HTTPD Authentication #53282557641, AI handoff docs #53282557720 and workflow-size #53282557188 all PASS.
+- XY-C1 Firmware Validation #53282557761 and Wireless DBDC production cross-build #53282557181 were still in progress at last inspection; no firmware L3/L4 claim.
+- The new IPv4 policy regression passes GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. The updated forwarding-source contract and exact-SHA firmware/host Actions still require validation on this commit.
+- No local MIPS/uClibc build or physical router was run. No new L3/L4 claim.
 
 ## First tasks for the next GPT
-1. Fetch live `main`, check exact-SHA IPv6 service-type, Firewall Startup, HTTPD, XY-C1 Build/TRX/artifact, and DBDC workflows for the latest commit. Inspect first failing logs and correct the source/checker contract.
-2. Reconcile the prior `62e21af...` XY-C1/DBDC and IPv6/HTTPD statuses; never inherit ancestor results as proof for the latest source SHA.
-3. Continue P1 service-lifecycle/rollback and router-state consistency review. Avoid re-auditing completed FRP, SSH selector, VTS, DHCP snapshot and WAN IPv6 teardown without new evidence.
+1. Fetch live `main` and inspect exact-SHA Firewall Startup, WAN route, IPv6 service-type, XY-C1 Build/TRX/artifact, DBDC, HTTPD, handoff-docs and workflow-size Actions for this commit. Diagnose failures; do not wait on independent pending workflows.
+2. Reconcile the `6ec24bf...` XY-C1 and DBDC runs, which were still active at the last check.
+3. Continue P1 service-lifecycle/rollback and router-state consistency review. Do not re-audit completed FRP, SSH selector, VTS, DHCP snapshot, WAN IPv6 teardown or pre-bridge forwarding containment without new evidence.
 
 ## Verification discipline
 - Preserve GNU89, firmware compatibility and fail-closed behavior.
 - Exact-SHA Actions only; no inferred tests, commits, CI, L3 or L4 claims.
-- Do not make a docs-only commit solely to record CI. Keep handoff/dev log synchronized with material source changes.
+- Do not make docs-only commits solely to record CI. Keep handoff/dev log synchronized with material source changes.
 
 ## Continuity
 The older handoff material below is historical and is superseded by this current section. Preserve the frozen backup and archives. No force-push; construct complete trees and update `main` with a non-force expected-SHA lease.

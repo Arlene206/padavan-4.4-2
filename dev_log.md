@@ -1,3 +1,11 @@
+# 2027-01-02 — Preserve forwarding-disable errno after firewall startup rejection
+
+- Parent main SHA: `6ec24bf92a228bb97b590c6661679b6d490854b1`; resulting commit: THIS COMMIT.
+- Found an errno-loss path in the fatal firewall containment guard. The IPv4 wrapper converted a raw `-1` writer result to generic `EIO` even when the writer had set a real syscall errno. The IPv6 disable branch passed a raw `-1` directly into status aggregation, then the final guard restored `EIO` instead of the underlying errno.
+- `rc_ipv4_forward_apply()` now clears stale errno before the writer call, preserves positive status returns, maps raw `-1` to the captured errno (or EIO if absent), decodes negative errno statuses and handles `INT_MIN` without overflow. Added regressions for these cases and for positive-status precedence.
+- On firewall rejection, PID 1 now captures errno immediately after both IPv4 and IPv6 forwarding-disable operations and normalizes each result through `rc_service_start_status_with_errno()` before diagnostics/first-error aggregation. The final fatal guard therefore restores a positive, meaningful errno.
+- Exact `6ec24bf...` CI: IPv6 service-type #53282557732, Firewall Startup #53282557636, WAN route #53282557491, HTTPD #53282557641, AI handoff docs #53282557720 and workflow-size #53282557188 PASS; XY-C1 #53282557761 and DBDC #53282557181 were in progress at last inspection. The IPv4 policy test passed GNU89/Werror/ASan/UBSan locally; the source-contract and exact-SHA Actions for THIS COMMIT remain to be checked. No local MIPS build or hardware L4 claim.
+
 # 2027-01-02 — Require forwarding containment before bridge setup for every unauthorized mode
 
 - Parent main SHA: `62e21af37ac8371d97d202974709c9276fc72fb0`; resulting commit: THIS COMMIT.
