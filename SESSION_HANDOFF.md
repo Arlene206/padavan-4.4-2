@@ -2,12 +2,12 @@
 
 ## Current repository state
 
-- Current `main` is `118a38aeba0f21ebd67972d0abc31a73f7e20899`. The latest production-source change is `90bebddb1fc6c493583f005caf0896e02d76e11a`; its descendants `e086378`, `7d34685`, `bd992c5` and `118a38a` only update source-contract checkers/workflow filters. Re-read the live ref before every write.
+- Latest code-bearing main baseline verified before the documentation checkpoint: `118a38aeba0f21ebd67972d0abc31a73f7e20899`. The production-source change is `90bebddb1fc6c493583f005caf0896e02d76e11a`; descendants `e086378`, `7d34685`, `bd992c5` and `118a38a` only update source-contract checkers/workflow filters. Documentation checkpoint commit `33481326c9f0a57a0d7136e665e43b73f597fd22` and this required heading correction do not modify firmware source. Re-read the live ref before every write.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify it. Historical refs and PR #1 remain untouched.
 - Main-only development. Build complete blobs and one tree/commit per logical slice, then non-force update with `expected_sha`. No force-push or partial per-file commits.
 - No local full firmware checkout/toolchain or physical router is available. Exact Actions establish firmware L3; physical hardware L4 is NOT VERIFIED.
 
-## Active task checkpoint
+## Active task
 
 ### Firmware-update miscellaneous service shutdown
 
