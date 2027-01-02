@@ -545,9 +545,36 @@ _wireless_schedule = function_body(
     _ntp_watchdog,
     "watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)",
 )
-assert "wireless_radio_schedule_state_status(" in _wireless_schedule
-assert "wireless_guest_allowed_status(" in _wireless_schedule
+_wireless_schedule_compact = "".join(_wireless_schedule.split())
+assert "wireless_watchdog_schedule_snapshot_status(" in _wireless_schedule_compact
+assert "status=radio_status;" in _wireless_schedule_compact
+assert "status=guest_status;" in _wireless_schedule_compact
+assert "wireless_radio_schedule_state_status(" not in _wireless_schedule
+assert "wireless_guest_allowed_status(" not in _wireless_schedule
 assert "watchdog_wireless_state_change(" in _wireless_schedule
+
+# The new reader captures the radio and guest schedules through one checked
+# NVRAM transaction and evaluates both at one shared local minute.
+_wireless_source = read("trunk/user/rc/src/net_wifi.c")
+_wireless_snapshot = function_body(
+    _wireless_source, "wireless_watchdog_schedule_snapshot_status(int is_5g,")
+)
+_wireless_snapshot_compact = "".join(_wireless_snapshot.split())
+assert _wireless_snapshot_compact.count("nvram_transaction_begin(&transaction)") == 1
+assert _wireless_snapshot_compact.count("nvram_transaction_end(&transaction)") == 1
+assert "wireless_apcli_snapshot_int(&transaction,radio_key,&radio_enabled)" in _wireless_snapshot_compact
+assert _wireless_snapshot_compact.count("wireless_radio_schedule_read_value(&transaction,") == 3
+assert "wireless_guest_schedule_band_keys(is_5g,&guest_enabled_key,&guest_date_key,&guest_weekday_key,&guest_weekend_key)" in _wireless_snapshot_compact
+assert "rc_wan_nvram_copy_value(wireless_apcli_snapshot_get,&transaction,guest_enabled_key,guest_enabled_value,sizeof(guest_enabled_value))" in _wireless_snapshot_compact
+assert _wireless_snapshot_compact.count("wireless_guest_schedule_read_value(&transaction,") == 3
+assert _wireless_snapshot_compact.count("wireless_guest_schedule_time_allowed(") == 2
+assert _wireless_snapshot_compact.count("time(&now)") == 1
+assert _wireless_snapshot_compact.count("weekday,hour,minute") == 2
+assert "wireless_watchdog_schedule_snapshot_resolve(" in _wireless_snapshot_compact
+_wireless_policy = read("trunk/user/rc/src/wireless_radio_policy.h")
+_wireless_test = read("trunk/user/rc/src/tests/wireless_radio_policy.c")
+assert "wireless_watchdog_schedule_snapshot_resolve" in _wireless_policy
+assert "test_watchdog_schedule_snapshot_resolve_keeps_radio_and_guest_status_separate" in _wireless_test
 assert "watchdog_queue_state_notification(&svcStatus[radio_item]" in _wireless_schedule
 assert "watchdog_queue_state_notification(&svcStatus[guest_item]" in _wireless_schedule
 for lossy in (
