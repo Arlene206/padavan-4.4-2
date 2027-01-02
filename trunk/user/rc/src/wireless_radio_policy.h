@@ -8,6 +8,26 @@
 #include <stdlib.h>
 #include <string.h>
 
+/*
+ * Normalize externally supplied errors without negating INT_MIN.
+ * RC status helpers use negative errno; NVRAM reads use positive errno.
+ */
+static inline int
+wireless_radio_error_status(int status)
+{
+	if (status == INT_MIN)
+		return -EIO;
+	return status > 0 ? -status : status;
+}
+
+static inline int
+wireless_radio_error_errno(int status)
+{
+	if (status == INT_MIN)
+		return EIO;
+	return status < 0 ? -status : status;
+}
+
 /* Ralink mode_x is a five-value selector shared by both radio bands. */
 static inline int
 wireless_radio_mode_x_status(int mode)
@@ -366,8 +386,7 @@ wireless_radio_interfaces_any_up_status(
 			return 0;
 		}
 		if (snapshots[i].status != 0 && first_error == 0)
-			first_error = snapshots[i].status < 0 ?
-				snapshots[i].status : -snapshots[i].status;
+			first_error = wireless_radio_error_status(snapshots[i].status);
 	}
 	return first_error;
 }
@@ -402,7 +421,7 @@ wireless_radio_nvram_flag_target_status(int read_status, int current_value,
 	*target_value = !!current_value;
 	*should_write = 0;
 	if (read_status != 0)
-		return read_status > 0 ? read_status : -read_status;
+		return wireless_radio_error_errno(read_status);
 	*target_value = requested_value < 0 ? !*target_value :
 		!!requested_value;
 	*should_write = (*target_value != !!current_value);
@@ -469,7 +488,7 @@ wireless_radio_nvram_flag_change_status(int read_status, int current_value,
 		return EINVAL;
 	*should_write = 0;
 	if (read_status != 0)
-		return read_status > 0 ? read_status : -read_status;
+		return wireless_radio_error_errno(read_status);
 	*should_write = (!!current_value != !!requested_value);
 	return 0;
 }
@@ -482,7 +501,7 @@ wireless_radio_nvram_flag_change_status(int read_status, int current_value,
 static inline int
 wireless_radio_normalize_error(int operation_status)
 {
-	return operation_status > 0 ? -operation_status : operation_status;
+	return wireless_radio_error_status(operation_status);
 }
 
 static inline int
@@ -511,7 +530,7 @@ wireless_radio_command_status_merge(int previous_status,
 				    int operation_errno)
 {
 	if (previous_status != 0)
-		return previous_status;
+		return previous_status == INT_MIN ? -EIO : previous_status;
 	return wireless_radio_command_error_status(operation_status, operation_errno);
 }
 
@@ -521,7 +540,7 @@ wireless_radio_wait_status_merge(int previous_status, int wait_status,
 				 int wait_errno)
 {
 	if (previous_status != 0 || wait_status == 0)
-		return previous_status;
+		return previous_status == INT_MIN ? -EIO : previous_status;
 	return -(wait_errno > 0 ? wait_errno : EIO);
 }
 
@@ -535,7 +554,7 @@ wireless_radio_bridge_membership_status(int is_add, int operation_status)
 {
 	if (!is_add && operation_status == -ENODEV)
 		return 0;
-	return operation_status;
+	return operation_status == INT_MIN ? -EIO : operation_status;
 }
 
 /*
@@ -666,7 +685,7 @@ wireless_radio_module_presence_resolve(int probe_status, int *module_loaded)
 		return -EINVAL;
 	*module_loaded = 0;
 	if (probe_status < 0)
-		return probe_status;
+		return wireless_radio_error_status(probe_status);
 	if (probe_status > 1)
 		return -EIO;
 	*module_loaded = probe_status;
@@ -730,13 +749,15 @@ wireless_radio_bridge_attach_failure_rollback(
 static inline int
 wireless_radio_rollback_error_status(int rollback_status)
 {
-	return rollback_status > 0 ? -rollback_status : rollback_status;
+	return wireless_radio_error_status(rollback_status);
 }
 
 static inline int
 wireless_radio_status_merge(int first_status, int next_status)
 {
-	return first_status != 0 ? first_status : next_status;
+	if (first_status != 0)
+		return first_status == INT_MIN ? -EIO : first_status;
+	return next_status == INT_MIN ? -EIO : next_status;
 }
 
 /*
@@ -905,14 +926,14 @@ wireless_apcli_start_failure_errno(int primary_status, int cleanup_status,
 	if (primary_status > 0)
 		return primary_status;
 	if (primary_status < 0 && primary_status != -1)
-		return -primary_status;
+		return wireless_radio_error_errno(primary_status);
 	if (primary_status == -1)
 		return fallback_errno > 0 ? fallback_errno : EIO;
 
 	if (cleanup_status > 0)
 		return cleanup_status;
 	if (cleanup_status < 0 && cleanup_status != -1)
-		return -cleanup_status;
+		return wireless_radio_error_errno(cleanup_status);
 	if (cleanup_status == -1)
 		return fallback_errno > 0 ? fallback_errno : EIO;
 
@@ -974,12 +995,14 @@ wireless_radio_startup_result_with_status(int all_started, int first_error)
 static inline int
 wireless_radio_startup_failure_errno(int snapshot_status, int result_status)
 {
+	if (snapshot_status == INT_MIN)
+		return EIO;
 	if (snapshot_status > 0)
 		return snapshot_status;
 	if (result_status > 0)
 		return result_status;
 	if (result_status < 0 && result_status != -1)
-		return -result_status;
+		return wireless_radio_error_errno(result_status);
 	return EIO;
 }
 
@@ -990,6 +1013,8 @@ wireless_radio_startup_failure_errno(int snapshot_status, int result_status)
 static inline int
 wireless_inic_start_failure_result(int operation_status, int operation_errno)
 {
+	if (operation_status == INT_MIN)
+		return -EIO;
 	if (operation_status < 0 && operation_status != -1)
 		return operation_status;
 	if (operation_status > 0)
@@ -1009,7 +1034,7 @@ static inline int
 wireless_radio_restart_status(int previous_status, int operation_status)
 {
 	if (previous_status != 0)
-		return previous_status;
+		return previous_status == INT_MIN ? -EIO : previous_status;
 	return operation_status == 0 ? 0 : -EIO;
 }
 
@@ -1037,7 +1062,7 @@ static inline int
 wireless_radio_control_result(int control_status)
 {
 	if (control_status < 0)
-		return control_status;
+		return wireless_radio_error_status(control_status);
 	return control_status <= 1 ? 0 : -EIO;
 }
 
@@ -1052,7 +1077,7 @@ wireless_radio_manual_toggle_result(int radio_enabled, int operation_status,
 				    int was_on, int requested_on)
 {
 	if (operation_status < 0)
-		return operation_status;
+		return wireless_radio_error_status(operation_status);
 	if (!radio_enabled && requested_on && !was_on)
 		return -EIO;
 	return wireless_radio_control_result(operation_status);
@@ -1073,7 +1098,7 @@ wireless_radio_manual_toggle_enable_gate(int read_status, int enabled,
 	*radio_enabled = 0;
 	if (read_status != 0) {
 		if (requested_on)
-			return read_status < 0 ? read_status : -read_status;
+			return wireless_radio_error_status(read_status);
 		errno = 0;
 		return 0;
 	}
@@ -1093,9 +1118,9 @@ wireless_radio_notification_status_result(int state_status,
 					  int was_on, int requested_on)
 {
 	if (state_status != 0)
-		return state_status < 0 ? state_status : -state_status;
+		return wireless_radio_error_status(state_status);
 	if (operation_status < 0)
-		return operation_status;
+		return wireless_radio_error_status(operation_status);
 	return wireless_radio_notification_result(
 		was_on, requested_on, operation_status);
 }

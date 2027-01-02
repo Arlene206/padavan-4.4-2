@@ -173,6 +173,10 @@ test_apcli_failure_errno_preserves_primary_and_cleanup_causes(void)
 	    wireless_apcli_start_failure_errno(-1, -EBUSY, 0) != EIO)
 		return 1;
 
+	if (wireless_apcli_start_failure_errno(INT_MIN, -EBUSY, EINTR) != EIO ||
+	    wireless_apcli_start_failure_errno(0, INT_MIN, EINTR) != EIO)
+		return 1;
+
 	return wireless_apcli_start_failure_errno(0, 0, 0) != EIO;
 }
 
@@ -710,7 +714,9 @@ test_wds_startup_errno_matches_returned_status(void)
 	    wireless_radio_startup_failure_errno(0, -EACCES) != EACCES)
 		return 1;
 	if (wireless_radio_startup_failure_errno(0, EBUSY) != EBUSY ||
-	    wireless_radio_startup_failure_errno(0, 0) != EIO)
+	    wireless_radio_startup_failure_errno(0, 0) != EIO ||
+	    wireless_radio_startup_failure_errno(INT_MIN, -EACCES) != EIO ||
+	    wireless_radio_startup_failure_errno(0, INT_MIN) != EIO)
 		return 1;
 	return 0;
 }
@@ -815,7 +821,12 @@ test_wireless_radio_error_status_is_negative_and_lossless(void)
 	return wireless_radio_normalize_error(0) != 0 ||
 	       wireless_radio_normalize_error(EACCES) != -EACCES ||
 	       wireless_radio_normalize_error(ENODEV) != -ENODEV ||
-	       wireless_radio_normalize_error(-EBUSY) != -EBUSY;
+	       wireless_radio_normalize_error(-EBUSY) != -EBUSY ||
+	       wireless_radio_normalize_error(INT_MIN) != -EIO ||
+	       wireless_radio_error_status(INT_MIN) != -EIO ||
+	       wireless_radio_error_errno(INT_MIN) != EIO ||
+	       wireless_radio_status_merge(0, INT_MIN) != -EIO ||
+	       wireless_radio_status_merge(INT_MIN, -EBUSY) != -EIO;
 }
 
 static int
@@ -1059,6 +1070,9 @@ test_hw_nat_module_probe_fails_closed(void)
 	if (wireless_radio_module_presence_resolve(-EIO, &module_loaded) !=
 		    -EIO || module_loaded != 0)
 		return 1;
+	if (wireless_radio_module_presence_resolve(INT_MIN, &module_loaded) !=
+		    -EIO || module_loaded != 0)
+		return 1;
 	if (wireless_radio_module_presence_resolve(2, &module_loaded) != -EIO ||
 	    module_loaded != 0)
 		return 1;
@@ -1212,7 +1226,9 @@ test_radio_rollback_error_status_is_negative_and_lossless(void)
 	return wireless_radio_rollback_error_status(0) != 0 ||
 	       wireless_radio_rollback_error_status(EIO) != -EIO ||
 	       wireless_radio_rollback_error_status(EBUSY) != -EBUSY ||
-	       wireless_radio_rollback_error_status(-EACCES) != -EACCES;
+	       wireless_radio_rollback_error_status(-EACCES) != -EACCES ||
+	       wireless_radio_rollback_error_status(INT_MIN) != -EIO ||
+	       wireless_radio_bridge_membership_status(1, INT_MIN) != -EIO;
 }
 
 static int
@@ -1630,6 +1646,7 @@ test_manual_toggle_uses_checked_operation_snapshot(void)
 	return wireless_radio_manual_toggle_result(1, 0, 0, 1) != 0 ||
 	       wireless_radio_manual_toggle_result(1, 1, 0, 1) != 0 ||
 	       wireless_radio_manual_toggle_result(1, -EACCES, 0, 1) != -EACCES ||
+	       wireless_radio_manual_toggle_result(1, INT_MIN, 0, 1) != -EIO ||
 	       wireless_radio_manual_toggle_result(1, 2, 0, 1) != -EIO ||
 	       wireless_radio_manual_toggle_result(0, 0, 0, 0) != 0 ||
 	       wireless_radio_manual_toggle_result(0, 0, 0, 1) != -EIO ||
@@ -1664,6 +1681,12 @@ test_manual_toggle_off_survives_radio_flag_read_failure(void)
 		    -EACCES, 0, 0, &enabled) != 0 || enabled != 0)
 		return 1;
 
+	/* An invalid negative read must not leak through the authorization gate. */
+	enabled = 9;
+	if (wireless_radio_manual_toggle_enable_gate(
+		    INT_MIN, 0, 1, &enabled) != -EIO || enabled != 0)
+		return 1;
+
 	/* Unknown enable state must never authorize a transition to ON. */
 	enabled = 9;
 	if (wireless_radio_manual_toggle_enable_gate(
@@ -1693,6 +1716,7 @@ test_radio_control_accepts_already_aligned_state_and_preserves_errors(void)
 	       wireless_radio_control_result(1) != 0 ||
 	       wireless_radio_control_result(-EACCES) != -EACCES ||
 	       wireless_radio_control_result(-EIO) != -EIO ||
+	       wireless_radio_control_result(INT_MIN) != -EIO ||
 	       wireless_radio_control_result(2) != -EIO;
 }
 
@@ -1702,6 +1726,8 @@ test_radio_notification_status_errors_never_become_noop_success(void)
 	return wireless_radio_notification_status_result(EIO, 0, 0, 0) != -EIO ||
 	       wireless_radio_notification_status_result(-EACCES, 0, 0, 0) != -EACCES ||
 	       wireless_radio_notification_status_result(0, -EBUSY, 0, 0) != -EBUSY ||
+	       wireless_radio_notification_status_result(INT_MIN, 0, 0, 0) != -EIO ||
+	       wireless_radio_notification_status_result(0, INT_MIN, 0, 0) != -EIO ||
 	       wireless_radio_notification_status_result(0, 0, 0, 0) != 0 ||
 	       wireless_radio_notification_status_result(0, 1, 0, 1) != 0 ||
 	       wireless_radio_notification_status_result(0, 0, 0, 1) != -EIO;
@@ -1924,6 +1950,7 @@ test_inic_start_failure_preserves_primary_errno(void)
 	       wireless_inic_start_failure_result(-EBUSY, EACCES) != -EBUSY ||
 	       wireless_inic_start_failure_result(-1, ENOENT) != -ENOENT ||
 	       wireless_inic_start_failure_result(-1, 0) != -EIO ||
+	       wireless_inic_start_failure_result(INT_MIN, EACCES) != -EIO ||
 	       wireless_inic_start_failure_result(0, EIO) != -EIO ||
 	       bridge_attach_status != -EACCES ||
 	       wireless_inic_start_failure_result(
@@ -1985,7 +2012,9 @@ test_radio_command_wait_status_is_not_misreported_as_errno(void)
 	       wireless_radio_command_error_status(-1, ENOENT) != -ENOENT ||
 	       wireless_radio_command_error_status(-1, 0) != -EIO ||
 	       wireless_radio_command_error_status(256, 0) != -EIO ||
-	       wireless_radio_command_error_status(1, ENOSPC) != -EIO;
+	       wireless_radio_command_error_status(1, ENOSPC) != -EIO ||
+	       wireless_radio_command_status_merge(INT_MIN, 0, 0) != -EIO ||
+	       wireless_radio_wait_status_merge(INT_MIN, 0, 0) != -EIO;
 }
 
 static int
@@ -2390,6 +2419,10 @@ test_manual_flag_target_status_checks_before_toggling(void)
 						    &target, &should_write) != EIO ||
 	    target != 1 || should_write != 0)
 		return 1;
+	if (wireless_radio_nvram_flag_target_status(INT_MIN, 1, -1,
+						    &target, &should_write) != EIO ||
+	    target != 1 || should_write != 0)
+		return 1;
 
 	/* Checked state toggles exactly once in either direction. */
 	if (wireless_radio_nvram_flag_target_status(0, 0, -1,
@@ -2482,6 +2515,10 @@ test_guest_flag_change_gate_fails_closed_and_detects_changes(void)
 	    should_write != 0)
 		return 1;
 	if (wireless_radio_nvram_flag_change_status(-EIO, 0, 1,
+						    &should_write) != EIO ||
+	    should_write != 0)
+		return 1;
+	if (wireless_radio_nvram_flag_change_status(INT_MIN, 0, 1,
 						    &should_write) != EIO ||
 	    should_write != 0)
 		return 1;
@@ -2717,6 +2754,10 @@ test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors(void)
 	snapshots[2].is_up = 0;
 	is_up = 9;
 	if (wireless_radio_interfaces_any_up_status(snapshots, 3, &is_up) != -EACCES ||
+	    is_up != 0)
+		return 1;
+	snapshots[1].status = INT_MIN;
+	if (wireless_radio_interfaces_any_up_status(snapshots, 3, &is_up) != -EIO ||
 	    is_up != 0)
 		return 1;
 

@@ -1,3 +1,12 @@
+# 2027-01-02 — Harden wireless radio errno/status normalization against INT_MIN
+
+- Parent main: `fb6bffe7a97a578bb1de301f5dadb57e0baf1c40`; result: THIS COMMIT.
+- NVRAM flag target/change readers and APCLI/WDS startup errno extractors could negate an arbitrary negative status; INT_MIN caused signed-overflow undefined behavior. Other negative-status helpers could propagate INT_MIN as an invalid RC error for later negation.
+- Added convention-specific `wireless_radio_error_status()` and `wireless_radio_error_errno()`. INT_MIN maps to -EIO or EIO, while normal positive/negative errno conventions remain unchanged. Applied to VIF aggregation, checked NVRAM flags, module presence, rollback and sticky status merges, APCLI/WDS/iNIC startup, manual toggles and notifications. Raw -1 keeps the captured-errno path.
+- Added focused INT_MIN regression assertions across the affected boundaries. Upgraded the radio-policy test to GNU89 + ASan/UBSan with halt-on-error and adjusted the embedded module-probe/manual-toggle source contracts.
+- Pre-commit source/test/CI-contract assertions passed. The exact-SHA Actions run must provide the actual compiler/runtime verification.
+- Parent `fb6bffe7...`: Wireless radio #53286113320 PASS; restart NVRAM #53286113374 PASS; 802.1X rollback #53286113377 PASS; NVRAM audit #53286113390 PASS; Process #53286113402 PASS; MiniUPnP UDP #53286113341 PASS. XY-C1 #53286113333 and Wireless DBDC #53286113460 were IN_PROGRESS at last poll.
+
 # 2027-01-02 — Prevent INT_MIN overflow in wireless restart error normalization
 
 - Parent main SHA: `e255c498e94d1a004f0d47aa9fb6289d66555c46`; resulting commit: THIS COMMIT.

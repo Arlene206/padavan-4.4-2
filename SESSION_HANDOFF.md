@@ -2,28 +2,31 @@
 
 ## Verified repository state
 - Repository: Arlene206/padavan-4.4-2.
-- Parent main before this source slice: e255c498e94d1a004f0d47aa9fb6289d66555c46; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Startup protocol and branch recovery were completed once in this development session; do not repeat.
-- Main-only development; each logical change uses a complete Git tree, one parented commit and a non-force expected-SHA ref update.
+- Parent main before this source slice: fb6bffe7a97a578bb1de301f5dadb57e0baf1c40; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Startup protocol and branch recovery were completed once; do not repeat.
+- Main-only development; each logical change uses a complete tree, one parented commit and a non-force expected-SHA ref update.
 
 ## Completed source slices
 - WAN DHCP stale DAD checker repaired in `179dbf25fb1a5754d972b742bbe14fe04a01e0ab`.
 - `rc_network_sysctl_apply()` preserves the first status/errno pair, including INT_MIN safety: `7981e76f7a856899873c8420feabe25f8836f821`.
-- `rc_tcp_tweaks_apply()` preserves the first positive, raw -1 or encoded negative failure's errno and maps INT_MIN to EIO: `30563f09fd7aa38034f488d019e66bad9eae1f7a`.
-- USB modem module initial-load, initial-unload and post-unload presence probes now map INT_MIN to EIO instead of negating it: `e255c498e94d1a004f0d47aa9fb6289d66555c46`.
-- This slice hardens wireless restart normalization: AP-client snapshot status, startup failure status and startup failure errno now map INT_MIN to EIO (or -EIO for the negative status channel), avoiding signed-overflow UB while preserving normal negative errno values.
+- `rc_tcp_tweaks_apply()` preserves first positive, raw -1 or encoded negative failure errno and maps INT_MIN to EIO: `30563f09fd7aa38034f488d019e66bad9eae1f7a`.
+- USB modem module load/unload probes map INT_MIN to EIO: `e255c498e94d1a004f0d47aa9fb6289d66555c46`.
+- Wireless restart status conversion maps INT_MIN safely to EIO: `fb6bffe7a97a578bb1de301f5dadb57e0baf1c40`.
+- This slice hardens remaining wireless-radio status/errno boundaries: checked flag reads, VIF aggregates, module probes, rollback/sticky merges, APCLI/WDS/iNIC startup, manual toggles and notifications. Convention-specific normalizers map INT_MIN to -EIO or EIO without changing ordinary errno sign semantics. Radio-policy regression now builds under GNU89 ASan+UBSan.
 
 ## Exact-SHA validation checkpoint
-- `179dbf25...`: WAN DHCP callback #53284739697 PASS; AI handoff #53284739665 PASS; workflow size guard #53284739789 PASS; other focused MiniUPnP checks observed PASS.
-- `7981e76f...`: WAN route #53284887050 PASS; Process lifecycle #53284886908 PASS; AP/router #53284887318 PASS; HTTPD #53284886893 PASS; 802.1x #53284887047 PASS; MiniUPnP focused checks PASS; AI docs #53284886975 PASS.
-- `30563f09...`: WAN route #53285241399 PASS, including network sysctl and TCP tweaks GNU89/ASan/UBSan regressions; NVRAM transaction #53285241382 PASS; process inventory/lifecycle #53285241393 and #53285241422 PASS.
-- `e255c498...`: USB modem WDM/NDIS identity run #53285800084 PASS, including `modem_module_reload_policy.c` ASan/UBSan regression and `scripts/check_modem_module_reload.py`. AI handoff docs #53285800078 PASS.
-- On `e255c498...`, XY-C1 #53285800061 was in progress with Build running and TRX/artifact pending; DBDC #53285800174 had both board cross-builds running and uploads pending; NVRAM #53285800215 was in progress after its host regressions passed. No L3 claim is made. The new wireless INT_MIN source/test change requires exact-SHA wireless radio Actions after publication.
+- `179dbf25...`: WAN DHCP callback #53284739697 PASS; AI handoff docs #53284739665 PASS; workflow-size #53284739789 PASS.
+- `7981e76f...`: WAN route #53284887050 PASS; Process #53284886908 PASS; AP/router #53284887318 PASS; HTTPD #53284886893 PASS; 802.1x #53284887047 PASS; MiniUPnP checks PASS; AI docs #53284886975 PASS.
+- `30563f09...`: WAN route #53285241399 PASS, including network sysctl and TCP GNU89/ASan/UBSan regressions; NVRAM #53285241382 PASS; Process #53285241393 and #53285241422 PASS.
+- `e255c498...`: USB modem WDM/NDIS #53285800084 PASS, including modem ASan/UBSan; AI docs #53285800078 PASS.
+- `fb6bffe7...`: Wireless radio #53286113320 PASS, including wireless restart GNU89 ASan/UBSan; restart NVRAM #53286113374 PASS; 802.1X boot rollback #53286113377 PASS; NVRAM audit #53286113390 PASS; Process #53286113402 PASS; MiniUPnP UDP #53286113341 PASS.
+- On `fb6bffe7...`, XY-C1 #53286113333 and Wireless DBDC #53286113460 were IN_PROGRESS at last poll; build/TRX/artifact completion was not established. This commit's radio INT_MIN regressions and updated source contracts require exact-SHA Wireless radio Actions.
+- No MIPS/uClibc L3 or router hardware L4 result is claimed.
 
 ## First tasks for next GPT
-1. Check the exact resulting SHA's Wireless radio state workflow and confirm the wireless restart GNU89/ASan/UBSan regression passes, including the three INT_MIN normalizers.
-2. Reconcile XY-C1 #53285800061, DBDC #53285800174 and NVRAM audit #53285800215 on source SHA `e255c498...`. Count L3 only when Build, TRX verification and artifact upload pass on the same firmware-input SHA.
-3. Continue reviewing negative status normalization helpers for unguarded INT_MIN handling, but patch only when a concrete overflow path and focused sanitizer regression are established.
+1. Check this commit's exact-SHA Wireless radio state Actions; confirm the new INT_MIN cases pass in the ASan/UBSan binary and source-contract checks pass.
+2. Reconcile XY-C1 #53286113333 and Wireless DBDC #53286113460 on SHA `fb6bffe7...`; count L3 only if build, TRX verification and artifact upload pass for the same firmware-input SHA.
+3. Continue reviewing wireless error/status boundaries only for concrete overflow, status-convention leaks or first-error mismatches; preserve GNU89 and fail-closed semantics.
 
 ## Verification discipline
 - Preserve GNU89, firmware ABI/compatibility, fail-closed behavior and exact first-error semantics.
