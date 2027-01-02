@@ -1539,9 +1539,13 @@ test_process_pidfile_batch_recheck_rejects_untracked_generation(
 	pidfile_paths[0] = stale_path;
 	pidfile_paths[1] = live_path;
 
-	/* A validated sibling process is authorized for the shared batch. */
-	pidfile_identity_fake_init(&fake, live_pid, process_name, argv0,
-				   live_start_time);
+	/*
+	 * An unrelated task proves that procfs is complete, while neither
+	 * PID-file generation is present under the target process name.
+	 */
+	pidfile_identity_fake_init(&fake, stale_pid, "inventory-witness",
+				   "/usr/bin/inventory-witness",
+				   live_start_time + 100ULL);
 	scan_error = -1;
 	errno = EINTR;
 	state = process_pidfile_read_identity_set_with_ops(
@@ -1551,9 +1555,13 @@ test_process_pidfile_batch_recheck_rejects_untracked_generation(
 	assert(scan_error == 0 && errno == 0);
 	assert(fake.inventory_scans == 2);
 
-	/* A same-name PID appearing only in the final scan is not authorized. */
-	pidfile_identity_fake_init(&fake, live_pid, process_name, argv0,
-				   live_start_time);
+	/*
+	 * A same-name PID appearing only in the final scan is not authorized.
+	 * Keep the first scan complete with the unrelated inventory witness.
+	 */
+	pidfile_identity_fake_init(&fake, stale_pid, "inventory-witness",
+				   "/usr/bin/inventory-witness",
+				   live_start_time + 100ULL);
 	pidfile_identity_fake_process_init(&fake.extra_process, extra_pid,
 					  process_name, argv0,
 					  live_start_time + 200ULL);
