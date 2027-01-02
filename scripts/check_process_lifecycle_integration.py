@@ -7101,13 +7101,28 @@ assert "saved_errno=release_error;" in ddns_lock_finish_compact
 
 
 for marker in (
-    "IPv6 restart skipped because AP/router mode cannot be verified",
     "IPTV restart skipped because AP/router mode cannot be verified",
     "Internet detection skipped because AP/router mode cannot be verified",
     "DHCP service restart skipped because AP/router mode cannot be verified",
     "bridge configuration skipped because AP/router mode cannot be verified",
 ):
     assert marker in notification_dispatch, marker
+
+ipv6_notification = notification_dispatch.split("RCN_RESTART_IPV6", 1)[1].split("RCN_RESTART_RADV", 1)[0]
+ipv6_notification_compact = "".join(ipv6_notification.split())
+for marker in (
+    "AP/router mode is unavailable; applying an AP-safe IPv6 restart with forwarding disabled",
+    "rc_notify_merge_action_result(action_result,ap_mode_status)",
+    "ipv6_restart_status=full_restart_ipv6_with_forwarding(nvram_ipv6_type,0);",
+    "rc_notify_merge_action_result(action_result,ipv6_restart_status)",
+):
+    assert marker in ipv6_notification if marker.startswith("AP/router mode") else marker in ipv6_notification_compact, marker
+mode_read = ipv6_notification_compact.index("ap_mode_status=get_ap_mode_status(&is_ap_mode);")
+mode_failure = ipv6_notification_compact.index("if(ap_mode_status!=0)", mode_read)
+mode_fallback = ipv6_notification_compact.index("ipv6_restart_status=full_restart_ipv6_with_forwarding(nvram_ipv6_type,0);", mode_failure)
+mode_fallback_merge = ipv6_notification_compact.index("rc_notify_merge_action_result(action_result,ipv6_restart_status)", mode_fallback)
+mode_router_path = ipv6_notification_compact.index("}else{", mode_fallback_merge)
+assert mode_read < mode_failure < mode_fallback < mode_fallback_merge < mode_router_path
 
 di_notification = notification_dispatch.split(
     "strcmp(entry->d_name, RCN_RESTART_DI)", 1
