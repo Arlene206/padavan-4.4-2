@@ -310,6 +310,7 @@ jobs:
           assert "EOVERFLOW" not in config_error
           assert "test_time_conversion_overflow_preserves_cached_state" in test
           assert "test_transaction_einval_preserves_wireless_cache" in test
+          assert "test_transaction_enametoolong_preserves_wireless_cache" in test
           assert "test_invalid_schedule_config_requests_fail_closed_off" in test
           schedule_copy = body(wireless, "wireless_watchdog_schedule_read_value(")
           schedule_copy_compact = "".join(schedule_copy.split())

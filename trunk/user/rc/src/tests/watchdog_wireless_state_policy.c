@@ -200,6 +200,19 @@ static void test_transaction_einval_preserves_wireless_cache(void)
 	assert(requested == 1 && changed == 0);
 }
 
+static void test_transaction_enametoolong_preserves_wireless_cache(void)
+{
+	int requested = 0, changed = 1;
+	int status = ENAMETOOLONG;
+
+	/* A backend errno with the same value as truncation remains UNKNOWN. */
+	assert(watchdog_wireless_schedule_config_error_tag(status) == status);
+	assert(!watchdog_wireless_schedule_config_error_requires_shutdown(status));
+	assert(watchdog_wireless_state_change(status, 1, 0,
+					      &requested, &changed) == ENAMETOOLONG);
+	assert(requested == 1 && changed == 0);
+}
+
 static void test_time_conversion_overflow_preserves_cached_state(void)
 {
 	int requested = 0, changed = 1;
@@ -257,6 +270,7 @@ int main(void)
 	test_reload_marker_rejects_non_boolean_values();
 	test_invalid_schedule_config_requests_fail_closed_off();
 	test_transaction_einval_preserves_wireless_cache();
+	test_transaction_enametoolong_preserves_wireless_cache();
 	test_time_conversion_overflow_preserves_cached_state();
 	puts("watchdog wireless tri-state cache policy: PASS");
 	return 0;
