@@ -47,7 +47,7 @@ jobs:
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror \
             -fsanitize=address,undefined -fno-omit-frame-pointer \
-            -I trunk/user/rc/src \
+            -I trunk/user/rc/src -I trunk/user/shared/src \
             trunk/user/rc/src/tests/usb_printer_p910nd_policy.c \
             -o "$RUNNER_TEMP/usb-printer-p910nd-policy"
           "$RUNNER_TEMP/usb-printer-p910nd-policy"
