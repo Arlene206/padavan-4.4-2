@@ -536,6 +536,27 @@ grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS" || fail "FRPS snapshot read failure 
 grep -Fq 'FRP autostart failed (status=9)' "$AUTOSTART_LOG" || fail "FRPS snapshot failure was not preserved"
 unset NVRAM_FAIL_KEY NVRAM_FAIL_STATUS
 
+# FRPS-only configuration must still dispatch the shared FRP notifier.
+: > "$AUTOSTART_LOG"
+: > "$AUTOSTART_CALLS"
+ENABLE_FRPC=0
+ENABLE_FRPS=1
+export ENABLE_FRPC ENABLE_FRPS
+sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || fail "autostart aborted with FRPS enabled and FRPC disabled"
+grep -Fxq 'frp-notify' "$AUTOSTART_CALLS" || fail "FRPS-only configuration did not start FRP"
+grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS" || fail "FRPS-only configuration blocked DDNSTO"
+
+# With both selectors disabled, the snapshot must not start FRP.
+: > "$AUTOSTART_LOG"
+: > "$AUTOSTART_CALLS"
+ENABLE_FRPC=0
+ENABLE_FRPS=0
+export ENABLE_FRPC ENABLE_FRPS
+sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || fail "autostart aborted with both FRP selectors disabled"
+if grep -Fxq 'frp-notify' "$AUTOSTART_CALLS"; then fail "FRP started with both selectors disabled"; fi
+grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS" || fail "disabled FRP incorrectly blocked DDNSTO"
+unset ENABLE_FRPC ENABLE_FRPS
+
 
 # Persistent script symlinks can be restored from an uploaded storage archive.
 # Boot-time default seeding must neither follow a dangling destination link
