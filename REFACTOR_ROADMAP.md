@@ -1,11 +1,3 @@
-## 2027-01-02 — WINS storage-hotplug selector transition and VLMCSD protected-listener recovery
-
-- Production `b0f36811` fixes the storage-hotplug DHCP option 44 race: `start_stor_apps()` now takes checked WINS selector snapshots before and after `run_samba()`, then uses the common transition policy to refresh DNSMasq if either side is enabled or unknown. Stable disabled→disabled avoids reload. Process lifecycle #53221904953 PASS; same-source XY-C1 #53221904849 and DBDC #53221904931 were still running when checked.
-- Production `027a9bb` covers runtime-firewall VLMCSD stop/recovery; `b621cb7` extends the pending recovery latch to boot preflight so a later verified AP grant also restores KMS and its SRV record after boot-mode NVRAM was unavailable. Firewall #53221130827, DNSMasq #53221130862, Process #53221131277 and AI handoff #53221130858 PASS; XY-C1 #53221131473 also passed Build/TRX/artifact on that source.
-- The later storage-hotplug change requires a fresh exact-source target build. The USB hotplug regression run #53221904894 exposed a stale inline checker; workflow updates `b95c714` and standalone checker updates `9162373` address the obsolete assumptions. Samba stability #53222522651 and AI handoff #53222522667 PASS on checker descendant `9162373`; USB hotplug rerun #53222458221 was still running at the last check. L4 NOT VERIFIED.
-
----
-
 ## 2026-12-30 — Wireless 802.1X boot rollback preserves cleanup errno through PID 1 (CLOSED — exact-source L3 PASS)
 
 - Source commits `4fcff551`/`02115b85` preserve cleanup errno and gate startup on confirmed rollback; exact XY-C1 #52839764074 Build/TRX/artifact and DBDC #52839764308 both-board builds PASS. L4 NOT VERIFIED.
@@ -52,31 +44,19 @@
 
 ## 2026-12-10 — PID 1 notification queue race fixed; XY-C1 L3 verified
 
-- Fix `4a76ac4` serializes queue-marker validation/removal under the producer flock, preventing a racing enqueue from being lost; the lock is released before dispatch. Regression `95c3467` adds forked contention and source-order checks; queue/HTTPD/process/inventory/NVRAM/AI/workflow-size checks PASS.
-- Exact production SHA `4a76ac4ced37e667e73154d4a958b7e11c374e58`: XY-C1 #48692477634 Build/TRX/artifact PASS; artifact #16477182677 (12,998,452 bytes, SHA-256 `00c6ec005a9ef75a12c93e476fae9491a9d0f54c7174af9766297f9d269993b2`), TRX 13,045,423 bytes. L3 applies to that SHA only; L4 NOT VERIFIED.
-
+- Fix `4a76ac4` serializes queue-marker validation/removal under producer flock; forked contention regression `95c3467`. Exact production SHA `4a76ac4ced37e667e73154d4a958b7e11c374e58`: XY-C1 #48692477634 Build/TRX/artifact PASS (artifact #16477182677); L4 NOT VERIFIED.
 ## 2026-12-10 — Validate WAN DHCP route cleanup and static next-hop safety
 
-- Fixes `6fac5c4`/`071abab`/`16c9de6`/`8a1ed24`/`0d9d709`/`168482c` validate persisted gateways and static next hops, and preserve the RFC3442 IPTV on-link default-route sentinel `0.0.0.0` through teardown/rollback. Invalid aliases, multicast, loopback, reserved and broadcast next hops are rejected before route changes.
-- WAN DHCP callback #48508488370 and HTTPD #48508488343 PASS on `168482c8d2d2cb48b990e4e0821887d81058850e`; WAN route #48508250280 and firewall #48508250252 PASS on `0d9d70931ea03231e5de1bb1163a92ba332989c0`. The stale checker failure on that SHA was corrected by `168482c`.
-- Later caller review of DHCP route apply/rollback found no additional reproducible defect. Subsequent paired-radio startup rollback work is recorded in later entries; no hardware L4 claim here.
-
+- Fixes `6fac5c4` through `168482c` validate gateways/next hops and preserve IPTV RFC3442 on-link `0.0.0.0`; WAN callback/HTTPD #48508488370/#48508488343 and route/firewall #48508250280/#48508250252 PASS on recorded exact SHAs. No additional caller defect; L4 NOT VERIFIED.
 ## 2026-12-10 — LPRng queue-owner lifecycle: exact firmware validation complete
 
-- Product SHA `20926c9aafc79437132d727b2085e8251aee8f11` implements generation-aware job/destination ownership, UNKNOWN-worker preservation, atomic PID+generation completion and strict decimal SERVER parsing with errno preservation.
-- LPRng #48434791057, SIGCHLD #48434967629, Process #48434791175, HTTPD #48434791099/#48434967535 and NVRAM #48434791025 PASS. Same-source XY-C1 #48434791046 Build/TRX/artifact PASS; artifact #16350215915 (12,989,019 bytes, SHA-256 `6eb53a90cf630ade155b488bf616fa689e9d1b71ab20bddf3625ed57215e37a6`). L3 applies to this SHA only; L4 NOT VERIFIED.
-
+- Product SHA `20926c9aafc79437132d727b2085e8251aee8f11` adds generation-aware queue/destination ownership and strict SERVER parsing. LPRng #48434791057, SIGCHLD #48434967629, Process #48434791175, HTTPD #48434791099/#48434967535, NVRAM #48434791025 and XY-C1 #48434791046 Build/TRX/artifact PASS; L4 NOT VERIFIED.
 ## 2026-12-10 — BusyBox runsvdir signal and child lifecycle
 
-- Control signals use masked `volatile sig_atomic_t` pending bits. During `-s SCRIPT`, `wait()` can reap a runsv service child; a callback now clears its `sv[].pid` and schedules a rescan. Script-wait EINTR retries are bounded to eight.
-- GNU89/Werror/ASan/UBSan runsvdir workflow #48406884304 PASS on `55410e690bf839c26e85738ef246621ec4ad7a62`; both policy binaries and source checker passed. Process inventory #48406884279 and HTTPD #48406884413 PASS; USB #48406884623 PASS. NVRAM #48406884330 was in progress at last check. No firmware/TRX/L4 claim.
-
-
+- Bounded EINTR retry and signal-safe child reap/rescan fix verified by runsvdir GNU89/Werror/ASan/UBSan #48406884304, Process #48406884279, HTTPD #48406884413 and USB #48406884623 PASS. NVRAM was pending then; no firmware/L4 claim.
 ## 2026-12-08 — Revalidate PID generations after full daemon scans
 
-- IAPP, Redsocks, Adbyby and ZeroTier now stage PID/start_time identities and revalidate complete candidate sets before publishing. Extant changed/unreadable candidates return UNKNOWN with no partial snapshot.
-- Deterministic late-PID reuse regressions block signals and cleanup; IAPP/Redsocks/Adbyby host CI passed. ZeroTier host and XY-C1 L3 checks PASS on exact SHAs; physical-router L4 remains unverified.
-
+- Full procfs scans revalidate PID/start-time identities before publication; this closes PID-reuse exposure during long scans. GNU89 process-inventory tests and exact Actions evidence are retained in `dev_log.md`.
 ## 2026-12-07 — Reject non-unicast IPv6 SIT tunnel addresses and 6rd prefixes
 
 - Reuse the shared IPv6 unicast policy in both 6IN4/6RD preflight and direct SIT startup. 6RD masks ignored host bits before classifying its canonical delegated prefix; invalid values are rejected before stopping the previous DHCPv6 client.

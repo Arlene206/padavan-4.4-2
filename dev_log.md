@@ -1,3 +1,10 @@
+## 2027-01-02 — Keep roadmap below the AI handoff size cap
+
+- Removed the duplicate latest WINS/VLMCSD block already recorded in `SESSION_HANDOFF.md` and `dev_log.md`; compacted five completed historical entries while retaining their core outcomes and relevant validation references.
+- `REFACTOR_ROADMAP.md` is now 129479 UTF-8 bytes, below the 131,072-byte handoff contract limit with margin. Documentation-only change.
+
+---
+
 ## 2027-01-02 — Accept split-line storage function signature in WINS checker
 
 - The Samba rerun on `fa68ca36ab2e76814f2723063160be8864954bd3` passed the inline workflow stage but the standalone `check_samba_wins_restart_refresh.py` failed because it searched for `int start_stor_apps(void)`; the actual C definition uses the valid split-line form `int\nstart_stor_apps(void)`.
