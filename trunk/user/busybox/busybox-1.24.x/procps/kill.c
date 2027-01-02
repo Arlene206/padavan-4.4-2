@@ -347,6 +347,7 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 		unsigned int i;
 		int ret = 2; /* compat: exitcode 2 is "no one was signaled" */
 		int scan_error = 0, allocation_error = 0;
+		int non_init_pid_seen = 0;
 		int signal_error = 0, resume_error = 0;
 		pid_t error_pid = 0;
 		int stop_requested = signo != SIGSTOP && signo != SIGCONT;
@@ -369,6 +370,9 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 		/* Stage targets; no individual process is signalled during this scan. */
 		errno = 0;
 		while ((p = procps_scan(p, PSSCAN_PID|PSSCAN_SID|PSSCAN_START_TIME)) != NULL) {
+			/* PID 1 alone is not evidence of a complete procfs mount. */
+			if (p->pid > 1)
+				non_init_pid_seen = 1;
 			if (p->sid == (unsigned)sid
 			 || p->sid == 0
 			 || p->pid == (unsigned)pid
@@ -397,8 +401,11 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 
 		if (errno != 0)
 			scan_error = errno;
-		if (!killall5_inventory_is_complete(scan_error))
+		if (!killall5_inventory_is_complete(scan_error, non_init_pid_seen)) {
+			if (scan_error == 0)
+				scan_error = EIO;
 			goto resume;
+		}
 
 		/*
 		 * Preflight every staged PID generation before the first per-PID

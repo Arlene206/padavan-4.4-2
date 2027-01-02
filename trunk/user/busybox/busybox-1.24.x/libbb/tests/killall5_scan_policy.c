@@ -15,9 +15,15 @@ static void test_omit_pid_requires_a_complete_positive_number(void)
 
 static void test_incomplete_inventory_never_authorizes_signals(void)
 {
-    assert(killall5_inventory_is_complete(0));
-    assert(!killall5_inventory_is_complete(EIO));
-    assert(!killall5_inventory_is_complete(EACCES));
+    assert(killall5_inventory_is_complete(0, 1));
+    assert(!killall5_inventory_is_complete(EIO, 1));
+    assert(!killall5_inventory_is_complete(EACCES, 1));
+}
+
+static void test_empty_or_pid1_only_inventory_is_incomplete(void)
+{
+    /* No non-init PID means procfs may be unmounted or otherwise incomplete. */
+    assert(!killall5_inventory_is_complete(0, 0));
 }
 
 static void test_resume_requires_a_successful_requested_stop(void)
@@ -103,6 +109,7 @@ int main(void)
 {
     test_omit_pid_requires_a_complete_positive_number();
     test_incomplete_inventory_never_authorizes_signals();
+    test_empty_or_pid1_only_inventory_is_incomplete();
     test_resume_requires_a_successful_requested_stop();
     test_staging_allocation_error_is_preserved();
     test_current_pid_generation_is_signalable();

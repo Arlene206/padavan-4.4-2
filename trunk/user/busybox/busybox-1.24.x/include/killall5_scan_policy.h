@@ -16,9 +16,11 @@ enum killall5_generation_decision {
     KILLALL5_GENERATION_SIGNAL = 1
 };
 
-static inline int killall5_inventory_is_complete(int scan_error)
+/* An empty or PID-1-only /proc view cannot prove the target inventory. */
+static inline int
+killall5_inventory_is_complete(int scan_error, int non_init_pid_seen)
 {
-    return scan_error == 0;
+    return scan_error == 0 && non_init_pid_seen != 0;
 }
 
 /* Only undo a cohort stop that this invocation successfully established. */
