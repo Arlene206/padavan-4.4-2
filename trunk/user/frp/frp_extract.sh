@@ -33,8 +33,8 @@ if [ -e "$frp_target" ]; then
 			[ -s "$frp_target/$frp_binary" ] ||
 			fail "existing package directory is incomplete ($frp_binary missing)"
 	done
-	# A complete extraction is reusable and needs no archive mutation.
-	exit 0
+	# Do not trust a prior build's nonempty filenames as release provenance.
+	# The existing binaries are compared with the pinned archive below.
 fi
 
 # The downloader validates the cache before Make starts extraction, but
@@ -111,6 +111,29 @@ for frp_binary in frpc frps; do
 		[ -s "$frp_staged_package/$frp_binary" ] ||
 		fail "archive is missing a nonempty regular $frp_binary binary"
 done
+
+# A previous build may have left a directory with plausible filenames but
+# untrusted bytes. Reuse it only after comparing both binaries with the
+# freshly extracted, pinned archive snapshot.
+if [ -e "$frp_target" ] || [ -L "$frp_target" ]; then
+	[ -d "$frp_target" ] && [ ! -L "$frp_target" ] ||
+		fail "existing package path changed during verification"
+	for frp_binary in frpc frps; do
+		[ -f "$frp_target/$frp_binary" ] &&
+			[ ! -L "$frp_target/$frp_binary" ] &&
+			[ -s "$frp_target/$frp_binary" ] ||
+			fail "existing package directory changed during verification ($frp_binary)"
+		frp_staged_digest_line=$(sha256sum "$frp_staged_package/$frp_binary") ||
+			fail "cannot hash verified $frp_binary"
+		frp_existing_digest_line=$(sha256sum "$frp_target/$frp_binary") ||
+			fail "cannot hash existing $frp_binary"
+		frp_staged_digest=${frp_staged_digest_line%% *}
+		frp_existing_digest=${frp_existing_digest_line%% *}
+		[ "$frp_existing_digest" = "$frp_staged_digest" ] ||
+			fail "existing package binary differs from the pinned release ($frp_binary)"
+	done
+	exit 0
+fi
 
 # The stage lives beside the destination, so rename publishes the complete
 # package atomically and cannot expose a partially extracted directory.

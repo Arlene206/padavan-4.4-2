@@ -106,6 +106,9 @@ for marker in (': "${FRP_SHA256:?FRP_SHA256 is required for package extraction}"
                'cat "$frp_archive" > "$frp_archive_snapshot"',
                'tar -tzf "$frp_archive_snapshot"',
                'tar -xzf "$frp_archive_snapshot" -C "$frp_stage"',
+               'frp_staged_digest_line=$(sha256sum "$frp_staged_package/$frp_binary")',
+               'frp_existing_digest_line=$(sha256sum "$frp_target/$frp_binary")',
+               '[ "$frp_existing_digest" = "$frp_staged_digest" ]',
                'mv -nT "$frp_staged_package" "$frp_target"',
                '[ -e "$frp_staged_package" ] || [ -L "$frp_staged_package" ]',
                '*"/../"*', '*"/./"*', 'if [ -L "$frp_target" ]; then',
@@ -115,23 +118,27 @@ for marker in (': "${FRP_SHA256:?FRP_SHA256 is required for package extraction}"
                '[ -s "$frp_staged_package/$frp_binary" ]',
                "trap 'frp_cleanup_stage' 0"):
     require(marker in frp_extract_helper, f"FRP extraction helper omits {marker}")
-frp_idempotence_case = frp_extract_test.partition("# A complete package is reused by the extractor")[2].partition(
-    'echo "FRP complete extraction is idempotent: PASS"')[0]
+frp_idempotence_case = frp_extract_test.partition("# Reuse a previously published directory")[2].partition(
+    'echo "FRP existing package reuse requires the pinned digest: PASS"')[0]
 require('cp "$repo_root/trunk/user/frp/frp_download.sh" "$fixture_dir/frp_download.sh"' in frp_extract_test and
         'archive_sha256=$(sha256sum "$archive"' in frp_extract_test and
-        frp_extract_test.count('FRP_SHA256="$archive_sha256"') >= 6 and
+        frp_extract_test.count('FRP_SHA256="$archive_sha256"') >= 8 and
         'FRP extraction rechecks the pinned archive digest: PASS' in frp_extract_test and
         'FRP extraction uses one verified archive snapshot across both tar passes: PASS' in frp_extract_test and
         'FRP final publish refuses a raced symlink directory: PASS' in frp_extract_test and
         '[ "$1" = "-nT" ]' in frp_extract_test and
         'FRP_RACE_REPLACEMENT="$alternate_archive"' in frp_extract_test and
-        'PATH="$mockbin:$PATH" FRP_NAME="$name" FRP_ARCHIVE="$name.tar.gz" /bin/sh ./frp_extract.sh' in frp_idempotence_case and
+        'FRP_SHA256="$archive_sha256"' in frp_idempotence_case and
+        '[ "$(wc -l < "$tar_log")" -eq 2 ]' in frp_idempotence_case and
+        'frp_staged_digest' in frp_extract_helper and
         'make --no-print-directory' not in frp_idempotence_case and
         'copy_helpers "$failed_work"' in frp_extract_test and
         'copy_helpers "$unsafe_work"' in frp_extract_test,
-        "FRP extraction idempotence must isolate the extractor from the verified-download prerequisite")
+        "FRP existing-package reuse must compare both binaries against the verified archive snapshot")
 for marker in ("FRP extraction publishes a complete package: PASS",
-               "FRP complete extraction is idempotent: PASS",
+               "FRP existing package reuse verifies pinned binary content: PASS",
+               "FRP existing package substitution is rejected: PASS",
+               "FRP existing package reuse requires the pinned digest: PASS",
                "FRP failed extraction leaves no partial package: PASS",
                "FRP extraction retry after failure: PASS",
                "FRP archive traversal is rejected before extraction: PASS",

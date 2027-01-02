@@ -163,17 +163,58 @@ for stage in "$publish_work"/."$name".extract.*; do
 done
 echo "FRP final publish refuses a raced symlink directory: PASS"
 
-# A complete package is reused by the extractor without any tar operation.
-cat > "$mockbin/tar" <<'MOCK_NO_TAR'
+# Reuse a previously published directory only after checking it against
+# the freshly extracted bytes from the pinned archive.
+cat > "$mockbin/tar" <<'MOCK_COUNT_TAR'
 #!/bin/sh
-exit 90
-MOCK_NO_TAR
+set -eu
+printf '%s\n' "$1" >> "$FRP_TAR_LOG"
+exec "$FRP_REAL_TAR" "$@"
+MOCK_COUNT_TAR
 chmod 0700 "$mockbin/tar"
+tar_log="$test_root/reuse-tar.log"
 (
 	cd "$work"
-	PATH="$mockbin:$PATH" FRP_NAME="$name" FRP_ARCHIVE="$name.tar.gz" /bin/sh ./frp_extract.sh
-) || fail "complete package was not safely reused"
-echo "FRP complete extraction is idempotent: PASS"
+	FRP_NAME="$name" FRP_ARCHIVE="$name.tar.gz" FRP_SHA256="$archive_sha256" \
+	FRP_REAL_TAR="$real_tar" FRP_TAR_LOG="$tar_log" PATH="$mockbin:$PATH" /bin/sh ./frp_extract.sh
+) || fail "verified complete package was not safely reused"
+[ "$(wc -l < "$tar_log")" -eq 2 ] ||
+	fail "existing package reuse skipped archive listing or extraction"
+[ "$(cat "$work/$name/frpc")" = "frpc fixture binary" ] ||
+	fail "verified package reuse changed the existing FRPC binary"
+echo "FRP existing package reuse verifies pinned binary content: PASS"
+
+# A complete-looking but substituted package must not bypass the pinned
+# archive digest merely because both expected filenames are nonempty.
+forged_work="$test_root/forged-work"
+mkdir -p "$forged_work/$name"
+copy_helpers "$forged_work"
+cp "$archive" "$forged_work/$name.tar.gz"
+printf 'forged frpc\n' > "$forged_work/$name/frpc"
+printf 'forged frps\n' > "$forged_work/$name/frps"
+if (
+	cd "$forged_work"
+	FRP_NAME="$name" FRP_ARCHIVE="$name.tar.gz" FRP_SHA256="$archive_sha256" /bin/sh ./frp_extract.sh
+) >/dev/null 2>&1; then
+	fail "complete-looking substituted package bypassed release integrity checks"
+fi
+[ "$(cat "$forged_work/$name/frpc")" = "forged frpc" ] ||
+	fail "rejected existing FRPC package was overwritten"
+[ "$(cat "$forged_work/$name/frps")" = "forged frps" ] ||
+	fail "rejected existing FRPS package was overwritten"
+for stage in "$forged_work"/."$name".extract.*; do
+	[ ! -e "$stage" ] || fail "substituted-package rejection leaked a staging directory"
+done
+echo "FRP existing package substitution is rejected: PASS"
+
+# Existing packages cannot skip the mandatory pinned release digest.
+if (
+	cd "$work"
+	FRP_NAME="$name" FRP_ARCHIVE="$name.tar.gz" /bin/sh ./frp_extract.sh
+) >/dev/null 2>&1; then
+	fail "existing package reuse accepted a missing release digest"
+fi
+echo "FRP existing package reuse requires the pinned digest: PASS"
 
 # A failed extraction may write into the private stage, but never the final
 # package path; the trap must remove every partial file before returning.
