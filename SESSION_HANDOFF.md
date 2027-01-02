@@ -1,5 +1,11 @@
 # Session handoff — 2027-01-02
 
+## Latest Actions contract repair — radio schedule snapshot consumers
+- Parent main: `f1c70d74bafc0099c7d52a8fe34c02da18b1e558`. Wireless run `#53312289174` step 5 and watchdog run `#53312289021` step 13 both failed only because their inline source assertions still expected generic `wireless_apcli_snapshot_int()` for the `radio_key`. The actual code uses the new strict binary transaction reader; both checks now require `wireless_apcli_snapshot_binary_flag()`.
+- The strict-reader production change in `f1c70d74bafc0099c7d52a8fe34c02da18b1e558` is unchanged. Its exact XY-C1 run `#53312289062` was still at cache setup, and DBDC `#53312289326` was compiling both boards; TRX/artifact verification not yet available. iNIC `#53312289037` passed.
+- Next: inspect new wireless/watchdog reruns and the exact XY-C1/DBDC build, TRX and artifact statuses. Continue checking strict-selector consumers after CI contract alignment. Physical router L4 remains NOT VERIFIED.
+
+
 ## Latest production slice — strict NVRAM snapshot reads for radio selectors
 - Parent main: `27222659c27c55827c3df8d904faf805f668e4b1`. Four remaining radio selector reads used generic `wireless_apcli_snapshot_int()`: restart-start target, active WISP identity, radio schedule status, and watchdog's combined schedule snapshot. All now use new `wireless_apcli_snapshot_binary_flag()` inside the same existing NVRAM transaction and reject values outside 0/1.
 - The strict reader is deliberately limited to `rt_radio_x`/`wl_radio_x`; AP-client mode, WISP/STA-auto selectors and guest schedule flags keep their separate existing contracts. Standalone checker and inlined workflow contract pin all four migrated consumers. Pre-commit source matrix PASS.

@@ -390,7 +390,7 @@ jobs:
               "wireless_radio_schedule_state_status_internal(int is_5g, int *enabled_state,")
           radio_compact = "".join(radio.split())
           radio_begin = radio_compact.index("nvram_transaction_begin(&transaction)")
-          radio_enable = radio_compact.index("wireless_apcli_snapshot_int(&transaction,radio_key,&enabled)")
+          radio_enable = radio_compact.index("wireless_apcli_snapshot_binary_flag(&transaction,radio_key,&enabled)")
           radio_windows = radio_compact.rindex("wireless_radio_schedule_read_value(&transaction,")
           radio_config_gate = radio_compact.index(
               "wireless_guest_schedule_config_status(date,weekday_time,weekend_time)"

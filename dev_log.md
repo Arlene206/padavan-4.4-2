@@ -1,4 +1,9 @@
-# 2027-01-02 — Make all transactional radio selector reads strictly binary
+# 2027-01-02 — Align wireless and watchdog schedule contracts with strict radio snapshots
+
+- Exact wireless run `#53312289174` on `f1c70d74bafc0099c7d52a8fe34c02da18b1e558` failed at step 5 because the schedule source assertion still searched for `wireless_apcli_snapshot_int()` on `radio_key`. Exact watchdog run `#53312289021` failed at step 13 on the same stale marker. The production readers now deliberately use `wireless_apcli_snapshot_binary_flag()`; both workflow contracts are updated to require it.
+- These are source-checker mismatches caused by the new strict consumer; no runtime regression was reported by these steps. The standalone wireless checker and the inline strict-radio contract already pin all four transactional consumers.
+- XY-C1 run `#53312289062` was still at the ccache setup stage; DBDC run `#53312289326` was building both boards. Exact TRX and artifact verification are pending.
+
 
 - A continued scan found four remaining `rt_radio_x`/`wl_radio_x` consumers still passing those keys through the general `wireless_apcli_snapshot_int()` parser: restart-start radio target, active WISP band resolution, radio schedule status, and the combined watchdog radio/guest snapshot. This bypassed the strict helper already added for direct MLME/manual reads.
 - Added `wireless_apcli_snapshot_binary_flag()`, retaining the existing transaction and checked-value copy while using the strict binary parser. Migrated all four radio-key reads; mode, WISP, STA-auto and guest schedule integers retain their existing parsing semantics.
