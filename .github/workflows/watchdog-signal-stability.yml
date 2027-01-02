@@ -321,6 +321,11 @@ jobs:
           schedule_copy = body(wireless, "wireless_watchdog_schedule_read_value(")
           schedule_copy_compact = "".join(schedule_copy.split())
           assert "wireless_guest_schedule_value_copy_status(" in schedule_copy_compact
+          read_status_at = schedule_copy_compact.index("status=rc_wan_nvram_read_status(api_result,saved_errno);")
+          read_error_at = schedule_copy_compact.index("if(status!=0)returnstatus;")
+          copy_status_at = schedule_copy_compact.index("status=wireless_guest_schedule_value_copy_status(")
+          tagged_copy_at = schedule_copy_compact.index("if(status==EOVERFLOW)returnwatchdog_wireless_schedule_config_error_tag(ENAMETOOLONG);")
+          assert read_status_at < read_error_at < copy_status_at < tagged_copy_at
           assert "if(status==EOVERFLOW)returnwatchdog_wireless_schedule_config_error_tag(ENAMETOOLONG);" in schedule_copy_compact
           schedule_snapshot = body(wireless, "wireless_watchdog_schedule_snapshot_status(int is_5g,")
           snapshot_compact = "".join(schedule_snapshot.split())

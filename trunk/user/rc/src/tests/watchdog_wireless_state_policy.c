@@ -205,8 +205,7 @@ static void test_transaction_enametoolong_preserves_wireless_cache(void)
 	int requested = 0, changed = 1;
 	int status = ENAMETOOLONG;
 
-	/* A backend errno with the same value as truncation remains UNKNOWN. */
-	assert(watchdog_wireless_schedule_config_error_tag(status) == status);
+	/* Raw backend errors bypass the parser/copy error tag. */
 	assert(!watchdog_wireless_schedule_config_error_requires_shutdown(status));
 	assert(watchdog_wireless_state_change(status, 1, 0,
 					      &requested, &changed) == ENAMETOOLONG);
