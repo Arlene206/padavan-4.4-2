@@ -262,7 +262,7 @@ up_restore = wan_up_compact.index("if(status<0)errno=stop_errno;", up_log)
 up_return = wan_up_compact.index("returnstatus;", up_restore)
 assert up_stop < up_failure < up_errno < up_log < up_restore < up_return
 
-wan_down_start = SOURCE.index("int wan6_down(", wan_start)
+wan_down_start = SOURCE.index("static int" + chr(10) + "wan6_down_internal(", wan_start)
 wan_down_compact = "".join(SOURCE[wan_down_start:].split())
 down_stop = wan_down_compact.index("stop_status=stop_dhcp6c();")
 down_failure = wan_down_compact.index("if(stop_status!=0){", down_stop)

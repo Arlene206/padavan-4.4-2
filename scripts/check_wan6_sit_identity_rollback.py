@@ -234,7 +234,7 @@ def main() -> None:
     assert "cleanup_status=WAN6_EVAL_STATUS(eval(" in sit_compact
     stop_sit_eval = function_body(SOURCE, "int stop_sit_tunnel(void)")
     assert "return WAN6_EVAL_STATUS(eval(" in stop_sit_eval
-    wan_down = function_body(SOURCE, "int wan6_down(")
+    wan_down = function_body(SOURCE, "static int" + chr(10) + "wan6_down_internal(")
     assert "operation_status = WAN6_EVAL_STATUS(eval(" in wan_down
     print("WAN SIT rollback integration and unique test registration: PASS")
 
