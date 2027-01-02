@@ -299,8 +299,7 @@ assert "cannot determine NDIS interface state" in ndis
 assert ndis.index("if (interface_probe_status != 0)") < ndis.index("get_modem_mtu_status(&ndis_mtu)")
 assert "is_interface_exist(ndis_ifname)" not in ndis
 assert probe_contract in ndis_stop_without_whitespace
-identity_stop_source = body(USB_SOURCE, "stop_wan_usbnet_for_identity(const char *expected_ifname, int expected_devnum)")
-identity_stop_compact = "".join(identity_stop_source.split())
+identity_stop = body(USB_SOURCE, "stop_wan_usbnet_for_identity(const char *expected_ifname, int expected_devnum)")
 assert "get_interface_flags((char *)expected_ifname)" in identity_stop
 assert "if (!interface_present)" in identity_stop
 assert "errno = ENOENT;" in identity_stop

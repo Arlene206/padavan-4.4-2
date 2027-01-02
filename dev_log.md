@@ -1,3 +1,13 @@
+## 2027-01-02 — Fix the USB modem checker’s undefined identity-stop variable
+
+- Base main SHA: 60e3497aafb81f314abd50e86749c59f36915dc6; resulting commit: THIS COMMIT.
+- Exact SHA a30acf7e61977f54c33b2a7bda80afdfe2d57008 USB modem identity #53263265173 failed after the earlier modem startup-policy and broad lifecycle assertions passed. The new check assigned the function body to identity_stop_source but asserted against undefined identity_stop (NameError at scripts/check_modem_wan_start_status.py:304). Replaced the stray compact assignment with the actual identity_stop variable.
+- The same checker failure also caused XY-C1 #53263265187's source-validation stage to fail before the workflow could proceed to firmware steps. The job reports Build XY-C1, TRX and artifact upload SKIPPED; this is not firmware L3.
+- Exact SHA a30 WAN DHCP callback #53263265159 PASS; AI handoff #53263265252 PASS; workflow-size guard #53263265258 PASS. WAN teardown #53263265142 had a distinct stale duplicate ordering assertion and is repaired by the immediately preceding workflow-only commit 60e3497aafb81f314abd50e86749c59f36915dc6; its exact run #53263496573 was still IN_PROGRESS at last poll.
+- This commit is checker-only plus relay docs. It enables the exact-head USB identity/XY-C1 validation to progress to actual C-level compile and the remaining firmware steps. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Remove the final stale WAN teardown stop assertion
 
 - Base main SHA: a30acf7e61977f54c33b2a7bda80afdfe2d57008; resulting commit: THIS COMMIT.
