@@ -2,45 +2,43 @@
 
 ## Repository state
 - Repository: Arlene206/padavan-4.4-2; authorized branch: main.
-- Current main before this handoff refresh: 437a6ade93da00f1ea4531493923d36a224ae2df. Fetch the live ref before any next write.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify.
-- Startup recovery and branch verification were completed once this conversation. Do not repeat the broad audit.
-- Firmware production source SHA: 3805c1c801693a80c51aedcbac8ee31b2857108f. Comparing it with current main shows only handoff/dev-log and two shell-test files changed afterward; no production firmware source or build-filter changed.
+- Live main at this checkpoint: f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
+- Startup recovery, protocol and branch-state verification were completed once this session. Do not repeat the broad audit.
+- This session's production-source commit is `ef08f6f27d1afdf682ac4d87405fdb0491072e71`; the workflow-contract follow-up is `f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b`.
+- No force pushes, feature branches, or PRs. Continue with full blob set → complete tree → parented commit → non-force expected-SHA main update.
 
-## Completed production fix — BusyBox killall procfs completeness
-- Commit 3805c1c801693a80c51aedcbac8ee31b2857108f: procps_killall_inventory_is_complete() now requires an independent non-init PID and no longer accepts matched_self as proof that procfs is complete. Self-match remains in the final name-result policy.
-- Added the GNU89 policy regression, source-checker guard, XY-C1 input filter and symmetric DBDC push/PR filter coverage.
-- Exact production SHA BusyBox procps regression #53298854351 PASS.
-- XY-C1 #53298854452 PASS on this exact SHA: Build XY-C1, TRX verification and artifact upload. Artifact #18466900939, XY-C1-firmware-3805c1c801693a80c51aedcbac8ee31b2857108f, 13,105,221 bytes.
-- Wireless DBDC #53298854264 PASS on the same SHA for both targets:
-  - JCG-836PRO: cross-build, DBDC RC/TRX verification and artifact upload PASS; artifact #18466203733, 21,694,404 bytes.
-  - JCG-Q10Pro: cross-build, DBDC RC/TRX verification and artifact upload PASS; artifact #18465869124, 18,560,872 bytes.
-- Combined firmware L3 gate is CLOSED for SHA 3805c1c. Hardware L4 remains NOT VERIFIED.
+## Completed production fix — RT3352 radio wake with all VIFs down
+- In `trunk/user/rc/src/net_wifi.c`, `mlme_radio_rt_apply()` previously selected `find_wlan_if_up(0)` only under `USE_RT3352_MII`. After a scheduled-off restart every registered VIF may be DOWN, so this helper returned NULL and manual radio wake stopped with `-ENODEV` before issuing the MLME power command.
+- Changed the RT 2.4 GHz path to use the already-shared `find_wlan_if_for_radio_control(0)`: it prefers an UP VIF and otherwise selects the first present registered VIF, while still failing closed when no VIF exists.
+- Added a semantic caller assertion to `scripts/check_wireless_radio_control_error.py`. The existing `wlan_ifname_lookup_policy.c` GNU89 regression already covers DOWN-main fallback, later-UP priority, missing interfaces and invalid input; the source contract now pins the production RT path to that tested helper.
+- Product commit: `ef08f6f27d1afdf682ac4d87405fdb0491072e71` (`fix(wireless): allow RT3352 radio wake with down VIFs`).
+- Its first Wireless radio-state run #53302076113 exposed a stale embedded workflow assertion that still expected the old RT3352 special case; the assertion was updated, not weakened, in commit `f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b` (`test(wireless): assert RT3352 down-VIF radio lookup`).
+- Exact follow-up Wireless radio-state run #53302184331 PASS, including the updated source contract and GNU89 policy test.
 
-## Completed production fix — FRP watchdog crontab preflight
-- Commit 72faac6add9ce216736444cdf26b891d8608e6a1 fixed a real fail-closed regression in frp_manage_watchdog_cron(): the joined device pattern included *:*, which matched every colon-separated pair and rejected valid crontab preflight. The code now validates each numeric device ID separately, then compares them for same-filesystem rename safety.
-- Pre-fix FRP run #53298693335 failed at valid-crontab preflight on SHA f3d32340; exact post-fix #53298730579 PASS. Diagnostic improvements in e058f754aa038a63266d466ab553a9d54e6e8962 retained logger output; exact FRP lifecycle #53300065533 PASS.
+## Exact-SHA verification
+- Product source SHA `ef08f6f27d1afdf682ac4d87405fdb0491072e71`:
+  - NVRAM transaction boundary audit #53302076026 PASS.
+  - Process inventory/lifecycle regression #53302076081 PASS.
+  - AP/router checked-consumer #53302076145, iNIC signal lifecycle #53302076020, Wireless 802.1X rollback #53302076082, process inventory #53302076015, USB modem identity #53302076006, wireless restart marker #53302076096, HTTPD security #53302076144 and watchdog signal lifecycle #53302076086 PASS.
+  - Wireless radio-state #53302076113 FAIL was an obsolete workflow assertion; corrected in the descendant workflow-only commit `f47168b`, whose corresponding exact run #53302184331 PASS.
+  - XY-C1 Firmware Validation #53302076143 was still IN_PROGRESS at the last poll, active at `Build XY-C1`; TRX verification and artifact upload pending.
+  - Wireless DBDC #53302075994 was still IN_PROGRESS, both JCG-Q10Pro and JCG-836PRO jobs active at `Cross-build firmware`; RC/TRX verification and artifact uploads pending.
+- Workflow-only SHA `f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b`:
+  - Wireless radio-state #53302184331 PASS; HTTPD security #53302183847 PASS; workflow-size #53302183923 PASS; AI handoff validation #53302184078 PASS.
+  - XY-C1 host workflow #53302183894 PASS but intentionally skipped firmware Build/TRX/artifact because this commit changes only workflow text. It is not a firmware L3 result.
+- Do not claim firmware L3 for `ef08f6f` until its own XY-C1 Build + TRX + artifact and both DBDC board build + RC/TRX + artifact all PASS on that same source SHA. Hardware L4 remains NOT VERIFIED.
 
-## FRP atomic selector snapshot regressions
-- 9bbabcd582a36f7e1567d1f0e9792ea6316d5a5e updated the autostart fixture to implement get_snapshot_checked -- frpc_enable frps_enable, including failure of either selector.
-- 49a5620d2c5542d9ea2e5a783ef86dc0395d56dc corrected the expected atomic-snapshot diagnostic; process-lifecycle #53299482661 PASS.
-- b22d20a700f20eb6d440f1d2c950fa09fe77ea69 added FRPS-only and both-disabled cases; process/lifecycle #53299824874 PASS and inventory #53299824843 PASS.
-- Exact e058 process inventory #53300065554 PASS.
+## First task for the next session
+1. Poll exact push runs #53302076143 and #53302075994 for source SHA `ef08f6f27d1afdf682ac4d87405fdb0491072e71`. Confirm XY-C1 Build, TRX verification and artifact upload, plus both DBDC board builds, RC/TRX checks and artifacts. If any fail, inspect the first failing step and fix the cause; do not treat the host-only descendant as a substitute.
+2. While long firmware jobs are pending, proceed with another distinct caller-backed P1 source defect; do not repeat the lifecycle/procfs audit already completed.
+3. Keep the exact-SHA run states current in the handoff. PENDING is not PASS.
 
-## Other verification
-- Current exact source SHA 3805: BusyBox procps #53298854351, XY-C1 #53298854452 and dual-board DBDC #53298854264 all PASS. The six commits through current main after 3805 touched only documentation and shell fixtures, confirmed by GitHub compare.
-- No known exact-main host regression failure. Hardware/router L4 is NOT VERIFIED.
-
-## Next tasks
-1. Continue with a distinct caller-backed P1 defect from the current roadmap, avoiding the already completed service-lifecycle and broad procfs audits.
-2. For any production source change, add GNU89/ASan/UBSan regression and semantic source contract; update every dependent workflow path filter; validate Actions by exact SHA.
-3. Keep SESSION_HANDOFF.md and dev_log.md accurate; do not create a docs-only commit solely to record successful CI later.
-
-## Commit discipline
-- For each logical change: complete blobs -> one full Git tree -> one parented commit -> non-force expected-SHA update to main.
-- Match Actions by exact head_sha and push event. PENDING is not PASS.
-- Preserve GNU89, first-error/errno, fail-closed inventory, PID/start-time identity and backup-branch immutability.
-- Preserve historical continuity below.
+## Commit and compatibility rules
+- For each logical production change: finish all blobs, create one complete Git tree, one parented commit, then update `main` with `force:false` and the current `expected_sha`.
+- Tests precede commit; Actions are checked by exact push SHA. A failed checker must be diagnosed from its first causal step and corrected without weakening behavioral assertions.
+- Preserve GNU89 and legacy firmware compatibility, checked NVRAM snapshots, first-error/errno semantics, fail-closed behavior and backup immutability.
+- No local full firmware toolchain or physical router was available in this session; hardware L4 is NOT VERIFIED.
 
 ## Continuity
 The older handoff material below is historical and is superseded by this current section. Preserve the frozen backup and archives. No force-push; construct complete trees and update `main` with a non-force expected-SHA lease.

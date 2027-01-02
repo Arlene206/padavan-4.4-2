@@ -1,3 +1,10 @@
+# 2027-01-02 — Fix RT3352 scheduled radio wake when all VIFs are down
+
+- Production commit `ef08f6f27d1afdf682ac4d87405fdb0491072e71`: `mlme_radio_rt_apply()` now uses `find_wlan_if_for_radio_control(0)` rather than the UP-only selector in the RT3352 MII build. This preserves the first registered DOWN VIF as a valid control endpoint after scheduled-off restart, while still preferring an UP VIF and failing closed if all candidates are absent.
+- Added a semantic source assertion to `scripts/check_wireless_radio_control_error.py`. Existing GNU89 `wlan_ifname_lookup_policy.c` tests cover the registered-DOWN fallback and fail-closed no-interface cases; the caller contract connects that policy to the RT production path.
+- Initial exact Wireless radio-state #53302076113 failed only because its embedded assertion still expected the old RT3352 preprocessor branch. Follow-up `f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b` updates the assertion to require the shared radio-control selector; exact Wireless radio-state #53302184331 PASS.
+- Exact product-source SHA `ef08f6f27d1afdf682ac4d87405fdb0491072e71`: NVRAM audit #53302076026, Process lifecycle #53302076081 and the associated AP/router, iNIC, 802.1X, process inventory, USB modem, wireless marker, HTTPD and watchdog regressions PASS. XY-C1 #53302076143 and DBDC #53302075994 were still IN_PROGRESS at the last poll (XY-C1 Build and both DBDC cross-builds active; TRX/artifacts pending). Firmware L3 is not yet claimed; router hardware L4 NOT VERIFIED.
+
 # 2027-01-02 — Close BusyBox killall firmware L3 validation
 
 - Production SHA 3805c1c801693a80c51aedcbac8ee31b2857108f fixes killall procfs completeness: the scanner's own name match no longer substitutes for an independent non-init inventory witness. Exact BusyBox procps regression #53298854351 PASS.
