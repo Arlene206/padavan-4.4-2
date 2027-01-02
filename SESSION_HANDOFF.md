@@ -1,18 +1,18 @@
-## 2027-01-02 — Align firewall startup assertions with shared filter snapshots
+## 2027-01-02 — Align listener assertions with remote snapshot ownership
 
-- Base main: `f2147d5099e46b5d72525d66ccda79a6ba891951`.
-- Exact Firewall Startup Stability Regression `#53247096420` failed at step 23, `Verify required NAT restore gates WAN startup`, with `AssertionError: firewall_read_not_zero_setting("misc_ping_x", &is_ping_enabled)`.
-- Production builders already consume checked values from `firewall_filter_shared_snapshot` (ping/UPnP/XUPNPD) and `firewall_remote_listener_snapshot` (SSH/FTP). The workflow still asserted direct reads inside individual IPv4/IPv6 builders, so it no longer described the current snapshot design. Earlier on the same SHA, the GNU89 ASan/UBSan shared-filter snapshot regression and the other firewall policy tests passed.
-- Fixed the inline contracts to assert the shared/remote snapshot fields and explicitly forbid the obsolete direct reads. No production code or policy behaviour changed in this checkpoint.
-- Targeted contract check against fetched `firewall_ex.c`: PASS. Exact-main Actions for this workflow-only correction are PENDING.
-- Next action: complete the coherent multi-table snapshot for NAT auxiliary gates (Battlenet/VTS) and Transmission/Aria listeners, with conditional-read and failure-cleanup tests. VTS per-entry rows remain separately read and require a later audit; do not claim full VTS row generation coherence.
-- Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Base main: `cae77efa9a855b5188eca6caee659ed2baff5415`.
+- Exact Firewall Startup Stability run `#53247748273` failed at source-contract step `Verify required NAT restore gates WAN startup`. The inline contract still demanded direct reads of misc HTTP, HTTPS, SSH, FTP and udpxy flags/ports from each table builder, while current `firewall_ex.c` has already moved those fields to `firewall_remote_listener_snapshot`.
+- IPv4 and IPv6 builders now consume the shared remote snapshot fields before opening their rule files. IPv6 intentionally has no separate `udpxy_enabled` assignment (the IPv4 builder sets the shared state); the checker excludes only that one IPv6 field. Transmission/Aria gate and port reads remain per-table in this base and are still explicitly asserted, so no premature runtime refactor is made.
+- Updated the workflow contract to require remote snapshot field consumption and forbid duplicated direct reads for these remote fields, while retaining the Transmission/Aria read-order checks.
+- Targeted source-contract comparison against the current production builders: PASS. Exact-head Actions for this workflow-only fix are PENDING.
+- Next action: inspect the exact-head Firewall Startup Stability run and continue from the first failing step. Keep the separate NAT/VTS and Transmission/Aria shared-generation work deferred until this validation is green; the attempted draft source refactor was not committed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. Firmware L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 
 ## Current repository state
 
-- Live `main`: `be8280d0cf53dffe68397eb2c90e3f892f6aca7e` (the parent of this active handoff checkpoint).
+- Live `main`: `cae77efa9a855b5188eca6caee659ed2baff5415` (parent of the current workflow-contract checkpoint).
 - Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Historical refs and PR #1 remain untouched.
 - Main-only development. Build every logical slice as complete blobs + one tree + one commit; update `main` non-force with `expected_sha`. Never create partial per-file commits or force-push.
 - No local full firmware toolchain/build environment or physical router is available. Physical hardware L4 is NOT VERIFIED.

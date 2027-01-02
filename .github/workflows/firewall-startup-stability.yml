@@ -1522,6 +1522,7 @@ jobs:
               'firewall_read_integer_setting("http_proto", 0, &i_http_proto)',
               'firewall_read_integer_setting("misc_httpport_x", 0, &i_misc_httpport)',
               'firewall_read_integer_setting("http_lanport", 0, &i_http_lanport)',
+              'firewall_read_integer_setting("http_lanport", 0, &i_http_lanport)',
               'firewall_read_integer_setting("https_wport", 0, &i_https_wport)',
               'firewall_read_integer_setting("https_lport", 0, &i_https_lport)',
               'firewall_read_integer_setting("sshd_wport", 0, &i_sshd_wport)',
@@ -1542,17 +1543,24 @@ jobs:
           )
           for signature, builder in (("ipt_filter_rules(char *man_if", ipv4_filter),
                                       ("ip6t_filter_rules(char *man_if", ipv6_filter)):
-              if signature.startswith("ipt_"):
-                  for field in shared_remote_listener_fields:
-                      assert f"remote_snapshot->{field}" in builder, (signature, field)
-                  current_flags = listener_flags[5:]
-                  current_ports = listener_ports[9:]
-              else:
-                  current_flags = listener_flags
-                  current_ports = listener_ports
+              for field in shared_remote_listener_fields:
+                  if signature.startswith("ip6") and field == "udpxy_enabled":
+                      continue
+                  marker = f"remote_snapshot->{field}"
+                  assert marker in builder, (signature, marker)
+                  assert builder.index(marker) < builder.index("firewall_open_rule_file("), (signature, marker)
+              current_flags = listener_flags[5:]
+              current_ports = listener_ports[9:]
               for gate in current_flags + current_ports:
                   assert gate in builder, (signature, gate)
                   assert builder.index(gate) < builder.index("firewall_open_rule_file("), (signature, gate)
+              remote_flag_keys = ("misc_http_x", "https_wopen", "sshd_wopen", "ftpd_wopen", "udpxy_wopen")
+              remote_port_keys = ("http_proto", "misc_httpport_x", "http_lanport", "https_wport",
+                                  "https_lport", "sshd_wport", "ftpd_wport", "udpxy_enable_x", "udpxy_wport")
+              for key in remote_flag_keys:
+                  assert f'firewall_read_enabled_setting("{key}"' not in builder, (signature, key)
+              for key in remote_port_keys:
+                  assert f'firewall_read_integer_setting("{key}"' not in builder, (signature, key)
               for key in ("misc_http_x", "https_wopen", "sshd_wopen", "ftpd_wopen",
                           "udpxy_wopen", "trmd_enable", "trmd_ropen", "aria_enable", "aria_ropen"):
                   assert f'nvram_match("{key}", "1")' not in builder, (signature, key)

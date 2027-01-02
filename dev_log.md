@@ -1,3 +1,11 @@
+## 2027-01-02 — Align remote listener source assertions with snapshot ownership
+
+- Base main `cae77efa9a855b5188eca6caee659ed2baff5415`; exact Firewall Startup Stability run `#53247748273` failed at the source-contract stage because listener checks still searched for direct misc HTTP/HTTPS/SSH/FTP/udpxy reads inside the IPv6 builder.
+- Those inputs are already copied from `firewall_remote_listener_snapshot` in both builders. Updated workflow assertions to require those snapshot fields before rule-file creation and forbid direct per-builder reads. The IPv6 check excludes only `udpxy_enabled`, which is assigned by the IPv4 builder in the same startup path.
+- Transmission/Aria checks remain direct-read expectations because those values have not yet been migrated in this base. Targeted source comparison: PASS; exact-head CI pending.
+- Commit: THIS COMMIT. Firmware L3 / hardware L4: NOT VERIFIED.
+
+---
 ## 2027-01-02 — Align firewall gate assertions with snapshot ownership
 
 - Base main `f2147d5099e46b5d72525d66ccda79a6ba891951`; exact Firewall Startup Stability run `#53247096420` failed at step 23 because the inline workflow still expected direct ping/UPnP/XUPNPD reads in individual builders.
