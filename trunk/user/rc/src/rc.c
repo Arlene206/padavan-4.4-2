@@ -4942,6 +4942,7 @@ init_router(void)
 		logmessage(LOGNAME,
 			   "Router initialization stopped: forwarding containment after firewall rejection failed (status=%d)",
 			   firewall_forwarding_disable_status);
+		rc_service_lifecycle_restore_errno(firewall_forwarding_disable_status);
 		return init_router_result_require_firewall_containment(
 			INIT_ROUTER_RESULT_READY, firewall_forwarding_disable_status);
 	}

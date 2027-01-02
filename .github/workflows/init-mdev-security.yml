@@ -675,6 +675,7 @@ jobs:
           listener_policy_setup = router_init_compact.index("services_set_protected_listeners_boot_policy(")
           assert firewall_containment_guard < listener_policy_setup
           assert "returninit_router_result_require_firewall_containment(INIT_ROUTER_RESULT_READY,firewall_forwarding_disable_status);" in router_init_compact[firewall_containment_guard:listener_policy_setup]
+          assert "rc_service_lifecycle_restore_errno(firewall_forwarding_disable_status);" in router_init_compact[firewall_containment_guard:listener_policy_setup]
           assert '#include "file_presence_policy.h"' in common_ex
           assert "stat(filepath, &stat_buf)" in presence_check
           assert "rc_regular_file_presence_status(" in presence_check

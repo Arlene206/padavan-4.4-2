@@ -934,6 +934,7 @@ firewall_containment_guard = router_compact.index("if(firewall_forwarding_disabl
 listener_policy_setup = router_compact.index("services_set_protected_listeners_boot_policy(")
 assert firewall_containment_guard < listener_policy_setup
 assert "returninit_router_result_require_firewall_containment(INIT_ROUTER_RESULT_READY,firewall_forwarding_disable_status);" in router_compact[firewall_containment_guard:listener_policy_setup]
+assert "rc_service_lifecycle_restore_errno(firewall_forwarding_disable_status);" in router_compact[firewall_containment_guard:listener_policy_setup]
 assert "firewall_forwarding_disable_status=0;" in router_compact
 assert router_compact.index("firewall_forwarding_disable_status=rc_first_service_start_status(firewall_forwarding_disable_status,ipv4_forward_disable_status);") < router_compact.index("returninit_router_result_require_firewall_containment(")
 for source, function_name in ((rtl_switch, "rtl8367_node_status(void)"),
