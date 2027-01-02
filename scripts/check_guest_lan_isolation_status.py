@@ -885,7 +885,7 @@ for test_name in (
     "test_guest_activation_unknown_link_state_requires_rollback",
     "test_guest_vif_must_be_down_when_main_ap_is_down",
     "test_shared_guest_isolation_failure_rolls_back_all_guest_bands",
-    "test_rt_rollback_bridge_plan_covers_unknown_mode",
+    "test_rt_rollback_always_cleans_both_bridge_candidates",
     "test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps",
     "test_unknown_ap_dhcp_state_is_reported_and_dropped",
     "test_null_status_is_fail_safe",
