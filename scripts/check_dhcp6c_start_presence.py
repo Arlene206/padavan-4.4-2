@@ -199,7 +199,7 @@ assert SOURCE.count("dhcp6c_callback_session_unlock_safe(session_fd)") == 6
 assert SOURCE.count("dhcp6c_callback_session_unlock(session_fd)") == 0
 
 wan_start = SOURCE.index("int wan6_up(")
-wan_end = SOURCE.index("int wan6_down(", wan_start)
+wan_end = SOURCE.index("static int" + chr(10) + "wan6_down_internal(", wan_start)
 wan_body = SOURCE[wan_start:wan_end]
 assert "start_dhcp6c_with_settings(" in wan_body
 assert "startup_snapshot.wan_dhcp_enabled" in wan_body
