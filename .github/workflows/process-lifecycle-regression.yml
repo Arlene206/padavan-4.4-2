@@ -1046,8 +1046,29 @@ jobs:
           finder_body = function_body(finder, "pid_t* FAST_FUNC find_pid_by_name")
           scan_errno_reset = finder_body.index("errno = 0;")
           scan_loop = finder_body.index("while ((p = procps_scan(")
-          scan_error_check = finder_body.index("if (errno != 0)", scan_loop)
-          assert scan_errno_reset < scan_loop < scan_error_check
+          non_init_scan = finder_body.index("if (p->pid > 1)", scan_loop)
+          non_init_mark = finder_body.index("non_init_pid_seen = 1;", non_init_scan)
+          name_match = finder_body.index(
+              "if (procps_status_matches_name(p, procName))", non_init_mark
+          )
+          scan_complete = finder_body.index(
+              "if (!procps_pidlist_inventory_is_complete(errno, non_init_pid_seen))",
+              name_match
+          )
+          scan_error_normalize = finder_body.index(
+              "int scan_error = errno ? errno : EIO;", scan_complete
+          )
+          scan_cleanup = finder_body.index("free(pending);", scan_error_normalize)
+          scan_return = finder_body.index("return NULL;", scan_cleanup)
+          pidlist_alloc = finder_body.index(
+              "pidList = calloc(1, sizeof(*pidList));", scan_return
+          )
+          assert (
+              scan_errno_reset < scan_loop < non_init_scan < non_init_mark <
+              name_match < scan_complete < scan_error_normalize < scan_cleanup <
+              scan_return < pidlist_alloc
+          )
+          assert "errno = scan_error;" in finder_body[scan_error_normalize:scan_return]
           assert "free(pidList);" in finder_body
           for case in (
               "test_retries_after_interrupted_directory_reads",
