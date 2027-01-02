@@ -1,3 +1,11 @@
+# 2027-01-02 — AP-mode IPv6 forwarding is contained before bridge setup
+
+- Parent main SHA: `eeb83a089cd24e439932fe1edb651335c842f2b1`; resulting commit: THIS COMMIT.
+- Found a fail-open startup gap after router-mode IPv6 WAN gating was added: AP mode and the AP-safe fallback after a failed mode read skip the router-only firewall path. The initial IPv6 setup can fail to write global forwarding=0, yet boot previously continued into loopback/bridge setup with only a degraded result.
+- Added an AP-mode preflight immediately after the checked mode decision and before loopback/bridge setup. It explicitly writes `ipv6/all/forwarding=0`, captures and normalizes errno, restores the failure errno and returns fatal before bridge creation when containment cannot be confirmed. Router-mode startup keeps its existing WAN/firewall gate.
+- Added a policy regression for AP/router/unknown mode, a standalone source-order/error-propagation contract, and the embedded Firewall Startup contract.
+- The 6ae4 parent IPv6, Firewall Startup and WAN route regressions passed; the HTTPD workflow's stale diagnostic assertion was fixed on eeb83a and exact child run #53281753591 passed. Its XY-C1/DBDC builds were pending at last inspection. Exact-SHA Actions for THIS COMMIT must be checked separately. No new firmware L3 claim; hardware L4 NOT VERIFIED.
+
 # 2027-01-02 — FRP cached extraction integrity and SSH firewall selector validation
 
 Main at this checkpoint: `ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

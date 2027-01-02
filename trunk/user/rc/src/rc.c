@@ -4689,6 +4689,35 @@ init_router(void)
 			boot_services_status, ap_mode_status);
 	}
 
+#if defined (USE_IPV6)
+	/*
+	 * AP mode bypasses the router WAN/firewall gate. Disable global IPv6
+	 * forwarding before bridge setup; an unreadable mode is AP-safe above.
+	 */
+	if (ipv6_boot_policy_ap_mode_requires_forwarding_containment(is_ap_mode)) {
+		int ap_forwarding_disable_status, ap_forwarding_disable_errno;
+		int ap_forwarding_disable_failure_errno;
+
+		errno = 0;
+		ap_forwarding_disable_status = set_interface_conf_int(
+			"ipv6", "all", "forwarding", 0);
+		ap_forwarding_disable_errno = errno;
+		ap_forwarding_disable_status = rc_service_start_status_with_errno(
+			0, ap_forwarding_disable_status, ap_forwarding_disable_errno);
+		if (ap_forwarding_disable_status != 0) {
+			ap_forwarding_disable_failure_errno = rc_service_start_status_errno(
+				ap_forwarding_disable_status, ap_forwarding_disable_errno);
+			logmessage(LOGNAME,
+				   "Router initialization stopped: AP-safe IPv6 forwarding could not be disabled before bridge setup (status=%d errno=%d)",
+				   ap_forwarding_disable_status,
+				   ap_forwarding_disable_failure_errno);
+			rc_service_lifecycle_restore_errno(
+				ap_forwarding_disable_failure_errno);
+			return INIT_ROUTER_RESULT_FATAL;
+		}
+	}
+#endif
+
 	{
 		int loopback_start_status = init_loopback();
 		if (loopback_start_status != 0)

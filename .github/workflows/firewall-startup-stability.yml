@@ -1115,6 +1115,16 @@ jobs:
           assert "ipv6_init_status=init_ipv6_with_type(nvram_ipv6_type);" not in startup_compact_for_ipv6
           assert "ipv6_init_status=init_ipv6();" not in startup_compact_for_ipv6
           assert startup_compact_for_ipv6.index(ipv6_forwarding_policy) < startup_compact_for_ipv6.index(ipv6_init_call) < startup_compact_for_ipv6.index("firewall_startup_policy_wan_failure_status(")
+          ap_mode_read = startup_compact_for_ipv6.index("ap_mode_status=get_ap_mode_status(&is_ap_mode);")
+          ap_containment_gate = "if(ipv6_boot_policy_ap_mode_requires_forwarding_containment(is_ap_mode)){"
+          assert ap_containment_gate in startup_compact_for_ipv6
+          ap_containment_start = startup_compact_for_ipv6.index(ap_containment_gate, ap_mode_read)
+          ap_containment_write = startup_compact_for_ipv6.index('ap_forwarding_disable_status=set_interface_conf_int("ipv6","all","forwarding",0);', ap_containment_start)
+          ap_containment_failure = startup_compact_for_ipv6.index("if(ap_forwarding_disable_status!=0){", ap_containment_write)
+          ap_containment_fatal = startup_compact_for_ipv6.index("returnINIT_ROUTER_RESULT_FATAL;", ap_containment_failure)
+          ap_loopback = startup_compact_for_ipv6.index("intloopback_start_status=init_loopback();", ap_containment_fatal)
+          ap_bridge = startup_compact_for_ipv6.index("intbridge_start_status=init_bridge(is_ap_mode,&switch_wan_status);", ap_loopback)
+          assert ap_mode_read < ap_containment_start < ap_containment_write < ap_containment_failure < ap_containment_fatal < ap_loopback < ap_bridge
           forwarding_failure_call = "ipv6_forwarding_init_failure_status=ipv6_boot_policy_forwarding_initialization_failure_status("
           assert forwarding_failure_call in startup_compact_for_ipv6
           assert startup_compact_for_ipv6.index("firewall_startup_policy_wan_failure_status(") < startup_compact_for_ipv6.index(forwarding_failure_call) < startup_compact_for_ipv6.index("firewall_startup_status=rc_first_service_start_status(") < startup_compact_for_ipv6.index("if(firewall_startup_status!=0)")

@@ -57,4 +57,15 @@ ipv6_boot_policy_forwarding_initialization_failure_status(
 	return forwarding_enabled ? 0 : ipv6_init_status;
 }
 
+/*
+ * AP mode bypasses the router firewall/WAN gate. Any non-router mode,
+ * including the AP-safe fallback after an unreadable selector, must prove
+ * global IPv6 forwarding is disabled before the LAN bridge is created.
+ */
+static inline int
+ipv6_boot_policy_ap_mode_requires_forwarding_containment(int is_ap_mode)
+{
+	return is_ap_mode != 0;
+}
+
 #endif /* RC_IPV6_BOOT_POLICY_H */

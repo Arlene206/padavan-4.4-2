@@ -1,38 +1,36 @@
 # Session handoff — 2027-01-02
 
 ## Verified repository state
-- Repository: `Arlene206/padavan-4.4-2`
-- Live `main`: `ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc`
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not modify).
-- Startup recovery and protocol review were completed once. Continue from this head; do not repeat completed audits.
-- Main-only atomic commits; no force push, no feature branch or PR.
+- Repository: `Arlene206/padavan-4.4-2`.
+- Parent `main` before this atomic source slice: `eeb83a089cd24e439932fe1edb651335c842f2b1`. Fetch live `main` again before any write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged and immutable.
+- Startup protocol, handoff/roadmap and main/backup recovery was completed once. Do not repeat.
+- Main-only; complete tree + parented commit + non-force expected-SHA ref update. No branches, PRs or force pushes.
 
-## Source changes completed in this work period
-1. `9e3bb2550fe922e30e77d3eecb5d874eae2f8b54` — FRP extraction now verifies the cached archive against the pinned SHA-256 at extraction time, snapshots one verified archive for list/extract, and no longer trusts an existing package merely because `frpc`/`frps` are nonempty. A reused package must match both binaries from the verified release. Added regressions for forged cache contents, pinned-digest enforcement, cache replacement races and safe reuse.
-2. `ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc` — firewall SSH listener snapshot now parses `sshd_enable` as the supported mode selector (0/1/2), accepts legacy missing-key behavior, treats an empty selector as disabled, and rejects malformed/out-of-range selectors instead of treating arbitrary nonzero text as permission to publish a WAN SSH rule. Added GNU89 regression cases and source-contract assertions.
+## Completed source slices
+1. `9e3bb2550fe922e30e77d3eecb5d874eae2f8b54` — FRP extraction-time pinned-digest verification, private verified archive snapshot and binary-verified package reuse.
+2. `ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc` — SSH firewall listener snapshot parses the supported mode selector strictly.
+3. Earlier IPv6 firewall and restart fixes now ensure router WAN startup is gated on forwarding containment, and AP restarts do not re-enable IPv6 forwarding during teardown. The unused-variable regression on `c0593eac` and related checker failures were corrected.
+4. `6ae4da098e4d43cc70cd40357f8afe8ffefabad3` — router-mode IPv6 initialization errors while forwarding is unauthorized now feed the WAN firewall gate.
+5. `eeb83a089cd24e439932fe1edb651335c842f2b1` — corrected the HTTPD workflow's stale diagnostic assertion; HTTPD Authentication #53281753591, handoff docs #53281753481 and workflow-size guard #53281753516 PASS.
+6. This source slice fixes the remaining AP bypass: AP and unreadable-mode fallback skipped the router-only WAN gate, while IPv6 forwarding=0 was not attempted until after loopback/bridge setup. It now confirms `ipv6/all/forwarding=0` immediately after the checked AP/router decision and before bridge bring-up; failure preserves errno and returns fatal. Added the policy regression and source-order/error-propagation checks in both IPv6 service-type and firewall startup contracts.
 
-The VTS entry implementation was reviewed as the roadmap's next coherence item: it already revalidates `vts_enable_x` and `vts_num_x` inside the transaction that reads every indexed row; no additional VTS source defect was established in this pass.
-
-## Exact-SHA Actions for current main
-All runs below target `ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc` unless noted:
-- PASS: Firewall Startup Stability Regression #53275688527 (includes remote-listener and VTS entry snapshot regressions).
-- PASS: Process lifecycle inventory #53275688623.
-- PASS: AP/router mode checked-consumer regression #53275688580.
-- IN PROGRESS at handoff checkpoint: XY-C1 Firmware Validation #53275688615; NVRAM transaction boundary audit #53275688596; HTTPD Authentication and Security Regression #53275688554; Wireless DBDC production cross-build #53275688631.
-- Previous FRP commit `9e3bb255...`: FRP lifecycle regression #53275251675 PASS and Process inventory #53275251678 PASS.
-
-Do not infer PASS from in-progress runs or from an ancestor SHA. Do not claim XY-C1 L3 until the Build, TRX verification and artifact upload all complete successfully for the same production SHA. No local firmware toolchain was run in this session. Physical-router L4 remains NOT VERIFIED.
+## Validation checkpoint
+- Exact parent `6ae4da098e4d43cc70cd40357f8afe8ffefabad3`: IPv6 service-type #53281450161, Firewall Startup #53281450517, WAN route #53281450531, process inventory #53281450038 and NVRAM transaction audit #53281450059 passed. HTTPD #53281450389 failed only at the old diagnostic text assertion; that was fixed on `eeb83a...` and exact child run #53281753591 passed.
+- On `6ae4da...`, XY-C1 #53281450080 and Wireless DBDC #53281450362 were still in progress at last inspected job snapshot. USB hotplug #53281450133 completed success. Reconcile latest run states before any release claim.
+- The AP pre-bridge regression compiles under GNU89, `-Wall -Wextra -Werror`, ASan and UBSan; exact-source checkers and firmware runs for the new commit will be pending until pushed.
+- No local MIPS/uClibc firmware toolchain or physical router was run. No new L3 claim until the exact source SHA has XY-C1 Build, TRX verification and artifact upload PASS. Physical L4 remains NOT VERIFIED.
+- No local repo checkout; `scripts/check_ai_handoff_docs.py` was not run locally. Exact documentation CI must validate this handoff after the commit.
 
 ## First tasks for the next GPT
-1. Fetch live `main` and the frozen backup before writing; recheck exact-SHA Actions #53275688615, #53275688596, #53275688554 and #53275688631. Investigate any first failing step/log; do not wait on pending work.
-2. Continue the roadmap's RC/PID1 startup-result propagation review, beginning with `init_router_result_policy.h` and its consumers in `init.c` and RC startup paths. Implement a concrete caller/aggregation defect with a host regression if found.
-3. Avoid redoing the completed FRP cache-integrity, SSH mode-selector, VTS transaction, DHCP/DHCPv6 startup snapshot and WAN IPv6 teardown work unless a new specific regression proves a defect.
-4. Keep changes small and atomic: source → regression test → one complete Git tree/commit → non-force `main` update with `expected_sha` → exact-SHA Actions. Update this handoff and `dev_log.md` after material changes.
+1. Fetch live `main`, then check exact-SHA IPv6 service-type, Firewall Startup, HTTPD Authentication, XY-C1 Build/TRX/artifact and DBDC runs for this commit. Inspect logs and fix any actual failure.
+2. Reconcile the still-pending XY-C1/DBDC results for `6ae4da...`; do not inherit ancestor status as evidence for this slice.
+3. Continue P1 service-lifecycle/rollback and router-state consistency review. Avoid re-auditing completed FRP, SSH selector, VTS, DHCP snapshot, WAN IPv6 teardown and AP pre-bridge containment without new evidence.
 
-## Verification constraints
-- Preserve the frozen backup; GNU89 and existing architecture/compatibility rules remain mandatory.
-- Never claim local tests, CI, firmware build/artifact or hardware results that were not observed.
-- The historical records below are retained for continuity; use this section as the active checkpoint.
+## Verification discipline
+- Preserve GNU89, firmware compatibility and fail-closed behavior.
+- Exact-SHA Actions only; no inferred tests, commits, CI, L3 or L4 claims.
+- Do not make a docs-only commit solely to record completed CI. Keep handoff and dev log synchronized with material source changes.
 
 ## Continuity
 The older handoff material below is historical and is superseded by this current section. Preserve the frozen backup and archives. No force-push; construct complete trees and update `main` with a non-force expected-SHA lease.
