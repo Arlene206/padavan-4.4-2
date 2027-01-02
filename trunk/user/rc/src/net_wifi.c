@@ -33,6 +33,7 @@
 #include "process_inventory.h"
 #include "wireless_restart_policy.h"
 #include "wireless_radio_policy.h"
+#include "watchdog_wireless_state_policy.h"
 #include "wireless_auth_mode_policy.h"
 #include "wireless_auth_start_snapshot_policy.h"
 #include "wan_nvram_status_policy.h"
@@ -2918,9 +2919,15 @@ wireless_watchdog_schedule_snapshot_status(int is_5g, int *enabled_state,
 			radio_schedule_status = wireless_radio_schedule_read_value(
 				&transaction, radio_weekend_key, radio_weekend_time,
 				sizeof(radio_weekend_time));
-		if (radio_schedule_status == 0)
+		if (radio_schedule_status == ENAMETOOLONG)
+			radio_schedule_status = watchdog_wireless_schedule_config_error_tag(
+				radio_schedule_status);
+		if (radio_schedule_status == 0) {
 			radio_schedule_status = wireless_guest_schedule_config_status(
 				radio_date, radio_weekday_time, radio_weekend_time);
+			radio_schedule_status = watchdog_wireless_schedule_config_error_tag(
+				radio_schedule_status);
+		}
 		if (radio_schedule_status == 0 && time_status != 0)
 			radio_schedule_status = time_status;
 		if (radio_schedule_status == 0)
@@ -2949,9 +2956,15 @@ wireless_watchdog_schedule_snapshot_status(int is_5g, int *enabled_state,
 				guest_schedule_status = wireless_guest_schedule_read_value(
 					&transaction, guest_weekend_key, guest_weekend_time,
 					sizeof(guest_weekend_time));
-			if (guest_schedule_status == 0)
+			if (guest_schedule_status == ENAMETOOLONG)
+				guest_schedule_status = watchdog_wireless_schedule_config_error_tag(
+					guest_schedule_status);
+			if (guest_schedule_status == 0) {
 				guest_schedule_status = wireless_guest_schedule_config_status(
 					guest_date, guest_weekday_time, guest_weekend_time);
+				guest_schedule_status = watchdog_wireless_schedule_config_error_tag(
+					guest_schedule_status);
+			}
 			if (guest_schedule_status == 0 && time_status != 0)
 				guest_schedule_status = time_status;
 			if (guest_schedule_status == 0)

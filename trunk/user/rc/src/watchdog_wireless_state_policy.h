@@ -89,16 +89,26 @@ watchdog_wireless_reload_marker_status(int read_status, int marker,
 }
 
 /*
- * Invalid persisted schedule fields are known-bad, not transient read failures.
- * Schedule validation returns EINVAL and bounded-string truncation returns
- * ENAMETOOLONG. Keep EOVERFLOW transient: localtime() can return it when the
- * current time cannot be represented, and the watchdog must retry rather than
- * mistake a clock-conversion failure for invalid persisted configuration.
+ * Tag only failures originating in persisted schedule field validation/copy.
+ * NVRAM transaction begin/end failures can return the same errno values and
+ * must preserve the last-known radio state rather than look like bad config.
+ */
+static inline int
+watchdog_wireless_schedule_config_error_tag(int status)
+{
+	if (status == EINVAL || status == ENAMETOOLONG)
+		return -status;
+	return status;
+}
+
+/*
+ * Only tagged schedule-data errors request fail-closed OFF. Raw errno values
+ * from transaction, backend and clock operations remain retryable UNKNOWN.
  */
 static inline int
 watchdog_wireless_schedule_config_error_requires_shutdown(int status)
 {
-	return status == EINVAL || status == ENAMETOOLONG;
+	return status == -EINVAL || status == -ENAMETOOLONG;
 }
 
 /*
