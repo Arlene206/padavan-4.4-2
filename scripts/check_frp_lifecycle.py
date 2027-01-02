@@ -262,7 +262,8 @@ require("FRP launcher failure rolls back partially started roles and preserves e
         "FRP enabled-role executable preflight preserves live daemons and ignores disabled peers: PASS" in test and
         'chmod 600 "$FRP_TEST_FRPC"' in test and 'chmod 600 "$FRP_TEST_FRPS"' in test and
         'unavailable_action in start restart' in test and
-        'TEST_FRPC_ENABLE=1\nTEST_FRPS_ENABLE=1\nfrpc_enable=1\nfrps_enable=1\n\n# Restart must finish config/NVRAM/filesystem preflight' in test,
+        "TEST_NVRAM_SNAPSHOT='MQ==:MQ==:cm9vdA=='" in test and
+        'frpc_enable=1\nfrps_enable=1\n\n# Restart must finish config/NVRAM/filesystem preflight' in test,
         "FRP lifecycle regression must cover preflight matrix and restore the both-enabled fixture before subsequent restart checks")
 wait_started = function_body(source, "frp_wait_started()")
 require("FRP_START_WAIT_ATTEMPTS=5" in source and
