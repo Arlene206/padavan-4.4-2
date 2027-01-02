@@ -2,40 +2,49 @@
 
 ## Current repository state
 
-- This update is based on `main` checkpoint `9e7b5038e1fb7968edfa6ee0762734603de69f68`; it is one atomic documentation child. Always re-read the live ref before the next source or docs write.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Historical refs and PR #1 remain untouched.
-- Main-only development. Use one complete Git tree and one commit per logical slice, then a non-forced update with `expected_sha`. No force-push or partial per-file commits.
-- No local full firmware checkout/toolchain or physical router is available. Full builds and artifacts must be established by exact-head Actions; physical L4 is not verified.
+- Current `main` is `eec865fed1092bc94c05a6c681e0cd008809b7e3`. It is a workflow-filter-only child of production source commit `87a9c635b55405492d6da270ea9ea84e262ee325`; no firmware source changed between those SHAs. The next write must re-read `main`.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify it. Historical refs and PR #1 remain untouched.
+- Main-only development. Build complete blobs and one tree/commit per logical slice, then non-force update with `expected_sha`. No force-push or partial per-file commits.
+- No local full firmware checkout/toolchain or physical router is available. Exact Actions establish L3; physical hardware L4 is NOT VERIFIED.
 
-## Active task
+## Active task checkpoint
 
-### Verify the LAN DHCP IAPP restart retry and close remaining build gates
+### LAN DHCP IAPP restart retry
 
-- Production commit `bb485b672e33aa95a5e75c4809f10a9ea0344602` adds a private marker in PID 1's incomplete-action directory after a failed `iappd.sh restart` following LAN DHCP lease commit. An unchanged later RENEW retries; probe errors conservatively retry; marker create/clear uses the existing locked operations.
-- The policy regression compilation/execution completed under GNU89 + ASan/UBSan. The first WAN DHCP callback run #53229938505 failed only because the checker expected an assignment on one line while C wraps it across lines. Commit `9e7b5038e1fb7968edfa6ee0762734603de69f68` normalizes whitespace in that assertion; exact WAN DHCP callback #53230337758 now PASS.
-- Remaining build gates: XY-C1 #53229938523 on `bb485b6` and XY-C1 #53230337699 on descendant `9e7b503`; both-board Wireless DBDC #53229938738. Inspect each Build, TRX and artifact step; do not infer L3 from a run that skips target build. Process lifecycle #53229938783 and NVRAM transaction audit #53229938547 have completed successfully.
+- Production commit `bb485b672e33aa95a5e75c4809f10a9ea0344602` adds a PID 1 incomplete-action marker after `iappd.sh restart` fails after a LAN DHCP lease commit. Unchanged RENEW retries; marker probe errors conservatively request retry; marker create/clear uses existing locked marker operations.
+- GNU89 + ASan/UBSan policy compile and test passed. The first WAN DHCP callback attempt failed only due a same-line source-checker assumption; `9e7b5038e1fb7968edfa6ee0762734603de69f68` normalizes whitespace. Exact callback #53230337758 PASS; the later exact production-tree callback #53230949179 also PASS.
 
-### Recently completed adjacent source work
+### DHCPv6 IA-PD withdrawal and expiry
 
-- DHCPv6 accepted-Reply IA-PD withdrawal fix `b9340de`; natural valid-lifetime expiry reconciliation completed in `26a609201a11f354bef6295341c0a46e31c3e91a`. Expiry queues a retryable LAN-only callback, preserves DHCPv6 DNS state, fences by interface/generation, retries prefix deletion/callback delivery and cancels stale work after successful lease refresh. DHCPv6 IA retry #53228074854 PASS and XY-C1 #53228074826 SUCCESS on `26a6092`.
-- WAN SYN-cookie startup now uses `nvram_get_checked()` and `rc_network_sysctl_parse_syncookies_status()` in production commit `3dfee9166c8de6ce8f7318456feb3f47f6e6f3bf`, so malformed boolean selectors fail closed before WAN side effects instead of being coerced by truthiness. Existing GNU89 tests cover malformed, signed, whitespace, out-of-domain, overflow and backend-error values. Checker-only follow-ups: `e09cfd`, `03d36d6`, `43a31a9`, `5c707a1`, `b526cd2`.
-- WAN DHCP callback #53229811709 and WAN route #53229811703 PASS on validation descendant `b526cd2`. The direct XY-C1 run on `3dfee` stopped at a stale source-checker marker before Build; use the current descendant production run(s) to close L3.
+- `b9340de` fixed accepted-Reply withdrawal: a confirmed clean address miss publishes the empty `lan_addr6` sentinel only inside checked native-DHCPv6 + automatic-LAN mode.
+- `26a609201a11f354bef6295341c0a46e31c3e91a` completes natural valid-lifetime expiry reconciliation: the timer queues a retryable LAN-only callback, preserves DHCPv6 DNS state, fences by interface/generation, retries prefix deletion/callback delivery, and cancels stale work after lease refresh.
+- DHCPv6 IA retry #53228074854 PASS and XY-C1 #53228074826 SUCCESS on `26a6092`.
 
-## Verification boundary
+### WAN SYN-cookie and early TCP sysctl error handling
 
-- Current checker/docs checkpoint before this update: `9e7b5038e1fb7968edfa6ee0762734603de69f68).
-- Exact WAN DHCP callback #53230337758 PASS after the whitespace-normalized checker assertion. WAN route #53229938578 PASS on IAPP production checkpoint `bb485b6`; HTTPD #53229938604 and Firewall Startup #53229938545 PASS there.
-- AI handoff check #53230337730 FAILED because the previous shortened handoff omitted the required mandatory-checkpoint section and canonical headings. This update restores the contract; the new exact-head documentation check must be polled.
-- XY-C1 #53229938523 and #53230337699, DBDC #53229938738 were IN_PROGRESS at last poll. Process lifecycle #53229938783 and NVRAM transaction audit #53229938547 are PASS.
-- The XY-C1 run on checker-only SHA `b526cd2` skipped target Build/TRX/artifact and is not L3 evidence. Physical-router L4 remains NOT VERIFIED.
+- `3dfee9166c8de6ce8f7318456feb3f47f6e6f3bf` changed WAN startup to use `nvram_get_checked()` + `rc_network_sysctl_parse_syncookies_status()`; malformed, signed, whitespace, out-of-domain, overflow and backend-error values now fail closed before WAN side effects. Checker-only descendants: `e09cfd`, `03d36d6`, `43a31a9`, `5c707a1`, `b526cd2`.
+- Production commit `87a9c635b55405492d6da270ea9ea84e262ee325` fixed early boot TCP tweak error handling. `write_tcp_tweak()` now captures the raw write errno before diagnostics and restores it after logging. `rc_tcp_tweaks_apply()` captures each operation's errno and restores the first raw `-1` cause after attempting later independent writes. New GNU89 regression cases verify first-ENOSPC preservation across a later EIO and EIO fallback when errno is missing.
+- The WAN-route workflow path filters were corrected in `eec865fed1092bc94c05a6c681e0cd008809b7e3`; it adds the new init/TCP policy/test inputs to both push and pull_request filters. This workflow-only commit is the current main head.
+
+## Exact-SHA verification boundary
+
+- Production source SHA `87a9c635b55405492d6da270ea9ea84e262ee325`:
+  - XY-C1 #53230949191 completed SUCCESS: Build XY-C1, TRX verification and artifact upload all PASS. Artifact #18438179967, `XY-C1-firmware-87a9c635b55405492d6da270ea9ea84e262ee325`, 13,101,467 bytes.
+  - Wireless DBDC #53230949258 completed SUCCESS on both boards. JCG-Q10Pro/MT7915 artifact #18438915643 (18,557,294 bytes); JCG-836PRO/MT7615 artifact #18438855749 (21,690,532 bytes). Both Build, binary/TRX verification and artifact upload passed.
+  - WAN DHCP callback #53230949179 PASS. AP/router consumer #53230949494, daemon-readiness #53230949150, WAN teardown #53230949176, miniupnpd #53230949343, USB identity #53230949341, HTTPD #53230949197, DNSMasq #53230949174, firewall startup #53230949122, process inventory #53230949404, XUPnPD #53230949183, storage hotplug #53230949410, process lifecycle #53230949098 and NVRAM transaction audit #53230949127 all PASS.
+  - WAN route #53230949322 initially FAILED at the path-filter contract because the new source/test paths were present only in push filters. This was corrected without changing firmware source in `eec865f`.
+- Workflow-only descendant `eec865fed1092bc94c05a6c681e0cd008809b7e3`:
+  - WAN route #53231096220 PASS, including network sysctl regression, early TCP tweaks regression, WAN VLAN contract and static source checker.
+  - AI handoff documentation #53231096225 PASS; workflow size guard #53231096215 PASS; HTTPD security #53231096218 PASS.
+- Current firmware source tree is L3 VERIFIED on `87a9c63`: XY-C1 Build + TRX + artifact and both DBDC board Build + TRX + artifacts succeeded. `eec865f` changes workflow filters only. Physical router L4 is NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Read live `main` and confirm the frozen backup still equals `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Poll AI handoff documentation check on this commit; diagnose any failed assertion from its log, and ensure the exact mandatory-checkpoint contract remains.
-3. Poll XY-C1 #53229938523 and #53230337699 and both-board DBDC #53229938738 through terminal Build/TRX/artifact status. Prefer the run that actually builds the current production tree.
-4. Do not repeat the DHCPv6 IA-PD expiry or SYN-cookie fixes. Once IAPP/build gates are closed, continue a separate P1 network/wireless/router-state or RC/PID 1 service-lifecycle defect with direct source evidence.
-5. Keep source changes small and atomic; use the current expected SHA and never force-push.
+1. Read live `main` and verify the frozen backup is still `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Do not repeat the DHCPv6 expiry/withdrawal, IAPP retry, strict SYN-cookie parser or early TCP errno fixes; the production source tree has exact-SHA L3 and host/Actions validation.
+3. Continue a distinct P1 network/wireless/router-state or RC/PID 1 lifecycle defect only when a complete caller/state/error path demonstrates it. Trace the transition and cleanup, then add a focused GNU89 regression and source contract.
+4. Keep any new source change atomic, update `main` with expected-SHA and force=false, then inspect exact-head Actions. PENDING never blocks independent work.
+5. L4 remains a physical-router task; never claim it without device evidence.
 
 ## Mandatory handoff checkpoint
 
@@ -47,6 +56,6 @@ Every session MUST inspect the live repository state and relevant exact-head Act
 
 - Follow one atomic main commit per logical source slice, with tests and exact-head Actions.
 - PENDING never blocks independent work; diagnose FAIL from the first causal step.
-- Before context exhaustion, complete the safe current slice and record the exact main SHA, relevant test outcomes, CI state and next first action.
+- Before context exhaustion, complete the safe current slice and record the exact main SHA, relevant tests, CI state and next first action.
 - Keep compatibility, architecture, first-error semantics and GNU89 constraints.
 - Never invent tests, commits, builds, firmware artifacts or hardware results; preserve the frozen backup and historical archives.
