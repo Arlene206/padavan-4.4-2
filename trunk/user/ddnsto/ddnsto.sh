@@ -13,6 +13,9 @@ ddnsto_clear_start_config() {
 	DDNSTO_START_CONFIG_READY=0
 }
 
+# Capture the enable selector and launch identity under one NVRAM read
+# transaction. A stale selector/identity pair must never authorize a launch.
+ddnsto_prepare_start_config() {
 ddnsto_decode_snapshot_field() {
 	ddnsto_snapshot_value=
 	case "$1" in
@@ -28,9 +31,6 @@ ddnsto_decode_snapshot_field() {
 	return 0
 }
 
-# Capture the enable selector and launch identity under one NVRAM read
-# transaction. A stale selector/identity pair must never authorize a launch.
-ddnsto_prepare_start_config() {
 	ddnsto_clear_start_config
 	if ddnsto_start_snapshot=$(nvram get_snapshot_checked -- ddnsto_enable ddnsto_id); then
 		:

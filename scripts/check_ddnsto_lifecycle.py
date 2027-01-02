@@ -197,7 +197,7 @@ require('ddnsto_start_snapshot=$(nvram get_snapshot_checked -- ddnsto_enable ddn
 require('ddnsto_decode_snapshot_field()' in script and 'base64 -d' in script and
         'ddnsto_decode_snapshot_field "$1"' in prepare_start_body and
         'ddnsto_decode_snapshot_field "$2"' in prepare_start_body and
-        "-e '/^ddnsto_decode_snapshot_field() {$/,/^}/p'" in test,
+        "-e '/^ddnsto_prepare_start_config() {$/,/^}/p'" in test,
         "DDNSTO snapshot fields must be imported, validated and decoded before process changes")
 require('case "$ddnsto_enable_value" in' in prepare_start_body and
         "''|0|1)" in prepare_start_body and

@@ -46,7 +46,6 @@ fail() {
 # Import the exact production helpers without executing the installed command dispatcher.
 sed -n \
 	-e '/^ddnsto_clear_start_config() {$/,/^}/p' \
-	-e '/^ddnsto_decode_snapshot_field() {$/,/^}/p' \
 	-e '/^ddnsto_prepare_start_config() {$/,/^}/p' \
 	-e '/^ddnsto_launch_prepared() {$/,/^}/p' \
 	-e '/^start_zero() {$/,/^}/p' \
