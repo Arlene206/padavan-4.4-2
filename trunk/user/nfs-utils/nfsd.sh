@@ -466,7 +466,7 @@ func_reset_nfs_state_file()
 {
 	local destination state_dir state_name stage_dir stage_file
 	local target_identity current_identity target_links
-	local target_checksum
+	local target_checksum current_checksum
 
 
 	destination=$1
