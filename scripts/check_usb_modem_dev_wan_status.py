@@ -161,12 +161,26 @@ def main() -> None:
         "usb_modem_wan_parse_devnum_status(",
         "wan_ipv4_startup_protocol_parse(",
         "usb_modem_wan_callback_identity_resolve(",
-        "if (status == 0 && require_protocol)",
+        "snapshot_mode == USB_MODEM_WAN_IDENTITY_DHCP_CALLBACK",
+        "snapshot_mode == USB_MODEM_WAN_IDENTITY_RUNTIME",
+        "usb_modem_wan_protocol_snapshot_required(",
         "if (status == 0 && *modem_unit_id == 0)",
         "dhcp_wan_callback_mode_matches(",
         "dhcp_wan_callback_interface_matches(",
     ):
         require(token in identity, "WAN DHCP identity snapshot missing " + token)
+
+    runtime_snapshot = function_body(
+        net_wan,
+        "wan_up_internal_with_route_status(char *wan_ifname, int unit,",
+    )
+    runtime_snapshot_compact = "".join(runtime_snapshot.split())
+    require(
+        "wan_modem_identity_snapshot_status(wan_ifname,unit,USB_MODEM_WAN_IDENTITY_RUNTIME,&modem_unit_id,&wan_proto,&is_manual)" in runtime_snapshot_compact
+        and "is_ifunit_modem_status(" not in runtime_snapshot
+        and "get_wan_unit_proto_checked_status(" not in runtime_snapshot,
+        "WAN-up modem identity and non-modem protocol must come from one NVRAM snapshot",
+    )
 
     modem_classifier = function_body(
         net_wan, "is_ifunit_modem_status(char *wan_ifname, int unit, int *modem_unit_id)"
@@ -188,6 +202,13 @@ def main() -> None:
     usb_policy = (shared / "usb_modem_wan_policy.h").read_text()
     usb_test = (rc / "tests/usb_modem_wan_policy.c").read_text()
     require("usb_modem_wan_callback_identity_resolve(" in usb_policy,
+    require(
+        "usb_modem_wan_protocol_snapshot_required(" in usb_policy
+        and "USB_MODEM_WAN_IDENTITY_RUNTIME" in usb_policy
+        and "test_runtime_snapshot_reads_protocol_only_for_non_modem_wan" in usb_test
+        and "test_runtime_snapshot_reads_protocol_only_for_non_modem_wan();" in usb_test,
+        "runtime WAN identity/protocol snapshot policy regression is missing",
+    )
             "WAN DHCP callback identity resolver must remain a shared pure policy")
     for case in (
         "test_dhcp_callback_identity_uses_coherent_modem_ppp_snapshot",

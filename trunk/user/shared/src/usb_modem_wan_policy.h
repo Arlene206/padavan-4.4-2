@@ -91,6 +91,34 @@ usb_modem_wan_devnum_matches_status(int api_result, int saved_errno,
 }
 
 
+enum usb_modem_wan_identity_snapshot_mode {
+	USB_MODEM_WAN_IDENTITY_ONLY = 0,
+	USB_MODEM_WAN_IDENTITY_DHCP_CALLBACK = 1,
+	USB_MODEM_WAN_IDENTITY_RUNTIME = 2
+};
+
+/*
+ * Decide whether the caller needs wanN_proto from the same transaction as
+ * modem identity. DHCP callbacks validate protocol even for modem devices;
+ * ordinary WAN-up needs it only when the snapshot says "not a modem".
+ */
+static inline int
+usb_modem_wan_protocol_snapshot_required(int snapshot_mode, int modem_unit_id,
+					 int *required)
+{
+	if (!required)
+		return EINVAL;
+	*required = 0;
+	if (snapshot_mode < USB_MODEM_WAN_IDENTITY_ONLY ||
+	    snapshot_mode > USB_MODEM_WAN_IDENTITY_RUNTIME ||
+	    modem_unit_id < 0 || modem_unit_id > 2)
+		return EINVAL;
+	if (snapshot_mode == USB_MODEM_WAN_IDENTITY_DHCP_CALLBACK ||
+	    (snapshot_mode == USB_MODEM_WAN_IDENTITY_RUNTIME && modem_unit_id == 0))
+		*required = 1;
+	return 0;
+}
+
 /*
  * Resolve DHCP callback ownership from values captured in one WAN
  * configuration generation. A confirmed modem PPP/NDIS interface takes

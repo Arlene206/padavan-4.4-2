@@ -286,6 +286,36 @@ test_debug_flag_uses_checked_integer_parser(void)
 
 
 static void
+test_runtime_snapshot_reads_protocol_only_for_non_modem_wan(void)
+{
+	int required = -1;
+
+	assert(usb_modem_wan_protocol_snapshot_required(
+		USB_MODEM_WAN_IDENTITY_ONLY, 0, &required) == 0 && required == 0);
+	assert(usb_modem_wan_protocol_snapshot_required(
+		USB_MODEM_WAN_IDENTITY_DHCP_CALLBACK, 0, &required) == 0 && required == 1);
+	assert(usb_modem_wan_protocol_snapshot_required(
+		USB_MODEM_WAN_IDENTITY_DHCP_CALLBACK, 1, &required) == 0 && required == 1);
+	assert(usb_modem_wan_protocol_snapshot_required(
+		USB_MODEM_WAN_IDENTITY_DHCP_CALLBACK, 2, &required) == 0 && required == 1);
+	assert(usb_modem_wan_protocol_snapshot_required(
+		USB_MODEM_WAN_IDENTITY_RUNTIME, 0, &required) == 0 && required == 1);
+	assert(usb_modem_wan_protocol_snapshot_required(
+		USB_MODEM_WAN_IDENTITY_RUNTIME, 1, &required) == 0 && required == 0);
+	assert(usb_modem_wan_protocol_snapshot_required(
+		USB_MODEM_WAN_IDENTITY_RUNTIME, 2, &required) == 0 && required == 0);
+
+	required = -1;
+	assert(usb_modem_wan_protocol_snapshot_required(3, 0, &required) == EINVAL &&
+	       required == 0);
+	required = -1;
+	assert(usb_modem_wan_protocol_snapshot_required(
+		USB_MODEM_WAN_IDENTITY_RUNTIME, -1, &required) == EINVAL && required == 0);
+	assert(usb_modem_wan_protocol_snapshot_required(
+		USB_MODEM_WAN_IDENTITY_RUNTIME, 0, NULL) == EINVAL);
+}
+
+static void
 test_dhcp_callback_identity_uses_coherent_modem_ppp_snapshot(void)
 {
 	int modem_unit_id = 0, wan_proto = 0, is_manual = 1;
@@ -407,6 +437,7 @@ main(void)
 	test_legacy_boolean_fails_closed_on_identity_read_error();
 	test_interface_presence_distinguishes_absent_from_unknown();
 	test_debug_flag_uses_checked_integer_parser();
+	test_runtime_snapshot_reads_protocol_only_for_non_modem_wan();
 	test_dhcp_callback_identity_uses_coherent_modem_ppp_snapshot();
 	test_dhcp_callback_identity_matches_ndis_snapshot_interface();
 	test_dhcp_callback_identity_uses_protocol_when_modem_interface_differs();
