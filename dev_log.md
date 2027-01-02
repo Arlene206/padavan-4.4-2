@@ -1,3 +1,11 @@
+# 2027-01-02 — Point forwarding source assertions at init_router
+
+- Parent SHA: bc5d38a980d733bdb1b52fb5d9263216f90456c7; resulting commit: THIS COMMIT.
+- Firewall Startup #53283405790 on 72de1 failed at embedded Python line 286. The assertion used startup_compact, but that variable had been reassigned earlier to compact a different source function. Added a dedicated router_init_compact derived directly from the init_router body and made the forwarding-disable assertion inspect that value.
+- HTTPD Authentication #53283234348 on f4cabda failed for the same semantic reason: it searched the boot service-start slice, but the IPv6 forwarding-disable branch is in init_router. Updated the assertion to inspect router_boot, the already extracted compacted init_router body.
+- The first HTTPD correction in bc5d used boot_compact, which remained the wrong source range; this commit corrects the target to router_boot.
+- bc5d exact-SHA HTTPD #53283531881 queued, AI handoff docs #53283531886 queued, workflow-size #53283531839 running at last observation. This commit must pass exact-SHA Firewall Startup and HTTPD runs before claiming source-contract success. Existing GNU89/Werror/ASan/UBSan IPv4 policy test remains passed; no MIPS/hardware L4 claim.
+
 # 2027-01-02 — Fix multiline IPv6 setter assertion in HTTPD Authentication CI
 
 - Parent SHA: 72de1cb9ec98097a5f0060e24ee76fb9e21af0bd; resulting commit: THIS COMMIT.

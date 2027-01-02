@@ -2,37 +2,38 @@
 
 ## Verified repository state
 - Repository: Arlene206/padavan-4.4-2.
-- Parent main: 72de1cb9ec98097a5f0060e24ee76fb9e21af0bd; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- Startup protocol and branch recovery were completed once; do not repeat.
-- Main-only; complete tree, parent commit and non-force expected-SHA ref update.
+- Parent main: bc5d38a980d733bdb1b52fb5d9263216f90456c7; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Startup protocol/branch recovery was completed once; do not repeat.
+- Main-only, full Git tree + parent commit + non-force expected-SHA ref update.
 
 ## Completed source slices
-1. FRP digest/archive integrity: 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54.
-2. SSH firewall selector strict parsing: ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc.
-3. Router IPv6 WAN gate: 6ae4da098e4d43cc70cd40357f8afe8ffefabad3.
-4. HTTPD stale diagnostic fix: eeb83a089cd24e439932fe1edb651335c842f2b1.
-5. AP pre-bridge forwarding containment: 62e21af37ac8371d97d202974709c9276fc72fb0.
-6. All unauthorized IPv6 forwarding modes contained before bridge setup: 6ec24bf92a228bb97b590c6661679b6d490854b1.
-7. PID 1 IPv4/IPv6 firewall rejection preserves sysctl errno: 486b8dc51d5d414eb95da679170301bedc751238.
-8. Runtime firewall rollback IPv4/IPv6 forwarding-disable helper preserves errno: f4cabda8e145e1f3baeeadaf94631c28143b4682.
-9. Firewall Startup compact source assertion fix: 72de1cb9ec98097a5f0060e24ee76fb9e21af0bd.
-10. This slice fixes the same stale single-line IPv6 setter assertion in HTTPD Authentication's embedded startup contract. The current implementation intentionally spans lines to capture errno; the test checks the normalized whitespace-compacted boot source.
+- FRP archive digest integrity: 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54.
+- SSH firewall selector strict parsing: ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc.
+- IPv6 router WAN fail-closed gate: 6ae4da098e4d43cc70cd40357f8afe8ffefabad3.
+- HTTPD stale diagnostic assertion: eeb83a089cd24e439932fe1edb651335c842f2b1.
+- AP pre-bridge containment: 62e21af37ac8371d97d202974709c9276fc72fb0.
+- All unauthorized IPv6 forwarding modes pre-bridge containment: 6ec24bf92a228bb97b590c6661679b6d490854b1.
+- PID 1 IPv4/IPv6 forwarding errno preservation: 486b8dc51d5d414eb95da679170301bedc751238.
+- Runtime firewall rollback errno preservation: f4cabda8e145e1f3baeeadaf94631c28143b4682.
+- Firewall Startup first assertion update: 72de1cb9ec98097a5f0060e24ee76fb9e21af0bd.
+- HTTPD first assertion update: bc5d38a980d733bdb1b52fb5d9263216f90456c7.
+- This follow-up corrects both assertion source scopes: Firewall Startup's startup_compact was later reassigned to another function, so it now creates a dedicated compacted init_router body; HTTPD's boot_compact only covered post-init services, while IPv6 forwarding disable is in router_boot, also extracted from init_router.
 
 ## Validation checkpoint
-- 486b8dc Firewall Startup #53283089520 failed at a single-line setter assertion; 72de1 replaces it with a compact source assertion.
-- f4cabda HTTPD Authentication #53283234348 failed at the same outdated source assertion in the independent HTTPD workflow's embedded Python. This slice applies the corresponding compact-source fix there.
-- 72de1 exact-SHA Actions: AI handoff docs #53283405740 PASS; HTTPD #53283405802 was in progress; Firewall Startup #53283405790 queued; workflow-size #53283405825 in progress. No final result for the other triggered workflows at last observation.
-- Local IPv4 forwarding policy regression on 486b8dc passed GNU89, -Wall -Wextra -Werror, ASan and UBSan. No local MIPS/uClibc build or hardware test.
+- 486b8dc Firewall Startup #53283089520 had a stale one-line matcher. 72de1 changed formatting but still failed at embedded line 286 because startup_compact had been reassigned to another body.
+- f4cabda HTTPD Authentication #53283234348 failed because the assertion searched the post-init service boot slice instead of init_router. bc5d changed it to boot_compact, which remained the wrong body. This commit points it to router_boot.
+- bc5d38 exact-SHA HTTPD #53283531881 queued; AI handoff docs #53283531886 queued; workflow-size #53283531839 in progress at last observation. Firewall Startup did not run for bc5d. Both workflow files are modified in this follow-up to request their tests.
+- Local IPv4 forwarding errno regression on 486b8dc passed GNU89, -Wall -Wextra -Werror, ASan and UBSan. No local MIPS/uClibc build or hardware test.
 
 ## First tasks for the next GPT
-1. Fetch live main and inspect exact-SHA Firewall Startup and HTTPD Authentication on this change. Ensure both stale one-line checks are gone and inspect subsequent assertions, not just that earlier jobs passed.
-2. Reconcile 72de1 Firewall Startup #53283405790, HTTPD #53283405802 and workflow-size #53283405825.
-3. Continue the P1 service lifecycle/rollback errno audit. Search for syscall results aggregated after logging without capturing errno; retain fail-closed behavior.
+1. Fetch live main and exact-SHA Firewall Startup and HTTPD Authentication results for this dual workflow-contract fix. Confirm both inspect init_router source and move past previous assertion.
+2. Reconcile pending bc5d38 HTTPD #53283531881, AI handoff #53283531886 and workflow-size #53283531839. Also inspect XY-C1/DBDC on f4cabda when complete.
+3. Continue P1 lifecycle/rollback review for remaining negative syscall returns aggregated without immediate errno capture.
 
 ## Verification discipline
-- Preserve GNU89 and firmware compatibility.
-- Exact-SHA Actions only. No unsupported build or hardware claims.
-- Keep historical continuity below.
+- Preserve GNU89, firmware compatibility and fail-closed behavior.
+- Exact-SHA Actions only; no unsupported CI/L3/L4 claims.
+- Retain historical continuity below.
 
 ## Continuity
 The older handoff material below is historical and is superseded by this current section. Preserve the frozen backup and archives. No force-push; construct complete trees and update `main` with a non-force expected-SHA lease.
