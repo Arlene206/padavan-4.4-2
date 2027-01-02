@@ -365,6 +365,8 @@ assert "nvram get_snapshot_checked -- dns_forwarder_enable dns_forwarder_bind dn
 assert "get_checked" not in launcher_script
 assert "FAKE_NVRAM_CALL_LOG" in lifecycle_test
 assert "get_snapshot_checked" in lifecycle_test
+assert 'printf \'%s\' \'-\'' in lifecycle_test
+assert "if [ -z \"$1\" ]; then" in lifecycle_test
 assert "successful restart did not use exactly one complete NVRAM snapshot transaction" in lifecycle_test
 assert "restart mixed launch arguments instead of using one captured configuration tuple" in lifecycle_test
 assert "FAKE_NVRAM_BAD_SNAPSHOT" in lifecycle_test

@@ -159,7 +159,11 @@ if [ "${FAKE_NVRAM_BAD_SNAPSHOT:-0}" = 1 ]; then
   exit 0
 fi
 encode_snapshot_field() {
-  printf '%s' "$1" | base64 | tr -d '\n'
+  if [ -z "$1" ]; then
+    printf '%s' '-'
+  else
+    printf '%s' "$1" | base64 | tr -d '\n'
+  fi
 }
 printf '%s:%s:%s:%s\n' \
   "$(encode_snapshot_field "${FAKE_ENABLED-1}")" \
