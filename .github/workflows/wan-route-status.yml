@@ -367,6 +367,9 @@ on:
       - "trunk/user/rc/src/wan_vlan_vid_policy.h"
       - "trunk/user/rc/src/tests/wan_vlan_vid_policy.c"
 
+      - "trunk/user/rc/src/init.c"
+      - "trunk/user/rc/src/tcp_tweaks_policy.h"
+      - "trunk/user/rc/src/tests/tcp_tweaks_policy.c"
 jobs:
   wan-route-status:
     runs-on: ubuntu-latest
