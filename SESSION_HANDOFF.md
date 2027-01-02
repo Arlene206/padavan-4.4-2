@@ -1,10 +1,10 @@
-## 2027-01-02 — Preserve firewall-off filter semantics and align multicast snapshot contracts
+## 2027-01-02 — Update remote-listener source checker for auxiliary snapshots
 
-- Parent main: `e2cee6bb79de0dfea35f5d334f30815e6aa90969`.
-- Auxiliary service values are captured when either firewall rules or NAT+validated-DMZ exceptions need them. To preserve prior firewall-disabled behavior, IPv4/IPv6 filter builders now copy Transmission/Aria settings only inside `if (is_fw_enabled)`; NAT still consumes the shared values for DMZ exceptions.
-- Exact Firewall #53250562482 on ancestor `8811c7ed7df41000dd4f8d22d5062a941325e0b8` passed the IPv6 BFP check and failed stale multicast direct-reader assertions. Updated mangle, IPv4/IPv6 filter and rp_filter source contracts to use the shared multicast/XUPNPD snapshot; updated stale NAT/IPv4 builder signatures and call sites for the auxiliary snapshot parameter.
-- Static source/dataflow checks: PASS. Exact-head Actions for THIS COMMIT: PENDING.
-- Next action: inspect exact-head Firewall Startup Stability, repair first remaining failure, then continue VTS per-entry consistency.
+- Parent main: `d919447172fe5a2e2f929f91bf2a7ca83646fff3`.
+- Exact Firewall run #53251171500 passed prior firewall policy regressions and the remote-listener host test, then failed at `scripts/check_firewall_remote_listener_snapshot.py`: it still required the older IPv4 NAT/filter and IPv6 filter signatures and calls without `aux_service_snapshot`.
+- Updated the checker to verify all three auxiliary-snapshot parameters/call sites, capture-before-rp_filter ordering, shared listener field consumption, firewall-enabled gating in the two filter builders and NAT DMZ retention.
+- Script-shape checks PASS. Exact-head Actions for THIS COMMIT: PENDING.
+- Next action: verify exact-head Firewall Startup Stability, fix next failing source contract/test, then audit VTS entry-row consistency.
 - Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
 
 # Cross-session execution mandate

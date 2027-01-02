@@ -1,3 +1,13 @@
+## 2027-01-02 — Update remote-listener source checker for auxiliary snapshots
+
+- Parent main: `d919447172fe5a2e2f929f91bf2a7ca83646fff3`; exact Firewall Startup Stability run #53251171500 passed all firewall policy and snapshot host regressions through the remote-listener GNU89/ASan/UBSan test, then failed in `scripts/check_firewall_remote_listener_snapshot.py` because the checker expected pre-auxiliary builder signatures and call arguments.
+- Updated the source checker to require the auxiliary snapshot parameter on IPv4 NAT, IPv4 filter and IPv6 filter builders/call sites, assert that its transaction capture precedes rp_filter and rule construction, and verify all auxiliary listener fields are consumed from the snapshot. It also asserts that IPv4/IPv6 filter copies remain under `is_fw_enabled`, while NAT retains DMZ use.
+- Script-shape checks: PASS. Exact-head Actions for THIS COMMIT: PENDING; Python byte-compilation and the full Firewall regression are the execution gate.
+- Next action: inspect exact-head Firewall Startup Stability; resolve the next stale source contract or regression, then continue VTS per-entry generation-coherence work.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. Firmware L3/L4 remain NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Preserve firewall-off filter semantics and align multicast snapshot contracts
 
 - Parent main: `e2cee6bb79de0dfea35f5d334f30815e6aa90969`.
