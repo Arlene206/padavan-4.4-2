@@ -349,9 +349,12 @@ dhcp6c_ia_pd_expiry_retry_required(int callback_pending, int timer_present)
 
 /* Retain the callback's concrete errno; use EIO only when none was set. */
 static inline int
-dhcp6c_ia_pd_callback_failure_errno(int callback_errno)
+dhcp6c_ia_pd_callback_failure_errno(int callback_status,
+						      int callback_errno)
 {
-	return callback_errno != 0 ? callback_errno : EIO;
+	/* spawn failure preserves errno; child exit failure has no useful errno. */
+	return callback_status < 0 && callback_errno != 0 ?
+		callback_errno : EIO;
 }
 /* EINTR only wakes the event loop; other select failures require shutdown. */
 static inline int

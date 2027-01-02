@@ -1184,7 +1184,7 @@ assert "dhcp6c_ia_pd_callback_failure_errno" in policy
 pd_expiry_callback = function_body(ia, "static int run_pd_expiry_callback(struct ia *ia)")
 assert "fill_envp_client6_event(\"LAN_PD_EXPIRE\", ia->ifp->ifname)" in pd_expiry_callback
 assert "dhcp6_script(ia->ifp->scriptpath, envp)" in pd_expiry_callback
-assert "errno = dhcp6c_ia_pd_callback_failure_errno(errno);" in pd_expiry_callback
+assert "errno = dhcp6c_ia_pd_callback_failure_errno(status, errno);" in pd_expiry_callback
 assert "ia->ifp->scriptpath == NULL" in pd_expiry_callback
 assert "ia->ifp->scriptpath[0] == '\\0'" in pd_expiry_callback
 schedule_pd_expiry = function_body(ia, "static void schedule_pd_expiry_callback(struct ia *ia)")

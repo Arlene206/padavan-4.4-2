@@ -549,9 +549,11 @@ test_pd_expiry_callback_without_timer_is_retried_by_event_loop(void)
 static void
 test_pd_expiry_callback_preserves_failure_errno(void)
 {
-	assert(dhcp6c_ia_pd_callback_failure_errno(EAGAIN) == EAGAIN);
-	assert(dhcp6c_ia_pd_callback_failure_errno(ENOENT) == ENOENT);
-	assert(dhcp6c_ia_pd_callback_failure_errno(0) == EIO);
+	assert(dhcp6c_ia_pd_callback_failure_errno(-1, EAGAIN) == EAGAIN);
+	assert(dhcp6c_ia_pd_callback_failure_errno(-1, ENOENT) == ENOENT);
+	assert(dhcp6c_ia_pd_callback_failure_errno(-1, 0) == EIO);
+	assert(dhcp6c_ia_pd_callback_failure_errno(1, EAGAIN) == EIO);
+	assert(dhcp6c_ia_pd_callback_failure_errno(1, 0) == EIO);
 }
 
 static void
