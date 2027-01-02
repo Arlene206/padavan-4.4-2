@@ -1,23 +1,36 @@
 # Current session handoff — 2027-01-02
 
 ## Verified repository state
-- Main parent at this slice: f92cfc458be253770e0b6a4ec80d15b087f46da1; fetch the live ref before every subsequent write because concurrent sessions are active.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve unchanged.
-- This session's ZeroTier production fix is `3fc401828418f5a5147a6ea07cf173f4e2905f71`: quarantine-rename and revalidate the consumed Planet upload rather than check-then-`rm`. Exact ZeroTier lifecycle run #53269530223 PASS.
-- On main descendant `246b7d0dbb4da639a8c7fa4600a3bde9519cbd61`, HTTPD Security #53269574842 and IPv6 service-type #53269574826 PASS. XY-C1 #53269574843 was host-only; Build/TRX/artifact skipped, so it is not L3 evidence.
-- XY-C1 run #53269530236 was still building on source SHA `3fc4018...` when last inspected (host prerequisites passed; Build in progress, TRX/artifact pending). Reconcile exact run #53269530236; don't block independent work.
-- Last inspected exact-main run batch on `fe45baf44234c9f387767909f08d5e9b2570a645`: Process #53270088877 PASS, USB modem #53270088934 PASS, HTTPD #53270088899 PASS, AI handoff #53270089001 PASS; firmware/transaction checks still running; Wireless radio state #53270088897 failed and needs first-failure diagnosis on the current descendant.
-- No local full firmware toolchain or physical router is available. Hardware L4 is NOT VERIFIED.
+- Live `main` at this checkpoint: `3c6e631c30085d1fe66651cee7d88934fa1b3fbd`. Fetch the live ref before every subsequent write; concurrent sessions are advancing main.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; rechecked unchanged. Do not modify.
+- No force-push. For every source or documentation slice: create all blobs, one complete Git tree, a parented commit, then non-force update `main` with `expected_sha`.
 
-## Source slice in progress at checkpoint
-- Updated `trunk/user/rc/src/hotplug_usb.c` so all four printer/modem add/remove event notifications reuse `storage_hotplug_notify_with_retry()`: first attempt `notify_rc_status()`, then `rc_notify_schedule_deferred_hotplug_retry()` on failure. This closes the lost-event window when mdev ignores configured helper exit status.
-- Added regression coverage for all four event names, and updated the USB modem workflow source contract and path filters. The commit SHA and exact-SHA CI result are recorded after ref update.
+## Current production work
+- `fe45baf44234c9f387767909f08d5e9b2570a645` fixes an RT3352 iNIC guest teardown hole: a disable request formerly detached only the bridge candidate implied by the current AP/router mode, which could leave stale membership on the other candidate after a mode transition. Disable and rollback now attempt both AP and router candidate detaches; unknown/invalid mode remains fail-closed. The GNU89 policy regression and source contracts were updated.
+- `f92cfc458be253770e0b6a4ec80d15b087f46da1` synchronizes the second, duplicate embedded wireless workflow contract with that dual-port cleanup behavior.
+- The current main descendant `3c6e631c30085d1fe66651cee7d88934fa1b3fbd` also contains the USB printer/modem notification retry fix from `3c6e631`; it reuses the existing deferred hotplug retry policy for add/remove events.
+- Frozen backup remains unchanged. PR #1 is closed/legacy.
 
-## Exact first action
-1. Verify this source commit and inspect the exact SHA USB modem WDM/NDIS workflow; confirm the new retry-policy test and source contract pass.
-2. Diagnose Wireless radio state #53270088897 from its first failed step/log; change production source only if it reveals a real defect.
-3. Reconcile XY-C1 run #53269530236 for source SHA `3fc4018...`; only claim L3 if Build XY-C1, TRX verification and artifact upload pass on that same C-bearing SHA.
-4. Continue one source fix per atomic commit, tests before commit, exact-SHA Actions after commit. Update this handoff with current main and exact run states before ending.
+## Exact-SHA CI on current main
+The following runs are for the exact current head `3c6e631c30085d1fe66651cee7d88934fa1b3fbd`:
+- PASS: AI handoff documentation #53270393546; workflow-size guard #53270393694; AP/router mode consumer #53270393561; Process lifecycle inventory #53270393560; HTTPD security #53270393518; USB modem identity #53270393599; MiniUPnP receive framing #53270393515/#53270393567/#53270393578/#53270393589/#53270393607/#53270393566; 802.1x safety #53270393547.
+- PENDING at last inspection: XY-C1 firmware build #53270393551 (Build XY-C1 step); Wireless DBDC cross-build #53270393539 (both board cross-build steps); USB storage hotplug stability #53270393516 (BusyBox/Optware lifecycle step); NVRAM transaction boundary audit #53270393582 (raw ioctl/API audit step).
+- The RT3352 disable/rollback regression passed on ancestor `f92cfc4...`: Wireless radio state #53270213170 PASS, XY-C1 #53270213144 PASS. The USB hotplug production changes in current main make the current-head XY-C1/DBDC builds above the release evidence to reconcile.
+- Earlier failure on `fe45...` Wireless run #53270088897 was a stale assertion in the duplicate embedded workflow block. It was updated in `f92cfc4...`; exact descendant Wireless run #53270213170 passed. Do not reopen this unless a newer exact-head failure appears.
+- No local full firmware toolchain or physical router is available. Do not infer hardware behavior. L4 is NOT VERIFIED; current-main L3 is pending the current-head XY-C1 and both DBDC build/TRX/artifact outcomes.
+
+## Exact first action for the next GPT
+1. Fetch live `main` and confirm the frozen backup is still `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Reconcile exact-current-head Actions #53270393551 (XY-C1), #53270393539 (both DBDC boards), #53270393516 (USB storage), and #53270393582 (NVRAM audit). If any fails, inspect the first failed step/log and fix the concrete cause. Only claim L3 when XY-C1 Build + TRX verification + artifact upload, or both DBDC Build/TRX/artifact pipelines, pass on the same current C-bearing SHA.
+3. Continue the next independent roadmap source defect with regression tests and one atomic commit; do not wait on PENDING runs.
+4. Keep L4 marked NOT VERIFIED until a physical router is actually flashed and exercised.
+
+## Mandatory checkpoint and execution rules
+- At session end, inspect live main, frozen backup, and relevant exact-head Actions. Do not create a no-op commit if the checkpoint is already accurate.
+- Source change → regression test → atomic commit → exact-SHA Actions. PENDING does not block other work; FAIL must be diagnosed from first cause.
+- Preserve architecture, compatibility, safety, GNU89 constraints and required tests. Never invent test/build/artifact/hardware results.
+- The older material below is historical; retain it for continuity, but use the current section above as the active handoff.
+
 
 ## Continuity
 The older handoff material below is historical and is superseded by this current section. Preserve the frozen backup and archives. No force-push; construct complete trees and update `main` with a non-force expected-SHA lease.

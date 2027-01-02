@@ -1,3 +1,11 @@
+## 2027-01-02 — RT3352 guest disable removes stale AP/router bridge membership
+
+- Parent source SHA: `246b7d0dbb4da639a8c7fa4600a3bde9519cbd61`; production commit: `fe45baf44234c9f387767909f08d5e9b2570a645`; workflow-contract synchronization: `f92cfc458be253770e0b6a4ec80d15b087f46da1`.
+- Found that `control_guest_rt(0)` detached only the bridge port selected by the current `wan_route_x` state. RT3352 MII can move the guest VIF between `IFNAME_2G_GUEST` and `IFNAME_INIC_GUEST_VLAN`; after an AP/router mode transition, current mode is not evidence of which port still carries stale membership.
+- Normal disable now derives a fail-closed cleanup mask and independently attempts both candidate detach operations. The RT rollback path also always covers both candidates. AP/router selector read errors remain recorded as failures; a failed detach does not prevent attempting the other candidate.
+- Updated GNU89 policy regression coverage, standalone checker, and both embedded wireless workflow contracts. Exact descendant Wireless regression #53270213170 PASS; AP/router checked-consumer regression #53270393561 PASS on current main. XY-C1 #53270393551 and DBDC #53270393539 were still in progress on current main `3c6e631c30085d1fe66651cee7d88934fa1b3fbd`; no current-head L3 claim. Physical L4 NOT VERIFIED.
+- Current main later advanced to `3c6e631c30085d1fe66651cee7d88934fa1b3fbd` with the independent USB printer/modem retry fix. Its exact-head AI handoff, workflow size guard, Process inventory, HTTPD, USB modem identity, MiniUPnP and 802.1x checks passed; XY-C1, both-board DBDC, USB storage and NVRAM audit remained pending at handoff update. See `SESSION_HANDOFF.md` for run IDs and first actions.
+
 ## 2027-01-02 — Retry failed USB printer/modem event notifications before mdev drops them
 
 - Parent main SHA: f92cfc458be253770e0b6a4ec80d15b087f46da1; resulting commit: THIS COMMIT.

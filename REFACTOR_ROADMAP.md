@@ -1,3 +1,8 @@
+## 2027-01-02 — RT3352 guest disable cleans both possible bridge ports
+
+- Closed the stale-membership gap in normal guest disable as well as rollback. The current AP/router selector does not identify the port used before an AP/router transition, so a valid RT3352 disable detaches both AP and router candidates.
+- Fail-closed cleanup mask, GNU89 regression, standalone source checker and both embedded wireless workflow contracts are synchronized. Production commit `fe45baf4`; gate-contract follow-up `f92cfc45`. Wireless radio-state regression #53270213170 PASS; current-main XY-C1/DBDC remain release gates. Hardware L4 NOT VERIFIED.
+
 ## 2027-01-01 — DHCPv6 callback generation ABA fencing
 
 - A failed DHCPv6 generation publication could previously delete the current token and let a later start recreate generation 1. A delayed callback from an earlier generation 1, already waiting behind the stable lock, could then pass the generation check.
