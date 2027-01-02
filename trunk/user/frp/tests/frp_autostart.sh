@@ -56,16 +56,15 @@ expect_calls()
 expect_calls "both services disabled" 0
 [ "$LOG_CALLS" -eq 0 ] || fail "disabled FRP unexpectedly logged a launch"
 
-TEST_FRPC_ENABLE=1
+TEST_NVRAM_SNAPSHOT='MQ==:MA=='
 expect_calls "client-only configuration" 1
 [ "$LOG_CALLS" -eq 1 ] || fail "client-only launch log count mismatch"
 
-TEST_FRPC_ENABLE=0
-TEST_FRPS_ENABLE=1
+TEST_NVRAM_SNAPSHOT='MA==:MQ=='
 expect_calls "server-only configuration" 2
 [ "$LOG_CALLS" -eq 2 ] || fail "server-only launch log count mismatch"
 
-TEST_FRPC_ENABLE=1
+TEST_NVRAM_SNAPSHOT='MQ==:MQ=='
 expect_calls "both services enabled" 3
 [ "$LOG_CALLS" -eq 3 ] || fail "combined launch log count mismatch"
 
@@ -91,4 +90,3 @@ if frp_autostart; then fail "missing FRPS selector was accepted"; else read_stat
 
 echo "FRP boot reads both roles atomically and fails closed on snapshot errors: PASS"
 
-echo "FRP boot starts client-only, server-only and combined configurations exactly once: PASS"
