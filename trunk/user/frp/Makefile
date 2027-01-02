@@ -16,7 +16,7 @@ download_test:
 	FRP_NAME="$(FRP_NAME)" FRP_URL="$(FRP_URL)" FRP_SHA256="$(FRP_SHA256)" /bin/sh "$(THISDIR)/frp_download.sh"
 
 extra_test: download_test
-	FRP_NAME="$(FRP_NAME)" FRP_ARCHIVE="$(FRP_NAME).tar.gz" /bin/sh "$(THISDIR)/frp_extract.sh"
+	FRP_NAME="$(FRP_NAME)" FRP_ARCHIVE="$(FRP_NAME).tar.gz" FRP_SHA256="$(FRP_SHA256)" /bin/sh "$(THISDIR)/frp_extract.sh"
 
 clean:
 	#rm -rf $(FRP_NAME).tar.gz $(FRP_NAME)

@@ -43,6 +43,16 @@ archive="$work/$name.tar.gz"
 make_fixture "$fixture" "$archive"
 archive_sha256=$(sha256sum "$archive" | awk '{print $1}')
 
+# A second, structurally valid archive with different bytes lets the race
+# regression distinguish which inode/content the extractor actually used.
+alternate_fixture="$test_root/alternate-fixture"
+alternate_archive="$test_root/frp-alternate.tar.gz"
+mkdir -p "$alternate_fixture/$name"
+printf 'alternate frpc binary\\n' > "$alternate_fixture/$name/frpc"
+printf 'alternate frps binary\\n' > "$alternate_fixture/$name/frps"
+chmod 0700 "$alternate_fixture/$name/frpc" "$alternate_fixture/$name/frps"
+"$real_tar" -czf "$alternate_archive" -C "$alternate_fixture" "$name"
+
 run_extract()
 (
 	cd "$work"
@@ -57,6 +67,63 @@ for stage in "$work"/."$name".extract.*; do
 	[ ! -e "$stage" ] || fail "successful extraction leaked a staging directory"
 done
 echo "FRP extraction publishes a complete package: PASS"
+
+# Reject a different but structurally valid archive even when it is already in
+# the cache path. The pinned SHA is checked again at the extraction boundary.
+tamper_work="$test_root/tamper-work"
+mkdir -p "$tamper_work"
+copy_helpers "$tamper_work"
+cp "$alternate_archive" "$tamper_work/$name.tar.gz"
+if (
+	cd "$tamper_work"
+	FRP_NAME="$name" FRP_ARCHIVE="$name.tar.gz" FRP_SHA256="$archive_sha256" /bin/sh ./frp_extract.sh
+) >/dev/null 2>&1; then
+	fail "valid tar archive with a mismatched pinned digest was extracted"
+fi
+[ ! -e "$tamper_work/$name" ] || fail "digest-mismatched archive was published"
+for stage in "$tamper_work"/."$name".extract.*; do
+	[ ! -e "$stage" ] || fail "digest-mismatch rejection leaked a staging directory"
+done
+echo "FRP extraction rechecks the pinned archive digest: PASS"
+
+# Replace the original archive pathname after the private snapshot was made,
+# but while the listing pass is running. Both tar passes must still consume
+# the same verified snapshot and publish the original payload.
+race_work="$test_root/race-work"
+race_bin="$test_root/race-bin"
+mkdir -p "$race_work" "$race_bin"
+copy_helpers "$race_work"
+cp "$archive" "$race_work/$name.tar.gz"
+cat > "$race_bin/tar" <<'MOCK_ARCHIVE_SWAP'
+#!/bin/sh
+set -eu
+case "$1" in
+	-tzf)
+		if [ ! -e "$FRP_RACE_MARKER" ]; then
+			cp "$FRP_RACE_REPLACEMENT" "$FRP_RACE_ARCHIVE.swap"
+			mv -f "$FRP_RACE_ARCHIVE.swap" "$FRP_RACE_ARCHIVE"
+			: > "$FRP_RACE_MARKER"
+		fi
+		;;
+esac
+exec "$FRP_REAL_TAR" "$@"
+MOCK_ARCHIVE_SWAP
+chmod 0700 "$race_bin/tar"
+(
+	cd "$race_work"
+	FRP_NAME="$name" FRP_ARCHIVE="$name.tar.gz" FRP_SHA256="$archive_sha256" \
+	FRP_REAL_TAR="$real_tar" FRP_RACE_ARCHIVE="$race_work/$name.tar.gz" \
+	FRP_RACE_REPLACEMENT="$alternate_archive" FRP_RACE_MARKER="$test_root/archive-swapped" \
+	PATH="$race_bin:$PATH" /bin/sh ./frp_extract.sh
+) || fail "extractor failed while the cache pathname was replaced after snapshot"
+[ -e "$test_root/archive-swapped" ] || fail "archive-swap race was not injected"
+[ "$(cat "$race_work/$name/frpc")" = "frpc fixture binary" ] ||
+	fail "archive replacement changed the payload after the verified snapshot"
+[ -s "$race_work/$name/frps" ] || fail "verified snapshot omitted the second FRP binary"
+for stage in "$race_work"/."$name".extract.*; do
+	[ ! -e "$stage" ] || fail "archive-swap extraction leaked a staging directory"
+done
+echo "FRP extraction uses one verified archive snapshot across both tar passes: PASS"
 
 # A complete package is reused by the extractor without any tar operation.
 cat > "$mockbin/tar" <<'MOCK_NO_TAR'

@@ -37,6 +37,27 @@ if [ -e "$frp_target" ]; then
 	exit 0
 fi
 
+# The downloader validates the cache before Make starts extraction, but
+# the archive pathname remains mutable between those two helper invocations.
+# Require the same pinned digest here and extract only a private snapshot.
+: "${FRP_SHA256:?FRP_SHA256 is required for package extraction}"
+case "$FRP_SHA256" in
+	*[!0123456789abcdef]*)
+		fail "FRP_SHA256 must be 64 lowercase hexadecimal characters"
+		;;
+esac
+[ "${#FRP_SHA256}" -eq 64 ] ||
+	fail "FRP_SHA256 must be 64 lowercase hexadecimal characters"
+command -v sha256sum >/dev/null 2>&1 ||
+	fail "sha256sum is required to verify the release archive"
+
+frp_archive_digest_matches()
+{
+	frp_digest_line=$(sha256sum "$1") || return 1
+	frp_digest=${frp_digest_line%% *}
+	[ "$frp_digest" = "$FRP_SHA256" ]
+}
+
 umask 077
 frp_stage=$(mktemp -d "./.$FRP_NAME.extract.XXXXXX") ||
 	fail "cannot allocate private extraction directory"
@@ -47,9 +68,19 @@ frp_cleanup_stage()
 trap 'frp_cleanup_stage' 0
 trap 'exit 1' HUP INT TERM
 
+frp_archive_snapshot="$frp_stage/release.tar.gz"
+if ! cat "$frp_archive" > "$frp_archive_snapshot"; then
+	fail "cannot snapshot release archive"
+fi
+[ -s "$frp_archive_snapshot" ] ||
+	fail "release archive snapshot is empty"
+if ! frp_archive_digest_matches "$frp_archive_snapshot"; then
+	fail "release archive SHA-256 mismatch"
+fi
+
 frp_members="$frp_stage/.members"
-if ! tar -tzf "$frp_archive" > "$frp_members"; then
-	fail "cannot list release archive"
+if ! tar -tzf "$frp_archive_snapshot" > "$frp_members"; then
+	fail "cannot list release archive snapshot"
 fi
 frp_member_count=0
 while IFS= read -r frp_member || [ -n "$frp_member" ]; do
@@ -68,7 +99,7 @@ while IFS= read -r frp_member || [ -n "$frp_member" ]; do
 done < "$frp_members"
 [ "$frp_member_count" -gt 0 ] || fail "release archive is empty"
 
-if ! tar -xzf "$frp_archive" -C "$frp_stage"; then
+if ! tar -xzf "$frp_archive_snapshot" -C "$frp_stage"; then
 	fail "release archive extraction failed"
 fi
 frp_staged_package="$frp_stage/$FRP_NAME"

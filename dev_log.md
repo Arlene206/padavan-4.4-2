@@ -1,3 +1,11 @@
+## 2027-01-02 — Revalidate and snapshot the FRP archive at extraction time
+
+- Parent main SHA: 34eecccd3aab520403627a2d2a7e5829fbe75293; resulting commit: THIS COMMIT.
+- Found an integrity gap between the pinned-download and extraction helpers: `frp_download.sh` verified the cached archive, but Make invoked `frp_extract.sh` later using the mutable archive pathname. Replacing that file after download validation could bypass the release SHA check; the extractor only checked tar member names and expected binary presence.
+- Pass the pinned `FRP_SHA256` into the extraction helper, copy the archive to a mode-0600 file inside the private extraction stage, verify that snapshot's digest, then use that same snapshot for both tar listing and extraction. The mutable cache pathname is never read again after the snapshot.
+- Added regressions for a valid-but-wrong archive digest and for atomically replacing the cache pathname during the tar listing pass; extraction must still publish the bytes from the verified snapshot, with no leaked stage. Updated source contracts.
+- Exact-SHA FRP lifecycle Actions are required to validate the helper and fault-injected race. No local checkout/toolchain or physical router is available; hardware L4 is NOT VERIFIED.
+
 ## 2027-01-02 — Align VPN lifecycle checker with trusted OpenSSL path
 
 - Parent main SHA: d2d2ba85102326a47fe22b1a4dede572c898d4ac; resulting commit: THIS COMMIT.

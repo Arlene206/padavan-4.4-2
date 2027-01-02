@@ -97,11 +97,15 @@ require("run: sh trunk/user/frp/tests/frp_download.sh" in workflow and
         "run: sh -n trunk/user/frp/tests/frp_download.sh" in workflow and
         "run: sh -n trunk/user/frp/frp_download.sh" in workflow,
         "FRP workflow must syntax-check and execute the archive download regression")
-require('FRP_NAME="$(FRP_NAME)" FRP_ARCHIVE="$(FRP_NAME).tar.gz" /bin/sh "$(THISDIR)/frp_extract.sh"' in frp_makefile,
+require('FRP_NAME="$(FRP_NAME)" FRP_ARCHIVE="$(FRP_NAME).tar.gz" FRP_SHA256="$(FRP_SHA256)" /bin/sh "$(THISDIR)/frp_extract.sh"' in frp_makefile,
         "FRP package extraction must use the staged extraction helper")
-for marker in ('mktemp -d "./.$FRP_NAME.extract.XXXXXX"',
-               'tar -tzf "$frp_archive"',
-               'tar -xzf "$frp_archive" -C "$frp_stage"',
+for marker in (': "${FRP_SHA256:?FRP_SHA256 is required for package extraction}"',
+               'command -v sha256sum',
+               'sha256sum "$1"',
+               'frp_archive_digest_matches "$frp_archive_snapshot"',
+               'cat "$frp_archive" > "$frp_archive_snapshot"',
+               'tar -tzf "$frp_archive_snapshot"',
+               'tar -xzf "$frp_archive_snapshot" -C "$frp_stage"',
                'mv "$frp_staged_package" "$frp_target"',
                '*"/../"*', '*"/./"*', 'if [ -L "$frp_target" ]; then',
                'for frp_binary in frpc frps; do',
@@ -114,7 +118,10 @@ frp_idempotence_case = frp_extract_test.partition("# A complete package is reuse
     'echo "FRP complete extraction is idempotent: PASS"')[0]
 require('cp "$repo_root/trunk/user/frp/frp_download.sh" "$fixture_dir/frp_download.sh"' in frp_extract_test and
         'archive_sha256=$(sha256sum "$archive"' in frp_extract_test and
-        frp_extract_test.count('FRP_SHA256="$archive_sha256"') == 4 and
+        frp_extract_test.count('FRP_SHA256="$archive_sha256"') >= 6 and
+        'FRP extraction rechecks the pinned archive digest: PASS' in frp_extract_test and
+        'FRP extraction uses one verified archive snapshot across both tar passes: PASS' in frp_extract_test and
+        'FRP_RACE_REPLACEMENT="$alternate_archive"' in frp_extract_test and
         'PATH="$mockbin:$PATH" FRP_NAME="$name" FRP_ARCHIVE="$name.tar.gz" /bin/sh ./frp_extract.sh' in frp_idempotence_case and
         'make --no-print-directory' not in frp_idempotence_case and
         'copy_helpers "$failed_work"' in frp_extract_test and
