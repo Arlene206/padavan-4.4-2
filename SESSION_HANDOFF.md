@@ -2,34 +2,36 @@
 
 ## Current repository state
 
-- Live `main` immediately before this checkpoint: `01b868ee43da2904d545d33eddbc78ca89894bc1`; fetch the ref again before every write.
-- Latest product implementation: `01b868ee43da2904d545d33eddbc78ca89894bc1` adds the manual WAN disconnect coherent selector snapshot. The current commit only synchronizes its WAN route/DNS and USB modem source-contract assertions; no product C changes.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Never modify it. PR #1 remains closed/legacy; do not use it as a workspace.
-- Main-only. Every logical change is one complete blob set + tree + commit, then non-forced `update_ref(expected_sha)`; no branches, partial commits or force push.
-- No local repository checkout, target toolchain or physical router. Local host suite NOT RUN; hardware L4 NOT VERIFIED.
+- Live `main` immediately before this checkpoint: `04cbeed4478366cf3eb3bb2e3db2ab20e2e60920`; fetch the ref again before every write.
+- Previous product commit `01b868ee43da2904d545d33eddbc78ca89894bc1` fixed split NVRAM selector reads in `manual_wan_disconnect()` with a coherent one-transaction snapshot and five GNU89 regression cases.
+- `04cbeed4478366cf3eb3bb2e3db2ab20e2e60920` refreshed the USB modem and WAN DNS/route checker contracts after they still expected the deleted independent readers. Exact-head run query for `04cbeed...` returned no push runs; do not claim its contracts passed.
+- Current commit adds a checked snapshot for Ethernet link-restored DHCP renew selectors in `notify_on_wan_ether_link_restored()`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Never modify it. PR #1 remains closed/legacy.
+- Main-only. One full blob set + tree + commit per logical task, then non-forced `update_ref(expected_sha)`; no branches, partial commits or force push.
+- No local checkout, target toolchain or physical router. Local suite NOT RUN; hardware L4 NOT VERIFIED.
 
-## Active source slice: manual WAN disconnect selector generation consistency
+## Active source slice: Ethernet link-restored DHCP renew consistency
 
-- `manual_wan_disconnect()` no longer performs separate AP-mode, USB modem identity, WAN protocol and transport-type reads.
-- `wan_manual_disconnect_snapshot_read_with()` in `trunk/user/rc/src/wan_ipv4_startup_snapshot_policy.h` samples route mode and modem selector, followed by modem transport type or wired protocol, inside one checked NVRAM transaction.
-- Errors abort teardown, first read error takes precedence over transaction-close error, and failed snapshot output is cleared.
-- Five GNU89 policy cases cover modem NDIS, wired PPP, AP mode, read-error/close-error precedence and output invalidation. The sanitizer/host compile step is in XY-C1 workflow.
-- Product source commit: `01b868ee43da2904d545d33eddbc78ca89894bc1`.
+- The old function read `wan0_proto`, global `x_DHCPClient` and `wan0_ifname_t` independently, then decided whether to call `renew_udhcpc_wan(0)`. Concurrent changes could mix protocol, manual-client override and physical interface generations.
+- New `wan_ether_link_restore_snapshot_read_with()` in `trunk/user/rc/src/wan_ipv4_startup_snapshot_policy.h` reads only the selector values needed by the active branch under one NVRAM transaction. Static protocol skips manual/interface reads; manual DHCP disabled skips interface read; enabled dynamic protocol reads the transport ifname.
+- The helper preserves missing-key exact-match semantics for `x_DHCPClient == "0"`, transaction-close handling, first-error precedence and output invalidation.
+- `notify_on_wan_ether_link_restored()` now uses only snapshot fields for protocol/manual/USB-net decisions; WISP state and renew signaling remain runtime checks after the coherent config snapshot.
+- Five GNU89 tests cover successful dynamic tuple, manual-DHCP-disabled path, static path, read-error/close precedence and close-error invalidation. Source checker verifies transaction API use/order and forbids the split getters.
 
-## Verification on exact source SHA 01b868ee43da2904d545d33eddbc78ca89894bc1
+## Verification history
 
-- PASS: WAN DHCP #53259402419, WAN DNS #53259402209, WAN teardown #53259402528, AI handoff #53259402211, HTTPD #53259402482, process inventory #53259402443 and multiple additional host regressions.
-- FAIL: USB modem identity #53259402225; all 18 preceding GNU89 regression steps passed, but its next embedded Python source assertion still expected the removed `get_usb_modem_wan_status()` call in manual disconnect.
-- FAIL: WAN route #53259402478; preceding route/PPP/DNS tests passed, but `scripts/check_wan_dns_read_status.py` expected obsolete separate modem/protocol reads and the old NDIS status reader.
-- PENDING at last query: XY-C1 Firmware Validation #53259402274, Wireless DBDC #53259402232, NVRAM transaction audit #53259402210 and process inventory fail-closed #53259402361. Confirm Build, TRX verification and artifacts; queued/in-progress is not L3 success.
-- This current commit is checker/workflow-only; fresh exact-head USB modem and WAN route Actions are the verification gate. Earlier XY-C1 #53258221909 and DBDC #53258221938 succeeded on older SHA `8de85c...`, not this source.
+- On source SHA `01b868ee43da2904d545d33eddbc78ca89894bc1`, PASS: WAN DHCP #53259402419, WAN DNS #53259402209, WAN teardown #53259402528, AI handoff #53259402211, HTTPD #53259402482 and process inventory #53259402443 plus multiple unrelated tests.
+- On that SHA, USB modem #53259402225 failed after 18 passing GNU89 regression steps because an embedded checker still expected removed `get_usb_modem_wan_status()` in manual disconnect. WAN route #53259402478 failed after preceding route/PPP/DNS tests because `check_wan_dns_read_status.py` still expected split modem/protocol reads. Both failures were stale checker contracts, now edited in `04cbeed...`.
+- XY-C1 #53259402274, Wireless DBDC #53259402232, NVRAM audit #53259402210 and process inventory fail-closed #53259402361 were IN_PROGRESS on `01b868...` at last observation. Exact `04cbeed...` push-run query was empty.
+- This current commit changes product C, policy and tests, so check all exact-`head_sha` Actions. Confirm XY-C1's sanitizer/GNU89 host test and build/TRX/artifact stages; inspect WAN route, USB modem and DBDC too.
+- Older XY-C1 #53258221909 / DBDC #53258221938 passed on source SHA `8de85c...`; they are not evidence for current source.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and frozen backup; verify the new commit SHA and backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact-head USB modem identity and WAN route Actions created by this checker repair. Confirm the manual-disconnect embedded contracts pass. Recheck XY-C1, DBDC, NVRAM audit and process audit; for firmware, verify both boards, TRX and artifact upload.
-3. If selector tests pass, implement the next independent network consistency slice: `notify_on_wan_ether_link_restored()` separately reads `wan0_proto`, `x_DHCPClient` and `wan0_ifname_t` before deciding whether to signal DHCP renew. Add a checked one-transaction policy, GNU89 regression and source contract.
-4. Maintain first-error/transaction-close semantics and update handoff with exact SHAs and statuses before context ends.
+1. Fetch live `main` and verify frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect push Actions matching the new main SHA: XY-C1 host/C89 sanitizer + firmware, Wireless DBDC, WAN route, USB modem identity, WAN DHCP, WAN teardown and source/workflow guards. For any FAIL, read the first causal step log and fix it atomically.
+3. If link-restored selector tests pass, continue reviewing other WAN runtime callbacks for concrete multi-key decision tuples; avoid duplicating snapshots already implemented. Keep independent PENDING jobs from blocking safe work.
+4. Update this handoff with exact source SHA, tests run, CI conclusions and any remaining Build/TRX/artifact state before context ends.
 
 ## Mandatory handoff checkpoint
 

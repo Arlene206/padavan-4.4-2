@@ -34,6 +34,13 @@ struct wan_manual_disconnect_snapshot {
 	int wan_proto;
 };
 
+/* Inputs for the Ethernet-link-restored DHCP renew decision. */
+struct wan_ether_link_restore_snapshot {
+	int wan_proto;
+	int manual_dhcp_disabled;
+	char transport_ifname[WAN_IPV4_STARTUP_IFNAME_SIZE];
+};
+
 /* Capture the selector, interface and mode-dependent values as one NVRAM generation. */
 static inline int
 wan_ipv4_startup_snapshot_read_with(
@@ -346,4 +353,87 @@ wan_manual_disconnect_snapshot_read_with(
 		memset(snapshot, 0, sizeof(*snapshot));
 	return status;
 }
+
+/*
+ * Decide whether an Ethernet link-restored event may signal udhcpc. Keep the
+ * protocol, global manual-DHCP override and transport identity in one NVRAM
+ * generation. Static/manual modes deliberately skip selectors they do not use.
+ */
+static inline int
+wan_ether_link_restore_snapshot_read_with(
+	int unit,
+	rc_wan_nvram_transaction_fn begin_transaction,
+	rc_wan_nvram_get_fn get_value,
+	rc_wan_nvram_transaction_fn end_transaction,
+	void *context,
+	int pppoe_proto, int pptp_proto, int l2tp_proto,
+	int dhcp_proto, int static_proto,
+	struct wan_ether_link_restore_snapshot *snapshot)
+{
+	struct wan_ether_link_restore_snapshot candidate;
+	char proto_name[64], proto_text[WAN_IPV4_STARTUP_PROTO_SIZE];
+	char manual_dhcp_text[16];
+	char ifname_name[64];
+	int length, api_result, saved_errno, status, end_status;
+
+	if (!snapshot)
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+	memset(&candidate, 0, sizeof(candidate));
+	if (unit < 0 || !begin_transaction || !get_value || !end_transaction)
+		return EINVAL;
+
+	length = snprintf(proto_name, sizeof(proto_name), "wan%d_proto", unit);
+	if (length < 0)
+		return errno > 0 ? errno : EIO;
+	if ((size_t)length >= sizeof(proto_name))
+		return ENAMETOOLONG;
+	length = snprintf(ifname_name, sizeof(ifname_name), "wan%d_ifname_t", unit);
+	if (length < 0)
+		return errno > 0 ? errno : EIO;
+	if ((size_t)length >= sizeof(ifname_name))
+		return ENAMETOOLONG;
+
+	errno = 0;
+	api_result = begin_transaction(context);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0)
+		return status;
+
+	status = rc_wan_nvram_copy_value(
+		get_value, context, proto_name, proto_text, sizeof(proto_text));
+	if (status == 0)
+		status = wan_ipv4_startup_protocol_parse(
+			proto_text, pppoe_proto, pptp_proto, l2tp_proto,
+			dhcp_proto, static_proto, &candidate.wan_proto);
+	if (status == 0 && candidate.wan_proto != static_proto) {
+		status = rc_wan_nvram_copy_value(
+			get_value, context, "x_DHCPClient", manual_dhcp_text,
+			sizeof(manual_dhcp_text));
+		if (status == 0)
+			status = rc_wan_nvram_match_status(
+				0, manual_dhcp_text, "0",
+				&candidate.manual_dhcp_disabled);
+	}
+	if (status == 0 && candidate.wan_proto != static_proto &&
+	    !candidate.manual_dhcp_disabled) {
+		status = rc_wan_nvram_copy_value(
+			get_value, context, ifname_name, candidate.transport_ifname,
+			sizeof(candidate.transport_ifname));
+	}
+
+	errno = 0;
+	api_result = end_transaction(context);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status == 0)
+		status = end_status;
+	if (status == 0)
+		*snapshot = candidate;
+	else
+		memset(snapshot, 0, sizeof(*snapshot));
+	return status;
+}
+
 #endif

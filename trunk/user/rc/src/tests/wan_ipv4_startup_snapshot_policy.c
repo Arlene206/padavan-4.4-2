@@ -13,7 +13,7 @@
 struct fake_nvram {
 	int active, begin_calls, end_calls, read_calls, fail_read_at;
 	int read_errno, begin_errno, end_errno;
-	const char *route_mode, *proto, *ifname, *mtu, *pppoe_manual_mode, *pppoe_idle_time, *auth_mode;
+	const char *route_mode, *proto, *ifname, *mtu, *pppoe_manual_mode, *pppoe_idle_time, *auth_mode;\n\tconst char *dhcp_client, *transport_ifname;
 #ifdef USE_USB_SUPPORT
 	const char *modem_dev, *modem_type;
 #endif
@@ -222,6 +222,92 @@ static void test_manual_disconnect_snapshot_close_failure_discards(void)
 	assert(snapshot.is_ap_mode == 0);
 	assert(snapshot.modem_devnum == 0 && snapshot.modem_type == 0);
 	assert(snapshot.wan_proto == 0);
+}
+
+
+static int read_ether_link_restore_snapshot(
+	struct fake_nvram *fake,
+	struct wan_ether_link_restore_snapshot *snapshot)
+{
+	return wan_ether_link_restore_snapshot_read_with(
+		0, fake_begin, fake_get, fake_end, fake, snapshot,
+		10, 11, 12, 13, 14, snapshot);
+}
+
+static void test_link_restore_dhcp_snapshot_uses_one_transaction(void)
+{
+	struct fake_nvram fake;
+	struct wan_ether_link_restore_snapshot snapshot;
+	init_fake(&fake);
+	fake.proto = "dhcp";
+	assert(read_ether_link_restore_snapshot(&fake, &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.read_calls == 3);
+	assert(strcmp(fake.names[0], "wan0_proto") == 0);
+	assert(strcmp(fake.names[1], "x_DHCPClient") == 0);
+	assert(strcmp(fake.names[2], "wan0_ifname_t") == 0);
+	assert(snapshot.wan_proto == 13 && snapshot.manual_dhcp_disabled == 0);
+	assert(strcmp(snapshot.transport_ifname, "eth2") == 0);
+}
+
+static void test_link_restore_manual_dhcp_disabled_skips_interface(void)
+{
+	struct fake_nvram fake;
+	struct wan_ether_link_restore_snapshot snapshot;
+	init_fake(&fake);
+	fake.proto = "dhcp";
+	fake.dhcp_client = "0";
+	assert(read_ether_link_restore_snapshot(&fake, &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.read_calls == 2);
+	assert(strcmp(fake.names[0], "wan0_proto") == 0);
+	assert(strcmp(fake.names[1], "x_DHCPClient") == 0);
+	assert(snapshot.wan_proto == 13 && snapshot.manual_dhcp_disabled == 1);
+	assert(snapshot.transport_ifname[0] == '\\0');
+}
+
+static void test_link_restore_static_protocol_skips_dhcp_selectors(void)
+{
+	struct fake_nvram fake;
+	struct wan_ether_link_restore_snapshot snapshot;
+	init_fake(&fake);
+	fake.proto = "static";
+	assert(read_ether_link_restore_snapshot(&fake, &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.read_calls == 1);
+	assert(strcmp(fake.names[0], "wan0_proto") == 0);
+	assert(snapshot.wan_proto == 14 && snapshot.manual_dhcp_disabled == 0);
+	assert(snapshot.transport_ifname[0] == '\\0');
+}
+
+static void test_link_restore_selector_read_failure_closes_and_discards(void)
+{
+	struct fake_nvram fake;
+	struct wan_ether_link_restore_snapshot snapshot;
+	init_fake(&fake);
+	fake.proto = "dhcp";
+	fake.fail_read_at = 1;
+	fake.read_errno = EACCES;
+	fake.end_errno = ENOSPC;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_ether_link_restore_snapshot(&fake, &snapshot) == EACCES);
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(snapshot.wan_proto == 0 && snapshot.manual_dhcp_disabled == 0);
+	assert(snapshot.transport_ifname[0] == '\\0');
+}
+
+static void test_link_restore_snapshot_close_failure_discards(void)
+{
+	struct fake_nvram fake;
+	struct wan_ether_link_restore_snapshot snapshot;
+	init_fake(&fake);
+	fake.proto = "dhcp";
+	fake.end_errno = EIO;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_ether_link_restore_snapshot(&fake, &snapshot) == EIO);
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(snapshot.wan_proto == 0 && snapshot.manual_dhcp_disabled == 0);
+	assert(snapshot.transport_ifname[0] == '\\0');
 }
 
 static void test_startup_tuple_uses_one_transaction(void)
@@ -660,6 +746,11 @@ int main(void)
 	test_manual_disconnect_ap_mode_skips_selectors();
 	test_manual_disconnect_snapshot_read_failure_closes_and_discards();
 	test_manual_disconnect_snapshot_close_failure_discards();
+	test_link_restore_dhcp_snapshot_uses_one_transaction();
+	test_link_restore_manual_dhcp_disabled_skips_interface();
+	test_link_restore_static_protocol_skips_dhcp_selectors();
+	test_link_restore_selector_read_failure_closes_and_discards();
+	test_link_restore_snapshot_close_failure_discards();
 	puts("WAN IPv4 startup snapshot policy: PASS");
 	return 0;
 }

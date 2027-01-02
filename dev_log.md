@@ -1,3 +1,15 @@
+## 2027-01-02 — Snapshot link-restored WAN DHCP renew selectors
+
+- Base main SHA: `04cbeed4478366cf3eb3bb2e3db2ab20e2e60920`; resulting commit: THIS COMMIT.
+- Product source SHA `01b868ee43da2904d545d33eddbc78ca89894bc1` exposed stale checker failures: USB modem #53259402225 and WAN route #53259402478 both failed only after their preceding GNU89/route tests passed, because old assertions expected split manual-disconnect reads. Commit `04cbeed4478366cf3eb3bb2e3db2ab20e2e60920` updated those two contracts and handoff, but its exact-head push Actions query returned no runs (no claim of PASS for that checker-only commit).
+- Review found another concrete selector-generation race in `notify_on_wan_ether_link_restored()`: it separately sampled `wan0_proto`, `x_DHCPClient` and `wan0_ifname_t` before deciding whether to send a DHCP renew signal.
+- Added `wan_ether_link_restore_snapshot_read_with()`, which reads protocol, exact manual-DHCP override and transport interface in one NVRAM transaction. Static WAN exits after protocol; an explicitly disabled manual DHCP client skips the unused interface read; every read/close error invalidates the result and the first error wins.
+- Replaced the three separate reads in `notify_on_wan_ether_link_restored()` with the coherent snapshot while preserving static/manual/USB-net/WISP gates and renew error reporting. Added five GNU89 policy cases for dynamic tuple, manual-disabled short-circuit, static short-circuit, read-error precedence and close-error invalidation. Extended the XY-C1 source checker.
+- Exact-head source/host/firmware Actions for THIS COMMIT are not yet checked. No local checkout/toolchain is available, so local C/Python execution is NOT RUN; firmware L4 remains NOT VERIFIED.
+- Next: inspect exact-head WAN route, USB modem and XY-C1 workflows; fix first causal failure; verify sanitizer/GNU89 host suite and full firmware build/TRX/artifact steps. Then review next independent runtime selector tuple only after current gate reconciles.
+
+---
+
 ## 2027-01-02 — Synchronize manual-disconnect CI contracts with snapshot implementation
 
 - Base main SHA: `01b868ee43da2904d545d33eddbc78ca89894bc1`; resulting commit: THIS COMMIT.

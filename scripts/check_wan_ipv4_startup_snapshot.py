@@ -152,6 +152,55 @@ for name in (
     "test_manual_disconnect_snapshot_close_failure_discards",
 ):
     assert name in test
+link_restore = body(source, "notify_on_wan_ether_link_restored(void)")
+link_restore_compact = "".join(link_restore.split())
+assert "wan_ether_link_restore_snapshot_read_with(" in link_restore
+assert "wan_nvram_transaction_begin_callback" in link_restore
+assert "wan_nvram_transaction_get_callback" in link_restore
+assert "wan_nvram_transaction_end_callback" in link_restore
+assert "snapshot.wan_proto" in link_restore
+assert "snapshot.manual_dhcp_disabled" in link_restore
+assert "is_usbnet_interface(snapshot.transport_ifname)" in link_restore
+for legacy_reader in (
+    "get_wan_unit_proto_checked_status(",
+    "get_nvram_match_checked_status(",
+    "get_wan_unit_value_copy_status(",
+):
+    assert legacy_reader not in link_restore
+restore_snapshot_call = "status=wan_ether_link_restore_snapshot_read_with("
+restore_failure_gate = "if(status!=0)"
+restore_static_gate = "if(snapshot.wan_proto==IPV4_WAN_PROTO_IPOE_STATIC)"
+restore_manual_gate = "if(snapshot.manual_dhcp_disabled)"
+restore_transport_gate = "if(is_usbnet_interface(snapshot.transport_ifname))"
+restore_wisp = "get_wan_wisp_active_status("
+restore_renew = "renew_udhcpc_wan(unit)"
+assert (
+    restore_snapshot_call in link_restore_compact and
+    restore_failure_gate in link_restore_compact and
+    restore_static_gate in link_restore_compact and
+    restore_manual_gate in link_restore_compact and
+    restore_transport_gate in link_restore_compact and
+    link_restore_compact.index(restore_snapshot_call) <
+    link_restore_compact.index(restore_failure_gate) <
+    link_restore_compact.index(restore_static_gate) <
+    link_restore_compact.index(restore_manual_gate) <
+    link_restore_compact.index(restore_transport_gate) <
+    link_restore_compact.index(restore_wisp) <
+    link_restore_compact.index(restore_renew)
+)
+link_policy_compact = "".join(policy.split())
+for selector in ('"wan%d_proto"', '"x_DHCPClient"', '"wan%d_ifname_t"'):
+    assert selector in link_policy_compact
+assert "rc_wan_nvram_match_status(0,manual_dhcp_text,\"0\",&candidate.manual_dhcp_disabled)" in link_policy_compact
+assert "end_transaction(context)" in link_policy_compact
+for name in (
+    "test_link_restore_dhcp_snapshot_uses_one_transaction",
+    "test_link_restore_manual_dhcp_disabled_skips_interface",
+    "test_link_restore_static_protocol_skips_dhcp_selectors",
+    "test_link_restore_selector_read_failure_closes_and_discards",
+    "test_link_restore_snapshot_close_failure_discards",
+):
+    assert name in test and name + "();" in test
 static_snapshot = body(source, "wan_static_ipv4_snapshot(int unit,")
 static_signature_start = source.index("wan_static_ipv4_snapshot(int unit,")
 static_signature = source[static_signature_start:source.index("{", static_signature_start)]
