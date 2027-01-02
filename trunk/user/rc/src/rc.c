@@ -5751,10 +5751,19 @@ handle_notifications(void)
 			ap_mode_status = get_ap_mode_status(&is_ap_mode);
 			if (ap_mode_status != 0) {
 				logmessage(LOGNAME,
-					   "IPv6 restart skipped because AP/router mode cannot be verified (status=%d)",
+					   "AP/router mode is unavailable; applying an AP-safe IPv6 restart with forwarding disabled (status=%d)",
 					   ap_mode_status);
 				action_result = rc_notify_merge_action_result(
 					action_result, ap_mode_status);
+				/*
+				 * A router-to-AP transition may be the reason this read failed.
+				 * Do not leave forwarding enabled from the previous mode merely
+				 * because the current mode snapshot is temporarily unavailable.
+				 */
+				ipv6_restart_status = full_restart_ipv6_with_forwarding(
+					nvram_ipv6_type, 0);
+				action_result = rc_notify_merge_action_result(
+					action_result, ipv6_restart_status);
 			} else {
 				/*
 				 * IPv6 host services still need restarting in AP mode, but

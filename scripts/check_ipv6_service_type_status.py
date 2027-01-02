@@ -193,6 +193,12 @@ ipv6_notify = rc[ipv6_notify_start:ipv6_notify_end]
 ipv6_notify_compact = "".join(ipv6_notify.split())
 assert "ipv6_boot_policy_forwarding_enabled_status(1,is_ap_mode,&ipv6_forwarding_enabled)" in ipv6_notify_compact
 assert "full_restart_ipv6_with_forwarding(nvram_ipv6_type,ipv6_forwarding_enabled)" in ipv6_notify_compact
+mode_error_start = ipv6_notify_compact.index("if(ap_mode_status!=0){")
+mode_fallback = ipv6_notify_compact.index(
+    "full_restart_ipv6_with_forwarding(nvram_ipv6_type,0)", mode_error_start
+)
+mode_router_start = ipv6_notify_compact.index("}else{", mode_error_start)
+assert mode_error_start < mode_fallback < mode_router_start
 assert "full_restart_ipv6(nvram_ipv6_type)" not in ipv6_notify_compact
 assert "else if(!is_ap_mode)" not in ipv6_notify_compact
 
