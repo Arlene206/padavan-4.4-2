@@ -154,6 +154,9 @@ main(void)
 	assert_contains(path, "media_dir=A,/media/audio\n");
 	assert_not_contains(path, "media_dir=\n");
 	assert_contains(path, "merge_media_dirs=no\n");
+	assert_contains(path, "user=nobody\n");
+	assert_contains(path, "wide_links=no\n");
+	assert_not_contains(path, "wide_links=yes\n");
 	assert_contains(path, "root_container=V\n");
 	assert_contains(path, "force_sort_criteria=+upnp:class,+upnp:originalTrackNumber,+dc:title\n");
 	assert_contains(path, "friendly_name=Padavan media server\n");

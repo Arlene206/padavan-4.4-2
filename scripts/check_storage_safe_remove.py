@@ -123,6 +123,8 @@ swap_policy = read("trunk/user/libdisk/src/storage_swap_policy.h")
 swap_policy_test = read("trunk/user/rc/src/tests/storage_swap_policy.c")
 disk_header = read("trunk/user/libdisk/src/disk_initial.h")
 storage = read("trunk/user/rc/src/services_stor.c")
+minidlna_config = read("trunk/user/rc/src/minidlna_config_file.h")
+minidlna_config_test = read("trunk/user/rc/src/tests/minidlna_config_file.c")
 storage_home_link_policy = read("trunk/user/rc/src/storage_home_link_policy.h")
 home_link_test = read("trunk/user/rc/src/tests/storage_home_link_policy.c")
 directory_presence_policy = read("trunk/user/rc/src/file_presence_policy.h")
@@ -1643,6 +1645,14 @@ for signature, daemon in (
             "if (process_state == PROCESS_PRESENCE_RUNNING)" in run_body and
             "if (process_state != PROCESS_PRESENCE_ABSENT)" in run_body,
             "storage daemon start must fail closed on unknown presence: " + signature)
+
+minidlna_writer = body(minidlna_config, "minidlna_config_write(")
+require('minidlna_config_printf(stream, "user=%s\\n", "nobody")' in minidlna_writer and
+        'minidlna_config_printf(stream, "wide_links=%s\\n", "no")' in minidlna_writer and
+        'assert_contains(path, "user=nobody\\n")' in minidlna_config_test and
+        'assert_contains(path, "wide_links=no\\n")' in minidlna_config_test and
+        'assert_not_contains(path, "wide_links=yes\\n")' in minidlna_config_test,
+        "MiniDLNA must drop root to nobody and disallow links escaping configured media roots")
 
 for daemon in ("torrent", "aria"):
     helper = body(storage, "run_{}_with_enable_state(int *started, int service_enabled)".format(daemon))
@@ -3372,6 +3382,14 @@ require("chown -R" not in permission_tx and "chmod -R" not in permission_tx and
         "removable-storage launchers must not use pathname-recursive permissions")
 
 storage_workflow = read(".github/workflows/storage-hotplug-stability.yml")
+for tracked in (
+    "trunk/user/rc/src/minidlna_config_file.h",
+    "trunk/user/rc/src/tests/minidlna_config_file.c",
+):
+    require(push_filters.count(tracked) == 1 and pull_filters.count(tracked) == 1,
+            "MiniDLNA changes must trigger storage checks: " + tracked)
+require("Compile and run MiniDLNA unprivileged-config regression" in storage_workflow,
+        "storage workflow must compile and run the MiniDLNA privilege-boundary regression")
 for tracked in (
     "trunk/user/rc/Makefile",
     "trunk/user/rc/src/rc.c",

@@ -88,6 +88,11 @@ minidlna_config_write(FILE *stream,
 	if (status != 0)
 		return status;
 
+	/* Removable media is untrusted: serve it without retaining root privileges. */
+	status = minidlna_config_printf(stream, "user=%s\n", "nobody");
+	if (status != 0)
+		return status;
+
 	switch (values->root_container) {
 	case 1:
 		root_container = "B";
@@ -131,7 +136,7 @@ minidlna_config_write(FILE *stream,
 			"album_art_names=%s\n",
 			"Cover.jpg/cover.jpg/AlbumArtSmall.jpg/albumartsmall.jpg/AlbumArt.jpg/albumart.jpg/Album.jpg/album.jpg/Folder.jpg/folder.jpg/Thumb.jpg/thumb.jpg");
 	if (status == 0)
-		status = minidlna_config_printf(stream, "wide_links=%s\n", "yes");
+		status = minidlna_config_printf(stream, "wide_links=%s\n", "no");
 	if (status == 0)
 		status = minidlna_config_printf(stream, "inotify=%s\n", "yes");
 	if (status == 0)
