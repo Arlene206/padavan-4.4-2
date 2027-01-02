@@ -2294,8 +2294,8 @@ get_modem_ndis_ifname_for_identity(const char *expected_ifname,
 	if (!get_usb_port_by_device(expected_ifname, ndis_port_id,
 			    sizeof(ndis_port_id))) {
 		status = errno > 0 ? errno : EIO;
-		if (status == ENODEV)
-			status = ENOENT;
+		if (status == ENODEV || status == ENOENT)
+			status = EXDEV;
 		errno = status;
 		return 0;
 	}
@@ -2324,7 +2324,9 @@ get_modem_ndis_ifname_for_identity(const char *expected_ifname,
 			return 0;
 		}
 		if (valid_node < 0) {
-			if (errno <= 0)
+			if (errno == ENOENT)
+				errno = EXDEV;
+			else if (errno <= 0)
 				errno = EIO;
 			return 0;
 		}
@@ -2424,11 +2426,39 @@ stop_wan_usbnet(void)
 int
 stop_wan_usbnet_for_identity(const char *expected_ifname, int expected_devnum)
 {
+	int interface_flags, interface_probe_errno, interface_probe_status;
+	int interface_present = 0;
 	char ndis_ifname[16] = {0};
+
+	if (!expected_ifname || !expected_ifname[0] || expected_devnum < 1) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	/*
+	 * Confirm the snapshot interface still exists before treating missing USB
+	 * sysfs/node metadata as an identity mismatch. ENOENT is benign only when
+	 * the selected interface itself has disappeared.
+	 */
+	errno = 0;
+	interface_flags = get_interface_flags((char *)expected_ifname);
+	interface_probe_errno = interface_flags < 0 ? errno : 0;
+	interface_probe_status = usb_modem_wan_interface_presence_status(
+		interface_flags, interface_probe_errno, ENODEV, &interface_present);
+	if (interface_probe_status != 0) {
+		errno = interface_probe_status;
+		return interface_probe_status;
+	}
+	if (!interface_present) {
+		errno = ENOENT;
+		return ENOENT;
+	}
 
 	if (!get_modem_ndis_ifname_for_identity(
 		    expected_ifname, expected_devnum, ndis_ifname)) {
-		if (errno <= 0)
+		if (errno == ENOENT || errno == ENODEV)
+			errno = EXDEV;
+		else if (errno <= 0)
 			errno = EIO;
 		return errno;
 	}

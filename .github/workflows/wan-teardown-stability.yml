@@ -302,7 +302,7 @@ jobs:
           assert "modem_stop_status == ENOENT" in stop
           assert stop.index(dhcp_client_gate) < stop.index(wan_daemon_gate) < stop.index(snapshot_stop) < stop.index(teardown)
           assert "wan_teardown_ifdown_interfaces(man_ifname,IFNAME_WAN,NULL," in stop_compact
-          assert "ifdown_status = rc_first_service_start_status(ifdown_status, modem_stop_status);" in stop
+          assert "ifdown_status=rc_first_service_start_status(ifdown_status,modem_stop_status);" in stop_compact
           assert stop.index(teardown) < stop.index("ifdown_status = rc_first_service_start_status(") < stop.index("if (wan_teardown_authenticator_stop_allowed(ifdown_status))")
           interface_select = function_body(wan_teardown_policy, "wan_teardown_select_interfaces(")
           assert "*management_uses_transport = 0;" in interface_select
@@ -323,6 +323,13 @@ jobs:
           assert 'find_modem_node_by_usb_identity("wwan",ndis_port_id,expected_devnum' in identity_resolver_compact
           assert 'find_modem_node_by_usb_identity("weth",ndis_port_id,expected_devnum' in identity_resolver_compact
           assert "usb_modem_wan_ndis_stop_target_status(" in identity_resolver
+          assert "get_interface_flags((char *)expected_ifname)" in identity_stop
+          assert "if (!interface_present)" in identity_stop
+          assert "errno = ENOENT;" in identity_stop
+          assert "if (errno == ENOENT || errno == ENODEV)" in identity_stop
+          assert "errno = EXDEV;" in identity_stop
+          assert "status == ENODEV || status == ENOENT" in identity_resolver
+          assert "if (errno == ENOENT)" in identity_resolver
           assert "stop_wan_usbnet_interface(ndis_ifname, expected_devnum)" in identity_stop
           assert "get_modem_ndis_ifname_for_identity(" in identity_stop
           assert "get_modem_ndis_ifname(" in hotplug_stop

@@ -236,6 +236,8 @@ test_ndis_stop_target_requires_the_snapshot_physical_identity(void)
 	assert(usb_modem_wan_ndis_stop_target_status(
 		17, "wwan0", EACCES, 0, NULL) == EACCES);
 	assert(usb_modem_wan_ndis_stop_target_status(
+		17, "wwan0", EXDEV, 0, NULL) == EXDEV);
+	assert(usb_modem_wan_ndis_stop_target_status(
 		17, "wwan0", -1, 0, NULL) == EIO);
 
 	assert(usb_modem_wan_ndis_stop_target_status(

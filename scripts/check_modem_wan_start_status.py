@@ -284,7 +284,7 @@ assert 'ppp_option_value_escape("name\\tvalue"' in PPP_VALUE_POLICY_TEST
 assert "ppp_option_escape_internal(value, out, out_size, 0)" in PPP_VALUE_POLICY_SOURCE
 
 ndis_source = body(USB_SOURCE, "launch_wan_usbnet(int unit)")
-ndis_stop_source = body(USB_SOURCE, "stop_wan_usbnet(void)")
+ndis_stop_source = body(USB_SOURCE, "stop_wan_usbnet_interface(char *ndis_ifname, int modem_devnum)")
 ndis = compact(ndis_source)
 ndis_stop = compact(ndis_stop_source)
 probe_contract = "usb_modem_wan_interface_presence_status(interface_flags,interface_probe_errno,ENODEV,&interface_present)"
@@ -299,6 +299,14 @@ assert "cannot determine NDIS interface state" in ndis
 assert ndis.index("if (interface_probe_status != 0)") < ndis.index("get_modem_mtu_status(&ndis_mtu)")
 assert "is_interface_exist(ndis_ifname)" not in ndis
 assert probe_contract in ndis_stop_without_whitespace
+identity_stop_source = body(USB_SOURCE, "stop_wan_usbnet_for_identity(const char *expected_ifname, int expected_devnum)")
+identity_stop_compact = "".join(identity_stop_source.split())
+assert "get_interface_flags((char *)expected_ifname)" in identity_stop
+assert "if (!interface_present)" in identity_stop
+assert "errno = ENOENT;" in identity_stop
+assert "get_modem_ndis_ifname_for_identity(" in identity_stop
+assert "if (errno == ENOENT || errno == ENODEV)" in identity_stop
+assert "errno = EXDEV;" in identity_stop
 assert "get_interface_flags(ndis_ifname)" in ndis_stop
 assert "if (interface_probe_status != 0)" in ndis_stop
 assert "return interface_probe_status;" in ndis_stop

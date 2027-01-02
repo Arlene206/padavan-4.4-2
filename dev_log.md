@@ -1,3 +1,14 @@
+## 2027-01-02 — Fail closed when live NDIS identity metadata is unavailable
+
+- Base main SHA: b0f9f8c7172e819455984ec6301757eebb3f93e0; resulting commit: THIS COMMIT.
+- Exact-head WAN interface teardown run #53263019041 failed in the inline source contract at its ifdown_status/modem-stop status assertion: the call is intentionally split over lines, while the new checker expected a single-line call. The preceding PPPoE-MWAN, DHCP/VIPTV release, LAN IPv6 and bridge IPv6 regressions passed.
+- Exact-head USB modem identity run #53263018765 failed at scripts/check_modem_wan_start_status.py:301: after factoring the shared NDIS stop core, that checker still extracted the legacy hotplug wrapper, which no longer owns the interface-presence probe. The common stop core retains the probe and NDIS control/ifdown behavior.
+- Follow-up review found an additional fail-open edge: when the selected NDIS interface was still present but its USB port/node metadata could not be resolved, the new wrapper could return ENOENT; stop_wan_locked() intentionally treats ENOENT as an already-removed target and could therefore release the WAN authentication gate without confirming shutdown. The wrapper now probes the exact selected interface first. Missing interface remains an idempotent ENOENT; absent/unreadable/mismatched physical identity while the interface exists is a hard EXDEV/metadata error.
+- Updated both source checkers to inspect the common stop core and enforce the new fail-closed distinction. Added explicit EXDEV status propagation to the pure-policy regression. No runtime behavior assertion was weakened.
+- WAN DHCP callback #53263019124 and XY-C1 firmware #53263019093 were queued at the last poll; this follow-up must be validated against a new exact-head run. Full local C/firmware build NOT RUN; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Bind WAN NDIS teardown to the captured modem identity
 
 - Base main SHA: `c1726d4f9a51576da4dc54594240e1e2b5aa37e2`; resulting commit: THIS COMMIT.
