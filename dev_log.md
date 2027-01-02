@@ -1,3 +1,10 @@
+## 2027-01-02 — Make NFS mountpoint source contract whitespace-tolerant
+
+- Parent main: `ec4877d1deff13b23ed8971680a269a9f4ee46e4`. Exact-SHA NFS workflow #53327073176 compiled and executed the NFS export-policy test successfully, and its shell syntax, lifecycle failure/rollback, EINTR wait and module-unload steps passed. The source-contract step still failed at inline Python assertion 463: it searched for the mountpoint formatter call as one exact line although production C intentionally wraps the arguments across lines. The restored legacy PASS banner had already satisfied its assertion.
+- Changed the workflow check to compare the formatter invocation against the existing whitespace-compacted `export_compact` function body; it still requires the same function and arguments, but no longer depends on line wrapping. Production code and test behavior remain unchanged.
+- Exact-child Actions are pending. Parent AI handoff #53327073166, AP/router mode #53327073150 and XY-C1 #53327073143 had not completed at last observation; do not carry their status to this child. Hardware L4 NOT VERIFIED.
+
+
 ## 2027-01-02 — Keep the NFS regression banner aligned with its workflow contract
 
 - Parent main: `04e035f399915ef1648baffe3b2fe18650e8491d`. On exact SHA `04e035f399915ef1648baffe3b2fe18650e8491d`, NFS workflow #53326905366 passed shell syntax, NFS lifecycle failure/rollback, GNU89 NFS export-policy compilation and execution, EINTR wait policy, and module-unload postconditions. The last source-contract step failed at inline Python assertion 463 because the test's success banner had been renamed while the existing workflow still checks its established text.
