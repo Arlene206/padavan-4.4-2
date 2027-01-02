@@ -101,12 +101,27 @@ assert "get_ipv6_type_status(int *ipv6_type)" in netutils_h
 
 assert "ipv6_boot_policy_enabled_status(" in ipv6_boot_policy
 assert "test_ipv6_boot_snapshot_drives_both_sysctl_and_wan_policy" in ipv6_boot_test
-init_with_type = function_body(net6, "int init_ipv6_with_type(int ipv6_type)")
-init_decision = init_with_type.index("ipv6_boot_policy_enabled_status(")
-init_sysctl = init_with_type.index("control_if_ipv6_all(ipv6_enabled)")
-init_gai = init_with_type.index("set_libc_gai(!ipv6_enabled)")
+init_with_type = function_body(
+    net6, "int init_ipv6_with_type_and_forwarding(int ipv6_type, int forwarding_enabled)"
+)
+init_with_type_compact = "".join(init_with_type.split())
+init_decision = init_with_type_compact.index("ipv6_boot_policy_enabled_status(")
+init_sysctl = init_with_type_compact.index(
+    "control_if_ipv6_all_with_forwarding(ipv6_enabled,forwarding_enabled)"
+)
+init_gai = init_with_type_compact.index("set_libc_gai(!ipv6_enabled)")
 assert init_decision < init_sysctl < init_gai
 assert "get_ipv6_type_status(" not in init_with_type
+assert "forwarding_enabled != 0 && forwarding_enabled != 1" in init_with_type
+legacy_init = function_body(net6, "int" + chr(10) + "init_ipv6_with_type(int ipv6_type)")
+assert "init_ipv6_with_type_and_forwarding(ipv6_type, 1)" in legacy_init
+control_with_forwarding = function_body(
+    net6, "int control_if_ipv6_all_with_forwarding(int enable, int forwarding_enabled)"
+)
+control_compact = "".join(control_with_forwarding.split())
+assert "enable_operations=forwarding_enabled?enable_ops:enable_host_ops;" in control_compact
+assert "enable_host_ops[]={{\"all\",\"forwarding\",0}" in control_compact
+assert "control_if_ipv6_all_with_forwarding(!!enable,!!enable)" in net6
 init = function_body(net6, "int init_ipv6(void)")
 ir = init.index("get_ipv6_type_status(&ipv6_type)")
 ie = init.index("if (ipv6_type_status != 0)", ir)
@@ -123,10 +138,18 @@ boot_gate = router_init_compact.index(
     "ipv6_disable_required=(ipv6_boot_type_status!=0||!ipv6_enabled);",
     boot_decision,
 )
-boot_apply = router_init_compact.index(
-    "init_ipv6_with_type(nvram_ipv6_type);", boot_gate
+forwarding_policy = router_init_compact.index(
+    "ipv6_boot_policy_forwarding_enabled_status(ipv6_enabled,is_ap_mode,&ipv6_forwarding_enabled);",
+    boot_gate,
 )
-assert boot_decision < boot_gate < boot_apply
+boot_apply = router_init_compact.index(
+    "init_ipv6_with_type_and_forwarding(nvram_ipv6_type,ipv6_forwarding_enabled);",
+    forwarding_policy,
+)
+assert boot_decision < boot_gate < forwarding_policy < boot_apply
+assert "is_ap_mode" in router_init_compact[forwarding_policy:boot_apply]
+assert "control_if_ipv6_all_with_forwarding" in net6
+assert "test_ap_mode_never_enables_ipv6_forwarding" in ipv6_boot_test
 assert "ipv6_disable_required=(nvram_ipv6_type==IPV6_DISABLED);" not in router_init_compact
 
 for function_signature, command in (

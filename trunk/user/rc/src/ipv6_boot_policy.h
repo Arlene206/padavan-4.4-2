@@ -22,4 +22,25 @@ ipv6_boot_policy_enabled_status(int read_status, int ipv6_type,
 	return 0;
 }
 
+
+/*
+ * IPv6 forwarding is a router function, not a prerequisite for enabling the
+ * IPv6 host stack. AP mode (and the AP-safe fallback for an unreadable mode)
+ * must retain router advertisements without enabling L3 forwarding.
+ */
+static inline int
+ipv6_boot_policy_forwarding_enabled_status(int ipv6_enabled, int is_ap_mode,
+                                           int *forwarding_enabled)
+{
+	if (!forwarding_enabled)
+		return EINVAL;
+	*forwarding_enabled = 0;
+	if ((ipv6_enabled != 0 && ipv6_enabled != 1) ||
+	    (is_ap_mode != 0 && is_ap_mode != 1))
+		return EINVAL;
+
+	*forwarding_enabled = ipv6_enabled && !is_ap_mode;
+	return 0;
+}
+
 #endif /* RC_IPV6_BOOT_POLICY_H */

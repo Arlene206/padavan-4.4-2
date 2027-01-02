@@ -4427,6 +4427,7 @@ init_router(void)
 	int eeprom_params_status;
 	int legacy_migration_changed = 0;
 	int ipv6_disable_required = 0;
+	int ipv6_forwarding_enabled = 0, ipv6_forwarding_status = 0;
 	int ipv6_init_status = 0;
 #if defined (USE_IPV6)
 	int ipv6_enabled = 0;
@@ -4717,7 +4718,20 @@ init_router(void)
 			   "IPv6 boot snapshot could not be resolved; blocking WAN startup (status=%d)",
 			   ipv6_boot_type_status);
 	} else {
-		ipv6_init_status = init_ipv6_with_type(nvram_ipv6_type);
+		ipv6_forwarding_status = ipv6_boot_policy_forwarding_enabled_status(
+			ipv6_enabled, is_ap_mode, &ipv6_forwarding_enabled);
+		if (ipv6_forwarding_status != 0) {
+			ipv6_init_status = ipv6_forwarding_status;
+			logmessage(LOGNAME,
+				   "IPv6 boot forwarding policy could not be resolved; keeping forwarding disabled (status=%d)",
+				   ipv6_forwarding_status);
+		} else {
+			if (ipv6_enabled && !ipv6_forwarding_enabled)
+				logmessage(LOGNAME,
+					   "IPv6 host stack enabled without global forwarding in AP-safe mode");
+			ipv6_init_status = init_ipv6_with_type_and_forwarding(
+				nvram_ipv6_type, ipv6_forwarding_enabled);
+		}
 	}
 	boot_services_status = rc_first_service_start_status(
 		boot_services_status, ipv6_init_status);

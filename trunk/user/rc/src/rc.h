@@ -413,6 +413,8 @@ int  ipdown_main(int argc, char **argv);
 /* net6.c */
 int init_ipv6(void);
 int init_ipv6_with_type(int ipv6_type);
+int init_ipv6_with_type_and_forwarding(int ipv6_type, int forwarding_enabled);
+int control_if_ipv6_all_with_forwarding(int enable, int forwarding_enabled);
 int control_if_ipv6_all(int enable);
 int control_if_ipv6(const char *ifname, int enable);
 int control_if_ipv6_autoconf(const char *ifname, int enable);

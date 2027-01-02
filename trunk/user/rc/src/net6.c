@@ -66,7 +66,7 @@ ipv6_lltd_restart_enabled_status(int *enabled)
 	return rc_wan_nvram_match_status(0, value, "1", enabled);
 }
 
-int init_ipv6_with_type(int ipv6_type)
+int init_ipv6_with_type_and_forwarding(int ipv6_type, int forwarding_enabled)
 {
 	int ipv6_enabled, ipv6_type_status;
 	int conf_status, gai_status, operation_status;
@@ -75,6 +75,10 @@ int init_ipv6_with_type(int ipv6_type)
 	 * The caller supplies the checked boot snapshot so firewall/WAN policy
 	 * and IPv6 sysctl initialization cannot observe different NVRAM values.
 	 */
+	if (forwarding_enabled != 0 && forwarding_enabled != 1) {
+		errno = EINVAL;
+		return EINVAL;
+	}
 	ipv6_type_status = ipv6_boot_policy_enabled_status(
 		0, ipv6_type, IPV6_DISABLED, &ipv6_enabled);
 	if (ipv6_type_status != 0) {
@@ -85,7 +89,8 @@ int init_ipv6_with_type(int ipv6_type)
 		return ipv6_type_status;
 	}
 	errno = 0;
-	conf_status = control_if_ipv6_all(ipv6_enabled);
+	conf_status = control_if_ipv6_all_with_forwarding(
+		ipv6_enabled, forwarding_enabled);
 	conf_status = rc_ipv6_conf_operation_status(conf_status, errno);
 	if (conf_status != 0)
 		logmessage(LOGNAME, "IPv6 global sysctl initialization incomplete (status=%d)", conf_status);
@@ -109,6 +114,13 @@ int init_ipv6_with_type(int ipv6_type)
 	/* Later successful initialization steps must not erase the first cause. */
 	errno = conf_status;
 	return conf_status;
+}
+
+/* Preserve the historical router-mode API for existing callers. */
+int
+init_ipv6_with_type(int ipv6_type)
+{
+	return init_ipv6_with_type_and_forwarding(ipv6_type, 1);
 }
 
 /* Compatibility entry point for callers that do not already own a snapshot. */
@@ -173,7 +185,7 @@ write_ipv6_conf_operation(void *context, const char *ifname,
 	return set_interface_conf_int("ipv6", ifname, param, value);
 }
 
-int control_if_ipv6_all(int enable)
+int control_if_ipv6_all_with_forwarding(int enable, int forwarding_enabled)
 {
 	static const struct rc_ipv6_conf_operation disable_ops[] = {
 		{ "default", "disable_ipv6", 1 }, { "all", "disable_ipv6", 1 },
@@ -187,13 +199,28 @@ int control_if_ipv6_all(int enable)
 		{ "all", "forwarding", 1 }, { "default", "disable_ipv6", 0 },
 		{ "lo", "disable_ipv6", 0 }, { IFNAME_BR, "disable_ipv6", 0 }
 	};
+	static const struct rc_ipv6_conf_operation enable_host_ops[] = {
+		{ "all", "forwarding", 0 }, { "default", "disable_ipv6", 0 },
+		{ "lo", "disable_ipv6", 0 }, { IFNAME_BR, "disable_ipv6", 0 }
+	};
 	char path[64];
 	int path_len, status, bridge_present, probe_status;
 
+	if ((enable != 0 && enable != 1) ||
+	    (forwarding_enabled != 0 && forwarding_enabled != 1)) {
+		errno = EINVAL;
+		return EINVAL;
+	}
 	if (enable) {
+		const struct rc_ipv6_conf_operation *enable_operations =
+			forwarding_enabled ? enable_ops : enable_host_ops;
+		size_t enable_operation_count = forwarding_enabled ?
+			sizeof(enable_ops) / sizeof(enable_ops[0]) :
+			sizeof(enable_host_ops) / sizeof(enable_host_ops[0]);
+
 		errno = 0;
-		status = rc_ipv6_conf_apply(enable_ops,
-					    sizeof(enable_ops) / sizeof(enable_ops[0]),
+		status = rc_ipv6_conf_apply(enable_operations,
+					    enable_operation_count,
 					    write_ipv6_conf_operation, NULL);
 		status = rc_ipv6_conf_operation_status(status, errno);
 
@@ -231,6 +258,13 @@ int control_if_ipv6_all(int enable)
 	}
 	errno = status;
 	return status;
+}
+
+int
+control_if_ipv6_all(int enable)
+{
+	/* Preserve the legacy API: enabling the global IPv6 stack also forwards. */
+	return control_if_ipv6_all_with_forwarding(!!enable, !!enable);
 }
 
 int control_if_ipv6(const char *ifname, int enable)
