@@ -203,6 +203,7 @@ def main() -> None:
     usb_policy = (shared / "usb_modem_wan_policy.h").read_text()
     usb_test = (rc / "tests/usb_modem_wan_policy.c").read_text()
     require("usb_modem_wan_callback_identity_resolve(" in usb_policy,
+            "WAN DHCP callback identity resolver must remain a shared pure policy")
     require(
         "usb_modem_wan_protocol_snapshot_required(" in usb_policy
         and "USB_MODEM_WAN_IDENTITY_RUNTIME" in usb_policy
@@ -210,7 +211,6 @@ def main() -> None:
         and "test_runtime_snapshot_reads_protocol_only_for_non_modem_wan();" in usb_test,
         "runtime WAN identity/protocol snapshot policy regression is missing",
     )
-            "WAN DHCP callback identity resolver must remain a shared pure policy")
     for case in (
         "test_dhcp_callback_identity_uses_coherent_modem_ppp_snapshot",
         "test_dhcp_callback_identity_matches_ndis_snapshot_interface",
