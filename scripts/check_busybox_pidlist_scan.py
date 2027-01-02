@@ -259,11 +259,11 @@ stage_time = killall5.index("pending[pending_count].start_time = p->start_time",
 non_init_scan = killall5.index("if (p->pid > 1)", while_pos)
 non_init_mark = killall5.index("non_init_pid_seen = 1;", non_init_scan)
 scan_error_pos = killall5.index("if (errno != 0)", stage_time)
-empty_inventory_error = killall5.index("if (scan_error == 0)", scan_error_pos)
 inventory_gate = killall5.index(
     "killall5_inventory_is_complete(scan_error, non_init_pid_seen)",
-    empty_inventory_error
+    scan_error_pos
 )
+empty_inventory_error = killall5.index("if (scan_error == 0)", inventory_gate)
 preflight_loop = killall5.index("for (i = 0; i < pending_count; i++)", inventory_gate)
 preflight_identity = killall5.index("procps_pid_generation_is_current(", preflight_loop)
 preflight_decision = killall5.index("killall5_generation_decision(identity_status, errno)", preflight_identity)
@@ -301,7 +301,8 @@ require(parse_pos < stop_pos < while_pos < stage_grow < stage_failure <
         "kill(pending[i].pid, signo)" not in preflight_body and
         "return 1;" in killall5[combined_error_gate:],
         "killall5 must preflight all identities before signalling and report resume failure even when another phase also failed")
-require(non_init_scan < non_init_mark < scan_error_pos < empty_inventory_error < inventory_gate and
+require(non_init_scan < non_init_mark < scan_error_pos < inventory_gate < empty_inventory_error < preflight_loop and
+        "scan_error = EIO;" in killall5[empty_inventory_error:preflight_loop] and
         "PSSCAN_PID|PSSCAN_SID|PSSCAN_START_TIME" in killall5 and
         "p->pid > 1" in scan_body and
         "non_init_pid_seen = 1;" in scan_body and
