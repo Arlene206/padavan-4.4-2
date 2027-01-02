@@ -1,3 +1,10 @@
+## 2027-01-02 — Accept split-line storage function signature in WINS checker
+
+- The Samba rerun on `fa68ca36ab2e76814f2723063160be8864954bd3` passed the inline workflow stage but the standalone `check_samba_wins_restart_refresh.py` failed because it searched for `int start_stor_apps(void)`; the actual C definition uses the valid split-line form `int\nstart_stor_apps(void)`.
+- Changed the checker marker to the function identifier, leaving the function-body and before/after WINS lifecycle assertions intact. Checker-only; no C runtime source changed.
+
+---
+
 ## 2027-01-02 — Align storage hotplug workflow with WINS before/after policy
 
 - Exact USB storage hotplug run `#53221904894` on `b0f36811b7a8052a301e289f684d21d582728153` passed the other 68 steps and failed in the inline whole-caller-graph assertion at Python line 899. It still searched for the removed single post-state `wins_selector_status` read from the pre-fix implementation.

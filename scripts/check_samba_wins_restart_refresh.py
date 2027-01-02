@@ -50,7 +50,7 @@ assert "wins_enabled_before" in policy and "wins_enabled_after" in policy
 assert "wins_before_known!=1||wins_after_known!=1" in "".join(policy.split())
 assert "wins_enabled_before==1||wins_enabled_after==1" in "".join(policy.split())
 
-storage_start = body(source, "int start_stor_apps(void)")
+storage_start = body(source, "start_stor_apps(void)")
 storage_compact = "".join(storage_start.split())
 storage_nmbd_transition = storage_compact.index(
     "if(samba_nmbd_dhcp_refresh_required("
