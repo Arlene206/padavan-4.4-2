@@ -446,10 +446,28 @@ func_wait_process_running()
 
 # Reset NFS recovery tables without following symlinks or truncating
 # hard-linked files. Stage in a private sibling directory and rename the leaf.
+# BusyBox 1.24's stat %y/%z formatter emits second-resolution timestamps.
+# Pair metadata with a content digest so same-size writes within one second
+# cannot pass the pre-publication recheck.
+func_nfs_state_checksum()
+{
+	local checksum
+
+	checksum=$(md5sum < "$1") || return 1
+	checksum=${checksum%% *}
+	[ "${#checksum}" -eq 32 ] || return 1
+	case "$checksum" in
+		*[!0-9a-f]*) return 1 ;;
+	esac
+	printf '%s\\n' "$checksum"
+}
+
 func_reset_nfs_state_file()
 {
 	local destination state_dir state_name stage_dir stage_file
 	local target_identity current_identity target_links
+	local target_checksum
+
 
 	destination=$1
 	state_dir=${destination%/*}
@@ -481,6 +499,18 @@ func_reset_nfs_state_file()
 			logger -t "NFS server" "cannot snapshot NFS state file: $destination"
 			return 1
 		}
+		target_checksum=$(func_nfs_state_checksum "$destination") || {
+			logger -t "NFS server" "cannot fingerprint NFS state file: $destination"
+			return 1
+		}
+		current_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' "$destination") || {
+			logger -t "NFS server" "cannot complete NFS state snapshot: $destination"
+			return 1
+		}
+		if [ "$current_identity" != "$target_identity" ]; then
+			logger -t "NFS server" "NFS state target changed while snapshotting: $destination"
+			return 1
+		fi
 	fi
 
 	stage_dir="$state_dir/.$state_name.reset.$$"
@@ -518,7 +548,14 @@ func_reset_nfs_state_file()
 			logger -t "NFS server" "cannot recheck NFS state target: $destination"
 			return 1
 		}
-		if [ "$current_identity" != "$target_identity" ]; then
+		current_checksum=$(func_nfs_state_checksum "$destination") || {
+			rm -f "$stage_file"
+			rmdir "$stage_dir" || logger -t "NFS server" "cannot remove unreadable NFS state stage: $stage_dir"
+			logger -t "NFS server" "cannot refingerprint NFS state target: $destination"
+			return 1
+		}
+		if [ "$current_identity" != "$target_identity" ] ||
+		   [ "$current_checksum" != "$target_checksum" ]; then
 			rm -f "$stage_file"
 			rmdir "$stage_dir" || logger -t "NFS server" "cannot remove replaced NFS state stage: $stage_dir"
 			logger -t "NFS server" "NFS state target changed before publication: $destination"

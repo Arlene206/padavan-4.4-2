@@ -45,6 +45,27 @@ write_proc_entry()
 }
 
 case "$name" in
+	stat)
+		# Reproduce BusyBox 1.24: %y/%z contain whole-second timestamps.
+		if [ "${TRUNCATE_NFS_STAT_TIMESTAMPS:-}" = "1" ] &&
+		   [ "$1" = "-c" ] &&
+		   [ "$2" = "%d:%i:%h:%u:%a:%s:%y:%z" ]; then
+			/usr/bin/stat -c '%d:%i:%h:%u:%a:%s:%Y:%Z' "$3"
+		else
+			/usr/bin/stat "$@"
+		fi
+		exit $?
+		;;
+	md5sum)
+		hash_output=$(/usr/bin/md5sum "$@") || exit $?
+		printf '%s\\n' "$hash_output"
+		if [ -n "${MUTATE_NFS_STATE_AFTER_HASH:-}" ] &&
+		   [ ! -f "$STATE_DIR/hash-mutation-done" ]; then
+			printf 'newer!\\n' > "$MUTATE_NFS_STATE_AFTER_HASH"
+			: > "$STATE_DIR/hash-mutation-done"
+		fi
+		exit 0
+		;;
 	mv)
 		case "$1" in
 			-nT|-fT) mv_destination=$3 ;;
@@ -184,7 +205,7 @@ esac
 exit 0
 MOCK
 chmod +x "$tmp_dir/bin/mock-command"
-for command in pidof logger touch sleep mount modprobe kill umount mv; do
+for command in pidof logger touch sleep mount modprobe kill umount mv stat md5sum; do
 	ln -s mock-command "$tmp_dir/bin/$command"
 done
 for command in rpcbind exportfs rpc.nfsd rpc.mountd; do
@@ -205,7 +226,7 @@ ln -s "$tmp_dir/bin/mock-command" "$tmp_dir/no-pidof-bin/logger"
 reset_fixture()
 {
 	rm -f "$STATE_DIR/rpcbind" "$STATE_DIR/nfsd" "$STATE_DIR/rpc.mountd"
-	rm -f "$STATE_DIR"/delay-* "$STATE_DIR/sleep.count" "$STATE_DIR/touch-mount-mutated"
+	rm -f "$STATE_DIR"/delay-* "$STATE_DIR/sleep.count" "$STATE_DIR/touch-mount-mutated" "$STATE_DIR/hash-mutation-done"
 	rm -rf "$PROC_ROOT/1" "$PROC_ROOT/123" "$PROC_ROOT/124" "$PROC_ROOT/125"
 	rm -f "$tmp_dir/etc/exports" "$tmp_dir/var/lib/nfs/etab" \
 		"$tmp_dir/var/lib/nfs/rmtab" "$tmp_dir/var/lib/nfs/xtab"
@@ -610,6 +631,27 @@ assert_failed "$status" "NFS start with hard-linked etab"
 assert_no_command exportfs
 assert_no_command mount
 echo "NFS state reset rejects symlink and hard-link leaves without modifying aliases: PASS"
+
+# BusyBox stat reports %y/%z only to whole seconds. A same-size content
+# replacement in that same second must still invalidate the state snapshot.
+reset_fixture
+mark_running_process rpcbind
+: > "$tmp_dir/etc/exports"
+printf 'before\\n' > "$tmp_dir/var/lib/nfs/etab"
+status=$(MUTATE_NFS_STATE_AFTER_HASH="$tmp_dir/var/lib/nfs/etab" \\
+	TRUNCATE_NFS_STAT_TIMESTAMPS=1 run_command "" "" start)
+assert_failed "$status" "NFS state target changed within BusyBox stat timestamp precision"
+[ "$(cat "$tmp_dir/var/lib/nfs/etab")" = "newer!" ] || {
+	echo "NFS state reset overwrote a same-second replacement of its target" >&2
+	exit 1
+}
+if find "$tmp_dir/var/lib/nfs" -maxdepth 1 -type d -name '.etab.reset.*' | grep -q .; then
+	echo "NFS state reset leaked its private stage after a content mutation" >&2
+	exit 1
+fi
+assert_no_command exportfs
+assert_no_command mount
+echo "NFS state reset detects same-size, same-second content replacement: PASS"
 
 # Race a new state leaf into the final publication window. mv -nT must keep
 # the racing file, report failure, and remove the now-unneeded private stage.
