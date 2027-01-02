@@ -1,3 +1,12 @@
+## 2027-01-02 — Read NFS IPv6 service mode from the ACL transaction snapshot
+
+- Parent main SHA: 9879e738ff368f2be06ee5a66cbcdf876552dc70; resulting commit: THIS COMMIT.
+- Found a configuration-generation race in `write_nfsd_exports()`: it read `ip6_service` with `get_ipv6_type_status()` before opening the NVRAM transaction used to snapshot `ip6_lan_addr` and `ip6_lan_size`. A concurrent IPv6 enable/disable or service-mode change could publish an IPv6 NFS ACL with service mode and address/prefix from different configuration generations.
+- Added `ip6_service` to the same 13-key transaction snapshot and parse the captured selector using the shared `ipv6_service_type_parse_status()` policy. Missing/unknown legacy values retain the existing IPv6-disabled default; snapshot read/transaction-end errors still fail closed.
+- Added tests for static/DHCPv6 selectors, unknown/empty/missing legacy values, NULL arguments and failure clearing at the new field. Updated the NFS and IPv6 source-contract checks, NFS policy compile include path, and NFS/XY workflow path filters.
+- Parent validation: XY-C1 #53266972374 on 9879e738ff368f2be06ee5a66cbcdf876552dc70 PASS (Build, TRX verification and artifact upload #18452254446); process inventory #53266972391 PASS; NFS integrity #53266972385 PASS; MiniUPnP #53266972420 PASS; 802.1x #53266972422 PASS. Both DBDC targets #53266571172 on `811a9bf6160586a8ddb191992a8100f668828121` PASS. These runs do not verify this new source change.
+- Next: verify the resulting SHA's NFS, IPv6 service-type, XY-C1 and DBDC Actions. Hardware L4 remains NOT VERIFIED.
+
 ## 2027-01-02 — Preserve executable mode for the NFS source verifier
 
 - Parent main SHA: cf816c334701469f27798260ee958214aae98b9b; resulting commit: THIS COMMIT.

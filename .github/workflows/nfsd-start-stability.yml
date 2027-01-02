@@ -14,6 +14,7 @@ on:
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/storage_nfs_export_policy.h"
+      - "trunk/user/shared/src/ipv6_service_type_policy.h"
       - "trunk/user/rc/src/tests/storage_nfs_export_policy.c"
       - "trunk/user/rc/src/storage_nfs_module_unload_policy.h"
       - "trunk/user/rc/src/tests/storage_nfs_module_unload_policy.c"
@@ -29,6 +30,7 @@ on:
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/storage_nfs_export_policy.h"
+      - "trunk/user/shared/src/ipv6_service_type_policy.h"
       - "trunk/user/rc/src/tests/storage_nfs_export_policy.c"
       - "trunk/user/rc/src/storage_nfs_module_unload_policy.h"
       - "trunk/user/rc/src/tests/storage_nfs_module_unload_policy.c"
@@ -50,7 +52,8 @@ jobs:
         run: sh trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh
       - name: Compile and exercise NFS IPv4/IPv6 export ACL policy
         run: |
-          cc -std=gnu89 -Wall -Wextra -Werror -DUSE_IPV6 -Itrunk/user/rc/src \
+          cc -std=gnu89 -Wall -Wextra -Werror -DUSE_IPV6 \
+            -Itrunk/user/rc/src -Itrunk/user/shared/src \
             trunk/user/rc/src/tests/storage_nfs_export_policy.c \
             -o /tmp/storage_nfs_export_policy
           /tmp/storage_nfs_export_policy
@@ -460,18 +463,26 @@ jobs:
           snapshot_reader = function_body(policy, "storage_nfs_export_read_acl_snapshot(")
           assert "rc_wan_nvram_copy_snapshot(" in snapshot_reader
           export_compact = "".join(export_writer.split())
+          type_read = export_compact.index("storage_nfs_export_ipv6_service_type_status(")
+          type_error = export_compact.index("if(acl_nvram_status!=0)", type_read)
+          snapshot_read = export_compact.index("storage_nfs_export_read_acl_snapshot(")
+          ipv6_acl = export_compact.index("if(ipv6_type!=IPV6_DISABLED)")
           for key in ("lan_ipaddr_t", "lan_netmask_t", "lan_ipaddr",
-                      "lan_netmask", "ip6_lan_addr", "ip6_lan_size", "vpns_vnet"):
+                      "lan_netmask", "ip6_lan_addr", "ip6_lan_size",
+                      "ip6_service", "vpns_vnet"):
               assert 'nvram_safe_get("' + key + '")' not in export_writer
           assert "char*acl_addr" not in export_compact
           assert "char*acl_mask" not in export_compact
           for key in ("lan_ipaddr_t", "lan_netmask_t", "lan_ipaddr",
-                      "lan_netmask", "ip6_lan_addr", "ip6_lan_size",
+                      "lan_netmask", "ip6_lan_addr", "ip6_lan_size", "ip6_service",
                       "sw_mode", "vpns_enable", "vpns_vuse", "vpns_vnet",
                       "vpns_type", "vpns_ov_mode"):
               assert '"' + key + '"' in snapshot_reader
+          assert "ipv6_service_type_parse_status" in policy
+          assert "storage_nfs_export_ipv6_service_type_status(" in export_writer
+          assert "get_ipv6_type_status(" not in export_writer
           assert "storage_nfs_export_read_acl_snapshot(" in export_writer
-          assert export_writer.index("storage_nfs_export_read_acl_snapshot(") < export_writer.index('procpt = fopen(PROC_MOUNTS_FILE, "r")')
+          assert snapshot_read < type_read < type_error < ipv6_acl < export_compact.index('procpt=fopen(PROC_MOUNTS_FILE,"r")')
           assert "nvram_get_int(" not in export_writer
           assert "get_ap_mode()" not in export_writer
           assert "storage_nfs_export_parse_selector(" in export_writer
@@ -545,6 +556,7 @@ jobs:
               "trunk/user/rc/src/tests/service_wait_policy.c",
               "trunk/user/rc/src/rc.h",
               "trunk/user/rc/src/storage_nfs_export_policy.h",
+              "trunk/user/shared/src/ipv6_service_type_policy.h",
               "trunk/user/rc/src/tests/storage_nfs_export_policy.c",
           ):
               assert push_filters.count(path) == 1
@@ -553,6 +565,7 @@ jobs:
           xy_push_filters = xy_workflow.split("  push:", 1)[1].split("\njobs:", 1)[0]
           for path in (
               "trunk/user/rc/src/storage_nfs_export_policy.h",
+              "trunk/user/shared/src/ipv6_service_type_policy.h",
               "trunk/user/rc/src/tests/storage_nfs_export_policy.c",
           ):
               assert xy_push_filters.count(f'"{path}"') == 1

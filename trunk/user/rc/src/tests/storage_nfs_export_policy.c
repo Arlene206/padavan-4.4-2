@@ -156,8 +156,8 @@ test_acl_nvram_copy_fails_closed_on_missing_error_and_truncation(void)
 
 
 struct fake_nfs_nvram_transaction {
-	const char *names[12];
-	const char *values[12];
+	const char *names[13];
+	const char *values[13];
 	unsigned int calls;
 	unsigned int count;
 	int read_fail_at;
@@ -228,22 +228,22 @@ fake_nfs_transaction_end(void *opaque)
 static void
 fake_nfs_transaction_init(struct fake_nfs_nvram_transaction *fake)
 {
-	static const char *const names[12] = {
+	static const char *const names[13] = {
 		"lan_ipaddr_t", "lan_netmask_t", "lan_ipaddr",
-		"lan_netmask", "ip6_lan_addr", "ip6_lan_size",
+		"lan_netmask", "ip6_lan_addr", "ip6_lan_size", "ip6_service",
 		"sw_mode", "vpns_enable", "vpns_vuse", "vpns_vnet",
 		"vpns_type", "vpns_ov_mode"
 	};
-	static const char *const values[12] = {
+	static const char *const values[13] = {
 		"192.168.1.1", "255.255.255.0", "10.0.0.1",
-		"255.0.0.0", "2001:db8::1", "64", "1",
-		"1", "1", "10.8.0.1", "2", "1"
+		"255.0.0.0", "2001:db8::1", "64", "static", "1",
+		"1", "1", "1", "10.8.0.1", "2", "1"
 	};
 
 	memset(fake, 0, sizeof(*fake));
 	memcpy(fake->names, names, sizeof(names));
 	memcpy(fake->values, values, sizeof(values));
-	fake->count = 12;
+	fake->count = 13;
 	fake->read_fail_at = -1;
 	fake->missing_at = -1;
 }
@@ -268,6 +268,7 @@ test_nfs_acl_inputs_are_copied_from_one_transaction(void)
 	assert(strcmp(snapshot.fallback_netmask, "255.0.0.0") == 0);
 	assert(strcmp(snapshot.ipv6_address, "2001:db8::1") == 0);
 	assert(strcmp(snapshot.ipv6_prefix, "64") == 0);
+	assert(strcmp(snapshot.ipv6_service, "static") == 0);
 	assert(strcmp(snapshot.router_mode, "1") == 0);
 	assert(strcmp(snapshot.vpn_enabled, "1") == 0);
 	assert(strcmp(snapshot.vpn_use, "1") == 0);
@@ -291,13 +292,55 @@ test_nfs_acl_inputs_are_copied_from_one_transaction(void)
 
 
 static void
+test_nfs_acl_ipv6_service_type_uses_transaction_snapshot(void)
+{
+	struct fake_nfs_nvram_transaction fake;
+	struct storage_nfs_export_acl_snapshot snapshot;
+	int service_type = -1;
+
+	fake_nfs_transaction_init(&fake);
+	assert(storage_nfs_export_read_acl_snapshot(
+		&snapshot, fake_nfs_transaction_begin, fake_nfs_transaction_get,
+		fake_nfs_transaction_end, &fake) == 0);
+	assert(storage_nfs_export_ipv6_service_type_status(
+		&snapshot, 0, 1, &service_type) == 0 && service_type == 1);
+
+	strcpy(snapshot.ipv6_service, "dhcp6");
+	assert(storage_nfs_export_ipv6_service_type_status(
+		&snapshot, 0, 1, &service_type) == 0 && service_type == 2);
+
+	/* Unknown legacy selectors retain the historical disabled default. */
+	strcpy(snapshot.ipv6_service, "future_mode");
+	assert(storage_nfs_export_ipv6_service_type_status(
+		&snapshot, 0, 1, &service_type) == 0 && service_type == 0);
+	snapshot.ipv6_service[0] = '\0';
+	assert(storage_nfs_export_ipv6_service_type_status(
+		&snapshot, 0, 1, &service_type) == 0 && service_type == 0);
+
+	/* A missing NVRAM key is copied as empty text and still means disabled. */
+	fake_nfs_transaction_init(&fake);
+	fake.missing_at = 6;
+	assert(storage_nfs_export_read_acl_snapshot(
+		&snapshot, fake_nfs_transaction_begin, fake_nfs_transaction_get,
+		fake_nfs_transaction_end, &fake) == 0);
+	assert(storage_nfs_export_ipv6_service_type_status(
+		&snapshot, 0, 1, &service_type) == 0 && service_type == 0);
+
+	assert(storage_nfs_export_ipv6_service_type_status(
+		NULL, 0, 1, &service_type) == EINVAL);
+	assert(storage_nfs_export_ipv6_service_type_status(
+		&snapshot, 0, 1, NULL) == EINVAL);
+}
+
+
+static void
 test_nfs_acl_snapshot_discards_all_fields_on_read_or_close_error(void)
 {
 	struct fake_nfs_nvram_transaction fake;
 	struct storage_nfs_export_acl_snapshot snapshot;
 
 	fake_nfs_transaction_init(&fake);
-	fake.read_fail_at = 5;
+	fake.read_fail_at = 6;
 	fake.read_error = EACCES;
 	memset(&snapshot, 0xa5, sizeof(snapshot));
 	assert(storage_nfs_export_read_acl_snapshot(
@@ -310,6 +353,7 @@ test_nfs_acl_snapshot_discards_all_fields_on_read_or_close_error(void)
 	       snapshot.fallback_netmask[0] == '\0' &&
 	       snapshot.ipv6_address[0] == '\0' &&
 	       snapshot.ipv6_prefix[0] == '\0' &&
+	       snapshot.ipv6_service[0] == '\0' &&
 	       snapshot.router_mode[0] == '\0' &&
 	       snapshot.vpn_enabled[0] == '\0' &&
 	       snapshot.vpn_use[0] == '\0' &&
@@ -331,6 +375,7 @@ test_nfs_acl_snapshot_discards_all_fields_on_read_or_close_error(void)
 	       snapshot.fallback_netmask[0] == '\0' &&
 	       snapshot.ipv6_address[0] == '\0' &&
 	       snapshot.ipv6_prefix[0] == '\0' &&
+	       snapshot.ipv6_service[0] == '\0' &&
 	       snapshot.router_mode[0] == '\0' &&
 	       snapshot.vpn_enabled[0] == '\0' &&
 	       snapshot.vpn_use[0] == '\0' &&
@@ -452,6 +497,7 @@ main(void)
 	test_vpn_export_selectors_are_strict_enumerations();
 	test_nfs_mount_access_mode_requires_exact_read_only_or_read_write_flag();
 	test_nfs_acl_inputs_are_copied_from_one_transaction();
+	test_nfs_acl_ipv6_service_type_uses_transaction_snapshot();
 	test_nfs_acl_snapshot_discards_all_fields_on_read_or_close_error();
 
 	/* Keep client source ports privileged without changing legacy root mapping. */

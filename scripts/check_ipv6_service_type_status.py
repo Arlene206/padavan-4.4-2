@@ -866,10 +866,13 @@ assert "get_ipv6_type()" not in ftp_config
 
 nfs_exports = function_body(storage, "write_nfsd_exports(void)")
 nfs_override = nfs_exports.index("if (exports_override_state == 1)")
-nfs_read = nfs_exports.index("get_ipv6_type_status(&ipv6_type)")
-nfs_error = nfs_exports.index("if (ipv6_type_status != 0)", nfs_read)
-nfs_return = nfs_exports.index("return -1;", nfs_error)
 nfs_snapshot_read = nfs_exports.index("storage_nfs_export_read_acl_snapshot(")
+nfs_type_read = nfs_exports.index(
+    "storage_nfs_export_ipv6_service_type_status(", nfs_snapshot_read
+)
+nfs_type_error = nfs_exports.index(
+    "if (acl_nvram_status != 0)", nfs_type_read
+)
 nfs_acl = nfs_exports.index("if (ipv6_type != IPV6_DISABLED)")
 nfs_mounts = nfs_exports.index("procpt = fopen(PROC_MOUNTS_FILE")
 nfs_stage = nfs_exports.index("fd = mkstemp(staged_path)", nfs_mounts)
@@ -878,12 +881,15 @@ nfs_snapshot = function_body(
 )
 for key in (
     "lan_ipaddr_t", "lan_netmask_t", "lan_ipaddr", "lan_netmask",
-    "ip6_lan_addr", "ip6_lan_size", "sw_mode", "vpns_enable",
-    "vpns_vuse", "vpns_vnet", "vpns_type", "vpns_ov_mode",
+    "ip6_lan_addr", "ip6_lan_size", "ip6_service", "sw_mode",
+    "vpns_enable", "vpns_vuse", "vpns_vnet", "vpns_type", "vpns_ov_mode",
 ):
     assert '"' + key + '"' in nfs_snapshot, key
+assert "ipv6_service_type_parse_status" in nfs_export_policy
+assert "storage_nfs_export_ipv6_service_type_status(" in nfs_exports
+assert "get_ipv6_type_status(" not in nfs_exports
 assert "goto acl_nvram_error;" in nfs_exports
-assert nfs_override < nfs_read < nfs_error < nfs_return < nfs_snapshot_read < nfs_acl < nfs_mounts < nfs_stage
+assert nfs_override < nfs_snapshot_read < nfs_type_read < nfs_type_error < nfs_acl < nfs_mounts < nfs_stage
 assert "storage_nfs_export_nvram_copy(" not in nfs_exports
 assert "nvram_get_int(" not in nfs_exports
 assert "get_ap_mode()" not in nfs_exports

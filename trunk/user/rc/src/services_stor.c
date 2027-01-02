@@ -3841,7 +3841,7 @@ write_nfsd_exports(void)
 	int exports_override_state;
 	int acl_ipv4_status, acl_vpn_status = 0, acl_nvram_status;
 #if defined (USE_IPV6)
-	int ipv6_type, ipv6_type_status, acl_ipv6_status = 0;
+	int ipv6_type, acl_ipv6_status = 0;
 	char acl_addr6[INET6_ADDRSTRLEN + 5], acl_len6[8];
 	char acl_addr6_export[INET6_ADDRSTRLEN + 4];
 #endif
@@ -3927,22 +3927,10 @@ write_nfsd_exports(void)
 		return 0;
 	}
 
-#if defined (USE_IPV6)
-	ipv6_type_status = get_ipv6_type_status(&ipv6_type);
-	if (ipv6_type_status != 0) {
-		saved_errno = ipv6_type_status > 0 ? ipv6_type_status : EIO;
-		logmessage("Storage",
-			   "refusing generated NFS exports without verified IPv6 service state (status=%d)",
-			   saved_errno);
-		errno = saved_errno;
-		return -1;
-	}
-#endif
-
 	/*
-	 * Read every address, prefix and VPN selector under the same NVRAM lock.
-	 * Separate getters could combine an old LAN address with a new netmask,
-	 * widening the generated NFS client ACL across a configuration update.
+	 * Read the IPv6 service selector with every ACL address, prefix and VPN
+	 * selector under the same NVRAM lock. A separate mode getter could combine
+	 * an old service type with a new address/prefix generation.
 	 */
 	acl_nvram_status = storage_nfs_export_read_acl_snapshot(
 		&acl_snapshot, storage_nfs_export_transaction_begin,
@@ -3950,6 +3938,12 @@ write_nfsd_exports(void)
 		storage_nfs_export_transaction_end, &acl_transaction);
 	if (acl_nvram_status != 0)
 		goto acl_nvram_error;
+#if defined (USE_IPV6)
+	acl_nvram_status = storage_nfs_export_ipv6_service_type_status(
+		&acl_snapshot, IPV6_DISABLED, IPV6_NATIVE_STATIC, &ipv6_type);
+	if (acl_nvram_status != 0)
+		goto acl_nvram_error;
+#endif
 	strcpy(acl_lan_addr, acl_snapshot.lan_address);
 	strcpy(acl_lan_mask, acl_snapshot.lan_netmask);
 	if (!is_valid_ipv4(acl_lan_addr) || !is_valid_ipv4(acl_lan_mask)) {

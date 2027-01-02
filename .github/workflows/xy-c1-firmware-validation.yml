@@ -867,6 +867,7 @@ on:
       - "trunk/user/rc/src/**"
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/rc/src/storage_nfs_export_policy.h"
+      - "trunk/user/shared/src/ipv6_service_type_policy.h"
       - "trunk/user/rc/src/tests/storage_nfs_export_policy.c"
       - "trunk/user/rc/src/storage_media_link_policy.h"
       - "trunk/user/rc/src/ftp_config_file.h"

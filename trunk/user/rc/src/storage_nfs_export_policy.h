@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "wan_nvram_status_policy.h"
+#include "ipv6_service_type_policy.h"
 
 struct storage_nfs_export_acl_snapshot {
 	char lan_address[32];
@@ -16,6 +17,7 @@ struct storage_nfs_export_acl_snapshot {
 	char fallback_netmask[32];
 	char ipv6_address[INET6_ADDRSTRLEN + 5];
 	char ipv6_prefix[8];
+	char ipv6_service[64];
 	char router_mode[16];
 	char vpn_enabled[16];
 	char vpn_use[16];
@@ -25,9 +27,31 @@ struct storage_nfs_export_acl_snapshot {
 };
 
 /*
+ * Parse the IPv6 service selector from the same NVRAM generation as the ACL
+ * addresses. Match get_ipv6_type_status() semantics: missing or unknown
+ * legacy values continue to mean IPv6 disabled.
+ */
+static inline int
+storage_nfs_export_ipv6_service_type_status(
+	const struct storage_nfs_export_acl_snapshot *snapshot,
+	int disabled_value, int first_enabled_value, int *service_type)
+{
+	static const char *const service_names[] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
+	};
+
+	if (!snapshot)
+		return EINVAL;
+	return ipv6_service_type_parse_status(
+		1, 0, snapshot->ipv6_service, service_names,
+		(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
+		disabled_value, first_enabled_value, service_type);
+}
+
+/*
  * The ACL writer consumes related NVRAM values as one authorization snapshot.
- * LAN address/netmask, IPv6 address/prefix and VPN enable/type/address must
- * never be combined across concurrent configuration generations.
+ * LAN address/netmask, IPv6 service/address/prefix and VPN enable/type/address
+ * must never be combined across concurrent configuration generations.
  */
 static inline int
 storage_nfs_export_read_acl_snapshot(
@@ -36,7 +60,7 @@ storage_nfs_export_read_acl_snapshot(
 	rc_wan_nvram_get_fn get_value,
 	rc_wan_nvram_transaction_fn end_transaction, void *context)
 {
-	struct rc_wan_nvram_snapshot_field fields[12];
+	struct rc_wan_nvram_snapshot_field fields[13];
 
 	if (!snapshot)
 		return EINVAL;
@@ -60,24 +84,27 @@ storage_nfs_export_read_acl_snapshot(
 	fields[5].param_name = "ip6_lan_size";
 	fields[5].destination = snapshot->ipv6_prefix;
 	fields[5].destination_size = sizeof(snapshot->ipv6_prefix);
-	fields[6].param_name = "sw_mode";
-	fields[6].destination = snapshot->router_mode;
-	fields[6].destination_size = sizeof(snapshot->router_mode);
-	fields[7].param_name = "vpns_enable";
-	fields[7].destination = snapshot->vpn_enabled;
-	fields[7].destination_size = sizeof(snapshot->vpn_enabled);
-	fields[8].param_name = "vpns_vuse";
-	fields[8].destination = snapshot->vpn_use;
-	fields[8].destination_size = sizeof(snapshot->vpn_use);
-	fields[9].param_name = "vpns_vnet";
-	fields[9].destination = snapshot->vpn_address;
-	fields[9].destination_size = sizeof(snapshot->vpn_address);
-	fields[10].param_name = "vpns_type";
-	fields[10].destination = snapshot->vpn_type;
-	fields[10].destination_size = sizeof(snapshot->vpn_type);
-	fields[11].param_name = "vpns_ov_mode";
-	fields[11].destination = snapshot->vpn_openvpn_mode;
-	fields[11].destination_size = sizeof(snapshot->vpn_openvpn_mode);
+	fields[6].param_name = "ip6_service";
+	fields[6].destination = snapshot->ipv6_service;
+	fields[6].destination_size = sizeof(snapshot->ipv6_service);
+	fields[7].param_name = "sw_mode";
+	fields[7].destination = snapshot->router_mode;
+	fields[7].destination_size = sizeof(snapshot->router_mode);
+	fields[8].param_name = "vpns_enable";
+	fields[8].destination = snapshot->vpn_enabled;
+	fields[8].destination_size = sizeof(snapshot->vpn_enabled);
+	fields[9].param_name = "vpns_vuse";
+	fields[9].destination = snapshot->vpn_use;
+	fields[9].destination_size = sizeof(snapshot->vpn_use);
+	fields[10].param_name = "vpns_vnet";
+	fields[10].destination = snapshot->vpn_address;
+	fields[10].destination_size = sizeof(snapshot->vpn_address);
+	fields[11].param_name = "vpns_type";
+	fields[11].destination = snapshot->vpn_type;
+	fields[11].destination_size = sizeof(snapshot->vpn_type);
+	fields[12].param_name = "vpns_ov_mode";
+	fields[12].destination = snapshot->vpn_openvpn_mode;
+	fields[12].destination_size = sizeof(snapshot->vpn_openvpn_mode);
 
 	return rc_wan_nvram_copy_snapshot(fields,
 		(unsigned int)(sizeof(fields) / sizeof(fields[0])),
