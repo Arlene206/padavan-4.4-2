@@ -55,19 +55,19 @@ Continue with a new, independent source slice only after inspecting its producti
 - C-bearing source SHA `b2a7354f31fe1fa86608bf54a70430dd1603d96c`:
   - Most focused push checks completed SUCCESS, including Process lifecycle inventory #53240202609 and NVRAM transaction boundary audit #53240202789.
   - WAN DHCP callback #53240202390 failed because the checker was still anchoring a callback helper prototype; the fix is in descendant checker SHA `81e3404...`, and exact latest WAN callback #53240597264 now passes.
-  - XY-C1 Firmware Validation #53240202669 was still IN_PROGRESS at last poll (last update 2027-01-02 03:11:51 UTC).
-  - Wireless DBDC production cross-build #53240202663 was still IN_PROGRESS at last poll (last update 2027-01-02 03:12:45 UTC).
-  - These two firmware runs target the exact C-bearing source SHA `b2a7354...`; poll their current states and inspect Build/TRX/artifact stages before making any L3 claim. PENDING/IN_PROGRESS is not PASS.
+  - XY-C1 Firmware Validation #53240202669 completed SUCCESS on exact source SHA `b2a7354...`: `Build XY-C1`, `Verify TRX output`, and artifact upload all passed. Artifact #18443325347 (`XY-C1-firmware-b2a7354f31fe1fa86608bf54a70430dd1603d96c`, 13,102,304 bytes).
+  - Wireless DBDC production cross-build #53240202663 completed SUCCESS on exact source SHA `b2a7354...` for both boards. Each `Cross-build firmware`, `Verify DBDC RC binary and TRX`, and artifact upload step passed: JCG-Q10Pro artifact #18442272351 (18,558,224 bytes); JCG-836PRO artifact #18441738697 (21,691,319 bytes).
+  - These runs were triggered by the C-bearing source SHA `b2a7354...`; all required Build/TRX/artifact stages are complete and successful. They establish L3 for that source SHA.
 - Exact source SHA `e867d4a4e5ddfeed3237435af386d9e525346562` is superseded by the general WAN deconfig fix `b2a7354...`; do not treat its older in-progress firmware runs as current release evidence.
-- Firmware L3 for the new WAN deconfig fixes is NOT VERIFIED until exact `b2a7354...` XY-C1 Build, TRX verification and artifact upload (and DBDC if required) all complete successfully.
+- Firmware L3 for the WAN deconfig fixes IS VERIFIED on exact source SHA `b2a7354f31fe1fa86608bf54a70430dd1603d96c`: XY-C1 Build + TRX verification + artifact upload passed; both DBDC board builds + TRX verification + artifact upload passed. This is cross-build/firmware artifact evidence, not physical-device validation.
 - Physical-router flash/behavior L4 is NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
 1. Read the live `main` head and confirm the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; another session may have advanced `main`.
-2. Poll XY-C1 run #53240202669 and Wireless DBDC run #53240202663 for exact C-bearing SHA `b2a7354f31fe1fa86608bf54a70430dd1603d96c`. Diagnose any failure from the first causal job step; for success, verify the TRX and artifact-upload steps. Do not claim firmware L3 while either required stage is pending or failed.
+2. The exact-source firmware gates for `b2a7354f31fe1fa86608bf54a70430dd1603d96c` are complete: XY-C1 #53240202669 and both DBDC builds #53240202663 passed Build/TRX/artifact upload. Preserve these artifacts as L3 evidence; physical L4 remains unverified.
 3. Continue with an independent concrete defect investigation. The recent LAN-bound daemon review found no new issue; do not re-audit already completed WAN deconfig work.
-4. For every source slice: edit source, add GNU89/runtime regression and source contract, run tests, create one atomic commit, then inspect exact-SHA Actions. PENDING does not block independent work. Use non-force `expected_sha` updates only.
+4. The documentation checkpoint parent `a6a71863c37de29e64f6b01cc9a34fda650672f6` passed AI handoff contract #53241517914 and all seven concurrently triggered MiniUPnP/802.1x safety workflows (#53241517867, #53241517910, #53241517859, #53241517959, #53241517899, #53241517946, #53241517894). For every source slice: edit source, add GNU89/runtime regression and source contract, run tests, create one atomic commit, then inspect exact-SHA Actions. PENDING does not block independent work. Use non-force `expected_sha` updates only.
 5. Update `SESSION_HANDOFF.md` before context exhaustion with the verified head SHA, exact tests/Actions, and the next first action. Keep hardware L4 marked NOT VERIFIED absent device evidence.
 
 ## Mandatory handoff checkpoint

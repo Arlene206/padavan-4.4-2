@@ -1,3 +1,8 @@
+## 2027-01-01 — Complete firmware L3 validation for WAN deconfig callback fixes
+
+- Exact C-bearing SHA `b2a7354f31fe1fa86608bf54a70430dd1603d96c` passed XY-C1 run #53240202669 end-to-end: Build XY-C1, TRX verification and artifact upload (artifact #18443325347, 13,102,304 bytes).
+- Both JCG-836PRO/MT7615 and JCG-Q10Pro/MT7915 DBDC cross-builds passed run #53240202663, including DBDC RC binary/TRX verification and artifact upload (artifacts #18441738697 and #18442272351). This establishes firmware L3 for these source changes; no physical hardware L4 claim.
+
 ## 2027-01-01 — Fence stale IPTV DHCP/ZeroConf deconfig callbacks before teardown
 
 - Commit `e867d4a4e5ddfeed3237435af386d9e525346562` revalidates the published IPTV mode/interface inside both DHCP and ZeroConf deconfig callbacks, immediately before destructive address/route/lease metadata/multicast cleanup. Added source-order checks and registered regression coverage in the WAN DHCP callback suite.
