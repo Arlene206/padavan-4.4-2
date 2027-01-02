@@ -4971,7 +4971,9 @@ jobs:
           nat_start = firewall.index("ipt_nat_default_with_snapshot(int is_nat_enabled)")
           nat_end = firewall.index("ipt_nat_default(void)", nat_start)
           nat_default = firewall[nat_start:nat_end]
-          assert firewall.count("firewall_ipv4_address_is_safe(") >= 8
+          # VTS destination validation moved into the shared row snapshot policy.
+          assert (firewall.count("firewall_ipv4_address_is_safe(") +
+                  firewall_vts_entry_policy.count("firewall_vts_entry_ipv4_is_safe(")) >= 8
           assert "firewall_nat_loopback_snapshot_read(" in nat_default
           assert "firewall_ipv4_address_is_safe," in nat_default
           assert "address_is_safe(ip_value)" in firewall_nat_snapshot_policy
