@@ -208,9 +208,35 @@ require("wan_start_abort_with_error_state(failure_status)" in remote_start_abort
         "WAN startup abort wrapper must preserve the first failure and publish remote-service readiness")
 
 reset_abort = wan_start.index("if (wan_vars_reset_status != 0)")
-security_read = wan_start.index('get_nvram_int_checked_status(\n\t\t"fw_syn_cook"')
-security_abort = wan_start.index("if (nvram_status != 0)", security_read)
+security_read = wan_start.index(
+    'syncookies_read_result = nvram_get_checked("fw_syn_cook", &syncookies_value);'
+)
+security_parse = wan_start.index(
+    "rc_network_sysctl_parse_syncookies_status(",
+    security_read
+)
+security_abort = wan_start.index("if (nvram_status != 0)", security_parse)
+security_abort_call = wan_start.index(
+    "abort_status = wan_start_abort_with_remote_service_status(",
+    security_abort
+)
+security_abort_errno = wan_start.index(
+    "errno = nvram_status;", security_abort_call
+)
+security_abort_return = wan_start.index(
+    "return abort_status;", security_abort_errno
+)
 tcp_policy_abort = wan_start.index("if (!rc_network_sysctl_tcp_syncookies_allows_wan(")
+require(
+    reset_abort < security_read < security_parse < security_abort <
+    security_abort_call < security_abort_errno < security_abort_return <
+    tcp_policy_abort,
+    "WAN startup must reject unreadable/malformed SYN-cookie settings and restore their error after publishing the abort marker"
+)
+require(
+    'get_nvram_int_checked_status(\n\t\t"fw_syn_cook"' not in wan_start,
+    "WAN startup must not coerce a noncanonical SYN-cookie selector through the generic integer getter"
+)
 callback_abort = wan_start.index("if (create_cb_links() != 0)")
 vinet_setup = wan_start.index("vlan_result = config_vinet_wan();")
 wisp_setup = wan_start.index("vlan_result = config_apcli_wisp();")
@@ -230,6 +256,12 @@ for begin, end, label in (
             "rc_service_lifecycle_restore_errno(config_failure_errno);" in failure_region and
             "return abort_status;" in failure_region,
             label + " failure must preserve errno while publishing the WAN error marker")
+    elif label == "TCP SYN-cookie setting read":
+        require(
+            "abort_status = wan_start_abort_with_remote_service_status(" in failure_region and
+            "errno = nvram_status;" in failure_region and
+            "return abort_status;" in failure_region,
+            label + " failure must preserve the checked-read/parser status after publishing the WAN error marker")
     elif label == "TCP SYN-cookie policy":
         require(
             "abort_status = wan_start_abort_with_remote_service_status(" in failure_region and
