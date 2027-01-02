@@ -9,6 +9,7 @@
 #include "wan_nvram_status_policy.h"
 
 #define WAN6_STARTUP_VALUE_SIZE 64
+#define WAN6_STARTUP_HWADDR_SIZE 32U
 #define WAN6_STARTUP_INTEGER_TEXT_SIZE 32
 #define WAN6_STARTUP_DNS_VALUE_COUNT 3U
 #define WAN6_STARTUP_DNS_VALUE_SIZE 64
@@ -26,6 +27,7 @@ struct wan6_startup_snapshot {
 	int sit_ttl;
 	int dns_static;
 	char dns_servers[WAN6_STARTUP_DNS_VALUE_COUNT][WAN6_STARTUP_DNS_VALUE_SIZE];
+	char wan_hwaddr[WAN6_STARTUP_HWADDR_SIZE];
 	char wan_addr4[WAN6_STARTUP_VALUE_SIZE];
 	char wan_gate4[WAN6_STARTUP_VALUE_SIZE];
 	char wan_addr6[WAN6_STARTUP_VALUE_SIZE];
@@ -190,6 +192,14 @@ wan6_startup_snapshot_read_with(
 		candidate.wan_dhcp_enabled = dhcp_flags[0];
 		candidate.dns6_auto = dhcp_flags[1];
 		candidate.lan6_auto = dhcp_flags[2];
+		/* Keep DUID/IAID identity in the same activation generation. */
+		if (candidate.wan_dhcp_enabled || candidate.dns6_auto || candidate.lan6_auto) {
+			status = wan6_startup_snapshot_read_value(
+				get_value, context, "wan_hwaddr", candidate.wan_hwaddr,
+				sizeof(candidate.wan_hwaddr));
+			if (status != 0)
+				goto close_transaction;
+		}
 		candidate.allow_ra = !candidate.wan_dhcp_enabled;
 		if (candidate.allow_ra) {
 			status = wan6_startup_snapshot_read_match(

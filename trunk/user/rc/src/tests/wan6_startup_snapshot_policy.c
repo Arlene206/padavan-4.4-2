@@ -20,7 +20,8 @@ static const struct entry pstatic[] = {
 };
 static const struct entry pdhcp[] = {
 	{"ip6_service","dhcp6"},{"ip6_wan_dhcp","0"},
-	{"ip6_dns_auto","1"},{"ip6_lan_auto","0"},{"ip6_wan_priv","1"}
+	{"ip6_dns_auto","1"},{"ip6_lan_auto","0"},{"wan_hwaddr","001122334455"},
+	{"ip6_wan_priv","1"}
 };
 static const struct entry pdhcp_invalid[] = {
 	{"ip6_service","dhcp6"},{"ip6_wan_dhcp","2"},
@@ -49,7 +50,8 @@ static const struct entry pdhcp_dns_flag[] = {
 };
 static const struct entry pdhcp_dns_flag_noncanonical[] = {
 	{"ip6_service","dhcp6"},{"ip6_wan_dhcp","0"},
-	{"ip6_dns_auto","00"},{"ip6_lan_auto","1"},{"ip6_wan_priv","1"},
+	{"ip6_dns_auto","00"},{"ip6_lan_auto","1"},{"wan_hwaddr","00aabbccddee"},
+	{"ip6_wan_priv","1"},
 	{"ip6_dns1","2001:db8:400::53"},{"ip6_dns2","2001:db8:400::54"},{"ip6_dns3",""}
 };
 static const struct entry pdisabled[] = {{"ip6_service","unknown"}};
@@ -220,9 +222,10 @@ test_dhcp_flags_share_service_transaction(void)
 {
 	struct fake f;struct wan6_startup_snapshot s;
 	memset(&f,0,sizeof(f));f.active=2;f.flip=1;f.next=1;
-	assert(read_snapshot(&f,&s)==0&&f.gets==5);
+	assert(read_snapshot(&f,&s)==0&&f.gets==6);
 	assert(s.ipv6_type==V6_DHCP6&&s.allow_ra&&s.wan_priv_enabled&&s.privacy_enabled);
 	assert(s.wan_dhcp_enabled==0&&s.dns6_auto==1&&s.lan6_auto==0);
+	assert(strcmp(s.wan_hwaddr,"001122334455")==0);
 	assert(s.dns_static==0&&s.dns_servers[0][0]=='\0');
 	assert(f.begins==1&&f.ends==1&&f.outside==0);
 
@@ -241,6 +244,40 @@ test_dhcp_flags_share_service_transaction(void)
 	assert(s.ipv6_type==V6_DISABLED&&s.wan_dhcp_enabled==0);
 	assert(s.dns6_auto==0&&s.lan6_auto==0);
 }
+static void
+test_dhcp_identity_uses_the_same_startup_generation(void)
+{
+	struct fake f;
+	struct wan6_startup_snapshot s;
+
+	memset(&f, 0, sizeof(f));
+	f.active = 2;
+	f.flip = 1;
+	f.next = 1;
+	assert(read_snapshot(&f, &s) == 0);
+	assert(f.active == 1 && f.locked == 2);
+	assert(f.begins == 1 && f.ends == 1 && f.outside == 0);
+	assert(strcmp(s.wan_hwaddr, "001122334455") == 0);
+}
+
+static void
+test_dhcp_identity_read_failure_invalidates_startup(void)
+{
+	struct fake f;
+	struct wan6_startup_snapshot s;
+
+	memset(&f, 0, sizeof(f));
+	f.active = 2;
+	f.fail_key = "wan_hwaddr";
+	f.fail_errno = EACCES;
+	memset(&s, 0x5a, sizeof(s));
+	assert(read_snapshot(&f, &s) == EACCES);
+	assert(f.ends == 1 && !f.open);
+	assert(s.ipv6_type == V6_DISABLED);
+	assert(s.wan_hwaddr[0] == '\0');
+	assert(s.wan_dhcp_enabled == 0 && s.dns6_auto == 0 && s.lan6_auto == 0);
+}
+
 static void
 test_sit_relay_settings_are_snapshotted(void)
 {
@@ -275,9 +312,18 @@ test_dhcp_manual_dns_is_snapshotted_with_the_service_selector(void)
 	memset(&f, 0, sizeof(f));
 	f.active = 10;
 	assert(read_snapshot(&f, &s) == 0);
-	assert(f.gets == 5);
+	assert(f.gets == 6);
 	assert(s.dns6_auto == 0 && s.dns_static == 0);
+	assert(strcmp(s.wan_hwaddr, "00aabbccddee") == 0);
 	assert(s.dns_servers[0][0] == '\0');
+
+	/* No client work means the hardware identity need not be read. */
+	memset(&f, 0, sizeof(f));
+	f.active = 9;
+	f.fail_key = "wan_hwaddr";
+	f.fail_errno = EACCES;
+	assert(read_snapshot(&f, &s) == 0);
+	assert(f.gets == 8 && s.wan_hwaddr[0] == '\0');
 }
 
 static void
@@ -309,6 +355,8 @@ main(void)
 	test_6rd_snapshot_is_coherent_across_generation_change();
 	test_native_static_address_pair_is_snapshotted_atomically();
 	test_dhcp_flags_share_service_transaction();
+	test_dhcp_identity_uses_the_same_startup_generation();
+	test_dhcp_identity_read_failure_invalidates_startup();
 	test_dhcp_manual_dns_is_snapshotted_with_the_service_selector();
 	test_sit_relay_settings_are_snapshotted();
 	test_disabled_mode_reads_no_address_fields();

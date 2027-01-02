@@ -2036,7 +2036,8 @@ start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 
 static int start_dhcp6c_with_settings(
 	char *wan_ifname, int *client_started,
-	int wan6_dhcp, int dns6_auto, int lan6_auto);
+	int wan6_dhcp, int dns6_auto, int lan6_auto,
+	const char *wan_hwaddr_snapshot);
 
 int wan6_up(char *wan_ifname, int unit)
 {
@@ -2273,7 +2274,8 @@ int wan6_up(char *wan_ifname, int unit)
 				  wan_ifname, &dhcp6_client_started,
 				  startup_snapshot.wan_dhcp_enabled,
 				  startup_snapshot.dns6_auto,
-				  startup_snapshot.lan6_auto),
+				  startup_snapshot.lan6_auto,
+				  startup_snapshot.wan_hwaddr),
 				  "start native DHCPv6 client");
 	} else {
 		errno = EINVAL;
@@ -2988,9 +2990,10 @@ dhcp6c_start_failure_recover(int start_status, int start_errno,
 static int
 start_dhcp6c_with_settings(
 	char *wan_ifname, int *client_started,
-	int wan6_dhcp, int dns6_auto, int lan6_auto)
+	int wan6_dhcp, int dns6_auto, int lan6_auto,
+	const char *wan_hwaddr_snapshot)
 {
-	char wan6_hwaddr_snapshot[32] = {0};
+	char wan6_hwaddr_fallback[32] = {0};
 	struct nvram_transaction wan6_hwaddr_transaction;
 	struct rc_wan_nvram_snapshot_field wan6_hwaddr_field;
 	int wan6_hwaddr_status;
@@ -3064,15 +3067,21 @@ start_dhcp6c_with_settings(
 	if (!wan6_dhcp && !dns6_auto && !lan6_auto)
 		return 0; /* No DHCPv6 client work is configured. */
 
-	wan6_hwaddr_field.param_name = "wan_hwaddr";
-	wan6_hwaddr_field.destination = wan6_hwaddr_snapshot;
-	wan6_hwaddr_field.destination_size = sizeof(wan6_hwaddr_snapshot);
-	wan6_hwaddr_status = rc_wan_nvram_copy_snapshot(
-		&wan6_hwaddr_field, 1, wan6_snapshot_transaction_begin,
-		wan6_snapshot_transaction_get, wan6_snapshot_transaction_end,
-		&wan6_hwaddr_transaction);
-	if (wan6_hwaddr_status != 0)
-		return wan6_hwaddr_status;
+	/* The normal WAN activation supplies the address from its pinned snapshot.
+	 * Retain the checked late-read fallback for the legacy exported entry point.
+	 */
+	if (!wan_hwaddr_snapshot) {
+		wan6_hwaddr_field.param_name = "wan_hwaddr";
+		wan6_hwaddr_field.destination = wan6_hwaddr_fallback;
+		wan6_hwaddr_field.destination_size = sizeof(wan6_hwaddr_fallback);
+		wan6_hwaddr_status = rc_wan_nvram_copy_snapshot(
+			&wan6_hwaddr_field, 1, wan6_snapshot_transaction_begin,
+			wan6_snapshot_transaction_get, wan6_snapshot_transaction_end,
+			&wan6_hwaddr_transaction);
+		if (wan6_hwaddr_status != 0)
+			return wan6_hwaddr_status;
+		wan_hwaddr_snapshot = wan6_hwaddr_fallback;
+	}
 
 	
 	errno = 0;
@@ -3144,7 +3153,7 @@ start_dhcp6c_with_settings(
 		goto session_failed;
 	}
 
-	if (ether_atoe(wan6_hwaddr_snapshot, ea)) {
+	if (ether_atoe(wan_hwaddr_snapshot, ea)) {
 		uint16_t duid_len;
 		struct {
 			uint16_t type;
@@ -3429,7 +3438,7 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 	}
 	return start_dhcp6c_with_settings(
 		validated_ifname, client_started,
-		setting_values[0], setting_values[1], setting_values[2]);
+		setting_values[0], setting_values[1], setting_values[2], NULL);
 }
 
 int stop_dhcp6c(void)

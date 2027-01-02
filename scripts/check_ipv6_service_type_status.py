@@ -319,6 +319,7 @@ assert snapshot_read < snapshot_error < type_copy < disabled < disabled_cleanup 
 assert "startup_snapshot.wan_dhcp_enabled" in up
 assert "startup_snapshot.dns6_auto" in up
 assert "startup_snapshot.lan6_auto" in up
+assert "startup_snapshot.wan_hwaddr" in up
 assert "start_dhcp6c(" not in up
 assert "get_ipv6_type_status(" not in up
 assert "wan6_read_nvram_match_status(" not in up
@@ -390,6 +391,9 @@ dhcp_start_helper = function_body(
 )
 assert "wan6_dhcp_flags_validate(dhcp_flags, 3U)" in dhcp_start_helper
 assert "wan6_read_dhcp_integer_snapshot(" not in dhcp_start_helper
+assert "if (!wan_hwaddr_snapshot)" in dhcp_start_helper
+assert "rc_wan_nvram_copy_snapshot(" in dhcp_start_helper
+assert "ether_atoe(wan_hwaddr_snapshot, ea)" in dhcp_start_helper
 assert "ip6_wan_dhcp" not in dhcp_start_helper
 assert "ip6_dns_auto" not in dhcp_start_helper
 assert "ip6_lan_auto" not in dhcp_start_helper
@@ -429,13 +433,18 @@ address_branch = snapshot_reader.index("candidate.ipv6_type == sixin4_type")
 transaction_close = snapshot_reader.index("end_transaction(context)")
 dns_static_decision = snapshot_reader.index("wan_ipv6_service_dns_static_status(")
 dns_first_value = snapshot_reader.index("dns_names[dns_index]")
-assert service_read < native_flags < dns_flag < lan_flag < address_branch
+hwaddr_read = snapshot_reader.index('"wan_hwaddr"')
+assert service_read < native_flags < dns_flag < lan_flag < hwaddr_read < address_branch
 assert address_branch < dns_static_decision < dns_first_value < transaction_close
 assert "wan6_dhcp_flags_validate(dhcp_flags, 3U)" in snapshot_reader
 assert "candidate.dns6_auto = dhcp_flags[1]" in snapshot_reader
 assert "candidate.lan6_auto = dhcp_flags[2]" in snapshot_reader
 assert 'rc_wan_nvram_match_status(0,dns_auto_value,"0",&dns_auto_is_manual)' in "".join(snapshot_reader.split())
 assert "candidate.dns_servers[dns_index]" in snapshot_reader
+assert "candidate.wan_hwaddr" in snapshot_reader
+assert '"wan_hwaddr"' in snapshot_reader
+assert "test_dhcp_identity_uses_the_same_startup_generation" in wan6_snapshot_test
+assert "test_dhcp_identity_read_failure_invalidates_startup" in wan6_snapshot_test
 assert "test_dhcp_flags_share_service_transaction" in wan6_snapshot_test
 assert "test_dhcp_manual_dns_is_snapshotted_with_the_service_selector" in wan6_snapshot_test
 assert 'context, 0, "gate6"' in snapshot_reader
