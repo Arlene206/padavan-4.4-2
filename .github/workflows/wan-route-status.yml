@@ -2124,7 +2124,7 @@ jobs:
           assert "Disconnected but WAN route cleanup/restoration is incomplete" in ipdown
 
           ipv6down = body(ppp, "ipv6down_main(int argc, char **argv)")
-          ipv6_down_teardown = ipv6down.index("ipv6_status = wan6_down(ppp_ifname, unit);")
+          ipv6_down_teardown = ipv6down.index("ipv6_status = wan6_down_for_ppp_callback(ppp_ifname, unit);")
           ipv6_down_refresh = ipv6down.index('resolver_status = refresh_resolvconf_nonfatal("PPP IPv6 down", 0);')
           ipv6_down_accumulate = ipv6down.index("ipv6_status = route_status_accumulate(ipv6_status, resolver_status);")
           ipv6_down_unlock = ipv6down.index("if (ppp_wan_session_state_unlock(callback_fd) != 0)")
