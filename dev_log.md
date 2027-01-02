@@ -3,6 +3,7 @@
 - `control_guest_rt()` previously read `rt_radio_x`/`rt_mode_x` under one NVRAM transaction, then fetched `wan_route_x` separately to choose the iNIC guest bridge port. A concurrent AP/router-mode update could therefore combine a stale radio/mode pair with the new bridge layout (or vice versa).
 - Added an optional AP-mode reader to the guest activation snapshot transaction. RT3352 guest activation now captures `wan_route_x` in the same transaction and reuses that value for bridge selection; read/close failures retain the existing fail-closed dual-port rollback. Guest-disable requests keep the checked independent mode read because they do not consume the activation snapshot.
 - Added GNU89 regression coverage for ordered same-generation reads, AP-mode read failure/close behavior and invalid callback/output configuration; extended the production source contract. Exact-SHA Wireless radio-state and firmware builds are the validation gate; no physical-router L4 claim.
+- Exact-SHA Wireless radio-state #53236195740 compiled and ran the guest-isolation GNU89 test successfully, then stopped at a stale source-checker expectation for three explicit dual-port rollback call sites. The production change consolidates the former immediate mode-read rollback into the common fail-closed path; the checker now asserts the two remaining call sites and their intended ordering.
 
 ## 2027-01-02 — Stop watchdog before its one-shot NTP client during firmware teardown
 
