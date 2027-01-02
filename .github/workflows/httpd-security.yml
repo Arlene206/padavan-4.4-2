@@ -3703,7 +3703,7 @@ jobs:
           assert "boot_services_status, firewall_startup_status" in boot[status_merge:status_merge_end]
           assert policy_call < status_gate < status_merge < boot.index("start_wan_with_remote_service_status(")
           assert "set_ipv4_forward(0);" in boot
-          assert 'ipv6_forward_disable_status = set_interface_conf_int("ipv6", "all", "forwarding", 0);' in boot
+          assert 'ipv6_forward_disable_status=set_interface_conf_int("ipv6","all","forwarding",0);' in boot_compact
           print("Early WAN startup fails closed when an active firewall filter cannot be installed: OK")
           print("Firewall table restore transaction, reverse rollback and fail-closed recovery contracts: OK")
           print("Firewall restore and extension command failures are reported: OK")

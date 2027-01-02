@@ -1,3 +1,10 @@
+# 2027-01-02 — Fix multiline IPv6 setter assertion in HTTPD Authentication CI
+
+- Parent SHA: 72de1cb9ec98097a5f0060e24ee76fb9e21af0bd; resulting commit: THIS COMMIT.
+- Exact f4cabda HTTPD Authentication run #53283234348 failed in "Check firewall command status reporting": an embedded source check required the IPv6 forwarding setter to be formatted on one source line, while the errno fix intentionally split the arguments across lines.
+- Updated the HTTPD embedded assertion to check whitespace-compacted boot source, matching the same correction made for Firewall Startup in 72de1cb9ec98097a5f0060e24ee76fb9e21af0bd.
+- 72de1 exact-SHA AI handoff docs #53283405740 PASS; HTTPD #53283405802 was running; Firewall Startup #53283405790 queued; workflow-size #53283405825 in progress at last observation. This fix requires new exact-SHA HTTPD and workflow-size checks. No local MIPS build/hardware L4 claim.
+
 # 2027-01-02 — Fix multiline IPv6 forwarding assertion in Firewall Startup CI
 
 - Parent SHA: f4cabda8e145e1f3baeeadaf94631c28143b4682; resulting commit: THIS COMMIT.
