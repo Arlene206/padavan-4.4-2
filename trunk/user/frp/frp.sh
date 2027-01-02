@@ -930,12 +930,12 @@ frp_base64_field_is_canonical()
 		*==)
 			frp_base64_payload=${frp_base64_value%==}
 			[ $((frp_base64_length % 4)) -eq 0 ] || return 1
-			[ $(("${#frp_base64_payload}" % 4)) -eq 2 ] || return 1
+			[ $((${#frp_base64_payload} % 4)) -eq 2 ] || return 1
 			;;
 		*=)
 			frp_base64_payload=${frp_base64_value%=}
 			[ $((frp_base64_length % 4)) -eq 0 ] || return 1
-			[ $(("${#frp_base64_payload}" % 4)) -eq 3 ] || return 1
+			[ $((${#frp_base64_payload} % 4)) -eq 3 ] || return 1
 			;;
 		*[=]*)
 			return 1
