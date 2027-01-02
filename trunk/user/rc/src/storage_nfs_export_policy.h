@@ -194,6 +194,8 @@ storage_nfs_export_link_target_matches_destination(
 		       target_path[read_position] != '/')
 			++read_position;
 		segment_length = read_position - segment_start;
+		while (target_path[read_position] == '/')
+			++read_position;
 		if (segment_length == 1 &&
 		    target_path[segment_start] == '.') {
 			/* Ignore the current-directory component. */
@@ -213,8 +215,6 @@ storage_nfs_export_link_target_matches_destination(
 			write_length += segment_length;
 		}
 		target_path[write_length] = '\0';
-		while (target_path[read_position] == '/')
-			++read_position;
 	}
 	target_path[write_length] = '\0';
 	*matches = strcmp(target_path, destination_path) == 0;
