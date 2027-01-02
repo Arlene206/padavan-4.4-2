@@ -64,7 +64,7 @@ int lsof_main(int argc UNUSED_PARAM, char **argv UNUSED_PARAM)
 		char *fdlink;
 		struct dirent *entry;
 
-		if (proc->pid > 1)
+		if (procps_pidlist_inventory_counts_pid(proc->pid, getpid()))
 			non_init_pid_seen = 1;
 		if (getpid() == proc->pid)
 			continue;

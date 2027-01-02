@@ -152,6 +152,15 @@ test_killall_self_match_survives_candidate_exit_races(void)
 
 
 static void
+test_inventory_ignores_pid1_and_the_current_process(void)
+{
+	assert(!procps_pidlist_inventory_counts_pid(1, 42));
+	assert(!procps_pidlist_inventory_counts_pid(42, 42));
+	assert(!procps_pidlist_inventory_counts_pid(0, 42));
+	assert(procps_pidlist_inventory_counts_pid(43, 42));
+}
+
+static void
 test_empty_procfs_inventory_is_not_an_empty_match_result(void)
 {
 	assert(procps_pidlist_inventory_is_complete(0, 1));
@@ -263,6 +272,7 @@ main(void)
 	test_pidlist_vector_growth_rejects_overflow();
 	test_pidlist_vector_growth_rejects_invalid_arguments();
 	test_scan_error_is_not_an_empty_result();
+	test_inventory_ignores_pid1_and_the_current_process();
 	test_empty_procfs_inventory_is_not_an_empty_match_result();
 	test_killall_self_match_survives_candidate_exit_races();
 	test_pid_generation_decisions();

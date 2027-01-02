@@ -143,7 +143,9 @@ find_pid = body(FIND_PID, "pid_t* FAST_FUNC find_pid_by_name(")
 name_matcher = body(FIND_PID, "int FAST_FUNC procps_status_matches_name(")
 find_scan_errno_reset = find_pid.index("errno = 0;")
 find_scan = find_pid.index("while ((p = procps_scan(")
-find_non_init_scan = find_pid.index("if (p->pid > 1)", find_scan)
+find_non_init_scan = find_pid.index(
+    "if (procps_pidlist_inventory_counts_pid(p->pid, getpid()))", find_scan
+)
 find_non_init_mark = find_pid.index("non_init_pid_seen = 1;", find_non_init_scan)
 find_pending_grow = find_pid.index("grown_pending = procps_pidlist_vector_grow_with(")
 find_pending_failure = find_pid.index("if (!grown_pending)", find_pending_grow)
@@ -175,7 +177,7 @@ require(find_scan_errno_reset < find_scan < find_non_init_scan < find_non_init_m
         find_pidlist_grow < find_pidlist_failure < find_append and
         "PSSCAN_START_TIME" in find_pid and
         "procps_pidlist_inventory_is_complete(errno, non_init_pid_seen)" in find_pid and
-        "p->pid > 1" in find_pid and
+        "procps_pidlist_inventory_counts_pid(p->pid, getpid())" in find_pid and
         "non_init_pid_seen = 1;" in find_pid and
         "procps_status_matches_name(p, procName)" in find_pid and
         "free(pending);" in pending_failure_body and
@@ -188,8 +190,12 @@ require(find_scan_errno_reset < find_scan < find_non_init_scan < find_non_init_m
         "free(pending);" in pidlist_failure_body and
         "errno = alloc_error;" in pidlist_failure_body,
         "find_pid_by_name must fail closed and release its scan and both staged arrays on allocation failure")
-require("procps_pidlist_inventory_is_complete(int scan_error, int non_init_pid_seen)" in POLICY and
+require("procps_pidlist_inventory_counts_pid(pid_t candidate_pid, pid_t current_pid)" in POLICY and
+        "return candidate_pid > 1 && candidate_pid != current_pid;" in POLICY and
+        "procps_pidlist_inventory_is_complete(int scan_error, int non_init_pid_seen)" in POLICY and
         "return scan_error == 0 && non_init_pid_seen != 0;" in POLICY and
+        "test_inventory_ignores_pid1_and_the_current_process" in TEST and
+        "procps_pidlist_inventory_counts_pid(42, 42)" in TEST and
         "test_empty_procfs_inventory_is_not_an_empty_match_result" in TEST and
         "procps_pidlist_inventory_is_complete(0, 0)" in TEST and
         "procps_pidlist_vector_grow_with" in POLICY and
@@ -274,7 +280,10 @@ stage_errno_restore = killall5.index("errno = allocation_error;", stage_scan_res
 stage_resume = killall5.index("goto resume;", stage_errno_restore)
 stage_pid = killall5.index("pending[pending_count].pid = (pid_t)p->pid", stage_resume)
 stage_time = killall5.index("pending[pending_count].start_time = p->start_time", stage_pid)
-non_init_scan = killall5.index("if (p->pid > 1)", while_pos)
+non_init_scan = killall5.index(
+    "if (procps_pidlist_inventory_counts_pid((pid_t)p->pid, getpid()))",
+    while_pos
+)
 non_init_mark = killall5.index("non_init_pid_seen = 1;", non_init_scan)
 scan_error_pos = killall5.index("if (errno != 0)", stage_time)
 inventory_gate = killall5.index(
@@ -322,7 +331,7 @@ require(parse_pos < stop_pos < while_pos < stage_grow < stage_failure <
 require(non_init_scan < non_init_mark < scan_error_pos < inventory_gate < empty_inventory_error < preflight_loop and
         "scan_error = EIO;" in killall5[empty_inventory_error:preflight_loop] and
         "PSSCAN_PID|PSSCAN_SID|PSSCAN_START_TIME" in killall5 and
-        "p->pid > 1" in scan_body and
+        "procps_pidlist_inventory_counts_pid((pid_t)p->pid, getpid())" in scan_body and
         "non_init_pid_seen = 1;" in scan_body and
         scan_body.index("non_init_pid_seen = 1;") < scan_body.index("p->pid == 1") and
         "killall5_pid_is_omitted((pid_t)p->pid, omit_pids, omit_count)" in scan_body and
@@ -602,11 +611,24 @@ require('#include "procps_pidlist_policy.h"' in PGREP and
         "procps_pidlist_vector_grow_with" in POLICY,
         "pgrep must include the PID-list allocation policy used for recoverable candidate-vector growth")
 pgrep_loop = pgrep.index("while ((proc = procps_scan(")
-pgrep_scan_snapshot = pgrep.index("scan_error = errno;", pgrep_loop)
-pgrep_preflight = pgrep.index("if (pkill && pending_count != 0", pgrep_scan_snapshot)
+pgrep_non_init_scan = pgrep.index(
+    "if (procps_pidlist_inventory_counts_pid(proc->pid, pid))", pgrep_loop
+)
+pgrep_non_init_mark = pgrep.index("non_init_pid_seen = 1;", pgrep_non_init_scan)
+pgrep_self_skip = pgrep.index("if (proc->pid == pid)", pgrep_non_init_mark)
+pgrep_scan_snapshot = pgrep.index("scan_error = errno;", pgrep_self_skip)
+pgrep_inventory_gate = pgrep.index("if (scan_error == 0 &&", pgrep_scan_snapshot)
+pgrep_inventory_helper = pgrep.index(
+    "procps_pidlist_inventory_is_complete(scan_error, non_init_pid_seen)",
+    pgrep_inventory_gate
+)
+pgrep_preflight = pgrep.index("if (pkill && pending_count != 0", pgrep_inventory_helper)
 pgrep_guard = pgrep.index("pgrep_pid_scan_error_blocks_signal(", pgrep_preflight)
 pgrep_cleanup = pgrep.index("if (selected_cmd)", pgrep_guard)
-require(pgrep_loop < pgrep_scan_snapshot < pgrep_preflight < pgrep_guard < pgrep_cleanup and
+require(pgrep_loop < pgrep_non_init_scan < pgrep_non_init_mark < pgrep_self_skip <
+        pgrep_scan_snapshot < pgrep_inventory_gate < pgrep_inventory_helper <
+        pgrep_preflight < pgrep_guard < pgrep_cleanup and
+        "scan_error = EIO;" in pgrep[pgrep_inventory_gate:pgrep_preflight] and
         "pgrep_pid_scan_error_blocks_signal(scan_error)" in
         pgrep[pgrep_guard:pgrep_cleanup] and
         "pgrep_pid_scan_error_blocks_signal(scan_error," not in
@@ -628,7 +650,10 @@ require('bb_perror_msg("can\'t scan /proc")' in pgrep,
 
 lsof = body(LSOF, "int lsof_main(")
 lsof_loop = lsof.index("while ((proc = procps_scan(")
-lsof_non_init_scan = lsof.index("if (proc->pid > 1)", lsof_loop)
+lsof_non_init_scan = lsof.index(
+    "if (procps_pidlist_inventory_counts_pid(proc->pid, getpid()))",
+    lsof_loop
+)
 lsof_non_init_mark = lsof.index("non_init_pid_seen = 1;", lsof_non_init_scan)
 lsof_self_skip = lsof.index("if (getpid() == proc->pid)", lsof_non_init_mark)
 lsof_scan_error = lsof.index("if (scan_error != 0)", lsof_self_skip)
@@ -949,7 +974,9 @@ require("errno != ENOENT && errno != ESRCH" in fuser_scan,
 fuser_pid_case = fuser_scan[fuser_scan.index("case PROC_DIR:"):
                             fuser_scan.index("case PROC_DIR_LINKS:")]
 parse_pid = fuser_pid_case.index("pid = (pid_t)bb_strtou(d_ent->d_name, NULL, 10)")
-non_init_pid = fuser_pid_case.index("if (pid > 1)", parse_pid)
+non_init_pid = fuser_pid_case.index(
+    "if (procps_pidlist_inventory_counts_pid(pid, G.mypid))", parse_pid
+)
 non_init_mark = fuser_pid_case.index("G.non_init_pid_seen = 1;", non_init_pid)
 self_skip = fuser_pid_case.index("if (pid == G.mypid)", non_init_mark)
 pre_identity = fuser_pid_case.index("read_pid_start_time(pid, &start_time)")
@@ -1093,7 +1120,9 @@ require(root_scan < scan_failed_override < inventory_gate < preflight <
         "ssize_t length = read(" in reader and
         "process scan incomplete; no processes signalled" in fuser_main,
         "fuser must revalidate target ownership for all candidates before signalling and immediately before each signal")
-require("fuser_scan_require_non_init_inventory" in FUSER_POLICY and
+require('#include "procps_pidlist_policy.h"' in FUSER and
+        "procps_pidlist_inventory_counts_pid(pid, G.mypid)" in fuser_pid_case and
+        "fuser_scan_require_non_init_inventory" in FUSER_POLICY and
         "if (result == FUSER_SCAN_ERROR || non_init_pid_seen)" in FUSER_POLICY and
         "test_empty_or_pid1_only_procfs_inventory_is_incomplete" in FUSER_TEST,
         "fuser must reject empty and PID-1-only procfs views")
@@ -1124,7 +1153,10 @@ proc_open = start_stop_main.index('xopendir("/proc")', pidfile_return)
 readdir_call = start_stop_main.index("start_stop_daemon_readdir_next(procdir, &entry)", proc_open)
 entry_error = start_stop_main.index("if (entry_status < 0)", readdir_call)
 parse_pid = start_stop_main.index("bb_strtou(entry->d_name, &end, 10)", entry_error)
-non_init_scan = start_stop_main.index("if (parsed_pid > 1)", parse_pid)
+non_init_scan = start_stop_main.index(
+    "if (procps_pidlist_inventory_counts_pid((pid_t)parsed_pid, getpid()))",
+    parse_pid
+)
 non_init_mark = start_stop_main.index("non_init_pid_seen = 1;", non_init_scan)
 check_pid = start_stop_main.index("check((pid_t)parsed_pid)", non_init_mark)
 close_dir = start_stop_main.index("if (closedir(procdir) != 0", check_pid)
@@ -1142,12 +1174,14 @@ require("scan_error = errno ? errno : EIO;" in start_stop_main and
         "errno = scan_error;" in start_stop_main and
         "entry_status == 0" in start_stop_main and
         "parsed_pid > INT_MAX" in start_stop_main and
+        "procps_pidlist_inventory_counts_pid((pid_t)parsed_pid, getpid())" in start_stop_main and
         "non_init_pid_seen = 1;" in start_stop_main and
         "saw_pid = 1;" not in start_stop_main and
         "entry = readdir(procdir)" not in start_stop_main and
         "if (errno) /* Stale entry" not in start_stop_main,
         "start-stop-daemon must preserve read/close errors and reject empty procfs scans")
-require("start_stop_daemon_inventory_is_complete(int scan_error, int non_init_pid_seen)" in SSDD_POLICY and
+require('#include "procps_pidlist_policy.h"' in START_STOP_DAEMON and
+        "start_stop_daemon_inventory_is_complete(int scan_error, int non_init_pid_seen)" in SSDD_POLICY and
         "return scan_error == 0 && non_init_pid_seen != 0;" in SSDD_POLICY and
         "test_empty_or_pid1_only_inventory_is_incomplete" in SSDD_TEST,
         "start-stop-daemon must reject empty and PID-1-only /proc inventories")
@@ -1692,6 +1726,8 @@ lsof_main = body(LSOF, "int lsof_main(int argc UNUSED_PARAM, char **argv UNUSED_
 lsof_fd_append = lsof_main.index("lsof_fd_path_append(name, sizeof(name), baseofs, entry->d_name)")
 lsof_fd_readlink = lsof_main.index("fdlink = xmalloc_readlink(name)")
 require('#include "lsof_fd_path_policy.h"' in LSOF and
+        '#include "procps_pidlist_policy.h"' in LSOF and
+        "procps_pidlist_inventory_counts_pid(proc->pid, getpid())" in lsof and
         "safe_strncpy(name + baseofs, entry->d_name, 10)" not in LSOF and
         lsof_fd_append < lsof_fd_readlink and
         "scan_error = EIO;" in lsof_main and

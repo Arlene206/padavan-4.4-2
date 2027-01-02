@@ -126,6 +126,7 @@ Misc options:
 /* Override ENABLE_FEATURE_PIDFILE */
 #define WANT_PIDFILE 1
 #include "libbb.h"
+#include "procps_pidlist_policy.h"
 #include "../libbb/procps_io_policy.h"
 #include "start_stop_daemon_pid_policy.h"
 #include "start_stop_daemon_exec_policy.h"
@@ -709,7 +710,7 @@ static void do_procinit(void)
 		if (errno != 0 || end == entry->d_name || *end != '\0' ||
 		    parsed_pid == 0 || parsed_pid > INT_MAX)
 			continue;
-		if (parsed_pid > 1)
+		if (procps_pidlist_inventory_counts_pid((pid_t)parsed_pid, getpid()))
 			non_init_pid_seen = 1;
 		check_status = check((pid_t)parsed_pid);
 		if (check_status < 0) {

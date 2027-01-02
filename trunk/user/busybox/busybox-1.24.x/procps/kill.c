@@ -371,7 +371,7 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 		errno = 0;
 		while ((p = procps_scan(p, PSSCAN_PID|PSSCAN_SID|PSSCAN_START_TIME)) != NULL) {
 			/* PID 1 alone is not evidence of a complete procfs mount. */
-			if (p->pid > 1)
+			if (procps_pidlist_inventory_counts_pid((pid_t)p->pid, getpid()))
 				non_init_pid_seen = 1;
 			if (p->sid == (unsigned)sid
 			 || p->sid == 0

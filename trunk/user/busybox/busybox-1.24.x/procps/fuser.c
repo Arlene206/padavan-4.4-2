@@ -19,6 +19,7 @@
 
 #include "libbb.h"
 #include "fuser_scan_policy.h"
+#include "procps_pidlist_policy.h"
 
 #define MAX_LINE 255
 
@@ -374,7 +375,7 @@ static enum fuser_scan_result scan_recursive(const char *path)
 			pid = (pid_t)bb_strtou(d_ent->d_name, NULL, 10);
 			if (errno != 0 || pid <= 0)
 				break;
-			if (pid > 1)
+			if (procps_pidlist_inventory_counts_pid(pid, G.mypid))
 				G.non_init_pid_seen = 1;
 			if (pid == G.mypid)
 				break;

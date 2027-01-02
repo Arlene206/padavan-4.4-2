@@ -290,6 +290,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	int matched_pid;
 	int signaled_count;
 	int scan_error;
+	int non_init_pid_seen;
 	int allocation_error;
 	int pending_count;
 	int i;
@@ -356,6 +357,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	pending_count = 0;
 	pending_pids = NULL;
 	identity_error = 0;
+	non_init_pid_seen = 0;
 	allocation_error = 0;
 	selected_pid = 0;
 	selected_start_time = 0;
@@ -366,6 +368,8 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	while ((proc = procps_scan(proc, scan_mask)) != NULL) {
 		char *cmd;
 
+		if (procps_pidlist_inventory_counts_pid(proc->pid, pid))
+			non_init_pid_seen = 1;
 		if (proc->pid == pid)
 			continue;
 
@@ -451,6 +455,9 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	}
 
 	scan_error = errno;
+	if (scan_error == 0 &&
+	    !procps_pidlist_inventory_is_complete(scan_error, non_init_pid_seen))
+		scan_error = EIO;
 
 	/* Validate every staged PID before the first destructive action. */
 	if (pkill && pending_count != 0 && !identity_error) {

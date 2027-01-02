@@ -91,6 +91,13 @@ procps_killall_name_result(int signaled, int errors, int matched_self)
 
 
 /* Require an observed non-init PID before an empty match set means ABSENT. */
+/* PID 1 and the scanner itself do not prove that other tasks are visible. */
+static inline int
+procps_pidlist_inventory_counts_pid(pid_t candidate_pid, pid_t current_pid)
+{
+	return candidate_pid > 1 && candidate_pid != current_pid;
+}
+
 static inline int
 procps_pidlist_inventory_is_complete(int scan_error, int non_init_pid_seen)
 {

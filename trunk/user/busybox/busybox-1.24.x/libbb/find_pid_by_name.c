@@ -420,7 +420,7 @@ pid_t* FAST_FUNC find_pid_by_name(const char *procName)
 	errno = 0;
 	while ((p = procps_scan(p,
 			PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME))) {
-		if (p->pid > 1)
+		if (procps_pidlist_inventory_counts_pid(p->pid, getpid()))
 			non_init_pid_seen = 1;
 		if (procps_status_matches_name(p, procName)) {
 			grown_pending = procps_pidlist_vector_grow_with(
