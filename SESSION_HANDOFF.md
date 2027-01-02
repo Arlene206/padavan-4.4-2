@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Latest code-bearing main baseline verified before the documentation checkpoint: `118a38aeba0f21ebd67972d0abc31a73f7e20899`. The production-source change is `90bebddb1fc6c493583f005caf0896e02d76e11a`; descendants `e086378`, `7d34685`, `bd992c5` and `118a38a` only update source-contract checkers/workflow filters. Documentation checkpoint commit `33481326c9f0a57a0d7136e665e43b73f597fd22` and this required heading correction do not modify firmware source. Re-read the live ref before every write.
+- Latest code-bearing main baseline (no firmware-source or source-checker changes after it): `118a38aeba0f21ebd67972d0abc31a73f7e20899`. The production-source change is `90bebddb1fc6c493583f005caf0896e02d76e11a`; checker descendants `e086378`, `7d34685`, `bd992c5` and `118a38a` only update source-contract checks/workflow filters. Documentation-only descendants are `33481326c9f0a57a0d7136e665e43b73f597fd22` (handoff, dev log and roadmap) and `7f0b3d673440fd39c0ffdc202c1f0caf122895a4` (validator-compatible handoff heading). Exact AI handoff documentation Action #53234449226 PASS on `7f0b3d6`; no workflow-size Action was triggered because no workflow file changed. Re-read the live ref before every write.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify it. Historical refs and PR #1 remain untouched.
 - Main-only development. Build complete blobs and one tree/commit per logical slice, then non-force update with `expected_sha`. No force-push or partial per-file commits.
 - No local full firmware checkout/toolchain or physical router is available. Exact Actions establish firmware L3; physical hardware L4 is NOT VERIFIED.
@@ -48,7 +48,7 @@
 
 ## Exact first action for the next GPT
 
-1. Read the live `main` and confirm frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; inspect exact-head AI handoff and workflow-size Actions for this documentation checkpoint.
+1. Read the live `main` and confirm frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. This handoff's preceding source/checker baseline is `118a38a`; documentation-only descendants are `3348132` and `7f0b3d6`. The latest docs validator #53234449226 passed on `7f0b3d6`; inspect the exact-head Action for this new handoff-only commit.
 2. Do not repeat the firmware stop_misc race, DHCPv6 withdrawal/expiry, IAPP retry, strict SYN-cookie parser or early TCP errno fixes; their source and relevant regressions/builds are complete.
 3. Continue with a distinct, proven network/WAN/wireless or RC/PID 1 lifecycle defect. Trace the complete caller/state/error/rollback path before changing code; add focused GNU89 regression coverage and a source contract.
 4. Keep each logical change atomic, update `main` using expected-SHA and force=false, and inspect Actions for the exact resulting SHA. PENDING never blocks independent work.
