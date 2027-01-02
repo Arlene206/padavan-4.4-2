@@ -3403,7 +3403,10 @@ require("extendedKeyUsage=serverAuth" in cert_script and
         "extendedKeyUsage=clientAuth" in cert_script and
         'sign_cert "$CA_KEY" "$CA_CRT" server.csr "$SERVER_CRT" "$CERT_DAYS" "$DGST_ALG" server || return $?' in server_cert_flow and
         "client_csr || return $?" in client_cert_flow and
-        "openssl x509 -req" in sign_cert_helper and
+        '"$OPENSSL" x509 -req' in sign_cert_helper and
+        'OPENSSL=/usr/bin/openssl' in cert_script and
+        'OPENSSL=/opt/bin/openssl' in cert_script and
+        "openssl x509 -req" not in sign_cert_helper and
         ' "$6" -extfile "$SSL_EXT_FILE"' in sign_cert_helper and
         ' "-$6" ' not in sign_cert_helper,
         "certificate generation must preserve EKU roles, fail fast and use one digest-option dash")

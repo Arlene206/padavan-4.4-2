@@ -1,3 +1,10 @@
+## 2027-01-02 — Align VPN lifecycle checker with trusted OpenSSL path
+
+- Parent main SHA: d2d2ba85102326a47fe22b1a4dede572c898d4ac; resulting commit: THIS COMMIT.
+- The VPN server lifecycle workflow #53271225704 failed its source contract after the OpenVPN hardening: the checker still required the old bare command `openssl x509 -req`, so the now-quoted trusted invocation `"$OPENSSL" x509 -req` was rejected even though the production change is intentional.
+- Updated the source contract to require the trusted variable invocation and both fixed-path choices, while explicitly disallowing the old bare invocation. The PATH-injection runtime regression and fixture assertion are in the current tree from `d2d2ba85`.
+- Exact-SHA VPN server lifecycle and OpenVPN certificate Actions must pass on this follow-up.
+
 ## 2027-01-02 — Correct OpenVPN test fixture's indented OpenSSL path rewrite
 
 - Parent main SHA: 21c23cb7e3d6d259cf9097d2280e1307c59a7036; resulting commit: THIS COMMIT.
