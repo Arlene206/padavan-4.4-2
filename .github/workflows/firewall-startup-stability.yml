@@ -367,8 +367,8 @@ jobs:
           assert "nat_dmz_snapshot.dmz_ip" in body
           assert 'firewall_read_enabled_setting("wan_nat_x"' not in body
           assert 'firewall_read_optional_ipv4_setting("dmz_ip"' not in body
-          assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);" in body
-          assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);" in body
+          assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, dmz_ip);" in body
+          assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, dmz_ip);" in body
           PY
       - name: Compile and run firewall WAN IPv4 NVRAM snapshot regression
         run: |
@@ -1959,11 +1959,12 @@ jobs:
           mangle_builder = body(firewall_source, "ipt_mangle_rules(const char *man_if")
           ttl_fix_gate = 'firewall_read_integer_setting("wan_ttl_fix", 0, &i_wan_ttl_fix)'
           ttl_value_gate = 'firewall_read_integer_setting("wan_ttl_value", 0, &i_wan_ttl_value)'
-          multicast_gate = 'firewall_read_match_setting("mr_enable_x", "1", 0,'
-          for gate in (ttl_fix_gate, ttl_value_gate, multicast_gate):
+          for gate in (ttl_fix_gate, ttl_value_gate):
               assert gate in mangle_builder
               assert mangle_builder.index(gate) < mangle_builder.index("fput_int(")
-          assert mangle_builder.index(ttl_fix_gate) < mangle_builder.index(ttl_value_gate)
+          multicast_snapshot = "is_multicast_enabled = shared_snapshot->multicast_enabled;"
+          assert multicast_snapshot in mangle_builder
+          assert mangle_builder.index(multicast_snapshot) < mangle_builder.index("fput_int(")
           assert 'nvram_get_int("wan_ttl_fix")' not in mangle_builder
           assert 'nvram_get_int("wan_ttl_value")' not in mangle_builder
           assert 'nvram_invmatch("mr_enable_x", "1")' not in mangle_builder
@@ -1993,13 +1994,13 @@ jobs:
 
           # rp_filter must not be relaxed based on an unreadable feature flag.
           rp_filter_source = body(firewall_source, "start_firewall_ex_locked(void)")
-          rp_match_gates = (
-              'firewall_read_match_setting("mr_enable_x", "1", 0,',
-              'firewall_read_match_setting("xupnpd_enable_x", "0",',
-          )
-          for gate in rp_match_gates:
-              assert gate in rp_filter_source
-              assert rp_filter_source.index(gate) < rp_filter_source.index('set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)')
+          rp_shared_multicast = "is_multicast_enabled = filter_shared_snapshot.multicast_enabled;"
+          assert rp_shared_multicast in rp_filter_source
+          rp_side_effect_pos = rp_filter_source.index('set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)')
+          assert rp_filter_source.index(rp_shared_multicast) < rp_side_effect_pos
+          rp_shared_xupnpd = "is_xupnpd_disabled = !filter_shared_snapshot.xupnpd_enabled;"
+          assert rp_shared_xupnpd in rp_filter_source
+          assert rp_filter_source.index(rp_shared_xupnpd) < rp_side_effect_pos
           assert "is_udpxy_disabled = !remote_listener_snapshot.udpxy_enabled;" in rp_filter_source
           assert rp_filter_source.index("firewall_remote_listener_snapshot_read(") < rp_filter_source.index('set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)')
           assert 'nvram_match("mr_enable_x", "1") || nvram_invmatch("udpxy_enable_x", "0")' not in rp_filter_source
@@ -2025,12 +2026,13 @@ jobs:
               assert old_gate not in nat_builder
           assert "test_nat_remote_listener_toggles_missing_default_and_backend_failure" in firewall_nvram_test
 
-          # IPv4 and IPv6 multicast rule emission share a checked pre-stage toggle.
+          # IPv4 and IPv6 multicast rules consume the shared checked snapshot.
           for signature in ("ipt_filter_rules(char *man_if", "ip6t_filter_rules(char *man_if"):
               filter_builder = body(firewall_source, signature)
-              multicast_gate = 'firewall_read_enabled_setting("mr_enable_x", &is_multicast_enabled)'
-              assert multicast_gate in filter_builder
-              assert filter_builder.index(multicast_gate) < filter_builder.index("firewall_open_rule_file(")
+              multicast_snapshot = "is_multicast_enabled = is_fw_enabled ? shared_snapshot->multicast_enabled : 0;"
+              assert multicast_snapshot in filter_builder
+              assert filter_builder.index(multicast_snapshot) < filter_builder.index("firewall_open_rule_file(")
+              assert 'firewall_read_enabled_setting("mr_enable_x"' not in filter_builder
               assert 'nvram_match("mr_enable_x", "1")' not in filter_builder
           assert "test_filter_multicast_toggle_missing_default_and_backend_failure" in firewall_nvram_test
 
@@ -2098,6 +2100,12 @@ jobs:
                   assert f'firewall_read_integer_setting("{key}"' not in builder, (signature, key)
               assert "is_torrent_support()" not in builder, signature
               assert "is_aria_support()" not in builder, signature
+              if signature != "IPv4 NAT":
+                  app_field = builder.index("is_trmd_supported = aux_snapshot->trmd_supported;")
+                  app_gate = builder.rfind("if (is_fw_enabled) {", 0, app_field)
+                  aria_field = builder.index("i_aria_rport = aux_snapshot->aria_remote_port;", app_field)
+                  gate_end = builder.find("\n\t}", aria_field)
+                  assert 0 <= app_gate < app_field < aria_field < gate_end, signature
           for signature, builder in (("IPv4 filter", ipv4_filter), ("IPv4 NAT", nat_builder)):
               for field in aux_fields_nat:
                   assert field in builder, (signature, field)
@@ -2193,10 +2201,10 @@ jobs:
           assert 'firewall_read_enabled_setting("wan_nat_x"' not in ipv4_filter_builder
           assert "firewall_ipv4_address_is_safe(dmz_ip)" in nat_builder
           assert "firewall_ipv4_address_is_safe(dmz_ip)" in ipv4_filter_builder
-          assert "int use_man, int wan_proto, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const struct firewall_filter_shared_snapshot *shared_snapshot, const char *dmz_ip)" in firewall_source_compact
-          assert "int tcp_mss_need, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const struct firewall_filter_shared_snapshot *shared_snapshot, const char *dmz_ip)" in firewall_source_compact
-          assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);" in firewall_source_compact
-          assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);" in firewall_source_compact
+          assert "int use_man, int wan_proto, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const struct firewall_filter_shared_snapshot *shared_snapshot, const struct firewall_aux_service_snapshot *aux_snapshot, const char *dmz_ip)" in firewall_source_compact
+          assert "int tcp_mss_need, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const struct firewall_filter_shared_snapshot *shared_snapshot, const struct firewall_aux_service_snapshot *aux_snapshot, const char *dmz_ip)" in firewall_source_compact
+          assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, dmz_ip);" in firewall_source_compact
+          assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, dmz_ip);" in firewall_source_compact
           assert "test_optional_ipv4_copy_preserves_present_and_missing_values" in firewall_nvram_test
           assert "test_optional_ipv4_copy_fails_closed_on_backend_and_invalid_results" in firewall_nvram_test
           assert "test_optional_ipv4_copy_disables_oversized_values" in firewall_nvram_test

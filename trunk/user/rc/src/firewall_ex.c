@@ -2616,20 +2616,22 @@ FILE *fp;
 	is_battlenet_enabled = aux_snapshot->battlenet_enabled;
 	is_vts_enabled = aux_snapshot->vts_enabled;
 	i_vts_count = aux_snapshot->vts_entry_count;
+	if (is_fw_enabled) {
 #if defined (APP_TRMD)
-	is_trmd_supported = aux_snapshot->trmd_supported;
-	is_trmd_enabled = aux_snapshot->trmd_enabled;
-	is_trmd_ropen = aux_snapshot->trmd_remote_open;
-	i_trmd_pport = aux_snapshot->trmd_port;
-	i_trmd_rport = aux_snapshot->trmd_remote_port;
+		is_trmd_supported = aux_snapshot->trmd_supported;
+		is_trmd_enabled = aux_snapshot->trmd_enabled;
+		is_trmd_ropen = aux_snapshot->trmd_remote_open;
+		i_trmd_pport = aux_snapshot->trmd_port;
+		i_trmd_rport = aux_snapshot->trmd_remote_port;
 #endif
 #if defined (APP_ARIA)
-	is_aria_supported = aux_snapshot->aria_supported;
-	is_aria_enabled = aux_snapshot->aria_enabled;
-	is_aria_ropen = aux_snapshot->aria_remote_open;
-	i_aria_pport = aux_snapshot->aria_port;
-	i_aria_rport = aux_snapshot->aria_remote_port;
+		is_aria_supported = aux_snapshot->aria_supported;
+		is_aria_enabled = aux_snapshot->aria_enabled;
+		is_aria_ropen = aux_snapshot->aria_remote_open;
+		i_aria_pport = aux_snapshot->aria_port;
+		i_aria_rport = aux_snapshot->aria_remote_port;
 #endif
+	}
 #if defined (USE_IPV6)
 	ipv6_type_status = get_ipv6_type_status(&ipv6_type);
 	if (ipv6_type_status != 0) {
@@ -3578,20 +3580,22 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 	is_ping_enabled = is_fw_enabled ? shared_snapshot->ping_enabled : 0;
 	is_upnp_enabled = is_fw_enabled ? shared_snapshot->upnp_enabled : 0;
 	is_multicast_enabled = is_fw_enabled ? shared_snapshot->multicast_enabled : 0;
+	if (is_fw_enabled) {
 #if defined (APP_TRMD)
-	is_trmd_supported = aux_snapshot->trmd_supported;
-	is_trmd_enabled = aux_snapshot->trmd_enabled;
-	is_trmd_ropen = aux_snapshot->trmd_remote_open;
-	i_trmd_pport = aux_snapshot->trmd_port;
-	i_trmd_rport = aux_snapshot->trmd_remote_port;
+		is_trmd_supported = aux_snapshot->trmd_supported;
+		is_trmd_enabled = aux_snapshot->trmd_enabled;
+		is_trmd_ropen = aux_snapshot->trmd_remote_open;
+		i_trmd_pport = aux_snapshot->trmd_port;
+		i_trmd_rport = aux_snapshot->trmd_remote_port;
 #endif
 #if defined (APP_ARIA)
-	is_aria_supported = aux_snapshot->aria_supported;
-	is_aria_enabled = aux_snapshot->aria_enabled;
-	is_aria_ropen = aux_snapshot->aria_remote_open;
-	i_aria_pport = aux_snapshot->aria_port;
-	i_aria_rport = aux_snapshot->aria_remote_port;
+		is_aria_supported = aux_snapshot->aria_supported;
+		is_aria_enabled = aux_snapshot->aria_enabled;
+		is_aria_ropen = aux_snapshot->aria_remote_open;
+		i_aria_pport = aux_snapshot->aria_port;
+		i_aria_rport = aux_snapshot->aria_remote_port;
 #endif
+	}
 
 	ret = get_ipv6_type_status(&ipv6_type);
 	if (ret != 0) {

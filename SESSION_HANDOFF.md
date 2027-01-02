@@ -1,11 +1,10 @@
-## 2027-01-02 — Integrate one auxiliary service generation across firewall builders
+## 2027-01-02 — Preserve firewall-off filter semantics and align multicast snapshot contracts
 
-- Parent main: `8811c7ed7df41000dd4f8d22d5062a941325e0b8`.
-- Startup now reads Battlenet, VTS enable/count and Transmission/Aria feature/listener state in one checked NVRAM transaction before side effects. The app-read gate includes both firewall listeners and NAT+valid-DMZ exceptions, preserving firewall-disabled DMZ behavior.
-- IPv4 NAT, IPv4 filter and IPv6 filter consume the same auxiliary snapshot; all duplicate per-builder Battlenet/VTS/app reads are removed. Full-cone/loop NAT and DNS-redirection values remain separately checked.
-- VTS count range validation now occurs in the snapshot before side effects; the old one-key helper is removed. Per-entry VTS rows remain unaudited.
-- Updated the workflow source-contract assertions. Static source checks PASS; exact-head Actions for THIS COMMIT are PENDING.
-- Next action: inspect exact-head Firewall Startup Stability and resolve first failing step, then resume VTS per-entry transactional consistency.
+- Parent main: `e2cee6bb79de0dfea35f5d334f30815e6aa90969`.
+- Auxiliary service values are captured when either firewall rules or NAT+validated-DMZ exceptions need them. To preserve prior firewall-disabled behavior, IPv4/IPv6 filter builders now copy Transmission/Aria settings only inside `if (is_fw_enabled)`; NAT still consumes the shared values for DMZ exceptions.
+- Exact Firewall #53250562482 on ancestor `8811c7ed7df41000dd4f8d22d5062a941325e0b8` passed the IPv6 BFP check and failed stale multicast direct-reader assertions. Updated mangle, IPv4/IPv6 filter and rp_filter source contracts to use the shared multicast/XUPNPD snapshot; updated stale NAT/IPv4 builder signatures and call sites for the auxiliary snapshot parameter.
+- Static source/dataflow checks: PASS. Exact-head Actions for THIS COMMIT: PENDING.
+- Next action: inspect exact-head Firewall Startup Stability, repair first remaining failure, then continue VTS per-entry consistency.
 - Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
 
 # Cross-session execution mandate

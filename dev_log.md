@@ -1,3 +1,14 @@
+## 2027-01-02 — Preserve firewall-off filter semantics and align multicast snapshot contracts
+
+- Parent main: `e2cee6bb79de0dfea35f5d334f30815e6aa90969`.
+- The auxiliary values are captured for the union of firewall-enabled listeners and NAT+validated-DMZ exceptions. IPv4/IPv6 filter builders must still suppress those app fields when the firewall is off; otherwise DMZ-only settings could accidentally create INPUT/FORWARD exceptions. Wrapped only the filter-builder app assignments in `if (is_fw_enabled)`; NAT continues consuming the shared values for DMZ.
+- Updated stale workflow contracts to match the existing shared multicast snapshot in mangle/filter/rp_filter and to include the new auxiliary-snapshot parameters in NAT and IPv4 filter signatures/call sites. Added a regression assertion for firewall-gated app snapshot consumption.
+- Targeted source/dataflow checks: PASS. Exact-head Actions for THIS COMMIT: PENDING.
+- Next action: inspect this exact Firewall Startup Stability run, fix the first remaining failure, then continue the VTS per-entry generation-coherence audit.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Integrate one auxiliary service generation across firewall builders
 
 - Parent main: `8811c7ed7df41000dd4f8d22d5062a941325e0b8`.
