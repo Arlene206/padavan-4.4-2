@@ -1138,7 +1138,7 @@ wan6_publish_dhcp_dns_snapshot(const char *dns_value)
 	struct nvram_transaction transaction;
 	const char *service_value = NULL, *dns_auto_value = NULL;
 	const char *current_dns_value = NULL;
-	char dns_auto_text[WAN6_DHCP_INTEGER_VALUE_SIZE];
+	char dns_auto_text[WAN6_STARTUP_INTEGER_TEXT_SIZE];
 	int ipv6_type = IPV6_DISABLED, dns_auto_enabled = 0;
 	int status = 0, end_status, updated = 0;
 
@@ -2644,7 +2644,7 @@ wan6_publish_dhcp_lan_addr6_snapshot(const char *address)
 	struct nvram_transaction transaction;
 	const char *service_value = NULL, *lan_auto_value = NULL;
 	const char *current_address = NULL;
-	char lan_auto_text[WAN6_DHCP_INTEGER_VALUE_SIZE];
+	char lan_auto_text[WAN6_STARTUP_INTEGER_TEXT_SIZE];
 	int ipv6_type = IPV6_DISABLED, lan_auto_enabled = 0;
 	int status = 0, end_status;
 
