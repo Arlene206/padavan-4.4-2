@@ -1,3 +1,13 @@
+## 2027-01-02 — Correct link-restored snapshot host-fixture wiring
+
+- Base main SHA: `2d0aeeac28901b276c7f51265310e8cd59d614c5`; resulting commit: THIS COMMIT.
+- Immediate post-commit review caught fixture-construction mistakes in the new regression source before relying on Actions: fake NVRAM members contained literal escape text, the new test adapter passed an extra argument, and NUL-character assertions were over-escaped. These are test-harness defects; production policy/function code is unchanged.
+- Corrected fake-backend fields, selector read branches and defaults; fixed the adapter call order and C character literals; added a missing-`x_DHCPClient` regression to preserve the old false-match default.
+- Exact-head Actions for the initial source SHA `2d0aeeac28901b276c7f51265310e8cd59d614c5` have not been reconciled. Fresh Actions after this correction must compile and execute the GNU89 sanitizer test before validation claims. Local checkout/compiler is unavailable.
+- Next: inspect exact-head XY-C1 sanitizer output, WAN route/USB modem checks and firmware Build/TRX/artifact results; fix any first causal failure atomically.
+
+---
+
 ## 2027-01-02 — Snapshot link-restored WAN DHCP renew selectors
 
 - Base main SHA: `04cbeed4478366cf3eb3bb2e3db2ab20e2e60920`; resulting commit: THIS COMMIT.
