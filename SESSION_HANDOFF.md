@@ -2,34 +2,35 @@
 
 ## Verified repository state
 - Repository: Arlene206/padavan-4.4-2.
-- Parent main before this slice: f2086cfdf0631b41d38a73c0454f790a3cc4b985; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- Startup protocol and branch recovery were already completed once; do not repeat.
-- Main-only; complete tree + parent commit + non-force expected-SHA ref update.
+- Parent main before the source-contract follow-up: 7239bf38c1e374d3f13297290f8c90aa8f42afc4; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Startup and branch recovery were completed once; do not repeat.
+- Main-only, complete tree + parent commit + non-force expected-SHA ref update.
 
 ## Completed source slices
 - FRP digest/archive integrity: 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54.
 - SSH firewall selector strict parsing: ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc.
 - IPv6 router WAN gate: 6ae4da098e4d43cc70cd40357f8afe8ffefabad3.
-- AP and all unauthorized-mode pre-bridge IPv6 forwarding containment: 62e21af37ac8371d97d202974709c9276fc72fb0, 6ec24bf92a228bb97b590c6661679b6d490854b1.
-- PID1 and runtime firewall forwarding errno preservation: 486b8dc51d5d414eb95da679170301bedc751238, f4cabda8e145e1f3baeeadaf94631c28143b4682.
-- Firewall Startup and HTTPD source-scope/indentation fixes: 72de1cb9ec98097a5f0060e24ee76fb9e21af0bd, bc5d38a980d733bdb1b52fb5d9263216f90456c7, 45740aea745dbe9c95f3fde8009efb0a363c9c2f, f2086cfdf0631b41d38a73c0454f790a3cc4b985.
-- This slice fixes a first-error defect in `control_if_ipv6_dad()`: when both `accept_dad` and `dad_transmits` writes fail, the legacy routine returns the first raw status while errno may describe the second write. It now uses the tested IPv6 global sysctl executor, preserving the first positive errno while still attempting both operations; invalid interface names fail safely.
+- AP/unauthorized-mode pre-bridge forwarding containment: 62e21af37ac8371d97d202974709c9276fc72fb0, 6ec24bf92a228bb97b590c6661679b6d490854b1.
+- PID1/runtime firewall IPv4/IPv6 errno preservation: 486b8dc51d5d414eb95da679170301bedc751238, f4cabda8e145e1f3baeeadaf94631c28143b4682.
+- Firewall Startup/HTTPD CI source-scope and heredoc indentation fixes: 72de1cb9ec98097a5f0060e24ee76fb9e21af0bd, bc5d38a980d733bdb1b52fb5d9263216f90456c7, 45740aea745dbe9c95f3fde8009efb0a363c9c2f, f2086cfdf0631b41d38a73c0454f790a3cc4b985.
+- 7239bf38c1e374d3f13297290f8c90aa8f42afc4 — `control_if_ipv6_dad()` now runs its `accept_dad`/ `dad_transmits` updates through the shared first-error/errno-preserving executor; added two-failure regression and a workflow compile step.
+- This follow-up adds the new IPv6 global-policy header/test files to the checker’s exact required path set. The compiled regression and source-level DAD assertions passed before that final exact-path assertion failed.
 
 ## Validation checkpoint
-- Exact SHA `45740ae...`: Firewall Startup #53283907342 PASS, HTTPD #53283907349 PASS, AI handoff docs #53283907301 PASS and workflow-size #53283907310 PASS.
-- The preceding `45740ae...` Firewall Startup attempt #53283720460 had zero jobs because the embedded Python assertion lost heredoc indentation; this was corrected in `f2086cf...`, whose exact-SHA Firewall Startup/HTTPD/docs/size checks all passed.
-- Local `ipv4_forward_policy.c` regression passed GNU89/Werror/ASan/UBSan on `486b8dc...`. No local MIPS/uClibc firmware toolchain or router hardware.
-- This DAD change extends the IPv6 workflow with a dedicated test target and source-contract assertions; exact-SHA CI is required for confirmation.
-- XY-C1 #53283234469 and DBDC #53283234362 on `f4cabda...` were still in progress at the last check; reconcile before any build-readiness claim.
+- On 7239bf38c1e374d3f13297290f8c90aa8f42afc4, the IPv6 workflow compiled and ran the new IPv6 global configuration errno regression successfully, including the DAD test; all prior C regression steps and the checked IPv6 service-type source contract passed.
+- The same workflow then failed only at the final exact workflow path-set assertion because the checker’s expected set did not yet include `ipv6_global_conf_policy.h` and `tests/ipv6_global_conf_policy.c`. This slice adds both expected dependencies.
+- The parent IPv6 run had an otherwise passed DAD test compilation/execution; the updated exact path set requires a new exact-SHA validation.
+- The same parent SHA’s Firewall Startup, AI handoff docs, HTTPD and file-size checks passed; the WAN route and DBDC jobs were running/queued at last snapshot. XY-C1 still needed status reconciliation.
+- No local MIPS/uClibc firmware build or physical router test. No L3/L4 claim.
 
-## First tasks for the next GPT
-1. Fetch live main and inspect the exact-SHA IPv6 service-type action plus docs/size checks. Diagnose any assertion or test failure.
-2. Reconcile the old `f4cabda...` XY-C1 and DBDC results; do not infer status from elapsed time.
-3. Continue the P1 lifecycle/rollback errno audit outside already-fixed forwarding paths.
+## First tasks for next GPT
+1. Fetch live main and check the exact-SHA IPv6 service-type workflow after the required-path-set fix. Confirm it passes beyond the former line 1851 assertion.
+2. Reconcile the parent 7239bf38c1e374d3f13297290f8c90aa8f42afc4 XY-C1/DBDC/WAN route runs if still available; do not infer firmware readiness.
+3. Continue the service-lifecycle errno audit for independent sysctl and process-control operations, keeping the small atomic commit/test/CI cycle.
 
 ## Verification discipline
-- Preserve GNU89, firmware compatibility and fail-closed semantics.
-- Exact-SHA Actions only; no inferred CI, firmware L3 or hardware L4 claims.
+- Preserve GNU89, firmware compatibility and fail-closed behavior.
+- Exact-SHA Actions only; no inferred test, CI, L3 or L4 claims.
 - Preserve historical continuity below.
 
 ## Continuity

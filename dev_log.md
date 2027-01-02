@@ -1,3 +1,10 @@
+# 2027-01-02 — Add IPv6 global configuration test paths to workflow contract
+
+- Parent SHA: 7239bf38c1e374d3f13297290f8c90aa8f42afc4; resulting commit: THIS COMMIT.
+- On the parent SHA, the IPv6 service-type job compiled and ran the newly added GNU89/Werror/ASan/UBSan IPv6 global configuration errno regression successfully, including the DAD two-failure first-errno case. All earlier C regressions and the main checked IPv6 service-type source checker passed.
+- It then failed at the checker's final exact workflow dependency set: the workflow push/pull path filters now include `ipv6_global_conf_policy.h` and `tests/ipv6_global_conf_policy.c`, but `required_ipv6_workflow_paths` did not yet expect those two entries.
+- Added the two exact paths to the checker’s required set; no production code or workflow changes in this follow-up. New exact-SHA IPv6 Actions are required to validate the correction.
+
 # 2027-01-02 — Preserve first IPv6 DAD sysctl failure
 
 - Parent SHA: f2086cfdf0631b41d38a73c0454f790a3cc4b985; resulting commit: THIS COMMIT.

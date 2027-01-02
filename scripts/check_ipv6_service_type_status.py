@@ -1809,6 +1809,8 @@ ipv6_push_paths = ipv6_workflow_trigger_paths(ipv6_workflow, "push")
 ipv6_pr_paths = ipv6_workflow_trigger_paths(ipv6_workflow, "pull_request")
 required_ipv6_workflow_paths = {
     ".github/workflows/ipv6-service-type-stability.yml",
+    "trunk/user/rc/src/ipv6_global_conf_policy.h",
+    "trunk/user/rc/src/tests/ipv6_global_conf_policy.c",
     "scripts/check_ipv6_service_type_status.py",
     "trunk/user/shared/src/netutils.c",
     "trunk/user/shared/src/netutils.h",
