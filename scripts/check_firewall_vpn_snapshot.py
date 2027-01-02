@@ -35,10 +35,14 @@ aux_snapshot = startup.index("firewall_aux_service_snapshot_read(")
 first_mutation = startup.index('set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)')
 nat_call = startup.index("ipt_nat_rules(man_if")
 filter_call = startup.index("ipt_filter_rules(man_if")
-assert snapshot < aux_snapshot < first_mutation < nat_call < filter_call
+vts_snapshot = startup.index("firewall_vts_entry_snapshot_read(")
+assert snapshot < aux_snapshot < vts_snapshot < first_mutation < nat_call < filter_call
 assert "&vpn_transaction, is_nat_enabled, &vpn_snapshot" in startup
-assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, dmz_ip);" in compact
-assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, dmz_ip);" in compact
+assert "const struct firewall_vts_entry_snapshot *vts_snapshot" in compact
+assert "include_vts_nat(fp, vts_snapshot)" in " ".join(nat.split())
+assert "vts_snapshot" in filter4
+assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, &vts_entry_snapshot, dmz_ip);" in compact
+assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, &vts_entry_snapshot, dmz_ip);" in compact
 assert "i_tcp_mss, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot);" in compact
 
 common = (
