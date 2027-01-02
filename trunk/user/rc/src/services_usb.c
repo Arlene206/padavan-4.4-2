@@ -1224,13 +1224,6 @@ stop_usb_printer_spoolers(void)
 	return usb_printer_lifecycle_finish(lock_fd, stop_status);
 }
 
-enum {
-	USB_PRINTER_STOP_ROLLBACK_U2EC_BIT = (1U << 10),
-	USB_PRINTER_STOP_ROLLBACK_LPD_BIT = (1U << 11)
-};
-
-#define USB_PRINTER_STOP_ROLLBACK_P910_BIT(port) (1U << (port))
-
 static int
 usb_printer_stop_rollback_record_daemon(unsigned int *running_mask,
 					const char *process_name,
@@ -1267,6 +1260,15 @@ usb_printer_stop_rollback_snapshot(unsigned int *running_mask)
 	if (status != 0)
 		return status;
 #endif
+	/*
+	 * stop_p910nd also owns the legacy, unrevised process name. It is the
+	 * default port-9100 instance and shares port zero's rollback slot.
+	 */
+	status = usb_printer_stop_rollback_record_daemon(
+		running_mask, "p910nd", USB_PRINTER_STOP_ROLLBACK_P910_BIT(0));
+	if (status != 0)
+		return status;
+
 	for (port = 0; port < 10; port++) {
 		process_name[4] = (char)('0' + port);
 		status = usb_printer_stop_rollback_record_daemon(

@@ -3,6 +3,13 @@
 
 #include <errno.h>
 
+enum {
+	USB_PRINTER_STOP_ROLLBACK_U2EC_BIT = (1U << 10),
+	USB_PRINTER_STOP_ROLLBACK_LPD_BIT = (1U << 11)
+};
+
+#define USB_PRINTER_STOP_ROLLBACK_P910_BIT(port) (1U << (port))
+
 /*
  * Record a daemon only after its executable-bound inventory scan completed.
  * A failed scan must abort the group stop before any member is modified.

@@ -18,6 +18,23 @@ test_snapshot_records_only_verified_running_daemons(void)
 }
 
 static void
+test_legacy_p910nd_alias_shares_port_zero_rollback_slot(void)
+{
+	unsigned int mask = 0;
+	unsigned int p9100_bit = USB_PRINTER_STOP_ROLLBACK_P910_BIT(0);
+
+	/* Legacy "p910nd" and current "p9100d" both serve TCP port 9100. */
+	assert(p9100_bit == 1U);
+	assert(usb_printer_stop_rollback_snapshot_record(
+		&mask, p9100_bit, 0, 1) == 0);
+	assert(mask == p9100_bit);
+	/* Recording the current name is idempotent with the legacy alias. */
+	assert(usb_printer_stop_rollback_snapshot_record(
+		&mask, USB_PRINTER_STOP_ROLLBACK_P910_BIT(0), 0, 1) == 0);
+	assert(mask == p9100_bit);
+}
+
+static void
 test_unknown_inventory_aborts_snapshot_without_mutating_mask(void)
 {
 	unsigned int mask = 5U;
@@ -86,6 +103,7 @@ int
 main(void)
 {
 	test_snapshot_records_only_verified_running_daemons();
+	test_legacy_p910nd_alias_shares_port_zero_rollback_slot();
 	test_unknown_inventory_aborts_snapshot_without_mutating_mask();
 	test_invalid_snapshot_arguments_fail_closed();
 	test_failed_group_stop_requires_a_complete_snapshot_before_restore();

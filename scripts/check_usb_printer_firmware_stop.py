@@ -100,6 +100,11 @@ assert 'running_mask, "lpd", USB_PRINTER_STOP_ROLLBACK_LPD_BIT' in snapshot
 assert 'char process_name[] = "p9100d";' in snapshot
 assert "process_name[4] = (char)('0' + port);" in snapshot
 assert "port < 10" in snapshot
+legacy_p910nd_at = snapshot.index(
+    'running_mask, "p910nd", USB_PRINTER_STOP_ROLLBACK_P910_BIT(0)'
+)
+port_loop_at = snapshot.index("for (port = 0; port < 10; port++)")
+assert legacy_p910nd_at < port_loop_at
 
 # Snapshot every enabled daemon while the caller holds the common lock.
 snapshot_at = rollback_helper.index(
@@ -197,6 +202,7 @@ assert "usb_printer_stop_rollback_required(" in policy
 assert "usb_printer_stop_rollback_result_errno(" in policy
 for marker in (
     "test_snapshot_records_only_verified_running_daemons",
+    "test_legacy_p910nd_alias_shares_port_zero_rollback_slot",
     "test_unknown_inventory_aborts_snapshot_without_mutating_mask",
     "test_invalid_snapshot_arguments_fail_closed",
     "test_failed_group_stop_requires_a_complete_snapshot_before_restore",
