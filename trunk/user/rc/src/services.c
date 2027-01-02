@@ -35,6 +35,7 @@
 #include "detached_daemon_start_policy.h"
 #include "logger_start_policy.h"
 #include "service_start_status.h"
+#include "service_lifecycle_policy.h"
 #include "bridge_init_policy.h"
 #include "wireless_auth_start_rollback_policy.h"
 #include "watchdog_cpu_restart_policy.h"
@@ -6490,13 +6491,34 @@ stop_skipdbv2(void)
 int
 stop_misc(void)
 {
-	char *svcs[] = { "ntpd", "detect_wan", "watchdog", "gpio_btn", NULL };
-	int stop_status;
-	int stop_errno;
+	char *supervisor_svcs[] = { "gpio_btn", "watchdog", NULL };
+	char *dependent_svcs[] = { "ntpd", "detect_wan", NULL };
+	char *detect_wan_svcs[] = { "detect_wan", NULL };
+	int supervision_stop_status;
+	int stop_status = 0;
+	int stop_errno = 0;
 
+	/*
+	 * watchdog may launch one-shot ntpd clients while servicing a timer.
+	 * Stop GPIO events and the watchdog first, then wait for that complete
+	 * stop transaction before taking the watchdog-owned NTP client down.
+	 * Otherwise an ntpd spawned after the first inventory can make the
+	 * combined stop transaction report CHANGED and spuriously abort flashing.
+	 */
 	errno = 0;
-	stop_status = kill_services(svcs, 4, 1);
-	stop_errno = rc_service_stop_failure_errno(stop_status, errno);
+	supervision_stop_status = kill_services(supervisor_svcs, 4, 1);
+	record_service_stop_status(&stop_status, &stop_errno,
+			   "GPIO/watchdog", supervision_stop_status);
+
+	if (service_lifecycle_dependent_stop_allowed(supervision_stop_status)) {
+		RECORD_SERVICE_STOP(&stop_status, &stop_errno, "ntpd/detect_wan",
+				    kill_services(dependent_svcs, 4, 1));
+	} else {
+		logmessage(LOGNAME,
+			   "deferring ntpd stop because watchdog exit is not confirmed");
+		RECORD_SERVICE_STOP(&stop_status, &stop_errno, "detect_wan",
+				    kill_services(detect_wan_svcs, 4, 1));
+	}
 
 #if defined(APP_SKIPDBV2)
 	/* stop_misc is part of reboot, power-off and firmware-update teardown. */

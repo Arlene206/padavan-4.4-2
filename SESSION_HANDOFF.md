@@ -26,7 +26,7 @@
 - Production commit `87a9c635b55405492d6da270ea9ea84e262ee325` fixed early boot TCP tweak error handling. `write_tcp_tweak()` now captures the raw write errno before diagnostics and restores it after logging. `rc_tcp_tweaks_apply()` captures each operation's errno and restores the first raw `-1` cause after attempting later independent writes. New GNU89 regression cases verify first-ENOSPC preservation across a later EIO and EIO fallback when errno is missing.
 - The WAN-route workflow path filters were corrected in `eec865fed1092bc94c05a6c681e0cd008809b7e3`; it adds the new init/TCP policy/test inputs to both push and pull_request filters. This workflow-only commit is the current main head.
 
-## Exact-SHA verification boundary
+## Verification boundary
 
 - Production source SHA `87a9c635b55405492d6da270ea9ea84e262ee325`:
   - XY-C1 #53230949191 completed SUCCESS: Build XY-C1, TRX verification and artifact upload all PASS. Artifact #18438179967, `XY-C1-firmware-87a9c635b55405492d6da270ea9ea84e262ee325`, 13,101,467 bytes.

@@ -41,6 +41,16 @@ service_lifecycle_result_errno(enum service_lifecycle_result result,
 	}
 }
 
+/*
+ * A dependent daemon must not be stopped until its supervisor has been
+ * confirmed absent by the complete lifecycle stop transaction.
+ */
+static inline int
+service_lifecycle_dependent_stop_allowed(int prerequisite_stop_status)
+{
+	return prerequisite_stop_status == SERVICE_LIFECYCLE_STOPPED;
+}
+
 struct service_lifecycle_ops {
 	enum process_presence (*scan)(void *context, const char *service_name,
 				      struct process_snapshot *snapshot);

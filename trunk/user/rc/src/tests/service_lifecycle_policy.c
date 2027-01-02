@@ -1502,6 +1502,18 @@ test_result_errno_mapping(void)
 }
 
 static void
+test_dependent_stop_requires_confirmed_supervisor_exit(void)
+{
+	assert(service_lifecycle_dependent_stop_allowed(SERVICE_LIFECYCLE_STOPPED));
+	assert(!service_lifecycle_dependent_stop_allowed(SERVICE_LIFECYCLE_FAILED));
+	assert(!service_lifecycle_dependent_stop_allowed(SERVICE_LIFECYCLE_UNKNOWN));
+	assert(!service_lifecycle_dependent_stop_allowed(SERVICE_LIFECYCLE_TIMEOUT));
+	assert(!service_lifecycle_dependent_stop_allowed(SERVICE_LIFECYCLE_CHANGED));
+	assert(!service_lifecycle_dependent_stop_allowed(EIO));
+	assert(!service_lifecycle_dependent_stop_allowed(1));
+}
+
+static void
 test_pidfile_replacement_after_old_exit_blocks_stop_success(void)
 {
 	struct fake_service service;
@@ -1821,5 +1833,6 @@ main(void)
 	test_overlapping_name_and_pidfile_kill_targets_signal_once();
 	test_entrypoint_errno_contracts();
 	test_result_errno_mapping();
+	test_dependent_stop_requires_confirmed_supervisor_exit();
 	return 0;
 }

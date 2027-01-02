@@ -15,6 +15,9 @@ stop_policy_test = (RC_DIR / "tests/firmware_update_stop_policy.c").read_text()
 service_snapshot_policy = (RC_DIR / "firmware_update_service_snapshot_policy.h").read_text()
 service_status_header = (RC_DIR / "service_start_status.h").read_text()
 service_snapshot_test = (RC_DIR / "tests/firmware_update_service_snapshot_policy.c").read_text()
+service_lifecycle_policy = (RC_DIR / "service_lifecycle_policy.h").read_text()
+service_lifecycle_test = (RC_DIR / "tests/service_lifecycle_policy.c").read_text()
+watchdog_source = (RC_DIR / "watchdog.c").read_text()
 frp_source = (ROOT / "trunk/user/frp/frp.sh").read_text()
 ddnsto_source = (ROOT / "trunk/user/ddnsto/ddnsto.sh").read_text()
 aldriver_source = (ROOT / "trunk/user/aliyundrive-webdav/aliyundrive-webdav.sh").read_text()
@@ -746,5 +749,31 @@ for relative in (
     assert "trunk/user/rc/src/firmware_update_stop_policy.h" in workflow
     assert "trunk/user/rc/src/tests/firmware_update_stop_policy.c" in workflow
     assert "Compile and run firmware-update first-stop errno policy regression" in workflow
+
+
+# watchdog owns the one-shot ntpd client; stop the supervisor before its child.
+ntp_refresh = block(watchdog_source, "refresh_ntp(void)")
+assert 'eval("/usr/sbin/ntpd", "-qt"' in ntp_refresh
+assert "service_lifecycle_dependent_stop_allowed(int prerequisite_stop_status)" in service_lifecycle_policy
+assert "return prerequisite_stop_status == SERVICE_LIFECYCLE_STOPPED;" in service_lifecycle_policy
+assert "test_dependent_stop_requires_confirmed_supervisor_exit" in service_lifecycle_test
+assert "test_dependent_stop_requires_confirmed_supervisor_exit();" in service_lifecycle_test
+misc_stop = block(services_source, "stop_misc(void)")
+misc_stop_compact = "".join(misc_stop.split())
+assert 'char*supervisor_svcs[]={"gpio_btn","watchdog",NULL};' in misc_stop_compact
+assert 'char*dependent_svcs[]={"ntpd","detect_wan",NULL};' in misc_stop_compact
+supervisor_call = "supervision_stop_status=kill_services(supervisor_svcs,4,1);"
+dependent_gate = "if(service_lifecycle_dependent_stop_allowed(supervision_stop_status)){"
+assert supervisor_call in misc_stop_compact
+assert misc_stop_compact.index(supervisor_call) < misc_stop_compact.index(dependent_gate)
+allow_start = misc_stop_compact.index(dependent_gate)
+deferred_start = misc_stop_compact.index("}else{", allow_start)
+skipdb_start = misc_stop_compact.index("#ifdefined(APP_SKIPDBV2)", deferred_start)
+allow_branch = misc_stop_compact[allow_start:deferred_start]
+deferred_branch = misc_stop_compact[deferred_start:skipdb_start]
+assert "kill_services(dependent_svcs,4,1)" in allow_branch
+assert "kill_services(detect_wan_svcs,4,1)" in deferred_branch
+assert "kill_services(dependent_svcs,4,1)" not in deferred_branch
+assert misc_stop_compact.index("record_service_stop_status(&stop_status,&stop_errno,") < allow_start
 
 print("Firmware-update abort/write status reaches PID 1 notification incomplete-marker handling: PASS")
