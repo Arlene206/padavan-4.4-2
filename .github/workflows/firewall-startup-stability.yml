@@ -1799,10 +1799,10 @@ jobs:
                   assert filter_builder.index(enabled_gate) < filter_builder.index("firewall_open_rule_file(")
           assert 'nvram_match("fw_enable_x", "1")' not in firewall_source
           assert "i_ov_prot" not in firewall_source
-          assert "firewall_nvram_read_status(api_result, saved_errno, value)" in firewall_source
           vts_row_policy = Path("trunk/user/rc/src/firewall_vts_entry_snapshot_policy.h").read_text()
           vts_row_test = Path("trunk/user/rc/src/tests/firewall_vts_entry_snapshot_policy.c").read_text()
           assert "firewall_vts_entry_read_indexed_value(" in vts_row_policy
+          assert "firewall_remote_listener_read_status(api_result, saved_errno, raw_value)" in vts_row_policy
           for key in ("vts_enable_x", "vts_num_x", "vts_ipaddr_x", "vts_srcip_x", "vts_proto_x",
                       "vts_port_x", "vts_protono_x", "vts_lport_x"):
               assert '"' + key + '"' in vts_row_policy
