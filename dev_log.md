@@ -1,3 +1,8 @@
+# 2027-01-02 — Correct watchdog scheduler source contract after guest-cache fix
+
+- Exact SHA `07a402b03c13fe79eab1c5b406df7a0cd591b21e`: watchdog policy C regression passed, but `watchdog-signal-stability` failed in the source-contract step because an older assertion still required the pre-fix `if (!enabled) return;` implementation. The failure was isolated to this stale workflow assertion; earlier compile and policy-test steps passed.
+- Updated the contract to require the new disabled-band branch and its guest-cache reset policy call. No production source changes in this checkpoint. Exact SHA Actions must be rechecked; the failed run belongs to the prior SHA and does not validate this correction.
+
 # 2027-01-02 — Invalidate stale guest cache when a wireless band is disabled
 
 - Production fix (THIS COMMIT): `watchdog_wireless_band_timecheck()` previously returned on `!enabled` before clearing the guest cache. When a radio-off request had been accepted while guest-ON was cached, disabling the band left stale guest state behind and could suppress the next guest-ON transition after re-enable. Disabled/off bands now invalidate the guest cache and its previous error state.

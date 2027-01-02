@@ -350,7 +350,8 @@ jobs:
           assert "watchdog_wireless_reload_marker_status(" in compact
           assert "if(reload_required)" in compact
           assert "nvram_match(reload_key" not in scheduler
-          assert "if(!enabled)return;" in compact
+          assert "if(!enabled){" in compact
+          assert "watchdog_wireless_disabled_band_guest_cache_reset_required(enabled,radio_on)" in compact
           assert "if(!radio_on)" in compact
 
           cache = body(watchdog, "watchdog_update_wireless_cache(")

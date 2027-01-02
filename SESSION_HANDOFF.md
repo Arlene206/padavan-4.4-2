@@ -32,6 +32,10 @@
   - Latest handoff-only refresh `6eb34de1a6b05bb3b629eb72242679832a8886d8` passed AI handoff validation #53303277289.
 - The exact XY-C1 and dual-DBDC L3 evidence above belongs only to production source SHA `ef08f6f`. Hardware L4 remains NOT VERIFIED.
 
+## CI follow-up — watchdog source-contract assertion
+- Exact SHA `07a402b03c13fe79eab1c5b406df7a0cd591b21e` watchdog C policy test passed; the workflow failed only because a legacy source assertion still expected the removed early-return line `if (!enabled) return;`. The new check now asserts the explicit disabled-band branch and guest cache reset helper.
+- This follow-up changes only `.github/workflows/watchdog-signal-stability.yml`, this log, and this handoff. Validate the workflow on the new commit SHA; do not count the earlier failed run as a production regression.
+
 ## Latest P1 fix — disabled wireless-band guest-cache invalidation
 - Source change and regression are in THIS COMMIT (the commit containing this handoff checkpoint): `watchdog_wireless_band_timecheck()` now clears the guest scheduler cache and previous guest error when a band is disabled and its resolved radio target is OFF. Previously the `!enabled` early return bypassed the guest-cache reset already performed by the enabled-but-radio-OFF path.
 - Changed files: `watchdog.c`, `watchdog_wireless_state_policy.h`, `tests/watchdog_wireless_state_policy.c`, and `watchdog-signal-stability.yml`. Added GNU89 policy coverage and an exact caller/source-order assertion. Focused host sanitizer harness PASS; full exact-SHA Actions results must be read from main history and the push event.
