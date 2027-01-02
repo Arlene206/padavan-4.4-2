@@ -1,3 +1,11 @@
+# 2027-01-02 — Preserve first errno for every network sysctl callback status
+
+- Parent SHA: 179dbf25fb1a5754d972b742bbe14fe04a01e0ab; resulting commit: THIS COMMIT.
+- Reviewed rc_network_sysctl_apply(): it retained errno only when the first callback returned raw -1. If a callback returned positive EIO and a later callback set errno=EPERM, the helper returned the first status but leaked the later errno. Encoded negative errno results such as -ENOSPC and INT_MIN were also not converted safely into a matching errno.
+- The helper now retains the legacy first return status while setting errno from that same first failure: positive statuses map directly, raw -1 uses captured errno or EIO, negative errno statuses decode as -status, and INT_MIN maps to EIO without overflow.
+- Extended network sysctl regression coverage for positive-status errno precedence, encoded negative errno and INT_MIN; updated the source contract. Existing WAN-route workflow compiles and executes this test under GNU89/Werror/ASan/UBSan.
+- On parent 179dbf..., WAN DHCP callback #53284739697 was in progress; AI handoff docs #53284739665 passed; HTTPD #53284739747 and workflow-size #53284739789 were running. Exact-SHA WAN-route CI for THIS commit remains pending; no local MIPS or hardware L4 claim.
+
 # 2027-01-02 — Align WAN DHCP DAD contract with shared IPv6 executor
 
 - Beijing time: 2027-01-02 18:25 UTC+8. Parent main SHA: 7045f489c02c7c6b170778a0210cd8c255b79af1; resulting commit: THIS COMMIT.

@@ -26,12 +26,18 @@ rc_network_sysctl_apply(unsigned int operation_count,
 		operation_errno = errno;
 		if (first_status == 0 && status != 0) {
 			first_status = status;
-			if (status == -1)
+			if (status > 0)
+				first_errno = status;
+			else if (status == -1)
 				first_errno = operation_errno > 0 ? operation_errno : EIO;
+			else if (status == INT_MIN)
+				first_errno = EIO;
+			else
+				first_errno = -status;
 		}
 	}
-	/* Preserve the cause paired with the first errno-style failure. */
-	if (first_status == -1)
+	/* Preserve errno paired with the first failure, even after later callbacks. */
+	if (first_status != 0)
 		errno = first_errno;
 	return first_status;
 }

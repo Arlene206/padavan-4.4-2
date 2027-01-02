@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include "network_sysctl_policy.h"
 #include "wan_ifname_policy.h"
@@ -72,8 +73,10 @@ static void test_all_attempted_first_error(void)
 {
 	reset_mock();
 	mock_status[0] = EIO; mock_status[1] = EPERM; mock_status[3] = EACCES;
+	mock_errno[1] = EPERM;
 	assert(rc_network_sysctl_apply(4, mock_operation, NULL) == EIO);
 	assert(mock_calls == 4);
+	assert(errno == EIO);
 }
 static void test_later_failure(void)
 {
@@ -108,6 +111,22 @@ static void test_negative_status_preserves_first_errno(void)
 	mock_errno[1] = EBUSY;
 	assert(rc_network_sysctl_apply(2, mock_operation, NULL) == -1);
 	assert(errno == ENOENT);
+
+	/* Encoded negative errno retains the first cause through later failures. */
+	reset_mock();
+	mock_status[0] = -ENOSPC;
+	mock_status[1] = -1;
+	mock_errno[1] = EPERM;
+	assert(rc_network_sysctl_apply(2, mock_operation, NULL) == -ENOSPC);
+	assert(errno == ENOSPC);
+
+	/* INT_MIN must never overflow when converted to a positive errno. */
+	reset_mock();
+	mock_status[0] = INT_MIN;
+	mock_status[1] = -1;
+	mock_errno[1] = EPERM;
+	assert(rc_network_sysctl_apply(2, mock_operation, NULL) == INT_MIN);
+	assert(errno == EIO);
 }
 static void test_success_and_empty(void)
 {

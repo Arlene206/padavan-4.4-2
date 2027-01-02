@@ -2,33 +2,35 @@
 
 ## Verified repository state
 - Repository: Arlene206/padavan-4.4-2.
-- Main source baseline for this checkpoint: 7045f489c02c7c6b170778a0210cd8c255b79af1; this commit contains the WAN DHCP workflow-contract correction.
-- Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Startup recovery and branch inventory were completed once in this session; do not repeat.
-- Development remains main-only, using a complete tree, parented commit, and non-force expected-SHA ref update.
+- Parent main before this source slice: 179dbf25fb1a5754d972b742bbe14fe04a01e0ab; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Startup protocol and branch recovery were completed once. Do not repeat.
+- Main-only; complete tree + parent commit + non-force expected-SHA ref update.
 
-## Completed source slices relevant to this checkpoint
-- `control_if_ipv6_dad()` in `trunk/user/rc/src/net6.c` uses `rc_ipv6_conf_apply()` to attempt both sysctl writes while retaining the first failure/errno.
-- `trunk/user/rc/src/tests/ipv6_global_conf_policy.c` covers two distinct failed DAD writes and confirms first-errno preservation.
-- The IPv6 service-type workflow’s dependency checker was corrected on `7045f489c02c7c6b170778a0210cd8c255b79af1`.
-- This commit repairs the WAN DHCP workflow’s stale DAD source assertion and adds the shared IPv6 policy header/test to both event filters and its exact dependency set.
+## Completed source slices
+- FRP digest/archive integrity: 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54.
+- SSH firewall selector strict parsing: ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc.
+- IPv6 WAN fail-closed gate and all unauthorized forwarding pre-bridge containment: 6ae4da098e4d43cc70cd40357f8afe8ffefabad3, 62e21af37ac8371d97d202974709c9276fc72fb0, 6ec24bf92a228bb97b590c6661679b6d490854b1.
+- PID1/runtime firewall IPv4/IPv6 errno preservation: 486b8dc51d5d414eb95da679170301bedc751238, f4cabda8e145e1f3baeeadaf94631c28143b4682.
+- Firewall Startup/HTTPD CI assertion repairs: 72de1cb9ec98097a5f0060e24ee76fb9e21af0bd, bc5d38a980d733bdb1b52fb5d9263216f90456c7, 45740aea745dbe9c95f3fde8009efb0a363c9c2f, f2086cfdf0631b41d38a73c0454f790a3cc4b985.
+- 7239bf38c1e374d3f13297290f8c90aa8f42afc4 — DAD sysctl pair uses the shared IPv6 first-error/errno executor.
+- 7045f489c02c7c6b170778a0210cd8c255b79af1 — IPv6 service-type checker includes new policy/test dependencies.
+- 179dbf25fb1a5754d972b742bbe14fe04a01e0ab — WAN DHCP workflow's DAD contract and dependency paths aligned with shared IPv6 policy.
+- This slice fixes a first-error defect in rc_network_sysctl_apply(): previously it retained errno only when the first callback returned raw -1. A first positive errno or encoded -errno followed by another failed callback could leave errno describing the later operation. It now saves a stable positive errno for every first nonzero result and guards INT_MIN conversion.
 
 ## Validation checkpoint
-- Exact SHA `7045f489c02c7c6b170778a0210cd8c255b79af1`: IPv6 service-type #53284363390 PASS; AI handoff docs #53284363443 PASS. MiniUPnP UDP framing #53284363525 and the other listed focused checks completed successfully.
-- XY-C1 Firmware Validation #53284363460 was IN_PROGRESS at the last inspection; its build job had only begun ccache setup. Do not infer L3 from host checks.
-- Parent source SHA `7239bf38c1e374d3f13297290f8c90aa8f42afc4`: WAN DHCP callback #53284196528 failed only in the embedded source contract at the obsolete `assert "return status;" in dad_policy`; the preceding regression steps passed. This commit updates the contract to require the shared executor and first-errno regression.
-- On that parent SHA, WAN route #53284196462 passed; Process inventory #53284196514, DBDC #53284196494 and XY-C1 #53284196520 were still in progress when inspected. These are not validation for the current main tip.
-- No L3 firmware claim or L4 hardware claim is made.
+- Exact SHA 7045f489...: IPv6 service-type #53284363390 PASS, including DAD first-error regression.
+- Exact SHA 179dbf...: WAN DHCP callback #53284739697 was IN_PROGRESS at last observation; AI handoff docs #53284739665 PASS; HTTPD #53284739747 and workflow-size #53284739789 were running.
+- The network sysctl regression already runs in WAN route status CI under GNU89/Werror/ASan/UBSan. This slice adds positive-status errno precedence, encoded negative errno and INT_MIN cases; exact-SHA WAN route validation is required.
+- No local MIPS/uClibc firmware build or router hardware test. No L3/L4 claim.
 
 ## First tasks for next GPT
-1. Fetch live main and inspect the WAN DHCP callback push run for this exact commit. Confirm the DAD checker advances beyond the former assertion; repair any subsequent stale contract rather than weakening it.
-2. Continue the repository-wide service-lifecycle errno audit, starting with independent sysctl/process-control operations not already covered by the completed DAD/firewall work. Implement one concrete defect with a GNU89 regression, then exact-SHA Actions.
-3. Reconcile XY-C1 #53284363460 for source SHA `7045f489c02c7c6b170778a0210cd8c255b79af1`; count L3 only if Build, TRX verification, and artifact upload all pass on one firmware-input SHA.
+1. Fetch live main and inspect exact-SHA WAN route CI for this network sysctl update; ensure new assertions compile/run and checker passes.
+2. Reconcile 179db WAN DHCP callback #53284739697, HTTPD #53284739747 and workflow-size #53284739789.
+3. Continue the lifecycle/rollback audit for independent multi-operation helpers that can overwrite errno after retaining an earlier status.
 
 ## Verification discipline
-- Preserve GNU89, firmware compatibility, fail-closed behavior and first-error semantics.
-- Match Actions by push event and exact `head_sha`; PENDING does not block independent engineering.
-- No inferred target-build or hardware results.
+- Preserve GNU89, firmware compatibility and fail-closed behavior.
+- Exact-SHA Actions only; no inferred CI, L3 or L4 claims.
 - Preserve historical continuity below.
 
 ## Continuity

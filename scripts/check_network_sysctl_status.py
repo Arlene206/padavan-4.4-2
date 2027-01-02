@@ -126,14 +126,18 @@ require("int first_errno = 0;" in apply_policy and
         "errno = 0;" in apply_policy and
         "operation_errno = errno;" in apply_policy and
         "first_errno = operation_errno > 0 ? operation_errno : EIO;" in apply_policy and
-        "if (first_status == -1)" in apply_policy and
+        "if (status > 0)" in apply_policy and
+        "else if (status == INT_MIN)" in apply_policy and
+        "if (first_status != 0)" in apply_policy and
         "errno = first_errno;" in apply_policy,
-        "multi-write sysctl policy must preserve errno paired with its first raw -1")
+        "multi-write sysctl policy must preserve errno paired with the first positive, raw -1 or encoded negative status")
 require("test_negative_status_preserves_first_errno" in TEST and
         "assert(errno == ENOSPC);" in TEST and
         "assert(errno == EIO);" in TEST and
-        "assert(errno == ENOENT);" in TEST,
-        "sysctl regression must cover first errno, missing errno fallback and later callbacks")
+        "assert(errno == ENOENT);" in TEST and
+        "mock_status[0] = -ENOSPC;" in TEST and
+        "mock_status[0] = INT_MIN;" in TEST,
+        "sysctl regression must cover positive status, raw -1, encoded negative errno and INT_MIN")
 require("read_result < 0" in POLICY and "read_result > 1" in POLICY,
         "SYN-cookie policy parsing must reject failed/invalid NVRAM read results")
 require("strtol(value, &end, 10)" in POLICY and
