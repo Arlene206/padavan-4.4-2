@@ -1,3 +1,14 @@
+## 2027-01-02 — Align WAN route teardown assertion with identity-bound NDIS stop
+
+- Base main SHA: a73b983ad2408623823bc6ea8562d40add47ce52; resulting commit: THIS COMMIT.
+- Exact SHA b20f235346ea391123fb742b96acb43a1eddb5eb WAN route run #53263611256 failed in the final WAN teardown source contract at embedded Python line 1062. The assertion still expected stop_wan_locked() to pass usbnet_ifname to wan_teardown_ifdown_interfaces().
+- The production path intentionally performs the only authorized NDIS ifdown through stop_wan_usbnet_for_identity(), then clears usbnet_ifname before the generic helper and passes NULL. This avoids the generic helper repeating an unverified raw-name NDIS ifdown. Updated the source contract to require NULL.
+- WAN route failure occurred after the earlier route cleanup, PPPoE-MWAN, resolver and LAN IPv6 regression assertions had passed. This is a stale workflow contract, not a source behavior failure.
+- Exact SHA b20f235 WAN DHCP callback #53263611152 PASS; AI handoff #53263611114 PASS. WAN teardown #53263496573 PASS on prior commit 60e3497. USB modem identity #53263611068 failed at a different stale checker extraction and is fixed in a73b983; XY-C1 #53263611237 failed at that same checker before firmware build. The new a73b983 exact runs are pending/queued at last poll.
+- No C source changed. Exact-head WAN route workflow must rerun; firmware L3 NOT VERIFIED and hardware L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Point modem startup checker at the shared NDIS stop core
 
 - Base main SHA: b20f235346ea391123fb742b96acb43a1eddb5eb; resulting commit: THIS COMMIT.
