@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -353,6 +354,15 @@ test_unknown_probe_is_not_counted_as_available(void)
 						  &available) == 0);
 	assert(available == 1);
 	assert_all_attempted();
+
+	/* An unrepresentable negative errno must not trigger signed overflow. */
+	reset_case();
+	loaded[0] = INT_MIN;
+	assert(rc_modem_module_load_group_verified(module_names, NULL,
+						  TEST_MODULES, &mock_ops,
+						  &available) == EIO);
+	assert(available == 0);
+	assert_all_attempted();
 }
 
 static void
@@ -471,13 +481,32 @@ test_unload_failures_are_aggregated_and_first_errno_preserved(void)
 			mock_unload, NULL, &successful) == EBUSY);
 	assert(successful == TEST_MODULES - 1);
 	assert_all_unload_attempted();
+
+	/* Both initial and post-unload probes must reject INT_MIN safely. */
+	reset_case();
+	module_presence[0] = INT_MIN;
+	assert(rc_modem_module_unload_group_status(module_names, TEST_MODULES,
+			mock_unload, NULL, &successful) == EIO);
+	assert(successful == TEST_MODULES - 1);
+	assert_all_unload_attempted();
+
+	reset_case();
+	module_presence[0] = 1;
+	unload_results[0] = 1;
+	module_remaining_presence[0] = INT_MIN;
+	assert(rc_modem_module_unload_group_status(module_names, TEST_MODULES,
+			mock_unload, NULL, &successful) == EIO);
+	assert(successful == TEST_MODULES - 1);
+	assert_all_unload_attempted();
 }
 
 static void
 test_unknown_or_invalid_module_presence_fails_closed(void)
 {
 	assert(rc_modem_module_unload_attempt_status(-EACCES, 1, 0, 0) == EACCES);
+	assert(rc_modem_module_unload_attempt_status(INT_MIN, 1, 0, 0) == EIO);
 	assert(rc_modem_module_unload_attempt_status(2, 1, 0, 0) == EIO);
+	assert(rc_modem_module_unload_attempt_status(1, 0, 0, INT_MIN) == EIO);
 	assert(rc_modem_module_unload_attempt_status(1, 0, 0, 1) == EBUSY);
 	assert(rc_modem_module_unload_attempt_status(1, 0, EPERM, 1) == EPERM);
 	assert(rc_modem_module_unload_attempt_status(1, 1, 0, 0) == 0);

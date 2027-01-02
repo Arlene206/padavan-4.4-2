@@ -1,3 +1,11 @@
+# 2027-01-02 — Guard USB modem module probe normalization against INT_MIN
+
+- Parent main SHA: `30563f09fd7aa38034f488d019e66bad9eae1f7a`; resulting commit: THIS COMMIT.
+- `rc_modem_module_unload_attempt_status()` and `rc_modem_module_load_group_verified()` normalize negative sysfs probe statuses by negating them. An INT_MIN callback result is outside the valid negative errno range and cannot be safely negated; the old behavior invoked signed-overflow undefined behavior on load, initial unload and post-unload probe paths.
+- Added `<limits.h>` and explicit INT_MIN-to-EIO handling at all three sites. Added direct and batch regressions for the three paths, preserving normal -errno behavior and fail-closed group semantics.
+- Existing `.github/workflows/usb-modem-identity-stability.yml` already runs `tests/modem_module_reload_policy.c` with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan; it already tracks both changed source and test paths. Exact resulting-SHA Actions verification is required after publication.
+- Parent `30563f09...`: WAN route #53285241399 PASS; NVRAM #53285241382 PASS; process inventory/lifecycle #53285241393 and #53285241422 PASS. XY-C1 #53285241463 and DBDC #53285241348 remained in progress; no target-build result inferred.
+
 # 2027-01-02 — Preserve first errno in the boot TCP tweak batch
 
 - Parent main SHA: `7981e76f7a856899873c8420feabe25f8836f821`; resulting commit: THIS COMMIT.

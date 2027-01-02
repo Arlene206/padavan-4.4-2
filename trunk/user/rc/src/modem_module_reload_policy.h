@@ -2,6 +2,7 @@
 #define RC_MODEM_MODULE_RELOAD_POLICY_H
 
 #include <errno.h>
+#include <limits.h>
 #include <stddef.h>
 
 
@@ -90,6 +91,9 @@ rc_modem_module_unload_attempt_status(int loaded_status, int unload_status,
 {
 	if (loaded_status == 0)
 		return 0;
+	/* INT_MIN has no representable positive errno counterpart. */
+	if (loaded_status == INT_MIN)
+		return EIO;
 	if (loaded_status < 0)
 		return -loaded_status;
 	if (loaded_status != 1)
@@ -99,6 +103,8 @@ rc_modem_module_unload_attempt_status(int loaded_status, int unload_status,
 	 * even though it deliberately leaves the module loaded. Never use that
 	 * return value as proof that a family switch can safely proceed.
 	 */
+	if (remaining_status == INT_MIN)
+		return EIO;
 	if (remaining_status < 0)
 		return -remaining_status;
 	if (remaining_status > 1)
@@ -193,6 +199,8 @@ rc_modem_module_load_group_verified(const char *const *module_names,
 		probe_status = ops->is_loaded(module_names[i]);
 		if (probe_status == 1)
 			available++;
+		else if (probe_status == INT_MIN && first_probe_error == 0)
+			first_probe_error = EIO;
 		else if (probe_status < 0 && first_probe_error == 0)
 			first_probe_error = -probe_status;
 		else if (probe_status > 1 && first_probe_error == 0)
