@@ -59,6 +59,8 @@ on:
       - "trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c"
       - "trunk/user/rc/src/tests/firewall_remote_listener_snapshot_policy.c"
       - "trunk/user/rc/src/tests/firewall_vpn_snapshot_policy.c"
+      - "trunk/user/rc/src/firewall_filter_shared_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/firewall_filter_shared_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
       - "trunk/user/rc/src/firewall_module_table_policy.h"
@@ -92,6 +94,7 @@ on:
       - "scripts/check_firewall_ip_nvram_status.py"
       - "scripts/check_firewall_remote_listener_snapshot.py"
       - "scripts/check_firewall_vpn_snapshot.py"
+      - "scripts/check_firewall_filter_shared_snapshot.py"
       - "scripts/check_firewall_remote_service_revocation.py"
       - "scripts/check_firewall_autostart_gate.py"
       - "scripts/check_rc_service_alias_dispatch.py"
@@ -164,6 +167,8 @@ on:
       - "trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c"
       - "trunk/user/rc/src/tests/firewall_remote_listener_snapshot_policy.c"
       - "trunk/user/rc/src/tests/firewall_vpn_snapshot_policy.c"
+      - "trunk/user/rc/src/firewall_filter_shared_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/firewall_filter_shared_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
       - "trunk/user/rc/src/firewall_module_table_policy.h"
@@ -197,6 +202,7 @@ on:
       - "scripts/check_firewall_ip_nvram_status.py"
       - "scripts/check_firewall_remote_listener_snapshot.py"
       - "scripts/check_firewall_vpn_snapshot.py"
+      - "scripts/check_firewall_filter_shared_snapshot.py"
       - "scripts/check_firewall_remote_service_revocation.py"
       - "scripts/check_firewall_autostart_gate.py"
       - "scripts/check_rc_service_alias_dispatch.py"
@@ -421,6 +427,14 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/firewall-vpn-snapshot"
           python3 scripts/check_firewall_vpn_snapshot.py
           python3 -m py_compile scripts/check_firewall_vpn_snapshot.py
+
+      - name: Compile and run firewall shared filter NVRAM snapshot regression
+        run: |
+          set -eu
+          cc -DAPP_XUPNPD -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src trunk/user/rc/src/tests/firewall_filter_shared_snapshot_policy.c -o "$RUNNER_TEMP/firewall-shared-filter-snapshot"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/firewall-shared-filter-snapshot"
+          python3 scripts/check_firewall_filter_shared_snapshot.py
+          python3 -m py_compile scripts/check_firewall_filter_shared_snapshot.py
 
       - name: Verify inbound listeners remain closed when router firewall is unverified
         run: |

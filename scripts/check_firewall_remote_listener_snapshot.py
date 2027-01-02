@@ -37,12 +37,12 @@ assert snapshot < rp_filter < nat_call < filter4_call < filter6_call
 assert "is_udpxy_disabled = !remote_listener_snapshot.udpxy_enabled;" in startup
 assert 'firewall_read_match_setting("udpxy_enable_x", "0"' not in startup
 
-assert "int use_man, int wan_proto, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const char *dmz_ip)" in compact
-assert "int tcp_mss_need, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const char *dmz_ip)" in compact
-assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);" in compact
-assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);" in compact
-assert "char *logaccept, char *logdrop, int tcp_mss_need, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot)" in compact
-assert "i_tcp_mss, &remote_listener_snapshot, &vpn_snapshot);" in compact
+assert "int use_man, int wan_proto, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const struct firewall_filter_shared_snapshot *shared_snapshot, const char *dmz_ip)" in compact
+assert "int tcp_mss_need, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const struct firewall_filter_shared_snapshot *shared_snapshot, const char *dmz_ip)" in compact
+assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);" in compact
+assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);" in compact
+assert "char *logaccept, char *logdrop, int tcp_mss_need, const struct firewall_remote_listener_snapshot *remote_snapshot, const struct firewall_vpn_snapshot *vpn_snapshot, const struct firewall_filter_shared_snapshot *shared_snapshot)" in compact
+assert "i_tcp_mss, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot);" in compact
 
 shared_fields = (
     "firewall_enabled", "http_proto", "misc_http_enabled", "misc_http_port",

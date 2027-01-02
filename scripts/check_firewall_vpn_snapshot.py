@@ -34,9 +34,9 @@ nat_call = startup.index("ipt_nat_rules(man_if")
 filter_call = startup.index("ipt_filter_rules(man_if")
 assert snapshot < first_mutation < nat_call < filter_call
 assert "&vpn_transaction, is_nat_enabled, &vpn_snapshot" in startup
-assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);" in compact
-assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);" in compact
-assert "i_tcp_mss, &vpn_snapshot);" in compact
+assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);" in compact
+assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);" in compact
+assert "i_tcp_mss, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot);" in compact
 
 common = (
     "vpns_enable", "vpns_type", "vpns_actl",

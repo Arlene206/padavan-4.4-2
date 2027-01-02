@@ -52,6 +52,7 @@
 #include "firewall_nat_dmz_snapshot_policy.h"
 #include "firewall_remote_listener_snapshot_policy.h"
 #include "firewall_vpn_snapshot_policy.h"
+#include "firewall_filter_shared_snapshot_policy.h"
 #include "firewall_wan_ipv4_snapshot_policy.h"
 #include "wan_ipv4_startup_snapshot_policy.h"
 #include "firewall_vts_lport_policy.h"
@@ -2521,7 +2522,8 @@ ipt_filter_rules(char *man_if, char *wan_if, char *lan_if, char *lan_ip,
                  int is_nat_enabled,
                  const struct firewall_remote_listener_snapshot *remote_snapshot,
                  const struct firewall_vpn_snapshot *vpn_snapshot,
-                 const char *dmz_ip)
+                  const struct firewall_filter_shared_snapshot *shared_snapshot,
+                  const char *dmz_ip)
 {
 FILE *fp;
 	char timematch[160], *ftype, *dtype, *vpnc_if;
@@ -2583,7 +2585,7 @@ FILE *fp;
 
 	ret = 0;
 	i_bfplimit_ref = 0;
-	if (!remote_snapshot || !vpn_snapshot)
+	if (!remote_snapshot || !vpn_snapshot || !shared_snapshot)
 		return firewall_restore_transaction_encode_builder_error(EINVAL);
 	is_fw_enabled = remote_snapshot->firewall_enabled;
 	is_udpxy_enabled = remote_snapshot->udpxy_enabled;
@@ -2622,6 +2624,18 @@ FILE *fp;
 	i_vpnc_ov_mode = vpn_snapshot->vpnc_ov_mode;
 	i_vpnc_ov_cnat = vpn_snapshot->vpnc_ov_cnat;
 #endif
+	is_url_enabled = shared_snapshot->url_enabled;
+	is_url_inverse = shared_snapshot->url_inverse;
+	i_url_count = shared_snapshot->url_entry_count;
+	i_mac_filter = shared_snapshot->mac_filter_mode;
+	is_mac_filter_drop = shared_snapshot->mac_filter_drop;
+	i_mac_filter_count = shared_snapshot->mac_filter_entry_count;
+	is_ping_enabled = shared_snapshot->ping_enabled;
+	is_upnp_enabled = is_nat_enabled ? shared_snapshot->upnp_enabled : 0;
+	is_multicast_enabled = is_fw_enabled ? shared_snapshot->multicast_enabled : 0;
+#if defined (APP_XUPNPD)
+	is_xupnpd_enabled = shared_snapshot->xupnpd_enabled;
+#endif
 #if defined (USE_IPV6)
 	ipv6_type_status = get_ipv6_type_status(&ipv6_type);
 	if (ipv6_type_status != 0) {
@@ -2652,14 +2666,6 @@ FILE *fp;
 	ret = firewall_read_enabled_setting("fw_dos_x", &is_dos_enabled);
 	if (ret != 0)
 		return firewall_restore_transaction_encode_builder_error(ret);
-	ret = firewall_read_enabled_setting("url_enable_x", &is_url_enabled);
-	if (ret != 0)
-		return firewall_restore_transaction_encode_builder_error(ret);
-	if (is_url_enabled) {
-		ret = firewall_read_url_entry_count(&i_url_count);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-	}
 	ret = firewall_read_enabled_setting("fw_lw_enable_x", &is_lwf_enabled);
 	if (ret != 0)
 		return firewall_restore_transaction_encode_builder_error(ret);
@@ -2669,46 +2675,6 @@ FILE *fp;
 		if (ret != 0)
 			return firewall_restore_transaction_encode_builder_error(ret);
 		ret = firewall_read_lw_entry_count(&i_lw_count);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-	}
-	is_url_inverse = 0;
-	if (is_url_enabled) {
-		ret = firewall_read_enabled_setting("url_inv_x", &is_url_inverse);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-	}
-
-	ret = firewall_read_mac_filter_settings(&i_mac_filter, &is_mac_filter_drop);
-	if (ret != 0)
-		return firewall_restore_transaction_encode_builder_error(ret);
-
-	if (i_mac_filter > 0) {
-		ret = firewall_read_mac_filter_entry_count(&i_mac_filter_count);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-	}
-
-	/* Preserve legacy nvram_invmatch(..., "0") defaults, but fail closed
-	 * on NVRAM read/close errors before any filter rules are staged. */
-	ret = firewall_read_not_zero_setting("misc_ping_x", &is_ping_enabled);
-	if (ret != 0)
-		return firewall_restore_transaction_encode_builder_error(ret);
-#if defined (APP_XUPNPD)
-	ret = firewall_read_not_zero_setting("xupnpd_enable_x", &is_xupnpd_enabled);
-	if (ret != 0)
-		return firewall_restore_transaction_encode_builder_error(ret);
-#endif
-	if (is_nat_enabled) {
-		ret = firewall_read_not_zero_setting("upnp_enable_x", &is_upnp_enabled);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-	}
-
-
-	/* Snapshot multicast policy before staging any IPv4 filter rules. */
-	if (is_fw_enabled) {
-		ret = firewall_read_enabled_setting("mr_enable_x", &is_multicast_enabled);
 		if (ret != 0)
 			return firewall_restore_transaction_encode_builder_error(ret);
 	}
@@ -3446,7 +3412,8 @@ firewall_mangle_snapshot_check(const char *setting, int read_status)
 }
 
 static void
-ipt_mangle_rules(const char *man_if, const char *wan_if, int use_man)
+ipt_mangle_rules(const char *man_if, const char *wan_if, int use_man,
+		 const struct firewall_filter_shared_snapshot *shared_snapshot)
 {
 	FILE *fp;
 	int i_wan_ttl_fix;
@@ -3456,6 +3423,12 @@ ipt_mangle_rules(const char *man_if, const char *wan_if, int use_man)
 	const char *dtype;
 	char viptv_iflast[16] = {0}; /* Linux IFNAMSIZ, including the terminator. */
 	char ipt_file[] = "/tmp/ipt_mangle.XXXXXX";
+
+	if (!shared_snapshot) {
+		firewall_core_restore_transaction.failed = 1;
+		errno = EINVAL;
+		return;
+	}
 
 	/* These NVRAM reads control packet TTL policy and must not turn backend
 	 * failures into a silent mode-0 ruleset. Finish the checked snapshot before
@@ -3468,10 +3441,7 @@ ipt_mangle_rules(const char *man_if, const char *wan_if, int use_man)
 		return;
 
 	if (i_wan_ttl_fix == 2) {
-		status = firewall_read_match_setting("mr_enable_x", "1", 0,
-					     &is_multicast_enabled);
-		if (firewall_mangle_snapshot_check("mr_enable_x", status) != 0)
-			return;
+		is_multicast_enabled = shared_snapshot->multicast_enabled;
 		if (!is_multicast_enabled)
 			i_wan_ttl_fix = 0;
 	}
@@ -3585,7 +3555,8 @@ static int
 ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
                   char *logaccept, char *logdrop, int tcp_mss_need,
                   const struct firewall_remote_listener_snapshot *remote_snapshot,
-                  const struct firewall_vpn_snapshot *vpn_snapshot)
+                  const struct firewall_vpn_snapshot *vpn_snapshot,
+                  const struct firewall_filter_shared_snapshot *shared_snapshot)
 {
 	FILE *fp;
 	char timematch[160], *ftype, *dtype;
@@ -3639,7 +3610,7 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 
 	ret = 0;
 	i_bfplimit_ref = 0;
-	if (!remote_snapshot || !vpn_snapshot)
+	if (!remote_snapshot || !vpn_snapshot || !shared_snapshot)
 		return firewall_restore_transaction_encode_builder_error(EINVAL);
 	is_fw_enabled = remote_snapshot->firewall_enabled;
 	i_http_proto = remote_snapshot->http_proto;
@@ -3670,6 +3641,15 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 	i_vpns_ov_prot = vpn_snapshot->vpns_ov_prot;
 	i_vpns_ov_port = vpn_snapshot->vpns_ov_port;
 #endif
+	is_url_enabled = shared_snapshot->url_enabled;
+	is_url_inverse = shared_snapshot->url_inverse;
+	i_url_count = shared_snapshot->url_entry_count;
+	i_mac_filter = shared_snapshot->mac_filter_mode;
+	is_mac_filter_drop = shared_snapshot->mac_filter_drop;
+	i_mac_filter_count = shared_snapshot->mac_filter_entry_count;
+	is_ping_enabled = is_fw_enabled ? shared_snapshot->ping_enabled : 0;
+	is_upnp_enabled = is_fw_enabled ? shared_snapshot->upnp_enabled : 0;
+	is_multicast_enabled = is_fw_enabled ? shared_snapshot->multicast_enabled : 0;
 
 	ret = get_ipv6_type_status(&ipv6_type);
 	if (ret != 0) {
@@ -3678,44 +3658,6 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 		return firewall_restore_transaction_encode_builder_error(ret);
 	}
 
-	ret = firewall_read_enabled_setting("url_enable_x", &is_url_enabled);
-	if (ret != 0)
-		return firewall_restore_transaction_encode_builder_error(ret);
-	if (is_url_enabled) {
-		ret = firewall_read_url_entry_count(&i_url_count);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-	}
-	is_url_inverse = 0;
-	if (is_url_enabled) {
-		ret = firewall_read_enabled_setting("url_inv_x", &is_url_inverse);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-	}
-
-	ret = firewall_read_mac_filter_settings(&i_mac_filter, &is_mac_filter_drop);
-	if (ret != 0)
-		return firewall_restore_transaction_encode_builder_error(ret);
-
-	if (i_mac_filter > 0) {
-		ret = firewall_read_mac_filter_entry_count(&i_mac_filter_count);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-	}
-
-
-	/* Resolve inverted IPv6 filter selectors before opening the rule file. */
-	if (is_fw_enabled) {
-		ret = firewall_read_enabled_setting("mr_enable_x", &is_multicast_enabled);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-		ret = firewall_read_not_zero_setting("misc_ping_x", &is_ping_enabled);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-		ret = firewall_read_not_zero_setting("upnp_enable_x", &is_upnp_enabled);
-		if (ret != 0)
-			return firewall_restore_transaction_encode_builder_error(ret);
-	}
 
 	/* Remote listener fields were captured with the IPv4 NAT/filter policy. */
 	if (is_fw_enabled) {
@@ -4214,6 +4156,7 @@ ipt_nat_rules(char *man_if, char *man_ip,
               int use_man, int wan_proto, int is_nat_enabled,
               const struct firewall_remote_listener_snapshot *remote_snapshot,
               const struct firewall_vpn_snapshot *vpn_snapshot,
+              const struct firewall_filter_shared_snapshot *shared_snapshot,
               const char *dmz_ip)
 {
 FILE *fp;
@@ -4273,7 +4216,7 @@ FILE *fp;
 	int i_vpnc_ov_prot = 0, i_vpnc_ov_port = 1194;
 #endif
 
-	if (!remote_snapshot || !vpn_snapshot)
+	if (!remote_snapshot || !vpn_snapshot || !shared_snapshot)
 		return firewall_restore_transaction_encode_builder_error(EINVAL);
 	is_fw_enabled = remote_snapshot->firewall_enabled;
 	i_http_proto = remote_snapshot->http_proto;
@@ -4298,6 +4241,7 @@ FILE *fp;
 	is_ftpd_wopen = remote_snapshot->ftpd_wopen;
 	i_ftpd_wport = remote_snapshot->ftpd_wport;
 #endif
+	is_upnp_enabled = is_nat_enabled ? shared_snapshot->upnp_enabled : 0;
 	i_vpns_enable = vpn_snapshot->vpns_enable;
 	i_vpns_type = vpn_snapshot->vpns_type;
 	i_vpns_actl = vpn_snapshot->vpns_actl;
@@ -4342,12 +4286,7 @@ FILE *fp;
 		if (firewall_status != 0)
 			return firewall_restore_transaction_encode_builder_error(firewall_status);
 	}
-	is_upnp_enabled = 0;
-	if (is_nat_enabled) {
-		firewall_status = firewall_read_not_zero_setting("upnp_enable_x", &is_upnp_enabled);
-		if (firewall_status != 0)
-			return firewall_restore_transaction_encode_builder_error(firewall_status);
-	}
+
 
 
 
@@ -4900,6 +4839,8 @@ start_firewall_ex_locked(void)
 	struct nvram_transaction remote_listener_transaction;
 	struct firewall_vpn_snapshot vpn_snapshot;
 	struct nvram_transaction vpn_transaction;
+	struct firewall_filter_shared_snapshot filter_shared_snapshot;
+	struct nvram_transaction filter_shared_transaction;
 	struct firewall_wan_ipv4_snapshot wan_ipv4_snapshot;
 	struct nvram_transaction wan_ipv4_transaction;
 	char dmz_ip[16] = {0};
@@ -5095,6 +5036,21 @@ start_firewall_ex_locked(void)
 		return status;
 	}
 
+	/* Capture shared URL/MAC/ping/UPnP/multicast controls before side effects. */
+	status = firewall_filter_shared_snapshot_read(
+		firewall_nvram_transaction_begin,
+		firewall_nvram_transaction_get,
+		firewall_nvram_transaction_end,
+		&filter_shared_transaction, is_nat_enabled,
+		remote_listener_snapshot.firewall_enabled, &filter_shared_snapshot);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "Cannot read coherent shared filter settings for firewall rebuild (status=%d)",
+			   status);
+		errno = status;
+		return status;
+	}
+
 	/* Read optional PPPoE-MWAN detection before changing host networking. */
 	status = firewall_read_enabled_setting("pppoemwan_enable", &is_pppoemwan_enabled);
 	if (status != 0)
@@ -5110,16 +5066,10 @@ start_firewall_ex_locked(void)
 	 * Preserve legacy missing-key semantics, but do not confuse NVRAM I/O
 	 * failures with enabled services and weaken source validation. */
 	i_rp = 1;
-	status = firewall_read_match_setting("mr_enable_x", "1", 0,
-					     &is_multicast_enabled);
-	if (status != 0)
-		return status;
+	is_multicast_enabled = filter_shared_snapshot.multicast_enabled;
 	is_udpxy_disabled = !remote_listener_snapshot.udpxy_enabled;
 #if defined (APP_XUPNPD)
-	status = firewall_read_match_setting("xupnpd_enable_x", "0", 0,
-					     &is_xupnpd_disabled);
-	if (status != 0)
-		return status;
+	is_xupnpd_disabled = !filter_shared_snapshot.xupnpd_enabled;
 #endif
 	if (is_multicast_enabled || !is_udpxy_disabled
 #if defined (APP_XUPNPD)
@@ -5217,12 +5167,12 @@ start_firewall_ex_locked(void)
 	ipt_raw_rules();
 	if (!firewall_restore_transaction_ok(&firewall_core_restore_transaction))
 		goto firewall_restore_complete;
-	ipt_mangle_rules(man_if, wan_if, i_use_man);
+	ipt_mangle_rules(man_if, wan_if, i_use_man, &filter_shared_snapshot);
 	if (!firewall_restore_transaction_ok(&firewall_core_restore_transaction))
 		goto firewall_restore_complete;
 	errno = 0;
 	builder_result = ipt_nat_rules(man_if, man_ip, wan_if, wan_ip, lan_if, lan_ip, lan_net,
-			       i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);
+			       i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);
 	builder_errno = errno;
 	builder_error = firewall_restore_transaction_record_builder_status(
 		&firewall_core_restore_transaction, builder_result, builder_errno);
@@ -5235,7 +5185,7 @@ start_firewall_ex_locked(void)
 		goto firewall_restore_complete;
 	errno = 0;
 	builder_result = ipt_filter_rules(man_if, wan_if, lan_if, lan_ip, logaccept, logdrop,
-				  i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, dmz_ip);
+				  i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, dmz_ip);
 	builder_errno = errno;
 	builder_error = firewall_restore_transaction_record_builder_status(
 		&firewall_core_restore_transaction, builder_result, builder_errno);
@@ -5255,7 +5205,7 @@ start_firewall_ex_locked(void)
 	if (!firewall_restore_transaction_ok(&firewall_core_restore_transaction))
 		goto firewall_restore_complete;
 	errno = 0;
-	builder_result = ip6t_filter_rules(man_if, wan_if, lan_if, logaccept, logdrop, i_tcp_mss, &remote_listener_snapshot, &vpn_snapshot);
+	builder_result = ip6t_filter_rules(man_if, wan_if, lan_if, logaccept, logdrop, i_tcp_mss, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot);
 	builder_errno = errno;
 	builder_error = firewall_restore_transaction_record_builder_status(
 		&firewall_core_restore_transaction, builder_result, builder_errno);
