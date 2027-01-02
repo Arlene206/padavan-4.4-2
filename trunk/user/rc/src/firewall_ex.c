@@ -57,6 +57,7 @@
 #include "firewall_wan_ipv4_snapshot_policy.h"
 #include "wan_ipv4_startup_snapshot_policy.h"
 #include "firewall_vts_lport_policy.h"
+#include "firewall_vts_entry_snapshot_policy.h"
 #if defined (APP_ADBYBY)
 #include "firewall_adbyby_restore_policy.h"
 #endif
@@ -949,37 +950,7 @@ g_buf_alloc(char *g_buf_now)
 	return g_buf_now;
 }
 
-static const char *
-proto_conv(const char *proto_name, int idx)
-{
-    char nvram_name[64];
-    char *value = NULL;
-    int api_result, saved_errno, status, name_len;
 
-    if (!proto_name || !proto_name[0] || idx < 0) {
-        errno = EINVAL;
-        return NULL;
-    }
-    name_len = snprintf(nvram_name, sizeof(nvram_name), "%s%d", proto_name, idx);
-    if (name_len < 0 || name_len >= (int)sizeof(nvram_name)) {
-        errno = ERANGE;
-        return NULL;
-    }
-
-    errno = 0;
-    api_result = nvram_get_checked(nvram_name, &value);
-    saved_errno = errno;
-    status = firewall_nvram_read_status(api_result, saved_errno, value);
-    if (status != 0) {
-        errno = status;
-        return NULL;
-    }
-    if (api_result == 0)
-        value = "";
-
-    /* Missing/unrecognized values keep the historical TCP default. */
-    return firewall_vts_protocol_name(value);
-}
 
 static int
 firewall_read_string_setting_with_presence(const char *param_name,
@@ -2149,266 +2120,103 @@ include_lw_filter(FILE *fp, char *wan_if, char *logaccept, char *logdrop,
 	return (lw_items | lw_need_drop);
 }
 static int
-include_vts_filter(FILE *fp, char *lan_ip, char *logaccept, int num_entries, int forward_chain)
+include_vts_filter(FILE *fp, char *lan_ip, char *logaccept,
+                   const struct firewall_vts_entry_snapshot *snapshot,
+                   int forward_chain)
 {
-int i, proto_status, saved_errno, lport_status, lport_present, has_lport;
-	const char *proto, *lport_value, *lport;
-	char *protono = NULL, *port, *srcip, *dstip, *dtype;
-	char srcaddrs[64], dstports[32];
-
-	dtype = (forward_chain) ? "FORWARD" : "INPUT";
-
-	for (i = 0; i < num_entries; ++i)
-	{
-		g_buf_init();
-		srcaddrs[0] = 0;
-		
-		dstip = ip_conv("vts_ipaddr_x", i);
-		if (!dstip) {
-			saved_errno = errno ? errno : EIO;
-			logmessage(LOGNAME,
-				   "cannot read virtual-server destination %d; refusing incomplete IPv4 filter ruleset (errno=%d)",
-				   i, saved_errno);
-			errno = saved_errno;
-			return -1;
-		}
-		if (!firewall_ipv4_address_is_safe(dstip))
-			continue;
-		
-		if (forward_chain) {
-			if (strcmp(lan_ip, dstip) == 0)
-				continue;
-		} else {
-			if (strcmp(lan_ip, dstip) != 0)
-				continue;
-		}
-		
-		errno = 0;
-		srcip = iprange_ex_conv("vts_srcip_x", i);
-		saved_errno = errno;
-		proto_status = firewall_vts_optional_parse_read_status(
-			srcip != NULL, saved_errno);
-		if (proto_status != 0) {
-			logmessage(LOGNAME,
-				   "cannot read virtual-server source address %d; refusing incomplete IPv4 ruleset (errno=%d)",
-				   i, proto_status);
-			errno = proto_status;
-			return -1;
-		}
-		if (!srcip)
-			continue;
-		if (*srcip)
-			snprintf(srcaddrs, sizeof(srcaddrs), " -s %s", srcip);
-		
-		errno = 0;
-		proto = proto_conv("vts_proto_x", i);
-		saved_errno = errno;
-		proto_status = firewall_vts_required_read_status(
-			proto != NULL, saved_errno);
-		if (proto_status != 0) {
-			logmessage(LOGNAME,
-				   "cannot read virtual-server protocol %d; refusing incomplete IPv4 ruleset (errno=%d)",
-				   i, proto_status);
-			errno = proto_status;
-			return -1;
-		}
-		errno = 0;
-		port = portrange_conv("vts_port_x", i);
-		saved_errno = errno;
-		proto_status = firewall_vts_required_read_status(
-			port != NULL, saved_errno);
-		if (proto_status != 0) {
-			logmessage(LOGNAME,
-				   "cannot read virtual-server port %d; refusing incomplete IPv4 ruleset (errno=%d)",
-				   i, proto_status);
-			errno = proto_status;
-			return -1;
-		}
-		lport = "";
-		if (strcmp(proto, "other") == 0) {
-			errno = 0;
-			protono = portrange_conv("vts_protono_x", i);
-			saved_errno = errno;
-			proto_status = firewall_vts_required_read_status(
-				protono != NULL, saved_errno);
-			if (proto_status != 0) {
-				logmessage(LOGNAME,
-					   "cannot read virtual-server IP protocol %d; refusing incomplete IPv4 ruleset (errno=%d)",
-					   i, proto_status);
-				errno = proto_status;
-				return -1;
-			}
-			if (!firewall_ip_protocol_number_is_safe(protono))
-				continue;
-		} else {
-			lport_present = 0;
-			lport_value = NULL;
-			lport_status = firewall_read_indexed_string_setting_with_presence(
-				"vts_lport_x", i, &lport_value, &lport_present);
-			lport_status = firewall_vts_lport_read_status(
-				lport_status, lport_present, lport_value, &has_lport);
-			if (lport_status != 0) {
-				saved_errno = lport_status;
-				logmessage(LOGNAME,
-					   "cannot read virtual-server translation port %d; refusing incomplete IPv4 filter ruleset (errno=%d)",
-					   i, saved_errno);
-				errno = saved_errno;
-				return -1;
-			}
-			lport = has_lport ? lport_value : "";
-			if (!firewall_port_range_is_safe(port, 0) ||
-			    (has_lport && !firewall_port_number_is_safe(lport)))
-				continue;
-		}
-		
-		if (lport && strlen(lport)!=0)
-			snprintf(dstports, sizeof(dstports), "%s", lport);
-		else
-			snprintf(dstports, sizeof(dstports), "%s", port);
-		
-		if (*dstports) {
-			if (strcmp(proto, "tcp")==0 || strcmp(proto, "both")==0)
-				fprintf(fp, "-A %s -p %s%s -d %s --dport %s -j %s\n", dtype, "tcp", srcaddrs, dstip, dstports, logaccept);
-			
-			if (strcmp(proto, "udp")==0 || strcmp(proto, "both")==0)
-				fprintf(fp, "-A %s -p %s%s -d %s --dport %s -j %s\n", dtype, "udp", srcaddrs, dstip, dstports, logaccept);
-		}
-		
-		if (strcmp(proto, "other")==0) {
-			if (*protono)
-				fprintf(fp, "-A %s -p %s%s -d %s -j %s\n", dtype, protono, srcaddrs, dstip, logaccept);
-		}
-	}
-
-	return 0;
+    int i;
+    const struct firewall_vts_entry *entry;
+    const char *dtype;
+    char srcaddrs[64], dstports[FIREWALL_VTS_ENTRY_PORT_SIZE];
+    if (!snapshot || snapshot->entry_count < 0 ||
+        snapshot->entry_count > FIREWALL_VTS_ENTRY_MAX || !lan_ip || !logaccept) {
+        errno = EINVAL;
+        return -1;
+    }
+    dtype = forward_chain ? "FORWARD" : "INPUT";
+    for (i = 0; i < snapshot->entry_count; ++i) {
+        entry = &snapshot->entries[i];
+        if (!entry->active)
+            continue;
+        if (forward_chain) {
+            if (strcmp(lan_ip, entry->destination) == 0)
+                continue;
+        } else if (strcmp(lan_ip, entry->destination) != 0) {
+            continue;
+        }
+        srcaddrs[0] = '\0';
+        if (entry->source_range[0])
+            snprintf(srcaddrs, sizeof(srcaddrs), " -s %s", entry->source_range);
+        if (entry->has_translation_port)
+            snprintf(dstports, sizeof(dstports), "%s", entry->translated_port);
+        else
+            snprintf(dstports, sizeof(dstports), "%s", entry->external_port);
+        if (dstports[0]) {
+            if (entry->protocol == FIREWALL_VTS_ENTRY_TCP ||
+                entry->protocol == FIREWALL_VTS_ENTRY_BOTH)
+                fprintf(fp, "-A %s -p tcp%s -d %s --dport %s -j %s\n",
+                        dtype, srcaddrs, entry->destination, dstports, logaccept);
+            if (entry->protocol == FIREWALL_VTS_ENTRY_UDP ||
+                entry->protocol == FIREWALL_VTS_ENTRY_BOTH)
+                fprintf(fp, "-A %s -p udp%s -d %s --dport %s -j %s\n",
+                        dtype, srcaddrs, entry->destination, dstports, logaccept);
+        }
+        if (entry->protocol == FIREWALL_VTS_ENTRY_OTHER && entry->ip_protocol[0])
+            fprintf(fp, "-A %s -p %s%s -d %s -j %s\n", dtype,
+                    entry->ip_protocol, srcaddrs, entry->destination, logaccept);
+    }
+    return 0;
 }
 
 static int
-include_vts_nat(FILE *fp, int num_entries)
+include_vts_nat(FILE *fp,
+                const struct firewall_vts_entry_snapshot *snapshot)
 {
-int i, proto_status, saved_errno, lport_status, lport_present, has_lport;
-	const char *proto, *lport_value, *lport;
-	char *protono = NULL, *port, *srcip, *dstip, *dtype;
-	char srcaddrs[64];
-
-	dtype = IPT_CHAIN_NAME_VSERVER;
-
-	for (i = 0; i < num_entries; ++i)
-	{
-		g_buf_init();
-		srcaddrs[0] = 0;
-		
-		dstip = ip_conv("vts_ipaddr_x", i);
-		if (!dstip) {
-			saved_errno = errno ? errno : EIO;
-			logmessage(LOGNAME,
-				   "cannot read virtual-server destination %d; refusing incomplete IPv4 NAT ruleset (errno=%d)",
-				   i, saved_errno);
-			errno = saved_errno;
-			return -1;
-		}
-		if (!firewall_ipv4_address_is_safe(dstip))
-			continue;
-		
-		errno = 0;
-		srcip = iprange_ex_conv("vts_srcip_x", i);
-		saved_errno = errno;
-		proto_status = firewall_vts_optional_parse_read_status(
-			srcip != NULL, saved_errno);
-		if (proto_status != 0) {
-			logmessage(LOGNAME,
-				   "cannot read virtual-server source address %d; refusing incomplete IPv4 ruleset (errno=%d)",
-				   i, proto_status);
-			errno = proto_status;
-			return -1;
-		}
-		if (!srcip)
-			continue;
-		if (*srcip)
-			snprintf(srcaddrs, sizeof(srcaddrs), " -s %s", srcip);
-		
-		errno = 0;
-		proto = proto_conv("vts_proto_x", i);
-		saved_errno = errno;
-		proto_status = firewall_vts_required_read_status(
-			proto != NULL, saved_errno);
-		if (proto_status != 0) {
-			logmessage(LOGNAME,
-				   "cannot read virtual-server protocol %d; refusing incomplete IPv4 ruleset (errno=%d)",
-				   i, proto_status);
-			errno = proto_status;
-			return -1;
-		}
-		errno = 0;
-		port = portrange_conv("vts_port_x", i);
-		saved_errno = errno;
-		proto_status = firewall_vts_required_read_status(
-			port != NULL, saved_errno);
-		if (proto_status != 0) {
-			logmessage(LOGNAME,
-				   "cannot read virtual-server port %d; refusing incomplete IPv4 ruleset (errno=%d)",
-				   i, proto_status);
-			errno = proto_status;
-			return -1;
-		}
-		lport = "";
-		if (strcmp(proto, "other") == 0) {
-			errno = 0;
-			protono = portrange_conv("vts_protono_x", i);
-			saved_errno = errno;
-			proto_status = firewall_vts_required_read_status(
-				protono != NULL, saved_errno);
-			if (proto_status != 0) {
-				logmessage(LOGNAME,
-					   "cannot read virtual-server IP protocol %d; refusing incomplete IPv4 ruleset (errno=%d)",
-					   i, proto_status);
-				errno = proto_status;
-				return -1;
-			}
-			if (!firewall_ip_protocol_number_is_safe(protono))
-				continue;
-		} else {
-			lport_present = 0;
-			lport_value = NULL;
-			lport_status = firewall_read_indexed_string_setting_with_presence(
-				"vts_lport_x", i, &lport_value, &lport_present);
-			lport_status = firewall_vts_lport_read_status(
-				lport_status, lport_present, lport_value, &has_lport);
-			if (lport_status != 0) {
-				saved_errno = lport_status;
-				logmessage(LOGNAME,
-					   "cannot read virtual-server translation port %d; refusing incomplete IPv4 NAT ruleset (errno=%d)",
-					   i, saved_errno);
-				errno = saved_errno;
-				return -1;
-			}
-			lport = has_lport ? lport_value : "";
-			if (!firewall_port_range_is_safe(port, 0) ||
-			    (has_lport && !firewall_port_number_is_safe(lport)))
-				continue;
-		}
-		
-		if (strcmp(proto, "tcp")==0 || strcmp(proto, "both") == 0) {
-			if (lport && strlen(lport)!=0 && strcmp(port, lport)!=0)
-				fprintf(fp, "-A %s -p %s%s --dport %s -j DNAT --to-destination %s:%s\n", dtype, "tcp", srcaddrs, port, dstip, lport);
-			else
-				fprintf(fp, "-A %s -p %s%s --dport %s -j DNAT --to %s\n", dtype, "tcp", srcaddrs, port, dstip);
-		}
-		
-		if (strcmp(proto, "udp")==0 || strcmp(proto, "both") == 0) {
-			if (lport && strlen(lport)!=0 && strcmp(port, lport)!=0)
-				fprintf(fp, "-A %s -p %s%s --dport %s -j DNAT --to-destination %s:%s\n", dtype, "udp", srcaddrs, port, dstip, lport);
-			else
-				fprintf(fp, "-A %s -p %s%s --dport %s -j DNAT --to %s\n", dtype, "udp", srcaddrs, port, dstip);
-		}
-		
-		if (strcmp(proto, "other") == 0) {
-			if (*protono)
-				fprintf(fp, "-A %s -p %s%s -j DNAT --to %s\n", dtype, protono, srcaddrs, dstip);
-		}
-	}
-
-	return 0;
+    int i;
+    const struct firewall_vts_entry *entry;
+    char srcaddrs[64];
+    if (!snapshot || snapshot->entry_count < 0 ||
+        snapshot->entry_count > FIREWALL_VTS_ENTRY_MAX) {
+        errno = EINVAL;
+        return -1;
+    }
+    for (i = 0; i < snapshot->entry_count; ++i) {
+        entry = &snapshot->entries[i];
+        if (!entry->active)
+            continue;
+        srcaddrs[0] = '\0';
+        if (entry->source_range[0])
+            snprintf(srcaddrs, sizeof(srcaddrs), " -s %s", entry->source_range);
+        if (entry->protocol == FIREWALL_VTS_ENTRY_TCP ||
+            entry->protocol == FIREWALL_VTS_ENTRY_BOTH) {
+            if (entry->has_translation_port &&
+                strcmp(entry->external_port, entry->translated_port) != 0)
+                fprintf(fp, "-A %s -p tcp%s --dport %s -j DNAT --to-destination %s:%s\n",
+                        IPT_CHAIN_NAME_VSERVER, srcaddrs, entry->external_port,
+                        entry->destination, entry->translated_port);
+            else
+                fprintf(fp, "-A %s -p tcp%s --dport %s -j DNAT --to %s\n",
+                        IPT_CHAIN_NAME_VSERVER, srcaddrs, entry->external_port,
+                        entry->destination);
+        }
+        if (entry->protocol == FIREWALL_VTS_ENTRY_UDP ||
+            entry->protocol == FIREWALL_VTS_ENTRY_BOTH) {
+            if (entry->has_translation_port &&
+                strcmp(entry->external_port, entry->translated_port) != 0)
+                fprintf(fp, "-A %s -p udp%s --dport %s -j DNAT --to-destination %s:%s\n",
+                        IPT_CHAIN_NAME_VSERVER, srcaddrs, entry->external_port,
+                        entry->destination, entry->translated_port);
+            else
+                fprintf(fp, "-A %s -p udp%s --dport %s -j DNAT --to %s\n",
+                        IPT_CHAIN_NAME_VSERVER, srcaddrs, entry->external_port,
+                        entry->destination);
+        }
+        if (entry->protocol == FIREWALL_VTS_ENTRY_OTHER && entry->ip_protocol[0])
+            fprintf(fp, "-A %s -p %s%s -j DNAT --to %s\n",
+                    IPT_CHAIN_NAME_VSERVER, entry->ip_protocol,
+                    srcaddrs, entry->destination);
+    }
+    return 0;
 }
 
 static void
@@ -2500,6 +2308,7 @@ ipt_filter_rules(char *man_if, char *wan_if, char *lan_if, char *lan_ip,
                  const struct firewall_vpn_snapshot *vpn_snapshot,
                   const struct firewall_filter_shared_snapshot *shared_snapshot,
                   const struct firewall_aux_service_snapshot *aux_snapshot,
+                  const struct firewall_vts_entry_snapshot *vts_snapshot,
                   const char *dmz_ip)
 {
 FILE *fp;
@@ -2508,7 +2317,7 @@ FILE *fp;
 	int ret, lw_status, lw_schedule_status, wport, lport, saved_errno, vpn_lease_lock_fd = -1;
 	int vts_status;
 	int is_dos_enabled, is_fw_enabled, is_logaccept, is_logdrop;
-	int is_vts_enabled = 0, i_vts_count = 0;
+	int is_vts_enabled = 0;
 	int is_lw_need_drop = 0, i_lw_count = 0, i_url_count = 0;
 	int i_mac_filter_count = 0;
 	int is_url_enabled, is_url_inverse, is_lwf_enabled, is_mac_filter_drop;
@@ -2562,7 +2371,7 @@ FILE *fp;
 
 	ret = 0;
 	i_bfplimit_ref = 0;
-	if (!remote_snapshot || !vpn_snapshot || !shared_snapshot || !aux_snapshot)
+	if (!remote_snapshot || !vpn_snapshot || !shared_snapshot || !aux_snapshot || !vts_snapshot)
 		return firewall_restore_transaction_encode_builder_error(EINVAL);
 	is_fw_enabled = remote_snapshot->firewall_enabled;
 	is_udpxy_enabled = remote_snapshot->udpxy_enabled;
@@ -2615,7 +2424,6 @@ FILE *fp;
 #endif
 	is_battlenet_enabled = aux_snapshot->battlenet_enabled;
 	is_vts_enabled = aux_snapshot->vts_enabled;
-	i_vts_count = aux_snapshot->vts_entry_count;
 	if (is_fw_enabled) {
 #if defined (APP_TRMD)
 		is_trmd_supported = aux_snapshot->trmd_supported;
@@ -2897,7 +2705,7 @@ FILE *fp;
 		/* add Virtual Server rules for router host */
 		if (is_nat_enabled && is_vts_enabled) {
 			vts_status = include_vts_filter(fp, lan_ip, logaccept,
-						       i_vts_count, 0);
+						       vts_snapshot, 0);
 			if (vts_status != 0) {
 			saved_errno = errno ? errno : EIO;
 			logmessage(LOGNAME,
@@ -3137,7 +2945,7 @@ FILE *fp;
 			/* Accept to Virtual Servers */
 			if (is_vts_enabled) {
 				vts_status = include_vts_filter(fp, lan_ip, logaccept,
-							       i_vts_count, 1);
+							       vts_snapshot, 1);
 				if (vts_status != 0) {
 			saved_errno = errno ? errno : EIO;
 			logmessage(LOGNAME,
@@ -4059,6 +3867,7 @@ ipt_nat_rules(char *man_if, char *man_ip,
               const struct firewall_vpn_snapshot *vpn_snapshot,
               const struct firewall_filter_shared_snapshot *shared_snapshot,
               const struct firewall_aux_service_snapshot *aux_snapshot,
+              const struct firewall_vts_entry_snapshot *vts_snapshot,
               const char *dmz_ip)
 {
 FILE *fp;
@@ -4105,7 +3914,7 @@ FILE *fp;
 #if defined (USE_IPV6)
 	int ipv6_type;
 #endif
-	int is_vts_enabled = 0, i_vts_count = 0;
+	int is_vts_enabled = 0;
 #if defined (APP_SSHD)
 	int is_sshd_enabled = 1;
 #endif
@@ -4118,7 +3927,7 @@ FILE *fp;
 	int i_vpnc_ov_prot = 0, i_vpnc_ov_port = 1194;
 #endif
 
-	if (!remote_snapshot || !vpn_snapshot || !shared_snapshot || !aux_snapshot)
+	if (!remote_snapshot || !vpn_snapshot || !shared_snapshot || !aux_snapshot || !vts_snapshot)
 		return firewall_restore_transaction_encode_builder_error(EINVAL);
 	is_fw_enabled = remote_snapshot->firewall_enabled;
 	i_http_proto = remote_snapshot->http_proto;
@@ -4164,7 +3973,6 @@ FILE *fp;
 
 	is_battlenet_enabled = aux_snapshot->battlenet_enabled;
 	is_vts_enabled = aux_snapshot->vts_enabled;
-	i_vts_count = aux_snapshot->vts_entry_count;
 #if defined (APP_TRMD)
 	is_trmd_supported = aux_snapshot->trmd_supported;
 	is_trmd_enabled = aux_snapshot->trmd_enabled;
@@ -4396,7 +4204,7 @@ FILE *fp;
 		
 		/* Port Forwarding (Virtual Server) mappings */
 		if (is_vts_enabled) {
-			vts_status = include_vts_nat(fp, i_vts_count);
+			vts_status = include_vts_nat(fp, vts_snapshot);
 			if (vts_status != 0) {
 			saved_errno = errno ? errno : EIO;
 			logmessage(LOGNAME,
@@ -4700,6 +4508,8 @@ start_firewall_ex_locked(void)
 	struct nvram_transaction filter_shared_transaction;
 	struct firewall_aux_service_snapshot aux_service_snapshot;
 	struct nvram_transaction aux_service_transaction;
+	struct firewall_vts_entry_snapshot vts_entry_snapshot;
+	struct nvram_transaction vts_entry_transaction;
 	struct firewall_wan_ipv4_snapshot wan_ipv4_snapshot;
 	struct nvram_transaction wan_ipv4_transaction;
 	char dmz_ip[16] = {0};
@@ -4942,6 +4752,26 @@ start_firewall_ex_locked(void)
 		return status;
 	}
 
+	/*
+	 * NAT and IPv4 INPUT/FORWARD rules consume the same immutable VTS rows.
+	 * The auxiliary snapshot already owns the enable gate and entry count.
+	 */
+	status = firewall_vts_entry_snapshot_read(
+		firewall_nvram_transaction_begin,
+		firewall_nvram_transaction_get,
+		firewall_nvram_transaction_end,
+		&vts_entry_transaction,
+		aux_service_snapshot.vts_enabled ?
+			aux_service_snapshot.vts_entry_count : 0,
+		&vts_entry_snapshot);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "Cannot read coherent virtual-server firewall entries (status=%d)",
+			   status);
+		errno = status;
+		return status;
+	}
+
 	/* Read optional PPPoE-MWAN detection before changing host networking. */
 	status = firewall_read_enabled_setting("pppoemwan_enable", &is_pppoemwan_enabled);
 	if (status != 0)
@@ -5063,7 +4893,7 @@ start_firewall_ex_locked(void)
 		goto firewall_restore_complete;
 	errno = 0;
 	builder_result = ipt_nat_rules(man_if, man_ip, wan_if, wan_ip, lan_if, lan_ip, lan_net,
-			       i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, dmz_ip);
+			       i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, &vts_entry_snapshot, dmz_ip);
 	builder_errno = errno;
 	builder_error = firewall_restore_transaction_record_builder_status(
 		&firewall_core_restore_transaction, builder_result, builder_errno);
@@ -5076,7 +4906,7 @@ start_firewall_ex_locked(void)
 		goto firewall_restore_complete;
 	errno = 0;
 	builder_result = ipt_filter_rules(man_if, wan_if, lan_if, lan_ip, logaccept, logdrop,
-				  i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, dmz_ip);
+				  i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, &vpn_snapshot, &filter_shared_snapshot, &aux_service_snapshot, &vts_entry_snapshot, dmz_ip);
 	builder_errno = errno;
 	builder_error = firewall_restore_transaction_record_builder_status(
 		&firewall_core_restore_transaction, builder_result, builder_errno);

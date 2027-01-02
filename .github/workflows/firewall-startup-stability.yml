@@ -41,6 +41,8 @@ on:
       - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/firewall_vts_lport_policy.h"
       - "trunk/user/rc/src/tests/firewall_vts_lport_policy.c"
+      - "trunk/user/rc/src/firewall_vts_entry_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/firewall_vts_entry_snapshot_policy.c"
       - "trunk/user/rc/src/services.c"
       - "scripts/check_firewall_adbyby_listener.py"
       - "trunk/user/rc/src/services_ex.c"
@@ -152,6 +154,8 @@ on:
       - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/firewall_vts_lport_policy.h"
       - "trunk/user/rc/src/tests/firewall_vts_lport_policy.c"
+      - "trunk/user/rc/src/firewall_vts_entry_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/firewall_vts_entry_snapshot_policy.c"
       - "trunk/user/rc/src/services.c"
       - "scripts/check_firewall_adbyby_listener.py"
       - "trunk/user/rc/src/services_ex.c"
@@ -431,6 +435,12 @@ jobs:
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src trunk/user/rc/src/tests/firewall_aux_service_snapshot_policy.c -o "$RUNNER_TEMP/firewall-aux-service-snapshot"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/firewall-aux-service-snapshot"
+
+      - name: Compile and run firewall VTS per-entry NVRAM snapshot regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src trunk/user/rc/src/tests/firewall_vts_entry_snapshot_policy.c -o "$RUNNER_TEMP/firewall-vts-entry-snapshot"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/firewall-vts-entry-snapshot"
 
       - name: Compile and run firewall VPN NVRAM snapshot regression
         run: |
@@ -1589,7 +1599,6 @@ jobs:
           assert "firewall_vts_entry_count_is_safe(65)" in filter_test
           vts_snapshot_fields = (
               "is_vts_enabled = aux_snapshot->vts_enabled;",
-              "i_vts_count = aux_snapshot->vts_entry_count;",
           )
           for signature, builder in (("IPv4 filter", ipv4_filter),
                                      ("IPv4 NAT", nat_builder)):
@@ -1601,12 +1610,21 @@ jobs:
               assert 'nvram_match("vts_enable_x", "1")' not in builder, signature
           vts_filter_builder = body(firewall_source, "include_vts_filter(FILE *fp")
           vts_nat_builder = body(firewall_source, "include_vts_nat(FILE *fp")
-          assert "include_vts_filter(FILE *fp, char *lan_ip, char *logaccept, int num_entries, int forward_chain)" in firewall_source
-          assert "include_vts_nat(FILE *fp, int num_entries)" in firewall_source
+          assert "include_vts_filter(FILE *fp, char *lan_ip, char *logaccept, const struct firewall_vts_entry_snapshot *snapshot, int forward_chain)" in " ".join(firewall_source.split())
+          assert "include_vts_nat(FILE *fp, const struct firewall_vts_entry_snapshot *snapshot)" in " ".join(firewall_source.split())
           for signature, builder in (("VTS filter", vts_filter_builder),
                                      ("VTS NAT", vts_nat_builder)):
-              assert "for (i = 0; i < num_entries; ++i)" in builder, signature
-              assert 'foreach_x("vts_num_x")' not in builder, signature
+              assert "for (i = 0; i < snapshot->entry_count; ++i)" in builder, signature
+              assert "entry = &snapshot->entries[i];" in builder, signature
+              assert "if (!entry->active)" in builder, signature
+              for direct_reader in ("ip_conv(", "iprange_ex_conv(", "proto_conv(",
+                                    "portrange_conv(", "firewall_read_indexed_string_setting("):
+                  assert direct_reader not in builder, (signature, direct_reader)
+          vts_snapshot_reader = "firewall_vts_entry_snapshot_read("
+          assert vts_snapshot_reader in startup_source
+          assert startup_source.index(vts_snapshot_reader) < startup_source.index(
+              'set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)')
+          assert "aux_service_snapshot.vts_entry_count : 0" in startup_source
           nat_dmz = nat_builder
           aux_listener_fields = (
               "is_trmd_supported = aux_snapshot->trmd_supported;",
@@ -1781,18 +1799,17 @@ jobs:
           assert 'nvram_match("fw_enable_x", "1")' not in firewall_source
           assert "i_ov_prot" not in firewall_source
           assert "firewall_nvram_read_status(api_result, saved_errno, value)" in firewall_source
-          vts_proto_at = firewall_source.index("proto_conv(")
-          vts_proto_end = firewall_source.index("\nstatic", vts_proto_at)
-          vts_proto_reader = firewall_source[vts_proto_at:vts_proto_end]
-          assert "nvram_get_checked(nvram_name, &value)" in vts_proto_reader
-          assert "firewall_nvram_read_status(api_result, saved_errno, value)" in vts_proto_reader
-          assert "return firewall_vts_protocol_name(value);" in vts_proto_reader
-          assert "nvram_safe_get" not in vts_proto_reader
-          assert firewall_source.count('proto = proto_conv("vts_proto_x", i);') == 2
-          # Checked VTS protocol failures must abort table staging, not skip an
-          # entry that could later fall through to an unrelated DMZ catch-all.
-          assert firewall_source.count("firewall_vts_required_read_status(") >= 6
-          assert "cannot read virtual-server protocol %d; refusing incomplete IPv4 ruleset" in firewall_source
+          vts_row_policy = Path("trunk/user/rc/src/firewall_vts_entry_snapshot_policy.h").read_text()
+          vts_row_test = Path("trunk/user/rc/src/tests/firewall_vts_entry_snapshot_policy.c").read_text()
+          assert "firewall_vts_entry_read_indexed_value(" in vts_row_policy
+          for key in ("vts_ipaddr_x", "vts_srcip_x", "vts_proto_x",
+                      "vts_port_x", "vts_protono_x", "vts_lport_x"):
+              assert '"' + key + '"' in vts_row_policy
+          assert "firewall_vts_lport_read_status(" in vts_row_policy
+          assert "test_rows_share_one_nvram_generation" in vts_row_test
+          assert "test_each_checked_read_failure_closes_and_discards" in vts_row_test
+          assert "firewall_vts_entry_snapshot_read(" in firewall_source
+          assert "proto_conv(" not in firewall_source
           vts_entry_policy = Path("trunk/user/rc/src/firewall_vts_lport_policy.h").read_text()
           vts_entry_test = Path("trunk/user/rc/src/tests/firewall_vts_lport_policy.c").read_text()
           assert "firewall_vts_required_read_status" in vts_entry_policy
@@ -2251,6 +2268,8 @@ jobs:
               "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c",
               "trunk/user/rc/src/firewall_wan_ipv4_snapshot_policy.h",
               "trunk/user/rc/src/firewall_aux_service_snapshot_policy.h",
+              "trunk/user/rc/src/firewall_vts_entry_snapshot_policy.h",
+              "trunk/user/rc/src/tests/firewall_vts_entry_snapshot_policy.c",
               "trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c",
               "trunk/user/rc/src/tests/firewall_aux_service_snapshot_policy.c",
               "trunk/user/rc/src/firewall_lifecycle_lock.h",
