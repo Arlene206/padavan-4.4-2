@@ -120,7 +120,9 @@ Misc options:
 //usage:     "\n	-q		Quiet"
 //usage:	)
 
+#include <grp.h>
 #include <limits.h>
+#include <pwd.h>
 #include <sys/resource.h>
 
 /* Override ENABLE_FEATURE_PIDFILE */
@@ -1001,7 +1003,26 @@ int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)
 	if (opt & OPT_MAKEPID)
 		start_stop_daemon_write_pidfile(pidfile);
 	if (opt & OPT_c) {
-		if (ugid.gid != (gid_t) -1 && setgid(ugid.gid) != 0) {
+		struct passwd *passwd_entry = NULL;
+		const char *group_user = NULL;
+		gid_t group_id = ugid.gid;
+
+		if (ugid.uid != (uid_t) -1) {
+			passwd_entry = getpwuid(ugid.uid);
+			if (passwd_entry) {
+				group_user = passwd_entry->pw_name;
+				if (group_id == (gid_t) -1)
+					group_id = passwd_entry->pw_gid;
+			}
+		}
+		if (start_stop_daemon_prepare_supplementary_groups(
+			    group_user, group_id, initgroups, setgroups) != 0) {
+			int saved_error = errno ? errno : EIO;
+			start_stop_daemon_remove_pidfile(pidfile);
+			errno = saved_error;
+			bb_perror_msg_and_die("set supplementary groups");
+		}
+		if (group_id != (gid_t) -1 && setgid(group_id) != 0) {
 			int saved_error = errno ? errno : EIO;
 			start_stop_daemon_remove_pidfile(pidfile);
 			errno = saved_error;

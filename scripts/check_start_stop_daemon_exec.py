@@ -9,6 +9,8 @@ POLICY = (BB / "include/start_stop_daemon_exec_policy.h").read_text(encoding="ut
 TEST = (BB / "libbb/tests/start_stop_daemon_exec_path_policy.c").read_text(encoding="utf-8")
 PID_POLICY = (BB / "include/start_stop_daemon_pid_policy.h").read_text(encoding="utf-8")
 PID_TEST = (BB / "libbb/tests/start_stop_daemon_pid_policy.c").read_text(encoding="utf-8")
+USER_POLICY = (BB / "include/start_stop_daemon_user_policy.h").read_text(encoding="utf-8")
+USER_TEST = (BB / "libbb/tests/start_stop_daemon_user_policy.c").read_text(encoding="utf-8")
 WORKFLOW = (ROOT / ".github/workflows/start-stop-daemon-exec-regression.yml").read_text(encoding="utf-8")
 
 
@@ -74,6 +76,22 @@ for signature, pid_expr in (
     assert "start_stop_daemon_match_result(pid_matches_options(" not in match_body
 assert "test_match_errno_is_captured_after_predicate" in PID_TEST
 assert "start_stop_daemon_match_result(int status, int error)" in PID_POLICY
+
+# -c must replace inherited supplementary groups before changing primary credentials.
+group_policy = function_body(USER_POLICY, "start_stop_daemon_prepare_supplementary_groups(")
+assert "initgroups_call(user_name, primary_gid)" in group_policy
+assert "setgroups_call(0U, NULL)" in group_policy
+credential_drop = SOURCE[SOURCE.index("if (opt & OPT_c)"):]
+assert credential_drop.index("start_stop_daemon_prepare_supplementary_groups(") < credential_drop.index("setgid(group_id)") < credential_drop.index("setuid(ugid.uid)")
+assert "group_user, group_id, initgroups, setgroups" in credential_drop
+for token in (
+    "test_named_user_rebuilds_supplementary_groups",
+    "test_numeric_uid_clears_inherited_supplementary_groups",
+    "test_initgroups_failure_is_fatal",
+    "test_setgroups_failure_is_fatal",
+    "test_missing_group_callback_is_rejected",
+):
+    assert token in USER_TEST, f"missing supplementary-group regression: {token}"
 
 for token in (
     "test_stable_expected_executable_matches",
