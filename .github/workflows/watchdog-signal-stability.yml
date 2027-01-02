@@ -253,9 +253,9 @@ jobs:
 
           scheduler = body(watchdog, "watchdog_wireless_band_timecheck(")
           compact = "".join(scheduler.split())
-          assert "wireless_radio_schedule_state_status(" in compact
-          assert "wireless_guest_allowed_status(" in compact
-          guest_allowed = compact.index("wireless_guest_allowed_status(")
+          assert "wireless_watchdog_schedule_snapshot_status(" in compact
+          assert "status=radio_status;" in compact
+          guest_allowed = compact.index("status=guest_status;")
           main_ap_probe = compact.index("wireless_guest_main_ap_state_status(", guest_allowed)
           guest_parent_gate = compact.index("watchdog_wireless_guest_main_ready_status(", main_ap_probe)
           guest_state_change = compact.index("watchdog_wireless_state_change(", guest_parent_gate)
@@ -312,8 +312,9 @@ jobs:
 
           cache = body(watchdog, "watchdog_update_wireless_cache(")
           cache_compact = "".join(cache.split())
-          assert "wireless_radio_schedule_state_status(" in cache_compact
-          assert "wireless_guest_allowed_status(" in cache_compact
+          assert "wireless_watchdog_schedule_snapshot_status(" in cache_compact
+          assert "status=radio_status;" in cache_compact
+          assert "status=guest_status;" in cache_compact
           assert "watchdog_wireless_state_snapshot(" in cache_compact
           assert cache_compact.index("if(status!=0)") < cache_compact.index("svcStatus[radio_item]=radio_state;")
           assert "nvram_set_int_temp(reload_key,0)" in cache_compact
