@@ -8,6 +8,15 @@ real_rm=$(command -v rm)
 real_mkdir=$(command -v mkdir)
 original_path=$PATH
 trap 'status=$?; "$real_rm" -rf "$sandbox"; exit "$status"' EXIT HUP INT TERM
+rwfs2ubi_source="$repo_root/trunk/user/scripts/files/sbin/rwfs2ubi.sh"
+grep -Fqx 'operation_lock_dir=/var/lock/rwfs2ubi' "$rwfs2ubi_source" || {
+	echo "RWFS conversion must use its boot-provisioned private lock namespace" >&2
+	exit 1
+}
+if grep -Fq 'operation_lock_dir=/tmp/.rwfs2ubi' "$rwfs2ubi_source"; then
+	echo "RWFS conversion still creates its lock directory beneath sticky /tmp" >&2
+	exit 1
+fi
 
 fail()
 {

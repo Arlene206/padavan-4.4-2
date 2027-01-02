@@ -19,6 +19,7 @@ frp_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/frp || exit 1' "$dev_in
 wireguard_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/wireguard || exit 1' "$dev_init_source" | cut -d: -f1)
 zerotier_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/zerotier || exit 1' "$dev_init_source" | cut -d: -f1)
 adguardhome_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/adguardhome || exit 1' "$dev_init_source" | cut -d: -f1)
+rwfs2ubi_lock_dir_line=$(grep -nF 'required_dir 700 /var/lock/rwfs2ubi || exit 1' "$dev_init_source" | cut -d: -f1)
 detect_wan_lock_line=$(grep -nF 'required_lock_file /tmp/detect_wan.lock || exit 1' "$dev_init_source" | cut -d: -f1)
 detect_link_lock_line=$(grep -nF 'required_lock_file /tmp/detect_link.lock || exit 1' "$dev_init_source" | cut -d: -f1)
 detect_internet_lock_line=$(grep -nF 'required_lock_file /tmp/detect_internet.lock || exit 1' "$dev_init_source" | cut -d: -f1)
@@ -217,10 +218,20 @@ required_dir 700 /var/lock/zerotier
   echo "AdGuardHome private lock namespace must be provisioned before mdev coldplug" >&2
   exit 72
 }
+[ -n "$rwfs2ubi_lock_dir_line" ] &&
+[ "$adguardhome_lock_dir_line" -lt "$rwfs2ubi_lock_dir_line" ] &&
+[ "$rwfs2ubi_lock_dir_line" -lt "$mdev_scan_line" ] || {
+  echo "RWFS conversion lock namespace must be provisioned before mdev coldplug" >&2
+  exit 76
+}
 required_dir 700 /var/lock/adguardhome
 [ "$mkdir_calls" -eq 10 ] && [ "$chmod_calls" -eq 8 ] || exit 73
 [ "$mkdir_last_args" = "-p /var/lock/adguardhome" ] || exit 74
 [ "$chmod_last_args" = "700 /var/lock/adguardhome" ] || exit 75
+required_dir 700 /var/lock/rwfs2ubi
+[ "$mkdir_calls" -eq 11 ] && [ "$chmod_calls" -eq 9 ] || exit 77
+[ "$mkdir_last_args" = "-p /var/lock/rwfs2ubi" ] || exit 78
+[ "$chmod_last_args" = "700 /var/lock/rwfs2ubi" ] || exit 79
 
 # Mirror the boot-created /var/lock/storage.lock using the same helper.
 required_lock_file "$tmpdir/storage.lock"

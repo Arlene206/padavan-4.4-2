@@ -41,6 +41,7 @@ file_lock_source = (root / "trunk/user/shared/src/bin_sem_asus.c").read_text()
 file_lock_directory_policy = (root / "trunk/user/shared/src/file_lock_directory_policy.h").read_text()
 storage_operation_lock = (root / "trunk/user/rc/src/storage_operation_lock.h").read_text()
 mtd_storage_script = (root / "trunk/user/scripts/files/sbin/mtd_storage.sh").read_text()
+rwfs2ubi_script = (root / "trunk/user/scripts/files/sbin/rwfs2ubi.sh").read_text()
 copyscripts = (root / "trunk/user/scripts/files/usr/bin/copyscripts.sh").read_text()
 workflow = (root / ".github/workflows/process-lifecycle-regression.yml").read_text()
 mdev_workflow = (root / ".github/workflows/init-mdev-security.yml").read_text()
@@ -218,6 +219,8 @@ storage_lock_provision = normalized.index(
     "required_lock_file /var/lock/storage.lock || exit 1")
 adguardhome_lock_dir_provision = normalized.index(
     "required_dir 700 /var/lock/adguardhome || exit 1")
+rwfs2ubi_lock_dir_provision = normalized.index(
+    "required_dir 700 /var/lock/rwfs2ubi || exit 1")
 var_mount = normalized.index(
     "required_mount -t tmpfs tmpfs /var -o size=$size_var,mode=0755 || exit 1"
 )
@@ -248,8 +251,10 @@ assert '#define BIN_SEM_LOCK_DIR "/var/lock"' in file_lock_source
 assert '#define STORAGE_OPERATION_LOCK_TAG "storage"' in storage_operation_lock
 assert "file_lock_directory_policy_validate(&lock_dir_status)" in file_lock
 assert 'path_length = snprintf(fn, sizeof(fn), "%s/%s.lock", BIN_SEM_LOCK_DIR, tag);' in file_lock_compact
-assert var_mount < var_run_guard < var_lock_guard < storage_lock_provision < adguardhome_lock_dir_provision < mdev_scan, (
-    "storage and AdGuardHome private lock namespaces must be root-provisioned before coldplug")
+assert var_mount < var_run_guard < var_lock_guard < storage_lock_provision < adguardhome_lock_dir_provision < rwfs2ubi_lock_dir_provision < mdev_scan, (
+    "storage, AdGuardHome and RWFS private lock namespaces must be root-provisioned before coldplug")
+assert "operation_lock_dir=/var/lock/rwfs2ubi" in rwfs2ubi_script
+assert "operation_lock_dir=/tmp/.rwfs2ubi" not in rwfs2ubi_script
 assert tmp_guard < dhcp_route_state_provision < watchdog_lock_provision < mdev_scan, (
     "DHCP route ownership namespace must be root-provisioned before coldplug"
 )

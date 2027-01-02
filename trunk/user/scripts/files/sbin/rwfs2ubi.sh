@@ -24,13 +24,13 @@ if [ ! -r "$proc_mtd" ]; then
 fi
 
 # Serialize destructive conversion so concurrent invocations cannot race.
-operation_lock_dir=/tmp/.rwfs2ubi
+operation_lock_dir=/var/lock/rwfs2ubi
 operation_lock_file="$operation_lock_dir/.rwfs2ubi.lock"
 process_uid=$(id -u 2>/dev/null) || fail "Unable to determine RWFS conversion owner"
 
-# Keep the lock under a private, owner-checked directory. A predictable lock
-# path directly in /tmp could be pre-created as a symlink and truncated by
-# opening it with > before flock has a chance to protect anything.
+# Keep the lock inside the root-provisioned private namespace created by
+# dev_init.sh before mdev coldplug. Do not create this directory on demand
+# under sticky /tmp, where an unprivileged first writer could squat on it.
 if [ -L "$operation_lock_dir" ] ||
    { [ -e "$operation_lock_dir" ] && [ ! -d "$operation_lock_dir" ]; }; then
 	fail "Unsafe RWFS conversion lock directory: $operation_lock_dir"
