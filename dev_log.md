@@ -1,3 +1,11 @@
+## 2027-01-02 — Remove the unavailable BusyBox mktemp dependency from GFWList downloads
+
+- Parent main: `189f12ce472bc2a1bda49f78fd17cf7075bf5e5b`. The target BusyBox configuration at `trunk/configs/boards/busybox.config` explicitly disables `CONFIG_MKTEMP`, but the GFWList downloader invoked `mktemp`; the host-only regression had missed this target-runtime incompatibility.
+- Replaced temporary-file creation with a private same-directory staging directory allocated by atomic `mkdir` retries under `umask 077`. Curl writes inside it; only a nonempty successful HTTPS response is renamed over the destination. Exit/signal traps remove staging state, failed/empty transfers retain the last-good file, and a destination symlink is replaced rather than followed.
+- Extended the regression to assert the disabled target applet, put a failing `mktemp` stub in PATH during helper execution, cover interrupted/partial transfer and empty response, verify staging cleanup, and protect a symlink target. The GFWList workflow now watches the BusyBox config because its regression reads it.
+- Isolated scratch mirror validation PASS: `sh -n` for updater/helper/test and `sh trunk/user/shadowsocks/tests/gfwlist_download.sh`; not a full repository checkout or firmware build. Exact-head Actions for THIS COMMIT are pending. Hardware L4 NOT VERIFIED.
+
+
 ## 2027-01-02 — Harden Shadowsocks DLink subscription fetch and DBus update path
 
 - Parent main: `a8e81c9ab6e9e5a8efad59da5e31455ce32a00dd`. The subscription URL was interpolated into an `io.popen("curl ...")` command; quote/command-substitution metacharacters could execute shell code. Curl HTTP errors and process failures were ignored, and a failed feed could be absent from the DBus diff, deleting existing nodes.

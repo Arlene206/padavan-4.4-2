@@ -7,12 +7,14 @@ on:
       - "trunk/user/shadowsocks/scripts/update_gfwlist.sh"
       - "trunk/user/shadowsocks/scripts/gfwlist_download.sh"
       - "trunk/user/shadowsocks/tests/gfwlist_download.sh"
+      - "trunk/configs/boards/busybox.config"
   pull_request:
     paths:
       - ".github/workflows/shadowsocks-gfwlist-download.yml"
       - "trunk/user/shadowsocks/scripts/update_gfwlist.sh"
       - "trunk/user/shadowsocks/scripts/gfwlist_download.sh"
       - "trunk/user/shadowsocks/tests/gfwlist_download.sh"
+      - "trunk/configs/boards/busybox.config"
   workflow_dispatch:
 
 permissions:

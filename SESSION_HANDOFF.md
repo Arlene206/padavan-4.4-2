@@ -13,30 +13,30 @@ Before ending a development session or handing work to the next session, perform
 
 ## Current repository state
 
-- Parent main: `a8e81c9ab6e9e5a8efad59da5e31455ce32a00dd`. Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 is closed and unmerged.
-- Exact-SHA checks on GFWList commit `a8e81c9`: GFWList HTTPS workflow #53323347983 PASS; AI handoff #53323348064 PASS; Process inventory #53323347979 PASS; process lifecycle regression #53323348139 PASS; XY-C1 #53323347980 PASS with Build XY-C1, TRX verification and artifact upload completed on that exact SHA. This is board-specific build evidence for the `a8e81c9` tree; DBDC is not inferred. The GFWList source change itself is script-only, and hardware L4 remains NOT VERIFIED.
-- Previous CHNRoute commit `c1f4e569`: CHNRoute regression #53322809514 PASS; vendor source TLS scanner #53322809522 PASS; process inventory #53322809507 PASS; AI handoff #53322809590 PASS.
-- Rolling history archive `docs/dev-log/2027/01/part-103.md` remains 100 complete oldest records, chronological, 139390 UTF-8 bytes; blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`. Root `dev_log.md` has 24 dated entries.
+- Parent main SHA for this BusyBox compatibility correction: `189f12ce472bc2a1bda49f78fd17cf7075bf5e5b`; this commit is the next atomic main-only update. Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and read-only. PR #1 remains closed and unmerged.
+- The immutable rolling archive `docs/dev-log/2027/01/part-103.md` still contains 100 oldest complete records (139390 UTF-8 bytes; blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`), indexed by `docs/dev-log/INDEX.md`. Root `dev_log.md` had 25 dated records at parent main; this milestone adds record 26, below the 120-record rotation threshold.
+- Exact push SHA `189f12ce472bc2a1bda49f78fd17cf7075bf5e5b`: DLink subscription regression #53324715492 PASS; AI handoff documentation #53324715515 PASS; Process lifecycle inventory #53324715530 PASS. Process inventory/lifecycle fail-closed regression #53324715644 and XY-C1 Firmware Validation #53324715604 were still IN_PROGRESS at the last check.
+- The DLink source change from `a8e81c9` is now present on main: URL/metadata shell quoting, HTTP(S) curl policy, checked fetch exit status, abort-before-diff on failed feeds, and corrected DBus removal key. Do not repeat that task; its exact-head DLink workflow passed on `189f12ce`.
+- The earlier `a8e81c9` XY-C1 run #53323347980 passed Build, TRX verification and artifact upload, but does not validate a later descendant. Hardware L4 remains NOT VERIFIED.
 
-## Active task — DLink subscription command and transport safety
+## Active task — GFWList BusyBox runtime compatibility
 
-- `trunk/user/shadowsocks/ss/dlink.lua` interpolated the configured subscription URL into a shell command inside double quotes; a quote plus command substitution could execute shell code. Curl lacked `-f` and its process exit status was ignored.
-- Subscription-derived values were also passed to logger/DBus through constructed shell strings. The stale-node removal command used the URL-loop counter `i` instead of the current DBus node key `line`.
-- This slice adds `/etc_ro/ss/dlink_download.lua`: validates HTTP(S) URLs, rejects whitespace/unsupported schemes, shell-quotes the URL as one argument, restricts curl transfer and redirect protocols to HTTP(S), uses `-f`, and checks `io.popen:close()`.
-- `dlink.lua` now uses the helper, quotes logger/DBus arguments, fixes stale-node removal, and aborts before DBus diff/update if any feed fetch fails, preventing a failed subscription from deleting existing nodes.
-- A focused Lua 5.1 + mock-curl regression checks command substitution, HTTPS and legacy HTTP compatibility, invalid URL rejection, curl failure propagation, the failure-before-diff guard and the corrected DBus key.
+- The target configuration `trunk/configs/boards/busybox.config` contains `# CONFIG_MKTEMP is not set`; the GFWList helper currently calls `mktemp`, so the updater fails on firmware despite passing Ubuntu-host tests.
+- This correction removes that unavailable applet dependency. The helper creates a private same-directory staging directory with `umask 077` and bounded atomic `mkdir` retries, stores curl's payload within it, publishes only a nonempty successful response with `mv`, and removes staging through exit/signal traps. Same-directory rename preserves last-good data on failure and replaces a destination symlink without truncating its target.
+- Regression coverage checks the target config, disables host `mktemp` via PATH stub during helper execution, tests HTTPS policy, rejects HTTP/FTP/whitespace and missing arguments, simulates partial failed transfer and empty success, verifies last-good preservation and staging cleanup, and checks symlink replacement.
+- The GFWList workflow watches `trunk/configs/boards/busybox.config` in both push and pull_request path lists because its test reads that file. The package's existing ROMFS rule installs all scripts; no Makefile update is needed.
 
 ## Verification boundary
 
-- Local environment has no Lua interpreter. Run local `sh -n` and static source checks, but do not claim the dynamic Lua regression locally; the new exact-SHA GitHub Actions job installs Lua 5.1 and runs it.
-- No firmware C changes. Firmware L3 is not applicable to this script/Lua-only slice; hardware L4 remains NOT VERIFIED.
-- Exact-SHA results for the DLink workflow and shared Process/AI-doc jobs must be recorded after publication.
+- Isolated scratch mirror: `sh -n` for updater/helper/test and `sh trunk/user/shadowsocks/tests/gfwlist_download.sh` PASS. The test ran against copied source/test files and a fixture containing the target BusyBox applet setting, not a full repository checkout; no local firmware build is claimed.
+- Exact-SHA Actions for THIS COMMIT are pending until push. DLink regression, AI handoff and Process inventory are green on parent `189f12ce`; the separate fail-closed regression and XY-C1 run on that parent were still pending at last check. Do not transfer parent results to the new commit.
+- This correction changes a ROMFS-installed shell helper plus regression/workflow/docs, not firmware C. Wait for the exact-SHA XY-C1 workflow before making an L3 claim for the corrected image. Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; query push Actions for the exact DLink commit. On FAIL, inspect the first failing step/job log and fix it atomically.
-2. Reconcile XY-C1 #53323347980 on source `a8e81c9`; do not infer L3 from descendants or partial build status.
-3. Continue the broader Shadowsocks audit only after DLink validation; avoid duplicate audits of GFWList and CHNRoute already closed above.
+1. Fetch live `main` and inspect exact-head `push` Actions for THIS COMMIT: `Shadowsocks GFWList HTTPS download regression`, `AI handoff documentation contract`, `Process lifecycle inventory`, and `XY-C1 Firmware Validation`. On any FAIL, inspect the first causal job/step log and repair it atomically on main. Record Build/TRX/artifact separately.
+2. Reconcile the parent `189f12ce` Process inventory/lifecycle fail-closed regression #53324715644 and XY-C1 run #53324715604; do not wait idly if either stays pending, and never transfer their result to the new SHA.
+3. Once the GFWList compatibility slice is validated, use `REFACTOR_ROADMAP.md` to select the next highest-risk unfinished userland stability item. The DLink subscription transport task has already been completed and its exact-SHA workflow passed; do not repeat it.
 
 ## Mandatory handoff checkpoint
 
