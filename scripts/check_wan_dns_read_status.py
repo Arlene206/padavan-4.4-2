@@ -806,6 +806,10 @@ print("MAN DNS-route setup/teardown preserves NVRAM read errors and best-effort 
 # The global SYN-cookie security gate must never mistake a backend or
 # malformed selector for the configured default. Missing-key zero remains
 # compatible with nvram_get_int().
+checked_global = body(source, "get_nvram_int_checked_status(const char *param_name, int *value)")
+for token in ("nvram_get_checked(param_name, &stored_value)",
+              "rc_wan_nvram_read_int_status(api_result, saved_errno"):
+    require(token in checked_global, "global checked NVRAM getter missing " + token)
 wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)").split())
 wan_start_compact = "".join(wan_start.split())
 syncookie_read = 'syncookies_read_result=nvram_get_checked("fw_syn_cook",&syncookies_value);'
