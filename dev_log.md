@@ -1,3 +1,9 @@
+## 2027-01-01 — DHCPv6 callback generation update prevents ABA reuse after failed publication
+
+- A failed session-token write previously unlinked the old token when possible. Because a missing token is accepted as generation zero by a future start, a delayed callback carrying generation `1` could wait behind a successful stop, then acquire the lock after a new start recreated generation `1` and be mistaken for the new client's callback.
+- Generation transitions now persist the stable lock's poison marker before attempting publication. The generation helper preserves the last valid token and requires the lock to remain retained on any failed advance; only a successful new-token publication clears poison. Recovery therefore advances from the previous generation (for example, 17 to 18) rather than resetting to 1. The lock marker remains durable for one-shot callback processes that exit.
+- Replaced unlink-based coverage with a forked waiting-callback regression: a queued old-generation callback observes poison after the failed write, and recovery publishes a monotonic next generation that still rejects the old token. GNU89 ASan/UBSan coverage and both external/integrated source contracts updated. Exact-SHA WAN DHCP callback Actions are the validation gate; physical router behavior remains unverified.
+
 ## 2027-01-01 — RT3352 iNIC guest activation captures bridge mode with radio state
 
 - `control_guest_rt()` previously read `rt_radio_x`/`rt_mode_x` under one NVRAM transaction, then fetched `wan_route_x` separately to choose the iNIC guest bridge port. A concurrent AP/router-mode update could therefore combine a stale radio/mode pair with the new bridge layout (or vice versa).

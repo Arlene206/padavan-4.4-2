@@ -521,7 +521,7 @@ test_poison_marker_survives_owner_process_exit_and_owner_recovery(void)
 	retain_lock = 0;
 	assert(dhcp6c_callback_session_advance_with(
 		path, fd, &generation, dhcp6c_callback_session_write,
-		dhcp6c_callback_session_invalidate, &retain_lock) == 0);
+		&retain_lock) == 0);
 	assert(generation == 32UL && retain_lock == 0);
 	assert(dhcp6c_callback_session_lock_mark_poisoned(fd, 0) == 0);
 	assert(dhcp6c_callback_session_lock_is_poisoned(fd, &poisoned) == 0);
@@ -870,7 +870,6 @@ callback_test_write_generation_failure(const char *path, int fd,
 }
 
 static unsigned int callback_test_generation_write_calls;
-static unsigned int callback_test_generation_unlink_calls;
 
 static int
 callback_test_write_generation_failure_without_errno(
@@ -895,15 +894,6 @@ callback_test_write_generation_success_with_errno(
 	return 0;
 }
 
-static int
-callback_test_unlink_success_with_errno(const char *path)
-{
-	(void)path;
-	callback_test_generation_unlink_calls++;
-	errno = EACCES;
-	return 0;
-}
-
 static void
 test_generation_advance_isolates_callback_errno(void)
 {
@@ -911,181 +901,139 @@ test_generation_advance_isolates_callback_errno(void)
 	int retain_lock = -1;
 
 	callback_test_generation_write_calls = 0;
-	callback_test_generation_unlink_calls = 0;
 	errno = EDOM;
 	assert(dhcp6c_callback_session_advance_with(
 		"unused-session", 9, &generation,
 		callback_test_write_generation_success_with_errno,
-		callback_test_unlink_success_with_errno, &retain_lock) == 0);
+		&retain_lock) == 0);
 	assert(generation == 8UL);
 	assert(retain_lock == 0);
 	assert(callback_test_generation_write_calls == 1);
-	assert(callback_test_generation_unlink_calls == 0);
 	assert(errno == 0);
 
 	generation = 8UL;
 	retain_lock = -1;
 	callback_test_generation_write_calls = 0;
-	callback_test_generation_unlink_calls = 0;
 	errno = EINTR;
 	assert(dhcp6c_callback_session_advance_with(
 		"unused-session", 9, &generation,
 		callback_test_write_generation_failure_without_errno,
-		callback_test_unlink_success_with_errno, &retain_lock) == -1);
+		&retain_lock) == -1);
 	assert(generation == 8UL);
-	assert(retain_lock == 0);
+	assert(retain_lock == 1);
 	assert(callback_test_generation_write_calls == 1);
-	assert(callback_test_generation_unlink_calls == 1);
 	assert(errno == EIO);
 }
 
-static int
-callback_test_unlink_failure(const char *path)
-{
-	(void)path;
-	errno = EACCES;
-	return -1;
-}
-
-static unsigned int callback_test_unlink_interruptions;
-static unsigned int callback_test_unlink_calls;
-
-static int
-callback_test_unlink_with_interruptions(const char *path)
-{
-	callback_test_unlink_calls++;
-	if (callback_test_unlink_interruptions > 0U) {
-		--callback_test_unlink_interruptions;
-		errno = EINTR;
-		return -1;
-	}
-	return unlink(path);
-}
-
 static void
-test_generation_publish_failure_removes_old_callback_authority(void)
+test_generation_publish_failure_preserves_old_callback_authority(void)
 {
-	char path[] = "/tmp/dhcp6c-callback-invalidate-XXXXXX";
-	unsigned long generation;
-	int fd, retain_lock;
+	char path[] = "/tmp/dhcp6c-callback-preserve-XXXXXX";
+	unsigned long generation, reused_generation;
+	int fd, reused_fd, retain_lock, poisoned;
+	int ready_pipe[2], result_pipe[2], started, child_status;
+	pid_t child;
+	struct callback_observation observed;
+	ssize_t count;
 
 	callback_test_create_state_file(path, "17\n");
 	fd = dhcp6c_callback_session_lock(path, &generation, 0);
 	assert(fd >= 0 && generation == 17UL);
-	retain_lock = -1;
-	errno = 0;
-	assert(dhcp6c_callback_session_advance_with(
-		path, fd, &generation, callback_test_write_generation_failure,
-		dhcp6c_callback_session_invalidate, &retain_lock) == -1);
-	assert(errno == ENOSPC);
-	assert(retain_lock == 0);
-	assert(access(path, F_OK) == -1 && errno == ENOENT);
-	assert(dhcp6c_callback_session_unlock(fd) == 0);
 
-	/* A delayed callback cannot read the removed authority. */
-	errno = 0;
-	assert(dhcp6c_callback_session_lock(path, &generation, 0) == -1);
-	assert(errno == ENOENT);
-
-	/* A later start can safely recreate the session from generation zero. */
-	fd = dhcp6c_callback_session_lock(path, &generation, 1);
-	assert(fd >= 0 && generation == 0UL);
-	assert(dhcp6c_callback_session_advance_with(
-		path, fd, &generation, dhcp6c_callback_session_write,
-		dhcp6c_callback_session_invalidate, &retain_lock) == 0);
-	assert(generation == 1UL && retain_lock == 0);
-	assert(dhcp6c_callback_session_unlock(fd) == 0);
-	fd = dhcp6c_callback_session_lock(path, &generation, 0);
-	assert(fd >= 0 && generation == 1UL);
-	assert(dhcp6c_callback_session_unlock(fd) == 0);
-	callback_test_cleanup_session_files(path);
-}
-
-static void
-test_generation_invalidation_retries_eintr_with_a_bound(void)
-{
-	char path[] = "/tmp/dhcp6c-callback-unlink-eintr-XXXXXX";
-	int fd;
-
-	callback_test_create_state_file(path, "23\n");
-	callback_test_unlink_calls = 0;
-	callback_test_unlink_interruptions =
-		DHCP6C_CALLBACK_IO_EINTR_RETRIES - 1U;
-	assert(dhcp6c_callback_session_invalidate_with(
-		path, callback_test_unlink_with_interruptions) == 0);
-	assert(callback_test_unlink_calls == DHCP6C_CALLBACK_IO_EINTR_RETRIES);
-	assert(access(path, F_OK) == -1 && errno == ENOENT);
-
-	fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
-	assert(fd >= 0);
-	assert(close(fd) == 0);
-	callback_test_unlink_calls = 0;
-	callback_test_unlink_interruptions = DHCP6C_CALLBACK_IO_EINTR_RETRIES;
-	errno = 0;
-	assert(dhcp6c_callback_session_invalidate_with(
-		path, callback_test_unlink_with_interruptions) == -1);
-	assert(errno == EINTR);
-	assert(callback_test_unlink_calls == DHCP6C_CALLBACK_IO_EINTR_RETRIES);
-	assert(access(path, F_OK) == 0);
-	assert(unlink(path) == 0);
-}
-
-static void
-test_unlink_failure_retains_lock_against_waiting_callbacks(void)
-{
-	char path[] = "/tmp/dhcp6c-callback-lock-retained-XXXXXX";
-	char lock_path[512];
-	struct flock file_lock;
-	unsigned long generation, reused_generation;
-	pid_t child;
-	int fd, reused_fd, retain_lock, path_length, child_status;
-
-	callback_test_create_state_file(path, "31\n");
-	fd = dhcp6c_callback_session_lock(path, &generation, 0);
-	assert(fd >= 0 && generation == 31UL);
+	/* Match production ordering: poison is durable before token publication. */
+	assert(dhcp6c_callback_session_lock_mark_poisoned(fd, 1) == 0);
 	retain_lock = 0;
 	errno = 0;
 	assert(dhcp6c_callback_session_advance_with(
 		path, fd, &generation, callback_test_write_generation_failure,
-		callback_test_unlink_failure, &retain_lock) == -1);
+		&retain_lock) == -1);
 	assert(errno == ENOSPC);
-	assert(retain_lock == 1);
+	assert(retain_lock == 1 && generation == 17UL);
 	assert(access(path, F_OK) == 0);
 
-	/*
-	 * The actual owner-lock policy must reuse this descriptor, not open a
-	 * second descriptor for the same inode and accidentally drop the lock.
-	 */
+	/* The owner must reuse the same descriptor instead of dropping its lock. */
 	reused_generation = 0UL;
 	reused_fd = dhcp6c_callback_session_owner_lock_with(
 		fd, generation, 1, path, &reused_generation, 1,
 		dhcp6c_callback_session_lock);
-	assert(reused_fd == fd);
-	assert(reused_generation == generation);
+	assert(reused_fd == fd && reused_generation == 17UL);
 
-	path_length = snprintf(lock_path, sizeof(lock_path), "%s.lock", path);
-	assert(path_length > 0 && (size_t)path_length < sizeof(lock_path));
+	/* A callback already queued behind stop must see poison after owner exit. */
+	assert(pipe(ready_pipe) == 0);
+	assert(pipe(result_pipe) == 0);
 	child = fork();
 	assert(child >= 0);
 	if (child == 0) {
-		int child_fd, lock_status, lock_errno;
+		int child_fd, child_poisoned;
+		unsigned long child_generation;
 
-		child_fd = open(lock_path, O_RDWR | O_NOFOLLOW | O_NONBLOCK);
-		if (child_fd < 0)
+		close(ready_pipe[0]);
+		close(result_pipe[0]);
+		close(fd);
+		started = 1;
+		if (write(ready_pipe[1], &started, sizeof(started)) !=
+		    (ssize_t)sizeof(started))
 			_exit(2);
-		memset(&file_lock, 0, sizeof(file_lock));
-		file_lock.l_type = F_WRLCK;
-		file_lock.l_whence = SEEK_SET;
-		lock_status = fcntl(child_fd, F_SETLK, &file_lock);
-		lock_errno = errno;
-		(void)close(child_fd);
-		_exit(lock_status == -1 &&
-		      (lock_errno == EACCES || lock_errno == EAGAIN) ? 0 : 3);
+		close(ready_pipe[1]);
+		observed.generation = 0UL;
+		observed.accepted = 0;
+		observed.status = 0;
+		child_fd = dhcp6c_callback_session_lock(
+			path, &child_generation, 0);
+		if (child_fd < 0) {
+			observed.status = 1;
+		} else {
+			observed.generation = child_generation;
+			if (dhcp6c_callback_session_lock_is_poisoned(
+				    child_fd, &child_poisoned) != 0) {
+				observed.status = 2;
+			} else {
+				observed.accepted = !child_poisoned &&
+					dhcp6c_callback_generation_matches(
+						"17", child_generation, "wan0", "wan0");
+			}
+			if (dhcp6c_callback_session_unlock(child_fd) != 0)
+				observed.status = 3;
+		}
+		if (write(result_pipe[1], &observed, sizeof(observed)) !=
+		    (ssize_t)sizeof(observed))
+			_exit(4);
+		close(result_pipe[1]);
+		_exit(observed.status == 0 ? 0 : 5);
 	}
+	close(ready_pipe[1]);
+	close(result_pipe[1]);
+	assert(read(ready_pipe[0], &started, sizeof(started)) ==
+	       (ssize_t)sizeof(started));
+	close(ready_pipe[0]);
+	usleep(20000);
+	assert(dhcp6c_callback_session_unlock(fd) == 0);
+	count = read(result_pipe[0], &observed, sizeof(observed));
+	close(result_pipe[0]);
+	assert(count == (ssize_t)sizeof(observed));
 	assert(waitpid(child, &child_status, 0) == child);
 	assert(WIFEXITED(child_status) && WEXITSTATUS(child_status) == 0);
+	assert(observed.status == 0);
+	assert(observed.generation == 17UL);
+	assert(observed.accepted == 0);
 
-	/* The test releases the descriptor; production intentionally retains it. */
+	/* Recovery advances from 17, never from zero back to the old value 1. */
+	fd = dhcp6c_callback_session_lock(path, &generation, 0);
+	assert(fd >= 0 && generation == 17UL);
+	assert(dhcp6c_callback_session_lock_is_poisoned(fd, &poisoned) == 0);
+	assert(poisoned == 1);
+	retain_lock = 0;
+	assert(dhcp6c_callback_session_advance_with(
+		path, fd, &generation, dhcp6c_callback_session_write,
+		&retain_lock) == 0);
+	assert(generation == 18UL && retain_lock == 0);
+	assert(dhcp6c_callback_session_lock_mark_poisoned(fd, 0) == 0);
+	assert(dhcp6c_callback_session_unlock(fd) == 0);
+
+	fd = dhcp6c_callback_session_lock(path, &generation, 0);
+	assert(fd >= 0 && generation == 18UL);
+	assert(!dhcp6c_callback_generation_matches(
+		"17", generation, "wan0", "wan0"));
 	assert(dhcp6c_callback_session_unlock(fd) == 0);
 	callback_test_cleanup_session_files(path);
 }
@@ -1117,9 +1065,7 @@ int main(void)
 	test_retry_callbacks_do_not_reuse_stale_errno();
 	test_callback_io_retry_rejects_invalid_arguments();
 	test_generation_advance_isolates_callback_errno();
-	test_generation_publish_failure_removes_old_callback_authority();
-	test_generation_invalidation_retries_eintr_with_a_bound();
-	test_unlink_failure_retains_lock_against_waiting_callbacks();
+	test_generation_publish_failure_preserves_old_callback_authority();
 	test_poison_marker_survives_owner_process_exit_and_owner_recovery();
 	test_session_unlock_success_clears_errno();
 	test_failed_stop_preserves_waiting_old_callback_generation();

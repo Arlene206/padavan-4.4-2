@@ -75,7 +75,7 @@ wan6_eval_result_status(int status)
 #define DHCP6C_CALLBACK_GENERATION_ENV "DHCP6C_CALLBACK_GENERATION"
 #define DHCP6C_CALLBACK_IFNAME_ENV "DHCP6C_CALLBACK_IFNAME"
 
-/* Set whenever a failed token update cannot be followed by safe invalidation. */
+/* Set while a generation transition is unconfirmed and callbacks must be rejected. */
 static int dhcp6c_callback_session_poisoned;
 static int dhcp6c_callback_session_retained_fd = -1;
 static unsigned long dhcp6c_callback_session_retained_generation;
@@ -174,33 +174,45 @@ static int
 dhcp6c_callback_session_advance(int fd, unsigned long *generation,
 				int *retain_lock)
 {
-	int status, operation_errno, marker_status, lock_poisoned;
-	int marker_errno;
+	int status, operation_errno, marker_errno;
+
+	if (fd < 0 || !generation || !retain_lock) {
+		errno = EINVAL;
+		return -1;
+	}
+	*retain_lock = 0;
+
+	/*
+	 * Fence queued callbacks before attempting the new token. If this
+	 * process exits during/after a failed write, the persistent marker still
+	 * prevents callbacks from validating the previous generation.
+	 */
+	if (dhcp6c_callback_session_lock_mark_poisoned(fd, 1) != 0) {
+		marker_errno = errno > 0 ? errno : EIO;
+		logmessage("DHCPv6 WAN Client",
+			   "cannot persist callback poison marker before generation change (errno=%d); holding lock until retry succeeds",
+			   marker_errno);
+		while (dhcp6c_callback_session_lock_mark_poisoned(fd, 1) != 0)
+			sleep(1);
+	}
 
 	status = dhcp6c_callback_session_advance_with(
 		DHCP6C_CALLBACK_STATE_FILE, fd, generation,
-		dhcp6c_callback_session_write, dhcp6c_callback_session_invalidate,
-		retain_lock);
+		dhcp6c_callback_session_write, retain_lock);
 	operation_errno = status != 0 ? (errno > 0 ? errno : EIO) : 0;
 
-	/* Clear persistent poison only after publishing a new token or removing the old one. */
-	if (status == 0 || (retain_lock && !*retain_lock)) {
-		marker_status = dhcp6c_callback_session_lock_is_poisoned(
-			fd, &lock_poisoned);
-		if (marker_status == 0 && lock_poisoned)
-			marker_status = dhcp6c_callback_session_lock_mark_poisoned(fd, 0);
-		if (marker_status != 0) {
-			operation_errno = errno > 0 ? errno : EIO;
-			status = -1;
-			if (retain_lock)
-				*retain_lock = 1;
-		}
+	if (status == 0 &&
+	    dhcp6c_callback_session_lock_mark_poisoned(fd, 0) != 0) {
+		operation_errno = errno > 0 ? errno : EIO;
+		status = -1;
+		*retain_lock = 1;
 	}
 
-	if (retain_lock && *retain_lock) {
+	if (*retain_lock) {
 		/*
-		 * PPP IPv6-up/down are one-shot rc applets. Do not let one exit and
-		 * release the only barrier until a process-independent marker exists.
+		 * A failed transition keeps both the prior token and this marker.
+		 * Retry the marker write while retaining the stable lock; an
+		 * unconfirmed poison state must never be exposed to queued callbacks.
 		 */
 		if (dhcp6c_callback_session_lock_mark_poisoned(fd, 1) != 0) {
 			marker_errno = errno > 0 ? errno : EIO;
@@ -212,11 +224,10 @@ dhcp6c_callback_session_advance(int fd, unsigned long *generation,
 		}
 		dhcp6c_callback_session_poisoned = 1;
 		dhcp6c_callback_session_retained_fd = fd;
-		if (generation)
-			dhcp6c_callback_session_retained_generation = *generation;
+		dhcp6c_callback_session_retained_generation = *generation;
 	} else {
 		dhcp6c_callback_session_poisoned = 0;
-		if (fd == dhcp6c_callback_session_retained_fd && generation)
+		if (fd == dhcp6c_callback_session_retained_fd)
 			dhcp6c_callback_session_retained_generation = *generation;
 	}
 	if (status != 0)
@@ -2725,7 +2736,7 @@ int dhcp6c_main(int argc, char **argv)
 	(void)argv;
 	if (dhcp6c_callback_session_poisoned) {
 		logmessage("DHCPv6 WAN Client",
-			   "ignoring callback while previous generation invalidation remains unconfirmed");
+			   "ignoring callback while previous generation transition remains unconfirmed");
 		return 0;
 	}
 	callback_generation = getenv(DHCP6C_CALLBACK_GENERATION_ENV);
@@ -3325,7 +3336,7 @@ start_dhcp6c_with_settings(
 		}
 		if (callback_lock_retained) {
 			logmessage("DHCPv6 WAN Client",
-				   "retaining callback session lock: stale token could not be invalidated after start failure");
+				   "retaining callback session lock: callback generation transition failed after start failure");
 		} else {
 			unlock_status = dhcp6c_callback_session_unlock_safe(session_fd);
 			if (unlock_status != 0)
@@ -3365,7 +3376,7 @@ session_failed:
 			   "cannot invalidate failed startup generation (errno=%d)", errno ? errno : EIO);
 	if (callback_lock_retained) {
 		logmessage("DHCPv6 WAN Client",
-			   "retaining callback session lock: stale token could not be invalidated during startup rollback");
+			   "retaining callback session lock: callback generation transition failed during startup rollback");
 	} else {
 		unlock_status = dhcp6c_callback_session_unlock_safe(session_fd);
 		if (unlock_status != 0)
@@ -3454,7 +3465,7 @@ int stop_dhcp6c(void)
 		unlock_errno = 0;
 		if (callback_lock_retained) {
 			logmessage("DHCPv6 WAN Client",
-				   "retaining callback session lock: token invalidation failed after client stop");
+				   "retaining callback session lock: callback generation could not be advanced after client stop");
 		} else {
 			unlock_status = dhcp6c_callback_session_unlock_safe(session_fd);
 			if (unlock_status != 0) {

@@ -1445,6 +1445,7 @@ jobs:
           assert "dhcp6c_callback_session_lock_mark_poisoned(fd, 1)" in callback_advance_source
           assert "while (dhcp6c_callback_session_lock_mark_poisoned(fd, 1) != 0)" in callback_advance_source
           assert "dhcp6c_callback_session_lock_mark_poisoned(fd, 0)" in callback_advance_source
+          assert callback_advance_source.index("dhcp6c_callback_session_lock_mark_poisoned(fd, 1)") < callback_advance_source.index("dhcp6c_callback_session_advance_with(") < callback_advance_source.index("dhcp6c_callback_session_lock_mark_poisoned(fd, 0)")
           assert "if (retained_fd >= 0)" in callback_owner
           assert "*generation = retained_generation;" in callback_owner
           assert "return retained_fd;" in callback_owner
@@ -1452,7 +1453,7 @@ jobs:
           assert "dhcp6c_callback_session_owner_lock_with(" in callback_owner_source
           callback_generation_test = Path("trunk/user/rc/src/tests/dhcp6c_callback_generation.c").read_text()
           assert "test_owner_lock_reuses_retained_fd_and_rejects_unowned_poison" in callback_generation_test
-          assert "test_unlink_failure_retains_lock_against_waiting_callbacks" in callback_generation_test
+          assert "test_generation_publish_failure_preserves_old_callback_authority" in callback_generation_test
           assert "reused_fd == fd" in callback_generation_test
           assert "O_NOFOLLOW" in callback_policy and "S_ISREG(st.st_mode)" in callback_policy
           assert "st.st_uid != geteuid()" in callback_policy and "st.st_nlink != 1" in callback_policy

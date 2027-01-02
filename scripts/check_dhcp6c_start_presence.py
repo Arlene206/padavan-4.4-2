@@ -152,13 +152,12 @@ assert "dhcp6c_callback_start_owns_client(0, 1, EIO) == 1" in TEST
 assert "dhcp6c_callback_start_owns_client(0, 1, 0) == 0" in TEST
 assert "dhcp6c_callback_start_owns_client(-1, 0, 0) == 0" in TEST
 assert "dhcp6c_callback_session_advance_with(" in POLICY
-assert "dhcp6c_callback_session_invalidate_with(" in POLICY
-assert "if (dhcp6c_callback_session_invalidate_with(path, unlink_operation) != 0)" in POLICY
+assert "if (write_operation(path, lock_fd, next) != 0)" in POLICY
 assert "*retain_lock = 1;" in POLICY
-for case in ("test_generation_publish_failure_removes_old_callback_authority",
-             "test_generation_invalidation_retries_eintr_with_a_bound",
-             "test_unlink_failure_retains_lock_against_waiting_callbacks"):
-    assert case in TEST and case + "();" in TEST
+assert "dhcp6c_callback_session_invalidate_with(" not in POLICY
+assert "test_generation_publish_failure_preserves_old_callback_authority" in TEST
+assert "test_generation_publish_failure_preserves_old_callback_authority();" in TEST
+assert "test_generation_advance_isolates_callback_errno();" in TEST
 
 start_failure = body[failure_gate:]
 assert start_failure.index("if (callback_lock_retained)") < start_failure.index(
@@ -171,10 +170,10 @@ assert session_failure.index("if (callback_lock_retained)") < session_failure.in
 stop_start = SOURCE.index("int stop_dhcp6c(void)", start)
 stop_body = SOURCE[stop_start:]
 assert "int callback_lock_retained = 0;" in body
-assert "retaining callback session lock: stale token could not be invalidated" in body
+assert "retaining callback session lock: callback generation transition failed" in body
 assert "int callback_lock_retained = 0;" in stop_body
 assert "if (callback_lock_retained)" in stop_body
-assert "retaining callback session lock: token invalidation failed after client stop" in stop_body
+assert "retaining callback session lock: callback generation could not be advanced after client stop" in stop_body
 assert stop_body.index("if (callback_lock_retained)") < stop_body.index(
     "dhcp6c_callback_session_unlock_safe(session_fd)"
 )
@@ -192,7 +191,7 @@ assert "if (fd == dhcp6c_callback_session_retained_fd)" in SOURCE
 assert SOURCE.count("dhcp6c_callback_session_lock_owner(&generation, 1)") == 2
 assert "dhcp6c_callback_session_unlock_safe(int fd)" in SOURCE
 assert "if (dhcp6c_callback_session_poisoned)" in SOURCE
-assert "ignoring callback while previous generation invalidation remains unconfirmed" in SOURCE
+assert "ignoring callback while previous generation transition remains unconfirmed" in SOURCE
 assert SOURCE.count("dhcp6c_callback_session_unlock_safe(session_fd)") == 6
 assert SOURCE.count("dhcp6c_callback_session_unlock(session_fd)") == 0
 
@@ -455,6 +454,13 @@ generation_next = advance_body.index("errno=0;if(dhcp6c_callback_generation_next
 write_callback = advance_body.index("errno=0;if(write_operation(", generation_next)
 advance_success = advance_body.index("*generation=next;errno=0;return0;", write_callback)
 assert generation_next < write_callback < advance_success
+assert "*retain_lock=1;" in advance_body
+assert "dhcp6c_callback_session_invalidate" not in advance_body
+advance_source = body(SOURCE, "dhcp6c_callback_session_advance(int fd,")
+poison_begin = advance_source.index("dhcp6c_callback_session_lock_mark_poisoned(fd, 1)")
+advance_call = advance_source.index("dhcp6c_callback_session_advance_with(")
+poison_clear = advance_source.index("dhcp6c_callback_session_lock_mark_poisoned(fd, 0)")
+assert poison_begin < advance_call < poison_clear
 assert "test_generation_advance_isolates_callback_errno" in TEST
 assert "test_generation_advance_isolates_callback_errno();" in TEST
 

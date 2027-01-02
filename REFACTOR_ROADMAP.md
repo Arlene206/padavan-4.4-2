@@ -1,3 +1,8 @@
+## 2027-01-01 — DHCPv6 callback generation ABA fencing
+
+- A failed DHCPv6 generation publication could previously delete the current token and let a later start recreate generation 1. A delayed callback from an earlier generation 1, already waiting behind the stable lock, could then pass the generation check.
+- The generation transition now sets the persistent poison marker before trying to publish, preserves the last good token on failure, and keeps the lock retained. Only a durable next-generation token clears the marker. The regression test models a waiting callback and a restart that advances the old token rather than restarting the counter.
+
 ## 2027-01-01 — RT3352 iNIC guest activation bridge identity is generation-consistent
 
 - `control_guest_rt()` now reads `wan_route_x` through the same NVRAM transaction as `rt_radio_x`/`rt_mode_x` before selecting `IFNAME_2G_GUEST` versus `IFNAME_INIC_GUEST_VLAN`. The old separate checked read allowed a concurrent AP/router-mode update to mix bridge topology from a different configuration generation.

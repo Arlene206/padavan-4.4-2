@@ -657,62 +657,19 @@ dhcp6c_callback_session_write(const char *path, int lock_fd,
 
 typedef int (*dhcp6c_callback_session_write_operation)(
 	const char *, int, unsigned long);
-typedef int (*dhcp6c_callback_unlink_operation)(const char *);
-
 /*
- * Removing the active token is the fail-closed fallback when an increment
- * cannot be published after a client has stopped or a startup has failed.
- * A missing token is safe: callbacks require it, while the next start may
- * recreate generation 1 under the same stable sibling lock.
- */
-static int
-dhcp6c_callback_session_invalidate_with(
-	const char *path, dhcp6c_callback_unlink_operation unlink_operation)
-{
-	unsigned int interruptions = 0;
-
-	if (!path || !path[0] || !unlink_operation) {
-		errno = EINVAL;
-		return -1;
-	}
-	for (;;) {
-		errno = 0;
-		if (unlink_operation(path) == 0) {
-			errno = 0;
-			return 0;
-		}
-		if (errno == ENOENT) {
-			errno = 0;
-			return 0;
-		}
-		if (errno != EINTR) {
-			if (errno <= 0)
-				errno = EIO;
-			return -1;
-		}
-		if (++interruptions >= DHCP6C_CALLBACK_IO_EINTR_RETRIES) {
-			errno = EINTR;
-			return -1;
-		}
-	}
-}
-
-static int
-dhcp6c_callback_session_invalidate(const char *path)
-{
-	return dhcp6c_callback_session_invalidate_with(path, unlink);
-}
-
-/*
- * A failed generation publication must not release queued callbacks against
- * the old token. Remove that token; if removal also fails, tell the owner to
- * retain its interprocess lock so no waiter can validate stale authority.
+ * Advance the session generation while the stable sibling lock is held.
+ *
+ * A failed publication must preserve the last valid token and retain the
+ * lock. Removing the token is not sufficient: a later start could recreate
+ * generation 1 and accidentally accept a queued callback carrying an older
+ * generation 1 (the ABA case). The owner persists the poison marker before
+ * calling this helper and clears it only after a new token is committed.
  */
 static int
 dhcp6c_callback_session_advance_with(
 	const char *path, int lock_fd, unsigned long *generation,
-	dhcp6c_callback_session_write_operation write_operation,
-	dhcp6c_callback_unlink_operation unlink_operation, int *retain_lock)
+	dhcp6c_callback_session_write_operation write_operation, int *retain_lock)
 {
 	unsigned long next;
 	int operation_errno;
@@ -723,7 +680,7 @@ dhcp6c_callback_session_advance_with(
 	}
 	*retain_lock = 0;
 	if (!path || !path[0] || lock_fd < 0 || !generation ||
-	    !write_operation || !unlink_operation) {
+	    !write_operation) {
 		errno = EINVAL;
 		return -1;
 	}
@@ -739,8 +696,7 @@ dhcp6c_callback_session_advance_with(
 
 failed:
 	operation_errno = errno > 0 ? errno : EIO;
-	if (dhcp6c_callback_session_invalidate_with(path, unlink_operation) != 0)
-		*retain_lock = 1;
+	*retain_lock = 1;
 	errno = operation_errno;
 	return -1;
 }
