@@ -237,7 +237,7 @@ fake_nfs_transaction_init(struct fake_nfs_nvram_transaction *fake)
 	static const char *const values[13] = {
 		"192.168.1.1", "255.255.255.0", "10.0.0.1",
 		"255.0.0.0", "2001:db8::1", "64", "static", "1",
-		"1", "1", "1", "10.8.0.1", "2", "1"
+		"1", "1", "10.8.0.1", "2", "1"
 	};
 
 	memset(fake, 0, sizeof(*fake));
