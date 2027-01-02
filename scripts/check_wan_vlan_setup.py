@@ -1648,6 +1648,9 @@ require(
     "&option_snapshot" in option_snapshot_call_compact,
     "WAN DHCP must consume dynamic-route/6rd intent only after the complete option snapshot"
 )
+route_option_start = wan_dhcp_compact.index(
+    "if(option_snapshot.request_dynamic_routes)"
+)
 route_option_positions = [
     wan_dhcp_compact.index('dhcp_argv[index++]="-O33";'),
     wan_dhcp_compact.index('dhcp_argv[index++]="-O121";'),
