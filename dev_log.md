@@ -1,3 +1,11 @@
+# 2027-01-02 — Wireless errno checker repair verified on exact SHA
+
+- Parent main: 09e3072435ff8b61a911c7b25fac587497e36e82; result: THIS COMMIT (handoff/status checkpoint only).
+- Exact SHA 09e3072435ff8b61a911c7b25fac587497e36e82: all 10 push-triggered Actions completed SUCCESS. Wireless radio #53288097550 passed all 28 steps with no skipped steps, including the GNU89/ASan/UBSan radio-policy regression and APCLI/WDS error-source assertions. AI handoff #53288097652, three other MiniUPnP framing/input checks, two remaining MiniUPnP parser/descriptor checks, 802.1X event-loop and HTTPD auth/security checks also passed on the exact same SHA.
+- The two stale-checker failures were repaired in descendants: APCLI checker at 1f371391, WDS safe-conversion contract at 52218036, and missing compacted-token parenthesis at 09e307. Product C source was not changed by these checker repairs.
+- Product firmware gate remains independent: XY-C1 #53287267988 and Wireless DBDC #53287267905 are still running on product source 9f125cf at the last poll; NVRAM #53287267947 was cancelled. NVRAM #53287501208 passed on checker-only descendant 820aaef. XY-C1 #53287501252 completed in host-only mode with Build/TRX/artifact skipped, so it is not L3.
+- Next: inspect exact product-source XY-C1/DBDC workflow outcomes and continue only with a distinct, caller-backed P1 RC/PID 1 startup-result defect. No firmware L3 or physical hardware L4 is claimed.
+
 # 2027-01-02 19:00 UTC+8 — Correct WDS checker compacted INT_MIN token
 
 - Parent main: `52218036a3cc532e6da5aaf5f091cfdab31bffa7`; result: THIS COMMIT.
