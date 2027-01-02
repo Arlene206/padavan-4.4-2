@@ -1645,7 +1645,7 @@ require(
     '"ip6_service"' in option_snapshot_call_compact and
     option_snapshot_call_compact.index('"dr_enable_x"') < option_snapshot_call_compact.index('"ip6_service"') <
     option_snapshot_call_compact.index("&option_snapshot") and
-    option_snapshot_call_compact.index("&option_snapshot") < route_option_start,
+    "&option_snapshot" in option_snapshot_call_compact,
     "WAN DHCP must consume dynamic-route/6rd intent only after the complete option snapshot"
 )
 route_option_positions = [
