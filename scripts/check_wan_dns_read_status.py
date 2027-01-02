@@ -1623,26 +1623,42 @@ require(renew_read_at < renew_error_at < renew_active_at < renew_dhcp_at and
         "Ethernet link restoration must not renew DHCP when WISP identity is unknown")
 
 renew_selector = "".join(body(source, "notify_on_wan_ether_link_restored(void)").split())
-static_proto_guard = "if(wan_proto==IPV4_WAN_PROTO_IPOE_STATIC)return0;"
-selector_read = 'status=get_nvram_match_checked_status("x_DHCPClient","0",&manual_dhcp_disabled);'
-selector_read_at = renew_selector.index(selector_read)
-selector_error_at = renew_selector.index("if(status!=0)", selector_read_at)
-selector_disabled_at = renew_selector.index("if(manual_dhcp_disabled)return0;", selector_error_at)
-ifname_temp_read = 'status=get_wan_unit_value_copy_status(unit,"ifname_t",wan_ifname_temp,sizeof(wan_ifname_temp));'
-ifname_temp_read_at = renew_selector.index(ifname_temp_read, selector_disabled_at)
-ifname_temp_error_at = renew_selector.index("if(status!=0)", ifname_temp_read_at)
-usbnet_guard_at = renew_selector.index("if(is_usbnet_interface(wan_ifname_temp))", ifname_temp_error_at)
-wisp_read_at = renew_selector.index("status=get_wan_wisp_active_status(", usbnet_guard_at)
-dhcp_start_at = renew_selector.index("status=renew_udhcpc_wan(unit)", wisp_read_at)
-require(static_proto_guard in renew_selector and
-        renew_selector.index(static_proto_guard) < selector_read_at <
-        selector_error_at < selector_disabled_at < ifname_temp_read_at <
-        ifname_temp_error_at < usbnet_guard_at < wisp_read_at < dhcp_start_at and
-        'nvram_match("x_DHCPClient","0")' not in renew_selector and
-        'get_wan_unit_value(unit,"ifname_t")' not in renew_selector and
-        "cannotreadmanualWANDHCP-clientselector" in renew_selector and
-        "cannotreadWANtransportinterface" in renew_selector,
-        "link-restored DHCP renewal must check both the manual-client selector and transport-interface NVRAM before classifying the device")
+renew_snapshot_call = "status=wan_ether_link_restore_snapshot_read_with("
+renew_snapshot_error = "if(status!=0)"
+renew_static_gate = "if(snapshot.wan_proto==IPV4_WAN_PROTO_IPOE_STATIC)return0;"
+renew_manual_gate = "if(snapshot.manual_dhcp_disabled)return0;"
+renew_transport_gate = "if(is_usbnet_interface(snapshot.transport_ifname))return0;"
+renew_wisp_read = "status=get_wan_wisp_active_status(&is_wisp_active,NULL);"
+renew_wisp_error = "if(status!=0)"
+renew_wisp_active = "if(is_wisp_active)return0;"
+renew_start = "status=renew_udhcpc_wan(unit)"
+require(
+    renew_snapshot_call in renew_selector and
+    renew_snapshot_error in renew_selector and
+    renew_static_gate in renew_selector and
+    renew_manual_gate in renew_selector and
+    renew_transport_gate in renew_selector and
+    renew_wisp_read in renew_selector and
+    renew_start in renew_selector and
+    renew_selector.index(renew_snapshot_call) <
+    renew_selector.index(renew_snapshot_error) <
+    renew_selector.index(renew_static_gate) <
+    renew_selector.index(renew_manual_gate) <
+    renew_selector.index(renew_transport_gate) <
+    renew_selector.index(renew_wisp_read) <
+    renew_selector.index(renew_wisp_error, renew_selector.index(renew_wisp_read)) <
+    renew_selector.index(renew_wisp_active) <
+    renew_selector.index(renew_start) and
+    "cannotreadcoherentWANselectorsbeforelink-restoredDHCPrenew" in renew_selector,
+    "link-restored DHCP renewal must gate on a checked coherent selector snapshot",
+)
+for legacy_reader in (
+    "get_wan_unit_proto_checked_status(",
+    "get_nvram_match_checked_status(",
+    "get_wan_unit_value_copy_status(",
+):
+    require(legacy_reader not in renew_selector,
+            "link-restored renewal must not sample selectors from separate generations")
 
 require("int get_wan_wisp_active_status(int *p_is_active, int *p_has_link);" in rc_header,
         "checked WISP status API must be declared in rc.h")

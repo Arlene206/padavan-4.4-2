@@ -1,3 +1,15 @@
+## 2027-01-02 — Remove the second stale link-restored checker contract
+
+- Base main SHA: `80991d4e3c7a170dc65cf86c64e291e0e2e21e8b`; resulting commit: THIS COMMIT.
+- The checker/handoff update on `80991d4e3c7a170dc65cf86c64e291e0e2e21e8b` fixed the earlier contract and mandatory handoff heading failure: AI handoff docs #53260126244 completed PASS. WAN route #53260126144 still failed later in the same checker file at line 1628 because a second, duplicate block still required the deleted `get_nvram_match_checked_status()` and `get_wan_unit_value_copy_status()` calls. The updated first link-restored contract had already passed; the failing assertion was the remaining stale duplicate.
+- Replaced the duplicate assertion with an ordered contract for the one-transaction snapshot, fail-closed return, static/manual/USB-net skips, checked WISP result and DHCP renew call. The duplicate now also bans all three removed split getters.
+- The corrected test-fixture commit `372911960b4c4e19688849bddfe7f5e6b2527716` has XY-C1 host validation #53259943201 PASS: the WAN IPv4 startup snapshot policy regression and its source-contract step both passed under GNU89 + ASan/UBSan. The firmware Build/TRX/artifact steps were SKIPPED because the run reported host-only validation; L3 is therefore NOT VERIFIED.
+- On exact SHA `80991d4e3c7a170dc65cf86c64e291e0e2e21e8b`, AI handoff docs #53260126244 PASS; WAN route #53260126144 FAIL only at the stale duplicate assertion described above. Other runs on that SHA (HTTPD, MiniUPnP and 802.1x) completed PASS.
+- Product C and test sources are unchanged in THIS COMMIT. Local tests remain NOT RUN due absence of a checkout/compiler. Firmware L4 is NOT VERIFIED.
+- Next: inspect exact-head WAN route and AI handoff runs for this fix; then implement the next confirmed WAN-down identity/protocol generation race in `wan_down_internal()` using the existing runtime-mode snapshot API, with regression and source-contract tests.
+
+---
+
 ## 2027-01-02 — Align link-restored WAN route contract and handoff headings
 
 - Base main SHA: `372911960b4c4e19688849bddfe7f5e6b2527716`; resulting commit: THIS COMMIT.
