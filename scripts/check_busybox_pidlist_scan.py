@@ -402,8 +402,8 @@ require(name_preflight < name_signal_recheck < name_signal and
         killall.count("procps_pid_name_matches(") == 2 and
         "procps_pid_generation_is_current(" not in killall,
         "killall must revalidate the current process name both before the signal phase and immediately before kill(2)")
-killall_compact = " ".join(killall.split())
-require("procps_killall_inventory_is_complete(scan_error, non_init_pid_seen, matched_self)" in killall_compact and
+killall_compact = "".join(killall.split())
+require("procps_killall_inventory_is_complete(scan_error,non_init_pid_seen,matched_self)" in killall_compact and
         "procps_killall_inventory_is_complete(int scan_error, int non_init_pid_seen," in POLICY and
         "errno = EIO;" in POLICY and
         "procps_killall_name_result(signaled, error_count, matched_self)" in killall and
