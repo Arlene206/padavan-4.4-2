@@ -1,3 +1,11 @@
+# 2027-01-02 — Align WDS startup errno checker with safe normalization
+
+- Parent main: `1f3713916da3498cfaf62dcfc175c0db643a6d1e`; result: THIS COMMIT.
+- Exact SHA `1f3713916da3498cfaf62dcfc175c0db643a6d1e` passed the APCLI errno assertions, then failed at the WDS startup errno source contract. The checker still demanded `return -result_status;`, while the implementation correctly uses `wireless_radio_error_errno(result_status)` and separately maps a snapshot INT_MIN to EIO.
+- Updated the checker to enforce the safe result converter and snapshot INT_MIN guard, and added explicit markers for both WDS INT_MIN regression cases already exercised in the GNU89 ASan/UBSan test.
+- Pre-commit source/checker assertions passed; exact-SHA Actions required.
+- Parent `1f371391...`: Wireless radio run #53287702863 failed at WDS source-contract drift after passing the preceding APCLI check. The test binary and earlier source contracts passed before that failing checker assertion.
+
 # 2027-01-02 — Align AP-client errno checker with INT_MIN-safe conversion
 
 - Parent main: `820aaef5afe214b1630b7f1bca4c3f15fd75b8ab`; result: THIS COMMIT.

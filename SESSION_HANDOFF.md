@@ -2,34 +2,36 @@
 
 ## Verified repository state
 - Repository: Arlene206/padavan-4.4-2.
-- Parent main before this checker correction: 820aaef5afe214b1630b7f1bca4c3f15fd75b8ab; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Parent main before this WDS checker correction: 1f3713916da3498cfaf62dcfc175c0db643a6d1e; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - Startup recovery and branch inventory completed once; do not repeat.
 - Main-only, complete-tree parented commits and non-force expected-SHA updates.
 
 ## Completed source slices
 - WAN DHCP DAD CI contract: `179dbf25fb1a5754d972b742bbe14fe04a01e0ab`.
 - Network sysctl first-status/errno retention: `7981e76f7a856899873c8420feabe25f8836f821`.
-- TCP tweak first errno retention: `30563f09fd7aa38034f488d019e66bad9eae1f7a`.
-- USB modem module-probe INT_MIN hardening: `e255c498e94d1a004f0d47aa9fb6289d66555c46`.
+- TCP tweak first-errno retention: `30563f09fd7aa38034f488d019e66bad9eae1f7a`.
+- USB modem module probe INT_MIN hardening: `e255c498e94d1a004f0d47aa9fb6289d66555c46`.
 - Wireless restart status INT_MIN hardening: `fb6bffe7a97a578bb1de301f5dadb57e0baf1c40`.
-- Wireless radio INT_MIN status/errno hardening + GNU89 ASan/UBSan: `9f125cf6618fd326438a12532a5dbeb24d0b6090`.
-- Workflow embedded Python quote repair and restart-status INT_MIN regression: `820aaef5afe214b1630b7f1bca4c3f15fd75b8ab`.
-- This commit updates the AP-client source checker to require the shared safe errno converter for primary and cleanup negative statuses and checks the INT_MIN regression. The previous workflow run failed only because the checker still expected the old direct `-status` expressions.
+- Wireless radio status/errno INT_MIN hardening and GNU89 ASan/UBSan coverage: `9f125cf6618fd326438a12532a5dbeb24d0b6090`.
+- Workflow syntax correction: `820aaef5afe214b1630b7f1bca4c3f15fd75b8ab`.
+- APCLI checker now requires safe errno normalization: `1f3713916da3498cfaf62dcfc175c0db643a6d1e`.
+- This commit updates the WDS checker contract to match `wireless_radio_error_errno()` and require the existing snapshot/result INT_MIN regressions. The exact `1f371391...` workflow advanced past APCLI and then failed on a stale direct-`-result_status` WDS assertion; this is source-contract drift, not a failing C test.
 
 ## Exact-SHA validation checkpoint
-- `9f125cf...`: Wireless radio state C policy sanitizer step PASS, but later embedded source audit failed due a malformed quote in the workflow. AI handoff #53287267775 PASS; workflow size #53287267865 PASS; AP/router #53287267824 PASS; 802.1X #53287268073 PASS.
-- `820aaef...`: Wireless radio state #53287501248 FAIL at `scripts/check_wireless_radio_control_error.py:853`: stale APCLI checker assertions still required `return-primary_status;` / old errno-normalization structure. The earlier C GNU89 ASan/UBSan policy test and intervening HW-NAT/802.1X source contracts passed. AI handoff #53287501203 PASS; 802.1X #53287501190 PASS; AP/router #53287501395 PASS. XY-C1 #53287501252 and NVRAM audit #53287501208 were still IN_PROGRESS at last poll.
-- New exact-SHA Wireless radio Actions must validate this checker correction. No L3/L4 claim.
+- `9f125cf...`: radio policy GNU89 ASan/UBSan C step PASS; subsequent workflow embedded Python source audit failed on a malformed quote.
+- `820aaef...`: workflow syntax repair passed the prior quote issue; wireless source audit then found stale APCLI assertions. AI handoff #53287501203 PASS; 802.1X #53287501190 PASS; AP/router #53287501395 PASS; XY-C1 #53287501252 and NVRAM audit #53287501208 were pending at last poll.
+- `1f371391...`: APCLI checker update passed APCLI assertions; exact Wireless radio run #53287702863 failed later at the WDS errno contract, which still expected direct `-result_status`. The C sanitizer step and previous contracts passed before that point. Exact run metadata confirmed failure; job log identifies the WDS assertion.
+- The new WDS checker commit must be validated on its exact SHA. No L3/L4 claim.
 
 ## First tasks for next GPT
-1. Check exact-SHA Wireless radio run after this APCLI checker update. Confirm the radio-policy ASan/UBSan test and all subsequent source contracts pass; fix the next stale expectation without weakening behavior checks.
-2. Reconcile XY-C1 #53287501252 and NVRAM audit #53287501208 on source SHA `820aaef...`; count L3 only with Build, TRX and artifact PASS on one firmware-input SHA.
+1. Check the new exact-SHA Wireless radio Actions. Confirm both APCLI and WDS source contracts and the GNU89 ASan/UBSan runtime test pass; repair any further stale embedded assertions without weakening expected behavior.
+2. Reconcile XY-C1 #53287501252 and NVRAM #53287501208 on source SHA `820aaef...`. The XY run reported success but did not prove Build/TRX/artifact completion; inspect individual steps and only count L3 if all pass on one firmware-input SHA.
 3. Continue only with concrete source defects and focused regression tests.
 
 ## Verification discipline
 - Preserve GNU89, firmware compatibility, fail-closed behavior and first-error semantics.
 - Match Actions by exact `head_sha` and push event; PENDING does not block independent work.
-- No inferred MIPS/uClibc build or router hardware result.
+- Do not infer target build or hardware results from workflow green status alone.
 - Preserve historical continuity below.
 
 ## Continuity

@@ -915,9 +915,10 @@ def main() -> None:
         "wireless_radio_startup_failure_errno(int snapshot_status, int result_status)",
     ))
     require(
+        "ifsnapshot_status==INT_MIN)returnEIO;" in wds_errno_policy and
         "if(snapshot_status>0)returnsnapshot_status;" in wds_errno_policy and
         "if(result_status>0)returnresult_status;" in wds_errno_policy and
-        "if(result_status<0&&result_status!=-1)return-result_status;" in wds_errno_policy,
+        "if(result_status<0&&result_status!=-1)returnwireless_radio_error_errno(result_status);" in wds_errno_policy,
         "WDS startup errno must preserve snapshot cause or normalize the returned status",
     )
     compact_tests = compact(tests)
@@ -927,6 +928,8 @@ def main() -> None:
         "wireless_radio_startup_failure_errno(0,-EACCES)!=EACCES",
         "wireless_radio_startup_failure_errno(0,EBUSY)!=EBUSY",
         "wireless_radio_startup_failure_errno(0,0)!=EIO",
+        "wireless_radio_startup_failure_errno(INT_MIN,-EACCES)!=EIO",
+        "wireless_radio_startup_failure_errno(0,INT_MIN)!=EIO",
     ):
         require(marker in compact_tests,
                 "missing WDS result/errno regression: " + marker)
