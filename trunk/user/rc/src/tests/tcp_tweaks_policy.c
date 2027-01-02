@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <limits.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -46,11 +47,23 @@ test_failures_do_not_skip_later_tweaks_and_preserve_first_error(void)
 
 	memset(&writer, 0, sizeof(writer));
 	writer.status[1] = EACCES;
+	writer.error[1] = EACCES;
 	writer.status[4] = ENOSPC;
+	writer.error[4] = ENOSPC;
 	writer.status[7] = EIO;
+	writer.error[7] = EIO;
 
 	assert(rc_tcp_tweaks_apply(fake_write_tcp_tweak, &writer) == EACCES);
 	assert(writer.calls == RC_TCP_TWEAK_COUNT);
+	assert(errno == EACCES);
+
+	/* Later successful writes must not erase a positive first errno. */
+	memset(&writer, 0, sizeof(writer));
+	writer.status[1] = EACCES;
+	writer.error[1] = EACCES;
+	assert(rc_tcp_tweaks_apply(fake_write_tcp_tweak, &writer) == EACCES);
+	assert(writer.calls == RC_TCP_TWEAK_COUNT);
+	assert(errno == EACCES);
 }
 
 static void
@@ -70,6 +83,26 @@ test_negative_failure_preserves_first_errno_across_later_writes(void)
 	assert(status == -1);
 	assert(writer.calls == RC_TCP_TWEAK_COUNT);
 	assert(errno == ENOSPC);
+
+	/* Encoded negative errno must survive later raw failures. */
+	memset(&writer, 0, sizeof(writer));
+	writer.status[1] = -ENOSPC;
+	writer.status[4] = -1;
+	writer.error[4] = EPERM;
+	status = rc_tcp_tweaks_apply(fake_write_tcp_tweak, &writer);
+	assert(status == -ENOSPC);
+	assert(writer.calls == RC_TCP_TWEAK_COUNT);
+	assert(errno == ENOSPC);
+
+	/* INT_MIN cannot be negated safely when normalizing an errno. */
+	memset(&writer, 0, sizeof(writer));
+	writer.status[1] = INT_MIN;
+	writer.status[4] = -1;
+	writer.error[4] = EPERM;
+	status = rc_tcp_tweaks_apply(fake_write_tcp_tweak, &writer);
+	assert(status == INT_MIN);
+	assert(writer.calls == RC_TCP_TWEAK_COUNT);
+	assert(errno == EIO);
 }
 
 static void

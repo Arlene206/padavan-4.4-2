@@ -2,6 +2,7 @@
 #define PADAVAN_TCP_TWEAKS_POLICY_H
 
 #include <errno.h>
+#include <limits.h>
 #include <stddef.h>
 
 /* Keep the boot-time TCP tuning set and its legacy values in one testable list. */
@@ -41,19 +42,25 @@ rc_tcp_tweaks_apply(rc_tcp_tweak_write_fn write_operation, void *context)
 		return EINVAL;
 
 	for (i = 0; i < RC_TCP_TWEAK_COUNT; i++) {
-		/* Pair a raw -1 with the errno from that exact sysctl operation. */
+		/* Capture the error paired with every supported failure convention. */
 		errno = 0;
 		status = write_operation(context, rc_tcp_tweak_settings[i].name,
 					 rc_tcp_tweak_settings[i].value);
 		operation_errno = errno;
 		if (status != 0 && first_status == 0) {
 			first_status = status;
-			if (status == -1)
+			if (status > 0)
+				first_errno = status;
+			else if (status == -1)
 				first_errno = operation_errno > 0 ? operation_errno : EIO;
+			else if (status == INT_MIN)
+				first_errno = EIO;
+			else
+				first_errno = -status;
 		}
 	}
 
-	if (first_status == -1)
+	if (first_status != 0)
 		errno = first_errno;
 	return first_status;
 }

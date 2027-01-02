@@ -289,7 +289,7 @@ for path in ("trunk/user/rc/src/net.c","trunk/user/rc/src/rc.h",
              "trunk/user/rc/src/common_ex.c","trunk/user/rc/src/net_wan.c",
              "trunk/user/rc/src/network_sysctl_policy.h"):
     require('"'+path+'"' in xy,"XY-C1 filter missing "+path)
-# Boot-time TCP tweaks use the same first-raw-error/errno contract as WAN sysctls.
+# Boot-time TCP tweaks use the same first-failure/errno contract as WAN sysctls.
 INIT=(RC/"init.c").read_text()
 TCP_POLICY=(RC/"tcp_tweaks_policy.h").read_text()
 TCP_TEST=(RC/"tests/tcp_tweaks_policy.c").read_text()
@@ -298,11 +298,18 @@ tcp_writer=body(NET,"write_tcp_tweak(void")
 tcp_apply=body(NET,"set_tcp_tweaks(void)")
 init_sysctl=body(INIT,"init_sysctl(void)")
 require(
+    "#include <limits.h>" in TCP_POLICY and
     "errno = 0;" in tcp_policy and "operation_errno = errno;" in tcp_policy and
     "int first_errno = 0;" in tcp_policy and
+    "if (status > 0)" in tcp_policy and
+    "first_errno = status;" in tcp_policy and
+    "else if (status == -1)" in tcp_policy and
     "first_errno = operation_errno > 0 ? operation_errno : EIO;" in tcp_policy and
-    "if (first_status == -1)" in tcp_policy and "errno = first_errno;" in tcp_policy,
-    "TCP tweak loop must retain the errno paired with its first raw -1 while attempting later writes")
+    "else if (status == INT_MIN)" in tcp_policy and
+    "first_errno = -status;" in tcp_policy and
+    "if (first_status != 0)" in tcp_policy and
+    "errno = first_errno;" in tcp_policy,
+    "TCP tweak loop must preserve errno paired with the first positive, raw -1 or encoded negative failure")
 require(
     "failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);" in tcp_writer and
     tcp_writer.index("failure_errno =") < tcp_writer.index("logmessage(") <
@@ -316,6 +323,10 @@ for token in (
     "test_negative_failure_without_errno_uses_eio",
     "assert(errno == ENOSPC);",
     "assert(errno == EIO);",
+    "writer.error[1] = EACCES;",
+    "assert(errno == EACCES);",
+    "writer.status[1] = -ENOSPC;",
+    "writer.status[1] = INT_MIN;",
 ):
     require(token in TCP_TEST, "TCP tweak errno regression missing " + token)
 require(

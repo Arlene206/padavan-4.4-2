@@ -2,35 +2,35 @@
 
 ## Verified repository state
 - Repository: Arlene206/padavan-4.4-2.
-- Parent main before this source slice: 179dbf25fb1a5754d972b742bbe14fe04a01e0ab; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Parent main before this source slice: 7981e76f7a856899873c8420feabe25f8836f821; frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - Startup protocol and branch recovery were completed once. Do not repeat.
-- Main-only; complete tree + parent commit + non-force expected-SHA ref update.
+- Main-only development; complete tree, parented commit and non-force expected-SHA ref update.
 
 ## Completed source slices
-- FRP digest/archive integrity: 9e3bb2550fe922e30e77d3eecb5d874eae2f8b54.
-- SSH firewall selector strict parsing: ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc.
-- IPv6 WAN fail-closed gate and all unauthorized forwarding pre-bridge containment: 6ae4da098e4d43cc70cd40357f8afe8ffefabad3, 62e21af37ac8371d97d202974709c9276fc72fb0, 6ec24bf92a228bb97b590c6661679b6d490854b1.
-- PID1/runtime firewall IPv4/IPv6 errno preservation: 486b8dc51d5d414eb95da679170301bedc751238, f4cabda8e145e1f3baeeadaf94631c28143b4682.
-- Firewall Startup/HTTPD CI assertion repairs: 72de1cb9ec98097a5f0060e24ee76fb9e21af0bd, bc5d38a980d733bdb1b52fb5d9263216f90456c7, 45740aea745dbe9c95f3fde8009efb0a363c9c2f, f2086cfdf0631b41d38a73c0454f790a3cc4b985.
-- 7239bf38c1e374d3f13297290f8c90aa8f42afc4 — DAD sysctl pair uses the shared IPv6 first-error/errno executor.
-- 7045f489c02c7c6b170778a0210cd8c255b79af1 — IPv6 service-type checker includes new policy/test dependencies.
-- 179dbf25fb1a5754d972b742bbe14fe04a01e0ab — WAN DHCP workflow's DAD contract and dependency paths aligned with shared IPv6 policy.
-- This slice fixes a first-error defect in rc_network_sysctl_apply(): previously it retained errno only when the first callback returned raw -1. A first positive errno or encoded -errno followed by another failed callback could leave errno describing the later operation. It now saves a stable positive errno for every first nonzero result and guards INT_MIN conversion.
+- FRP digest/archive integrity: `9e3bb2550fe922e30e77d3eecb5d874eae2f8b54`.
+- SSH firewall selector strict parsing: `ed81aaee4d3fc5cb6c74df60ed3ff5f0d90eefbc`.
+- IPv6 WAN fail-closed gate and pre-bridge forwarding containment: `6ae4da098e4d43cc70cd40357f8afe8ffefabad3`, `62e21af37ac8371d97d202974709c9276fc72fb0`, `6ec24bf92a228bb97b590c6661679b6d490854b1`.
+- Firewall forwarding errno preservation: `486b8dc51d5d414eb95da679170301bedc751238`, `f4cabda8e145e1f3baeeadaf94631c28143b4682`.
+- IPv6 DAD shared executor + WAN DHCP checker repair: `7239bf38c1e374d3f13297290f8c90aa8f42afc4`, `7045f489c02c7c6b170778a0210cd8c255b79af1`, `179dbf25fb1a5754d972b742bbe14fe04a01e0ab`.
+- `7981e76f7a856899873c8420feabe25f8836f821`: `rc_network_sysctl_apply()` now preserves errno associated with the first positive, raw `-1`, or encoded negative status, including safe `INT_MIN` handling.
+- This slice applies the same correction to `rc_tcp_tweaks_apply()`: positive errno results from `fput_int()` previously lost their errno side-channel after later successful or failing sysctl writes. The first status and its matching errno are now retained across the whole batch.
 
 ## Validation checkpoint
-- Exact SHA 7045f489...: IPv6 service-type #53284363390 PASS, including DAD first-error regression.
-- Exact SHA 179dbf...: WAN DHCP callback #53284739697 was IN_PROGRESS at last observation; AI handoff docs #53284739665 PASS; HTTPD #53284739747 and workflow-size #53284739789 were running.
-- The network sysctl regression already runs in WAN route status CI under GNU89/Werror/ASan/UBSan. This slice adds positive-status errno precedence, encoded negative errno and INT_MIN cases; exact-SHA WAN route validation is required.
-- No local MIPS/uClibc firmware build or router hardware test. No L3/L4 claim.
+- Exact SHA `179dbf25fb1a5754d972b742bbe14fe04a01e0ab`: WAN DHCP callback #53284739697 PASS (including the previously stale DAD contract), AI handoff #53284739665 PASS, HTTPD #53284739747 PASS, 802.1x #53284739641 PASS, MiniUPnP checks #53284739656/#53284739638/#53284739683/#53284739702/#53284739677/#53284739692 PASS, and workflow-size #53284739789 PASS.
+- Exact SHA `7981e76f7a856899873c8420feabe25f8836f821`: WAN route #53284887050 PASS with the network sysctl and TCP tweaks GNU89/sanitizer tests plus source contract; Process lifecycle #53284886908, AP/router #53284887318, HTTPD #53284886893, 802.1x #53284887047, MiniUPnP checks #53284886958/#53284886938/#53284886987/#53284886923/#53284886896/#53284886880, and AI handoff #53284886975 PASS.
+- On `7981e76f...`, NVRAM transaction #53284886961, XY-C1 #53284886888 and DBDC #53284886917 were IN_PROGRESS at the last observation. Reconcile them independently; their states do not block this source slice.
+- The new TCP tweak regression assertions and updated checker require exact-SHA WAN route Actions after publication.
+- No local MIPS/uClibc firmware or router hardware test is claimed. L3/L4 remain unverified.
 
 ## First tasks for next GPT
-1. Fetch live main and inspect exact-SHA WAN route CI for this network sysctl update; ensure new assertions compile/run and checker passes.
-2. Reconcile 179db WAN DHCP callback #53284739697, HTTPD #53284739747 and workflow-size #53284739789.
-3. Continue the lifecycle/rollback audit for independent multi-operation helpers that can overwrite errno after retaining an earlier status.
+1. Inspect WAN route status Actions for the resulting TCP tweak commit and verify the positive-first-errno, raw `-1`, encoded negative and `INT_MIN` cases pass.
+2. Reconcile XY-C1 #53284886888, Wireless DBDC #53284886917 and NVRAM transaction #53284886961 on source SHA `7981e76f7a856899873c8420feabe25f8836f821`; only count L3 if Build, TRX and artifact upload all pass on one firmware-input SHA.
+3. Continue the errno/rollback review of independent multi-operation helpers, changing source only for a demonstrated defect with a regression.
 
 ## Verification discipline
-- Preserve GNU89, firmware compatibility and fail-closed behavior.
-- Exact-SHA Actions only; no inferred CI, L3 or L4 claims.
+- Preserve GNU89, firmware compatibility, fail-closed behavior and first-error semantics.
+- Match Actions by exact `head_sha` and push event. PENDING never blocks independent work.
+- Never infer target-build or hardware results.
 - Preserve historical continuity below.
 
 ## Continuity

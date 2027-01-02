@@ -1,3 +1,11 @@
+# 2027-01-02 — Preserve first errno in the boot TCP tweak batch
+
+- Parent main SHA: `7981e76f7a856899873c8420feabe25f8836f821`; resulting commit: THIS COMMIT.
+- `write_tcp_tweak()` returns the positive errno from `fput_int()` on ordinary sysctl failures, but `rc_tcp_tweaks_apply()` restored `errno` only when its first callback returned raw `-1`. Later successful writes clear errno and later failures replace it, so the caller received the first status with a missing or mismatched errno.
+- The policy now captures the first failure's matching errno for positive status, raw `-1` (captured errno or EIO), and encoded negative errno. `INT_MIN` safely maps to EIO. It still attempts all independent TCP sysctl writes and returns the original first status.
+- Added regressions for a positive first failure followed by later failures and by later successful writes, raw `-1`, encoded negative errno, and `INT_MIN`. Updated `scripts/check_network_sysctl_status.py` to enforce the production policy and test cases. The existing WAN route workflow compiles/runs this test with GNU89, Werror, ASan and UBSan.
+- On parent `7981e76f...`, WAN route #53284887050 passed the pre-existing network/TCP policy suite and source checker; this new coverage requires a new exact-SHA WAN route run. No local MIPS build or hardware test.
+
 # 2027-01-02 — Preserve first errno for every network sysctl callback status
 
 - Parent SHA: 179dbf25fb1a5754d972b742bbe14fe04a01e0ab; resulting commit: THIS COMMIT.
