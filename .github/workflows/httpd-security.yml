@@ -5785,8 +5785,8 @@ jobs:
           assert 'char*supervisor_svcs[]={"gpio_btn","watchdog",NULL};' in stop_misc_compact
           assert 'char*dependent_svcs[]={"ntpd","detect_wan",NULL};' in stop_misc_compact
           assert "int supervision_stop_status;" in stop_misc
-          assert "int stop_status=0;" in stop_misc_compact
-          assert "int stop_errno=0;" in stop_misc_compact
+          assert "intstop_status=0;" in stop_misc_compact
+          assert "intstop_errno=0;" in stop_misc_compact
           assert "errno=0;" in stop_misc_compact
           assert "service_lifecycle_dependent_stop_allowed(int prerequisite_stop_status)" in policy
           supervisor_call = "supervision_stop_status=kill_services(supervisor_svcs,4,1);"

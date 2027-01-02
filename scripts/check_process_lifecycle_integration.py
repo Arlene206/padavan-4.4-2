@@ -7860,7 +7860,13 @@ assert stop_services_lan_wan_compact.rindex("errno=stop_errno;") < stop_services
 
 stop_misc_body = c_function_body(services_stop_source, "stop_misc(void)")
 stop_misc_compact = "".join(stop_misc_body.split())
-assert stop_misc_compact.index("errno=0;stop_status=kill_services(") < stop_misc_compact.index("stop_errno=rc_service_stop_failure_errno(stop_status,errno);")
+supervisor_stop = "supervision_stop_status=kill_services(supervisor_svcs,4,1);"
+supervisor_record = 'record_service_stop_status(&stop_status,&stop_errno,"GPIO/watchdog",supervision_stop_status);'
+dependent_gate = "if(service_lifecycle_dependent_stop_allowed(supervision_stop_status)){"
+assert supervisor_stop in stop_misc_compact
+assert supervisor_record in stop_misc_compact
+assert dependent_gate in stop_misc_compact
+assert stop_misc_compact.index(supervisor_stop) < stop_misc_compact.index(supervisor_record) < stop_misc_compact.index(dependent_gate)
 assert stop_misc_compact.count("RECORD_SERVICE_STOP(") == 1
 assert stop_misc_compact.rindex("errno=stop_errno;") < stop_misc_compact.rindex("returnstop_status;")
 print("RC service-stop aggregators preserve the first failing errno: PASS")
