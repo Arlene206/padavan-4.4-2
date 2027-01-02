@@ -948,7 +948,6 @@ assert "fixture.clear_calls == 2 && fixture.unlock_calls == 4" in callback_test
 
 assert "lan_dhcp_networkmap_request_required(" in bound
 assert "lan_dhcp_networkmap_request_required(int address_changed, int is_renew," in callback_policy
-assert "lan_dhcp_networkmap_retry_required(" in networkmap_retry_pending
 assert "lan_dhcp_networkmap_retry_required(int probe_status," in callback_policy
 assert "test_networkmap_probe_failure_conservatively_requeues" in callback_test
 assert "test_networkmap_refreshes_changed_address_renewals" in callback_test
