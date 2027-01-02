@@ -29,11 +29,33 @@ if [ -L "$archive" ] || { [ -e "$archive" ] && [ ! -f "$archive" ]; }; then
 	exit 1
 fi
 
-# A cached archive is reusable only after both the xz stream and tar index
-# validate; a prior interrupted or malformed download is never a cache hit.
-if [ -f "$archive" ] &&
-   xz -t "$archive" >/dev/null 2>&1 &&
-   tar -tJf "$archive" >/dev/null 2>&1; then
+# GNU tar can return success with an empty listing for an xz stream that
+# contains no tar archive at all. Require a non-empty, fully read member list.
+validation_listing=$(mktemp "${archive}.listing.XXXXXX") || {
+	status=$?
+	echo "cannot create Transmission archive validation listing (status=$status)" >&2
+	exit "$status"
+}
+cleanup_validation()
+{
+	rm -f "$validation_listing"
+}
+trap cleanup_validation 0
+trap 'exit 1' HUP INT TERM
+archive_valid()
+{
+	candidate=$1
+	if xz -t "$candidate" >/dev/null 2>&1 &&
+	   tar -tJf "$candidate" > "$validation_listing" 2>/dev/null &&
+	   [ -s "$validation_listing" ]; then
+		return 0
+	fi
+	return 1
+}
+
+# A cached archive is reusable only after both the xz stream and a non-empty
+# tar member list validate; a prior partial or malformed download is no cache hit.
+if [ -f "$archive" ] && archive_valid "$archive"; then
 	exit 0
 fi
 
@@ -45,10 +67,9 @@ temporary_archive=$(mktemp "${archive}.download.XXXXXX") || {
 }
 cleanup()
 {
-	rm -f "$temporary_archive"
+	rm -f "$temporary_archive" "$validation_listing"
 }
 trap cleanup 0
-trap 'exit 1' HUP INT TERM
 
 if wget -t5 --timeout=20 -O "$temporary_archive" "$url"; then
 	:
@@ -62,8 +83,7 @@ if [ -L "$temporary_archive" ] || [ ! -f "$temporary_archive" ]; then
 	echo "Transmission download did not produce a regular staging file" >&2
 	exit 1
 fi
-if xz -t "$temporary_archive" >/dev/null 2>&1 &&
-   tar -tJf "$temporary_archive" >/dev/null 2>&1; then
+if archive_valid "$temporary_archive"; then
 	:
 else
 	echo "Transmission source archive failed xz/tar integrity validation" >&2
