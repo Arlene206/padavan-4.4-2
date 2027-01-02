@@ -1022,6 +1022,8 @@ int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)
 			errno = saved_error;
 			bb_perror_msg_and_die("set supplementary groups");
 		}
+		/* Match change_identity(): close NSS group-database state before exec. */
+		endgrent();
 		if (group_id != (gid_t) -1 && setgid(group_id) != 0) {
 			int saved_error = errno ? errno : EIO;
 			start_stop_daemon_remove_pidfile(pidfile);

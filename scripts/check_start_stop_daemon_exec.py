@@ -82,7 +82,10 @@ group_policy = function_body(USER_POLICY, "start_stop_daemon_prepare_supplementa
 assert "initgroups_call(user_name, primary_gid)" in group_policy
 assert "setgroups_call(0U, NULL)" in group_policy
 credential_drop = SOURCE[SOURCE.index("if (opt & OPT_c)"):]
-assert credential_drop.index("start_stop_daemon_prepare_supplementary_groups(") < credential_drop.index("setgid(group_id)") < credential_drop.index("setuid(ugid.uid)")
+assert (credential_drop.index("start_stop_daemon_prepare_supplementary_groups(") <
+        credential_drop.index("endgrent()") <
+        credential_drop.index("setgid(group_id)") <
+        credential_drop.index("setuid(ugid.uid)"))
 assert "group_user, group_id, initgroups, setgroups" in credential_drop
 for token in (
     "test_named_user_rebuilds_supplementary_groups",
