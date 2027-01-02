@@ -4020,6 +4020,8 @@ jobs:
           firewall_root = Path("trunk/user/rc/src")
           firewall = (firewall_root / "firewall_ex.c").read_text()
           firewall_nat_snapshot_policy = (firewall_root / "firewall_nat_loopback_snapshot_policy.h").read_text()
+          firewall_vts_entry_policy = (firewall_root / "firewall_vts_entry_snapshot_policy.h").read_text()
+          firewall_vts_entry_test = (firewall_root / "tests/firewall_vts_entry_snapshot_policy.c").read_text()
           vpn_server = (firewall_root / "vpn_server.c").read_text()
           firewall_policy = (firewall_root / "firewall_filter_policy.h").read_text()
           ppp_policy = (firewall_root / "firewall_ppp_interface_policy.h").read_text()
@@ -4922,11 +4924,27 @@ jobs:
           assert firewall.count('if (url_schedule_status < 0)') == 2
           assert "timematch_lw_filter_conv(timematch)" in firewall
           assert 'timematch_conv(timematch, "filter_lw_date_x", "filter_lw_time_x")' not in firewall
-          vts_filter_start = firewall.index("include_vts_filter(FILE *fp")
-          vts_nat_start = firewall.index("include_vts_nat(FILE *fp")
-          assert "firewall_port_range_is_safe(port, 0)" in firewall[vts_filter_start:vts_nat_start]
-          assert "firewall_ip_protocol_number_is_safe(protono)" in firewall[vts_filter_start:vts_nat_start]
-          assert "firewall_port_range_is_safe(port, 0)" in firewall[vts_nat_start:]
+          # VTS row values are validated and captured once before both IPv4
+          # emitters. Reassert the current snapshot boundary rather than the old
+          # per-emitter NVRAM parsing implementation.
+          vts_filter_emitter = body(firewall, "include_vts_filter(FILE *fp")
+          vts_nat_emitter = body(firewall, "include_vts_nat(FILE *fp")
+          for signature, emitter in (("VTS filter", vts_filter_emitter),
+                                     ("VTS NAT", vts_nat_emitter)):
+              compact = "".join(emitter.split())
+              assert "for(i=0;i<snapshot->entry_count;++i)" in compact, signature
+              assert "entry=&snapshot->entries[i];" in compact, signature
+              assert "if(!entry->active)" in compact, signature
+              for direct_reader in ("ip_conv(", "iprange_ex_conv(", "proto_conv(",
+                                    "portrange_conv(", "firewall_read_indexed_string_setting("):
+                  assert direct_reader not in emitter, (signature, direct_reader)
+          assert "firewall_vts_entry_port_range_is_safe(" in firewall_vts_entry_policy
+          assert "firewall_vts_entry_ip_protocol_is_safe(" in firewall_vts_entry_policy
+          assert "firewall_vts_entry_ipv4_is_safe(" in firewall_vts_entry_policy
+          assert "firewall_vts_entry_snapshot_read(" in firewall
+          assert "test_rows_and_count_share_one_nvram_generation" in firewall_vts_entry_test
+          assert "test_enable_and_count_must_match_the_row_generation" in firewall_vts_entry_test
+          assert "test_disabled_nat_skips_optional_vts_reads" in firewall_vts_entry_test
           print("Firewall rule-token validation: OK")
           print("Firewall ICMP type rule-token validation: OK")
           # All addresses that become raw iptables-restore tokens must be
@@ -5028,10 +5046,10 @@ jobs:
               "if (!ipv4_netmask_is_contiguous(lan_netmask))", lan_read_error
           )
           assert lan_snapshot < lan_read_error < netmask_validate < lan_network < firewall_build
-          vts_filter_start = firewall.index("include_vts_filter(FILE *fp")
-          vts_nat_start = firewall.index("include_vts_nat(FILE *fp")
-          assert "if (!firewall_ipv4_address_is_safe(dstip))" in firewall[vts_filter_start:vts_nat_start]
-          assert "if (!firewall_ipv4_address_is_safe(dstip))" in firewall[vts_nat_start:]
+          assert "firewall_vts_entry_ipv4_is_safe(value)" in firewall_vts_entry_policy
+          assert "memcpy(entry->destination, value, length + 1)" in firewall_vts_entry_policy
+          assert "entry->destination" in vts_filter_emitter
+          assert "entry->destination" in vts_nat_emitter
           assert "if (!firewall_ipv4_address_is_safe(wan_ip))" in firewall
           assert "if (!firewall_ipv4_address_is_safe(man_ip))" in firewall
           assert "if (firewall_ipv4_address_is_safe(dmz_ip))" in firewall
