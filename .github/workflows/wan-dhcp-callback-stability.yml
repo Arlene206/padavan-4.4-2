@@ -751,7 +751,7 @@ jobs:
           assert "test_transactional_iptv_overlap_lan_subnet_snapshot" in Path("trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
           callback_identity = (
               "identity_status=wan_modem_identity_snapshot_status("
-              "wan_ifname,unit,1,&modem_unit_id,&wan_proto,&is_man);"
+              "wan_ifname,unit,USB_MODEM_WAN_IDENTITY_DHCP_CALLBACK,&modem_unit_id,&wan_proto,&is_man);"
           )
           identity_error = "if(identity_status!=0)"
           identity_return = "errno=identity_status;returnidentity_status;"
