@@ -30,7 +30,7 @@ storage_tree_permissions_apply_metadata(int fd, const struct storage_tree_permis
 	return 0;
 }
 static int
-storage_tree_permissions_walk(int directory_fd, dev_t root_device, const struct storage_tree_permissions_options *options, int reject_unsafe, unsigned int depth)
+storage_tree_permissions_walk(int directory_fd, dev_t root_device, const struct storage_tree_permissions_options *options, int reject_unsafe, int require_other_writable, unsigned int depth)
 {
 	DIR *directory;
 	struct dirent *entry;
@@ -149,8 +149,18 @@ storage_tree_permissions_walk(int directory_fd, dev_t root_device, const struct 
 			result = -1;
 			break;
 		}
+
+		if (require_other_writable &&
+		    ((is_directory &&
+		      (opened.st_mode & (S_IWOTH | S_IXOTH)) != (S_IWOTH | S_IXOTH)) ||
+		     (!is_directory && (opened.st_mode & S_IWOTH) == 0))) {
+			saved_errno = EACCES;
+			close(child_fd);
+			result = -1;
+			break;
+		}
 		if ((!reject_unsafe && storage_tree_permissions_apply_metadata(child_fd, options) != 0) ||
-		    (is_directory && storage_tree_permissions_walk(child_fd, root_device, options, reject_unsafe, depth + 1U) != 0)) {
+		    (is_directory && storage_tree_permissions_walk(child_fd, root_device, options, reject_unsafe, require_other_writable, depth + 1U) != 0)) {
 			saved_errno = errno ? errno : EIO;
 			close(child_fd);
 			result = -1;
@@ -209,6 +219,49 @@ storage_tree_permissions_validate(int root_fd)
 }
 
 static int
+storage_tree_permissions_validate_other_writable(int root_fd)
+{
+	struct stat root_status;
+	int pinned_fd;
+	int result;
+	int saved_errno;
+
+	if (root_fd < 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	pinned_fd = dup(root_fd);
+	if (pinned_fd < 0)
+		return -1;
+	if (fstat(pinned_fd, &root_status) != 0) {
+		saved_errno = errno;
+		close(pinned_fd);
+		errno = saved_errno;
+		return -1;
+	}
+	if (!S_ISDIR(root_status.st_mode)) {
+		close(pinned_fd);
+		errno = ENOTDIR;
+		return -1;
+	}
+	if ((root_status.st_mode & (S_IWOTH | S_IXOTH)) != (S_IWOTH | S_IXOTH)) {
+		close(pinned_fd);
+		errno = EACCES;
+		return -1;
+	}
+	result = storage_tree_permissions_walk(pinned_fd, root_status.st_dev,
+					       NULL, 1, 1, 0U);
+	saved_errno = result == 0 ? 0 : (errno ? errno : EIO);
+	if (close(pinned_fd) != 0 && result == 0) {
+		result = -1;
+		saved_errno = errno;
+	}
+	if (result != 0)
+		errno = saved_errno ? saved_errno : EIO;
+	return result;
+}
+
+static int
 storage_tree_permissions_apply(int root_fd, const struct storage_tree_permissions_options *options)
 {
 	struct stat root_status;
@@ -234,7 +287,7 @@ storage_tree_permissions_apply(int root_fd, const struct storage_tree_permission
 		errno = saved_errno;
 		return -1;
 	}
-	result = storage_tree_permissions_walk(pinned_fd, root_status.st_dev, options, 0, 0U);
+	result = storage_tree_permissions_walk(pinned_fd, root_status.st_dev, options, 0, 0, 0U);
 	saved_errno = errno;
 	if (close(pinned_fd) != 0 && result == 0) {
 		result = -1;

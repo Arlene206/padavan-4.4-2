@@ -57,10 +57,11 @@ int main(void)
 	char validate_root[PATH_MAX], validate_nested[PATH_MAX], validate_file[PATH_MAX];
 	char validate_link[PATH_MAX], validate_hardlink[PATH_MAX], validate_fifo[PATH_MAX];
 	char strict_race_root[PATH_MAX], strict_race_dir[PATH_MAX];
+	char writable_root[PATH_MAX], writable_nested[PATH_MAX], writable_file[PATH_MAX];
 	struct storage_tree_permissions_options options;
 	struct stat st;
 	int root_fd=-1, race_fd=-1, invalid_fd=-1, validate_fd=-1;
-	int strict_race_fd=-1, result=1;
+	int strict_race_fd=-1, writable_fd=-1, result=1;
 	if (!mkdtemp(temp)) return 1;
 	if (join_path(root,sizeof(root),temp,"root") || join_path(nested,sizeof(nested),root,"nested") ||
 	    join_path(file,sizeof(file),nested,"file") || join_path(outside,sizeof(outside),temp,"outside") ||
@@ -78,13 +79,37 @@ int main(void)
 	    join_path(validate_hardlink,sizeof(validate_hardlink),validate_nested,"hardlink") ||
 	    join_path(validate_fifo,sizeof(validate_fifo),validate_nested,"fifo") ||
 	    join_path(strict_race_root,sizeof(strict_race_root),temp,"strict-race-root") ||
-	    join_path(strict_race_dir,sizeof(strict_race_dir),strict_race_root,"race")) goto out;
+	    join_path(strict_race_dir,sizeof(strict_race_dir),strict_race_root,"race") ||
+	    join_path(writable_root,sizeof(writable_root),temp,"writable-root") ||
+	    join_path(writable_nested,sizeof(writable_nested),writable_root,"nested") ||
+	    join_path(writable_file,sizeof(writable_file),writable_nested,"file")) goto out;
 	if (mkdir(root,0700) || mkdir(nested,0700) || mkdir(outside,0700) ||
 	    mkdir(validate_root,0711) || mkdir(validate_nested,0710) ||
 	    write_file(file,0600) || write_file(outside_file,0600) || write_file(sentinel,0600) ||
 	    write_file(validate_file,0640) ||
 	    symlink(outside_file,symlink_file) || symlink(outside,symlink_dir) ||
 	    link(outside_file,hardlink_file)) goto out;
+
+	if (mkdir(writable_root,0700) || mkdir(writable_nested,0700) ||
+	    write_file(writable_file,0600) ||
+	    chmod(writable_root,0777) || chmod(writable_nested,0777) ||
+	    chmod(writable_file,0666)) goto out;
+	writable_fd=open(writable_root,O_RDONLY|O_DIRECTORY);
+	if (writable_fd<0 || storage_tree_permissions_validate_other_writable(writable_fd)!=0)
+		goto out;
+	if (chmod(writable_file,0644)!=0)
+		goto out;
+	errno=0;
+	if (storage_tree_permissions_validate_other_writable(writable_fd)==0 || errno!=EACCES)
+		goto out;
+	if (chmod(writable_file,0666)!=0 || chmod(writable_nested,0755)!=0)
+		goto out;
+	errno=0;
+	if (storage_tree_permissions_validate_other_writable(writable_fd)==0 || errno!=EACCES)
+		goto out;
+	if (chmod(writable_nested,0777)!=0 ||
+	    storage_tree_permissions_validate_other_writable(writable_fd)!=0)
+		goto out;
 	root_fd=open(root,O_RDONLY|O_DIRECTORY);
 	if (root_fd<0) goto out;
 	memset(&options,0,sizeof(options)); options.owner=getuid(); options.set_owner=1; options.mode=0777; options.set_mode=1;
@@ -151,6 +176,7 @@ out:
 	race_enabled=0;
 	if(invalid_fd>=0) close(invalid_fd);
 	if(strict_race_fd>=0) close(strict_race_fd);
+	if(writable_fd>=0) close(writable_fd);
 	if(validate_fd>=0) close(validate_fd);
 	if(race_fd>=0) close(race_fd);
 	if(root_fd>=0) close(root_fd);

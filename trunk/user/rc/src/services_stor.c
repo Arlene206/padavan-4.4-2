@@ -34,6 +34,7 @@
 #include <sys/mount.h>
 #include <sys/swap.h>
 #include <net/ethernet.h>
+#include <pwd.h>
 
 #ifndef PATH_MAX
 #define PATH_MAX 4096
@@ -85,6 +86,7 @@
 #include "storage_ejected_inventory_policy.h"
 #include "storage_home_link_policy.h"
 #include "storage_media_link_policy.h"
+#include "storage_tree_permissions.h"
 #include "storage_nfs_export_policy.h"
 #include "storage_nfs_module_unload_policy.h"
 #include "config_file_sync.h"
@@ -4622,7 +4624,7 @@ int restart_nfsd(void)
 static int
 create_mp_link_impl(char *search_dir, char *link_path,
                     int link_directory_fd, const char *link_name,
-                    int force_first_valid)
+                    int force_first_valid, int *target_directory_fd_out)
 {
 	FILE *procpt;
 	char line[512], devname[32], mpname[256], fstype[32];
@@ -4633,8 +4635,11 @@ create_mp_link_impl(char *search_dir, char *link_path,
 	struct stat mount_stat, target_stat;
 	int target_status;
 	int media_directory_fd, mount_directory_fd, target_directory_fd;
+	int retained_target_fd = -1;
 	const char *mount_name;
 
+	if (target_directory_fd_out)
+		*target_directory_fd_out = -1;
 	if (!search_dir || !search_dir[0] ||
 	    (force_first_valid != 0 && force_first_valid != 1) ||
 	    link_directory_fd < -1 ||
@@ -4760,6 +4765,11 @@ create_mp_link_impl(char *search_dir, char *link_path,
 				link_created = 1;
 				target_status = storage_media_link_target_directory_matches_at(
 					mount_directory_fd, search_dir, target_directory_fd);
+				if (target_status == 0 && target_directory_fd_out) {
+					retained_target_fd = dup(target_directory_fd);
+					if (retained_target_fd < 0)
+						target_status = storage_nfs_export_errno_or_eio(errno);
+				}
 				if (target_status != 0) {
 					/* Remove only the link just staged by this invocation. */
 					if (link_directory_fd >= 0) {
@@ -4774,6 +4784,10 @@ create_mp_link_impl(char *search_dir, char *link_path,
 							storage_nfs_export_errno_or_eio(errno));
 					}
 					link_created = 0;
+					if (retained_target_fd >= 0) {
+						close(retained_target_fd);
+						retained_target_fd = -1;
+					}
 				}
 			} else {
 				first_error = storage_nfs_export_first_error(
@@ -4826,16 +4840,26 @@ create_mp_link_impl(char *search_dir, char *link_path,
 					first_error,
 					storage_nfs_export_errno_or_eio(errno));
 		}
+		if (retained_target_fd >= 0) {
+			close(retained_target_fd);
+			retained_target_fd = -1;
+		}
 		logmessage("Storage", "incomplete /proc/mounts inventory; refusing storage link");
 		errno = storage_nfs_export_errno_or_eio(first_error);
 		return 0;
 	}
 
 	if (link_created) {
+		if (target_directory_fd_out) {
+			*target_directory_fd_out = retained_target_fd;
+			retained_target_fd = -1;
+		}
 		errno = 0;
 		return 1;
 	}
 
+	if (retained_target_fd >= 0)
+		close(retained_target_fd);
 	errno = storage_nfs_export_errno_or_eio(first_error ? first_error : ENOENT);
 	return 0;
 }
@@ -4845,12 +4869,13 @@ int
 create_mp_link(char *search_dir, char *link_path, int force_first_valid)
 {
 	return create_mp_link_impl(search_dir, link_path, -1, NULL,
-				   force_first_valid);
+				   force_first_valid, NULL);
 }
 
 static int
-create_mp_link_at(char *search_dir, int directory_fd, const char *link_name,
-		  int force_first_valid)
+create_mp_link_at_with_target_fd(char *search_dir, int directory_fd,
+				 const char *link_name, int force_first_valid,
+				 int *target_directory_fd_out)
 {
 	int status;
 
@@ -4861,13 +4886,21 @@ create_mp_link_at(char *search_dir, int directory_fd, const char *link_name,
 	}
 	errno = 0;
 	if (create_mp_link_impl(search_dir, NULL, directory_fd, link_name,
-				force_first_valid)) {
+				force_first_valid, target_directory_fd_out)) {
 		errno = 0;
 		return 0;
 	}
 	status = storage_nfs_export_errno_or_eio(errno);
 	errno = status;
 	return status;
+}
+
+static int
+create_mp_link_at(char *search_dir, int directory_fd, const char *link_name,
+		  int force_first_valid)
+{
+	return create_mp_link_at_with_target_fd(
+		search_dir, directory_fd, link_name, force_first_valid, NULL);
 }
 
 static int
@@ -4910,14 +4943,19 @@ storage_daemon_binary_support_status(const char *binary_path, int *supported)
 
 
 static int
-storage_media_link_publish(char *dest_dir, char *link_path, int force_first_valid)
+storage_media_link_publish_internal(char *dest_dir, char *link_path,
+				     int force_first_valid,
+				     int *target_directory_fd_out)
 {
 	struct stat parent_info, staged_info;
 	char target_name[PATH_MAX], staged_name[64];
 	int directory_fd = -1;
+	int target_directory_fd = -1;
 	int status, path_length, attempt;
 	int staged_created = 0, staged_identity_valid = 0;
 
+	if (target_directory_fd_out)
+		*target_directory_fd_out = -1;
 	if (!dest_dir || !dest_dir[0] || !link_path) {
 		errno = EINVAL;
 		return EINVAL;
@@ -4969,8 +5007,9 @@ storage_media_link_publish(char *dest_dir, char *link_path, int force_first_vali
 			status = ENAMETOOLONG;
 			goto out;
 		}
-		status = create_mp_link_at(
-			dest_dir, directory_fd, staged_name, force_first_valid);
+		status = create_mp_link_at_with_target_fd(
+			dest_dir, directory_fd, staged_name, force_first_valid,
+			target_directory_fd_out ? &target_directory_fd : NULL);
 		if (status == 0) {
 			staged_created = 1;
 			break;
@@ -5009,6 +5048,10 @@ storage_media_link_publish(char *dest_dir, char *link_path, int force_first_vali
 		goto out;
 	}
 	status = 0;
+	if (target_directory_fd_out) {
+		*target_directory_fd_out = target_directory_fd;
+		target_directory_fd = -1;
+	}
 
 out:
 	if (staged_created && staged_identity_valid &&
@@ -5017,6 +5060,12 @@ out:
 		logmessage("Storage media",
 			   "failed to remove staged storage link %s (status=%d)",
 			   staged_name, errno > 0 ? errno : EIO);
+	if (target_directory_fd >= 0)
+		close(target_directory_fd);
+	if (status != 0 && target_directory_fd_out && *target_directory_fd_out >= 0) {
+		close(*target_directory_fd_out);
+		*target_directory_fd_out = -1;
+	}
 	if (directory_fd >= 0 && close(directory_fd) != 0 && status == 0)
 		status = errno > 0 ? errno : EIO;
 	if (status != 0) {
@@ -5025,6 +5074,27 @@ out:
 	}
 	errno = 0;
 	return 0;
+}
+
+static int
+storage_media_link_publish(char *dest_dir, char *link_path,
+			   int force_first_valid)
+{
+	return storage_media_link_publish_internal(
+		dest_dir, link_path, force_first_valid, NULL);
+}
+
+static int
+storage_media_link_publish_with_target_fd(char *dest_dir, char *link_path,
+					  int force_first_valid,
+					  int *target_directory_fd_out)
+{
+	if (!target_directory_fd_out) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	return storage_media_link_publish_internal(
+		dest_dir, link_path, force_first_valid, target_directory_fd_out);
 }
 
 struct storage_rollback_context {
@@ -5110,6 +5180,46 @@ storage_rollback_failed_start(const char *apps_name, const char *daemon,
 #endif
 
 #if defined (APP_MINIDLNA)
+static int
+storage_minidlna_prepare_database_directory(int directory_fd)
+{
+	struct storage_tree_permissions_options options;
+	struct passwd *account;
+	uid_t owner;
+	int status, ownership_error;
+
+	if (directory_fd < 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	if (storage_tree_permissions_validate(directory_fd) != 0) {
+		status = errno > 0 ? errno : EIO;
+		errno = status;
+		return status;
+	}
+	account = getpwnam("nobody");
+	if (!account) {
+		errno = ENOENT;
+		return ENOENT;
+	}
+	owner = account->pw_uid;
+	memset(&options, 0, sizeof(options));
+	options.owner = owner;
+	options.set_owner = 1;
+	if (storage_tree_permissions_apply(directory_fd, &options) == 0)
+		return 0;
+
+	ownership_error = errno > 0 ? errno : EIO;
+	if (storage_tree_permissions_validate_other_writable(directory_fd) == 0) {
+		logmessage("MiniDLNA",
+			   "database filesystem has fixed ownership; verified all entries are writable by nobody (chown status=%d)",
+			   ownership_error);
+		return 0;
+	}
+	errno = ownership_error;
+	return ownership_error;
+}
+
 int is_dms_support(void)
 {
 	int supported = 0;
@@ -5310,6 +5420,9 @@ run_dms_with_enable_state(int force_rescan, int service_enabled)
 	int start_status;
 	int start_errno;
 	int link_status;
+	int database_directory_fd = -1;
+	int database_directory_status;
+	int database_directory_close_status;
 	int bridge_readiness_status;
 	int bridge_start_error;
 	unsigned char mac_bin[ETHER_ADDR_LEN] = {0};
@@ -5320,10 +5433,14 @@ run_dms_with_enable_state(int force_rescan, int service_enabled)
 	char *conf_path = "/etc/minidlna.conf";
 	char *dest_dir = ".dms";
 	char *minidlna_argv[] = {
-		"/usr/bin/minidlnad",
+		"/sbin/start-stop-daemon",
+		"-S",
+		"-c", "nobody",
+		"-x", "/usr/bin/minidlnad",
+		"--",
 		"-f", conf_path,
 		"-s", NULL,
-		NULL,	/* -U */
+		NULL,	/* -R or -U */
 		NULL
 	};
 
@@ -5375,7 +5492,7 @@ run_dms_with_enable_state(int force_rescan, int service_enabled)
 		errno = EINVAL;
 		return EINVAL;
 	}
-	minidlna_argv[4] = ether_etoa3(mac_bin, mac_str);
+	minidlna_argv[10] = ether_etoa3(mac_bin, mac_str);
 
 	/* MiniDLNA publishes network_interface=br0 and binds SSDP/HTTP there. */
 	bridge_readiness_status = lan_interface_readiness_status();
@@ -5389,14 +5506,30 @@ run_dms_with_enable_state(int force_rescan, int service_enabled)
 		return bridge_start_error;
 	}
 
-	link_status = storage_media_link_publish(dest_dir, link_path, 0);
+	link_status = storage_media_link_publish_with_target_fd(
+		dest_dir, link_path, 0, &database_directory_fd);
 	if (link_status != 0) {
-		link_status = storage_media_link_publish(dest_dir, link_path, 1);
+		link_status = storage_media_link_publish_with_target_fd(
+			dest_dir, link_path, 1, &database_directory_fd);
 		if (link_status != 0) {
 			logmessage(apps_name, "Cannot start: unable to create DB dir (/%s) on any volumes (status=%d)!",
 				   dest_dir, link_status);
 			return link_status;
 		}
+	}
+
+	database_directory_status =
+		storage_minidlna_prepare_database_directory(database_directory_fd);
+	database_directory_close_status = close(database_directory_fd);
+	database_directory_fd = -1;
+	if (database_directory_status == 0 && database_directory_close_status != 0)
+		database_directory_status = errno > 0 ? errno : EIO;
+	if (database_directory_status != 0) {
+		logmessage(apps_name,
+			   "refusing unprivileged daemon launch because its pinned database directory is unsafe or not writable (status=%d)",
+			   database_directory_status);
+		errno = database_directory_status;
+		return database_directory_status;
 	}
 
 	config_status = update_minidlna_conf(link_path, conf_path);
@@ -5406,9 +5539,9 @@ run_dms_with_enable_state(int force_rescan, int service_enabled)
 	}
 
 	if (force_rescan || db_rescan_mode == 2)
-		minidlna_argv[5] = "-R";
+		minidlna_argv[11] = "-R";
 	else if (db_rescan_mode == 1)
-		minidlna_argv[5] = "-U";
+		minidlna_argv[11] = "-U";
 
 	errno = 0;
 	launch_status = _eval(minidlna_argv, NULL, 0, NULL);

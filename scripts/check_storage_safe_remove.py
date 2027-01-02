@@ -123,6 +123,8 @@ swap_policy = read("trunk/user/libdisk/src/storage_swap_policy.h")
 swap_policy_test = read("trunk/user/rc/src/tests/storage_swap_policy.c")
 disk_header = read("trunk/user/libdisk/src/disk_initial.h")
 storage = read("trunk/user/rc/src/services_stor.c")
+tree_permissions = read("trunk/user/rc/src/storage_tree_permissions.h")
+tree_permissions_test = read("trunk/user/rc/src/tests/storage_tree_permissions.c")
 minidlna_config = read("trunk/user/rc/src/minidlna_config_file.h")
 minidlna_config_test = read("trunk/user/rc/src/tests/minidlna_config_file.c")
 storage_home_link_policy = read("trunk/user/rc/src/storage_home_link_policy.h")
@@ -1653,6 +1655,20 @@ require('minidlna_config_printf(stream, "user=%s\\n", "nobody")' in minidlna_wri
         'assert_contains(path, "wide_links=no\\n")' in minidlna_config_test and
         'assert_not_contains(path, "wide_links=yes\\n")' in minidlna_config_test,
         "MiniDLNA must drop root to nobody and disallow links escaping configured media roots")
+
+minidlna_start = body(storage, "run_dms_with_enable_state(")
+require("storage_media_link_publish_with_target_fd" in minidlna_start and
+        "storage_minidlna_prepare_database_directory" in minidlna_start and
+        "storage_tree_permissions_validate" in minidlna_start and
+        "storage_tree_permissions_apply" in minidlna_start and
+        '"/sbin/start-stop-daemon"' in minidlna_start and
+        '"-c", "nobody"' in minidlna_start and
+        '"/usr/bin/minidlnad"' in minidlna_start,
+        "MiniDLNA must pin and prepare its media database before starting entirely as nobody")
+require("storage_tree_permissions_validate_other_writable" in tree_permissions and
+        "S_IWOTH | S_IXOTH" in tree_permissions and
+        "storage_tree_permissions_validate_other_writable(writable_fd)" in tree_permissions_test,
+        "MiniDLNA fixed-ownership filesystems need strict descriptor-safe write-access validation")
 
 for daemon in ("torrent", "aria"):
     helper = body(storage, "run_{}_with_enable_state(int *started, int service_enabled)".format(daemon))
