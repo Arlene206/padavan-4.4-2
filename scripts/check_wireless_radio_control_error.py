@@ -915,7 +915,7 @@ def main() -> None:
         "wireless_radio_startup_failure_errno(int snapshot_status, int result_status)",
     ))
     require(
-        "ifsnapshot_status==INT_MIN)returnEIO;" in wds_errno_policy and
+        "if(snapshot_status==INT_MIN)returnEIO;" in wds_errno_policy and
         "if(snapshot_status>0)returnsnapshot_status;" in wds_errno_policy and
         "if(result_status>0)returnresult_status;" in wds_errno_policy and
         "if(result_status<0&&result_status!=-1)returnwireless_radio_error_errno(result_status);" in wds_errno_policy,

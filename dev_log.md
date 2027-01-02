@@ -1,3 +1,11 @@
+# 2027-01-02 19:00 UTC+8 — Correct WDS checker compacted INT_MIN token
+
+- Parent main: `52218036a3cc532e6da5aaf5f091cfdab31bffa7`; result: THIS COMMIT.
+- Exact Wireless run #53287875133 on `52218036a3cc532e6da5aaf5f091cfdab31bffa7` failed at `scripts/check_wireless_radio_control_error.py:918`: the new WDS checker token was written as `ifsnapshot_status...`, but `compact()` preserves the opening parenthesis and the actual policy is `if(snapshot_status==INT_MIN)returnEIO;`. This is a checker typo, not a policy or regression failure.
+- Corrected the expected token. The existing policy returns EIO for an INT_MIN snapshot, delegates negative result normalization to `wireless_radio_error_errno()`, and the regression already covers INT_MIN in both arguments.
+- Pre-commit semantic assertions against the fetched production policy and regression sources passed. No C source or runtime behavior changed; exact-SHA Actions must validate the canonical checker.
+- On product-source SHA `9f125cf...`, XY-C1 #53287267988 and Wireless DBDC #53287267905 remained IN_PROGRESS; NVRAM #53287267947 was CANCELLED. On `820aaef...`, XY-C1 #53287501252 completed host-only with Build/TRX/artifact skipped, and NVRAM #53287501208 completed SUCCESS. No L3/L4 claim.
+
 # 2027-01-02 — Align WDS startup errno checker with safe normalization
 
 - Parent main: `1f3713916da3498cfaf62dcfc175c0db643a6d1e`; result: THIS COMMIT.
