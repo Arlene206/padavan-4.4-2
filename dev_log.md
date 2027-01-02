@@ -1,4 +1,10 @@
-# 2027-01-02 — Update wireless workflow source contracts for strict radio flags
+# 2027-01-02 — Make all transactional radio selector reads strictly binary
+
+- A continued scan found four remaining `rt_radio_x`/`wl_radio_x` consumers still passing those keys through the general `wireless_apcli_snapshot_int()` parser: restart-start radio target, active WISP band resolution, radio schedule status, and the combined watchdog radio/guest snapshot. This bypassed the strict helper already added for direct MLME/manual reads.
+- Added `wireless_apcli_snapshot_binary_flag()`, retaining the existing transaction and checked-value copy while using the strict binary parser. Migrated all four radio-key reads; mode, WISP, STA-auto and guest schedule integers retain their existing parsing semantics.
+- Extended both the standalone source checker and the workflow's inline contract to require the strict snapshot helper and reject the old generic radio-key call pattern. Existing binary-parser unit tests cover corrupt values and preserve the generic guest/schedule compatibility test. Pre-commit source matrix PASS; exact-SHA wireless and firmware checks pending.
+- iNIC checker follow-up `77dbdfd019d2c384344160c8692eb191909c30fb` passed run `#53311862939`. The wireless source-checker repair `d70df9c00ede979967e1bc4a85c4c301d4c62dc1` had its workflow queued at last check.
+
 
 - Wireless radio run `#53311728519` on `1ed7ac123921a338afc3da3ba72c87a4fa4cefe9` failed in step 8, `Compile and verify radio state publication gates`. The GNU89 wireless policy regression itself printed PASS; the later embedded source checker raised `ValueError: substring not found` because it still searched for `wireless_radio_nvram_flag_status()` in the now-strict `manual_change_radio_status()` path.
 - Updated the embedded contracts for manual preflight, manual failed-write readback, MLME state reader, radio-enable reader, and iNIC MII reader to expect the strict binary helper. The generic guest-schedule and notification-policy compatibility assertions remain on the legacy helper.

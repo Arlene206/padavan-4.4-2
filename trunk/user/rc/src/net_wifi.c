@@ -1273,6 +1273,25 @@ wireless_apcli_snapshot_int(struct nvram_transaction *transaction,
 	return 0;
 }
 
+
+static int
+wireless_apcli_snapshot_binary_flag(struct nvram_transaction *transaction,
+				    const char *param_name, int *enabled)
+{
+	char text[32] = {0};
+	int status;
+
+	if (!transaction || !param_name || !param_name[0] || !enabled)
+		return EINVAL;
+	*enabled = 0;
+	status = rc_wan_nvram_copy_value(wireless_apcli_snapshot_get,
+					 transaction, param_name, text,
+					 sizeof(text));
+	if (status != 0)
+		return status;
+	return wireless_radio_nvram_binary_flag_status(1, 0, text, enabled);
+}
+
 static int
 wireless_guest_activation_snapshot_begin(void *context)
 {
@@ -1390,8 +1409,7 @@ wireless_restart_start_snapshot_read_radio_target(void *opaque, int is_5g,
 	weekday_key = is_5g ? "wl_radio_time_x" : "rt_radio_time_x";
 	weekend_key = is_5g ? "wl_radio_time2_x" : "rt_radio_time2_x";
 
-	status = wireless_apcli_snapshot_int(
-		&context->transaction, radio_key, &enabled);
+	status = wireless_apcli_snapshot_binary_flag(&context->transaction, radio_key, &enabled);
 	if (status != 0 || !enabled)
 		return status;
 
@@ -1925,8 +1943,7 @@ wireless_apcli_wisp_active_band_status(struct nvram_transaction *transaction,
 	mode_status = wireless_apcli_snapshot_int(
 		transaction, mode_key, &mode_x);
 	if (mode_status == 0 && (mode_x == 3 || mode_x == 4)) {
-		radio_status = wireless_apcli_snapshot_int(
-			transaction, radio_key, &radio_enabled);
+		radio_status = wireless_apcli_snapshot_binary_flag(transaction, radio_key, &radio_enabled);
 		if (radio_status == 0 && radio_enabled) {
 			wisp_status = wireless_apcli_snapshot_int(
 				transaction, wisp_key, &wisp_enabled);
@@ -2794,8 +2811,7 @@ wireless_radio_schedule_state_status_internal(int is_5g, int *enabled_state,
 			snapshot_status, 0, 0, 0, radio_on);
 	}
 
-	enable_status = wireless_apcli_snapshot_int(
-		&transaction, radio_key, &enabled);
+	enable_status = wireless_apcli_snapshot_binary_flag(&transaction, radio_key, &enabled);
 	if (enable_status == 0) {
 		*enabled_state = !!enabled;
 		if (enabled) {
@@ -2942,8 +2958,7 @@ wireless_watchdog_schedule_snapshot_status(int is_5g, int *enabled_state,
 		return 0;
 	}
 
-	radio_read_status = wireless_apcli_snapshot_int(
-		&transaction, radio_key, &radio_enabled);
+	radio_read_status = wireless_apcli_snapshot_binary_flag(&transaction, radio_key, &radio_enabled);
 	if (radio_read_status == 0 && radio_enabled) {
 		radio_schedule_status = wireless_watchdog_schedule_read_value(
 			&transaction, radio_date_key, radio_date, sizeof(radio_date));

@@ -1336,6 +1336,33 @@ def main() -> None:
         "legacy generic flag parser must continue accepting nonzero values",
     )
 
+    snapshot_binary_reader = compact(function_body(
+        source, "wireless_apcli_snapshot_binary_flag("
+    ))
+    require(
+        "rc_wan_nvram_copy_value(wireless_apcli_snapshot_get,transaction,param_name,text,sizeof(text))"
+        in snapshot_binary_reader and
+        "wireless_radio_nvram_binary_flag_status(1,0,text,enabled)" in snapshot_binary_reader,
+        "transaction-scoped radio selector reader must use checked copy and strict binary parsing",
+    )
+    for signature, required_call, forbidden_call in (
+        ("wireless_restart_start_snapshot_read_radio_target(void *opaque, int is_5g,",
+         "wireless_apcli_snapshot_binary_flag(&context->transaction,radio_key,&enabled)",
+         "wireless_apcli_snapshot_int(&context->transaction,radio_key,&enabled)"),
+        ("wireless_apcli_wisp_active_band_status(struct nvram_transaction *transaction,",
+         "wireless_apcli_snapshot_binary_flag(transaction,radio_key,&radio_enabled)",
+         "wireless_apcli_snapshot_int(transaction,radio_key,&radio_enabled)"),
+        ("wireless_radio_schedule_state_status_internal(int is_5g, int *enabled_state,",
+         "wireless_apcli_snapshot_binary_flag(&transaction,radio_key,&enabled)",
+         "wireless_apcli_snapshot_int(&transaction,radio_key,&enabled)"),
+        ("wireless_watchdog_schedule_snapshot_status(int is_5g, int *enabled_state,",
+         "wireless_apcli_snapshot_binary_flag(&transaction,radio_key,&radio_enabled)",
+         "wireless_apcli_snapshot_int(&transaction,radio_key,&radio_enabled)"),
+    ):
+        consumer = compact(function_body(source, signature))
+        require(required_call in consumer and forbidden_call not in consumer,
+                f"{signature}: radio selector must use the strict binary snapshot reader")
+
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 
 

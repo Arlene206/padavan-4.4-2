@@ -1,5 +1,12 @@
 # Session handoff — 2027-01-02
 
+## Latest production slice — strict NVRAM snapshot reads for radio selectors
+- Parent main: `27222659c27c55827c3df8d904faf805f668e4b1`. Four remaining radio selector reads used generic `wireless_apcli_snapshot_int()`: restart-start target, active WISP identity, radio schedule status, and watchdog's combined schedule snapshot. All now use new `wireless_apcli_snapshot_binary_flag()` inside the same existing NVRAM transaction and reject values outside 0/1.
+- The strict reader is deliberately limited to `rt_radio_x`/`wl_radio_x`; AP-client mode, WISP/STA-auto selectors and guest schedule flags keep their separate existing contracts. Standalone checker and inlined workflow contract pin all four migrated consumers. Pre-commit source matrix PASS.
+- iNIC checker follow-up `77dbdfd019d2c384344160c8692eb191909c30fb` passed run `#53311862939`. Wireless workflow repair `d70df9c00ede979967e1bc4a85c4c301d4c62dc1` had its exact run queued at last check; its parent `04b45ca` wireless failure was a stale embedded source assertion, and the C policy regression printed PASS. XY-C1 `#53311639304` and DBDC `#53311639384` remained in progress; no TRX/artifact success is claimed.
+- Next: inspect this commit's wireless-radio run, then exact XY-C1 Build/TRX/artifact and both DBDC cross-build/TRX/artifact results. Continue the checked NVRAM consumer audit. Physical router L4 remains NOT VERIFIED.
+
+
 ## Latest wireless workflow contract repair — strict helper at all radio-state call sites
 - Parent main: `77dbdfd019d2c384344160c8692eb191909c30fb`. Wireless run `#53311728519` on `1ed7ac123921a338afc3da3ba72c87a4fa4cefe9` failed in the embedded source checker (step 8), not the compiled policy regression: it still searched for the legacy truthiness helper in `manual_change_radio_status()` and raised `ValueError: substring not found`.
 - Updated the embedded workflow assertions for manual preflight/readback, MLME cached state, radio-enabled state and iNIC MLME health check to require the strict binary helper. Guest schedule and notification policy continue to expect the legacy helper.

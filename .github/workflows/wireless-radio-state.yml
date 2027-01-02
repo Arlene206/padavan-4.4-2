@@ -1282,6 +1282,26 @@ jobs:
           assert "wireless_radio_nvram_binary_flag_status(" in enabled_status
           assert "return -status;" in enabled_status
 
+          radio_snapshot_reader = body(source, "wireless_apcli_snapshot_binary_flag(")
+          radio_snapshot_reader_compact = "".join(radio_snapshot_reader.split())
+          assert "wireless_radio_nvram_binary_flag_status(1,0,text,enabled)" in radio_snapshot_reader_compact
+          for signature, required_call, forbidden_call in (
+              ("wireless_restart_start_snapshot_read_radio_target(void *opaque, int is_5g,",
+               "wireless_apcli_snapshot_binary_flag(&context->transaction,radio_key,&enabled)",
+               "wireless_apcli_snapshot_int(&context->transaction,radio_key,&enabled)"),
+              ("wireless_apcli_wisp_active_band_status(struct nvram_transaction *transaction,",
+               "wireless_apcli_snapshot_binary_flag(transaction,radio_key,&radio_enabled)",
+               "wireless_apcli_snapshot_int(transaction,radio_key,&radio_enabled)"),
+              ("wireless_radio_schedule_state_status_internal(int is_5g, int *enabled_state,",
+               "wireless_apcli_snapshot_binary_flag(&transaction,radio_key,&enabled)",
+               "wireless_apcli_snapshot_int(&transaction,radio_key,&enabled)"),
+              ("wireless_watchdog_schedule_snapshot_status(int is_5g, int *enabled_state,",
+               "wireless_apcli_snapshot_binary_flag(&transaction,radio_key,&radio_enabled)",
+               "wireless_apcli_snapshot_int(&transaction,radio_key,&radio_enabled)"),
+          ):
+              consumer = "".join(body(source, signature).split())
+              assert required_call in consumer and forbidden_call not in consumer, signature
+
           for name in ("control_radio_wl", "control_radio_rt"):
               body = function_body(source, name + "(int radio_on, int manual)")
               assert "wireless_radio_power_status(" in body
