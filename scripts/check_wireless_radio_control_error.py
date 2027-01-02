@@ -1330,8 +1330,9 @@ def main() -> None:
     legacy_flag_test = compact(function_body(
         tests, "test_radio_nvram_flag_status_fails_closed(void)"
     ))
+    # compact() strips whitespace inside string literals, so " 2 " becomes "2".
     require(
-        'wireless_radio_nvram_flag_status(1,0," 2 ",&enabled)!=0||enabled!=1'
+        'wireless_radio_nvram_flag_status(1,0,"2",&enabled)!=0||enabled!=1'
         in legacy_flag_test,
         "legacy generic flag parser must continue accepting nonzero values",
     )
