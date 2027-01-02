@@ -1,3 +1,14 @@
+## 2027-01-02 — Stop watchdog before its one-shot NTP client during firmware teardown
+
+- `watchdog.c::refresh_ntp()` may launch a one-shot `ntpd -qt` client while the watchdog's timer callback is running. Because watchdog termination is deferred until callback completion, batching ntpd and watchdog into one `stop_misc()` inventory could observe ntpd appearing mid-transaction and return `SERVICE_LIFECYCLE_CHANGED`, aborting firmware teardown despite a recoverable race.
+- Production commit `90bebddb1fc6c493583f005caf0896e02d76e11a` now stops GPIO/watchdog first, then performs a fresh ntpd/detect_wan stop only after watchdog absence is confirmed. If supervisor stop is not confirmed, ntpd is not signalled (to avoid watchdog respawn); independent detect_wan and SkipDBv2 teardown still run, while first status/errno remain authoritative. Added a pure dependency gate and GNU89 lifecycle regression.
+- Checker synchronization: `e086378e3f6fe63964a28befc877ea99f0485d71` updated watchdog/GPIO/HTTPD contracts; `7d34685df1b29b71c8725d62cd6937f5e2244c52` added the lifecycle-policy header to GPIO checker/filter paths; `bd992c5876100d85939a8d7a39ac1f2511107857` updated process/HTTPD source assertions; `118a38aeba0f21ebd67972d0abc31a73f7e20899` fixed the checker to count all three conditional `RECORD_SERVICE_STOP` calls.
+- Exact production-source XY-C1 #53233006623 PASS: Build, TRX and upload; artifact #18439511323 (13,101,870 bytes). Exact production-source DBDC #53233006688 PASS on JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615; Build, binary/TRX and upload passed for both, artifacts #18438354905 (18,557,687 bytes) and #18439438127 (21,690,370 bytes).
+- Exact checker-main Process #53233879692 PASS, including service lifecycle preflight, watchdog signal notification and firmware-update notification status propagation. HTTPD #53233879707, ESRCH race #53233879754 and LLTD #53233879702 also PASS. Watchdog #53233449900, GPIO #53233449840/#53233537196 and HTTPD #53233673138 passed on checker descendants.
+- Initial failures on source SHA `90bebdd` were stale checker expectations for the old combined stop implementation; no C regression failed. Checker fixes are now validated on exact descendants. Firmware L3 is verified for the tested board targets; physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Strict WAN SYN-cookie, LAN DHCP IAPP retry and TCP sysctl error preservation
 
 - WAN startup previously used a generic integer read plus truthiness coercion for `fw_syn_cook`, unlike runtime reload's strict boolean parser. Commit `3dfee9166c8de6ce8f7318456feb3f47f6e6f3bf` now checks the raw NVRAM result and accepts only complete 0/1 values before WAN side effects. Existing GNU89 tests cover malformed, signed, whitespace, overflow and backend-error inputs.
@@ -13,7 +24,7 @@
 - On an accepted DHCPv6 Reply, IA application removes a zero-valid-lifetime/withdrawn prefix before the RC script runs. If no global address remains on `br0`, the callback's clean-miss path previously kept the old automatic `lan_addr6` NVRAM value, allowing a subsequent LAN reload to re-add a withdrawn prefix.
 - Commit `b9340dee0ced861653c7456e5c8a528171ef425d` now publishes an empty sentinel on a clean lookup miss; the NVRAM publisher accepts empty only inside the checked native-DHCPv6 + `ip6_lan_auto=1` transaction. Regression now verifies the clear and reports a failed clear rather than silently succeeding; existing lookup-error fail-closed coverage remains.
 - Exact WAN IPv6 native route rollback `#53224019266`, DHCPv6 IA `#53224019255`, IPv6 service-type `#53224019349`, WAN DHCP callback `#53224019334` and related IPv6/route/security checks passed on this SHA. NVRAM `#53224019249`, XY-C1 `#53224019217` and DBDC `#53224019293` were still pending at the latest poll.
-- Follow-up: natural valid-lifetime expiry in `iapref_timo()` can remove the kernel prefix without an accepted Reply callback. Design a retryable LAN-only callback for that path; do not clear unrelated DHCPv6 DNS.
+- Natural valid-lifetime expiry follow-up COMPLETED in `26a609201a11f354bef6295341c0a46e31c3e91a`: `iapref_timo()` now queues/retries a LAN-only `LAN_PD_EXPIRE` callback after confirmed prefix deletion, retains retry state across delete/callback failures, and cancels stale expiry work after a renewed lease reconciles. DNS publication is explicitly skipped for this callback. Exact DHCPv6 IA #53228074854, XY-C1 #53228074826 and Process #53228075109 PASS.
 
 ---
 

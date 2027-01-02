@@ -2,49 +2,57 @@
 
 ## Current repository state
 
-- Current `main` is `eec865fed1092bc94c05a6c681e0cd008809b7e3`. It is a workflow-filter-only child of production source commit `87a9c635b55405492d6da270ea9ea84e262ee325`; no firmware source changed between those SHAs. The next write must re-read `main`.
+- Current `main` is `118a38aeba0f21ebd67972d0abc31a73f7e20899`. The latest production-source change is `90bebddb1fc6c493583f005caf0896e02d76e11a`; its descendants `e086378`, `7d34685`, `bd992c5` and `118a38a` only update source-contract checkers/workflow filters. Re-read the live ref before every write.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify it. Historical refs and PR #1 remain untouched.
 - Main-only development. Build complete blobs and one tree/commit per logical slice, then non-force update with `expected_sha`. No force-push or partial per-file commits.
-- No local full firmware checkout/toolchain or physical router is available. Exact Actions establish L3; physical hardware L4 is NOT VERIFIED.
+- No local full firmware checkout/toolchain or physical router is available. Exact Actions establish firmware L3; physical hardware L4 is NOT VERIFIED.
 
 ## Active task checkpoint
 
+### Firmware-update miscellaneous service shutdown
+
+- Production commit `90bebddb1fc6c493583f005caf0896e02d76e11a` fixes a teardown race: watchdog callbacks can spawn a one-shot `ntpd -qt` process while watchdog termination is deferred. A single combined `kill_services(ntpd, detect_wan, watchdog, gpio_btn)` inventory could then report a changed process set and abort firmware update spuriously.
+- `stop_misc()` now stops GPIO/watchdog first and waits for their complete lifecycle transaction. Only confirmed `SERVICE_LIFECYCLE_STOPPED` permits a fresh stop transaction for watchdog-owned ntpd plus detect_wan. If supervisor stop is not confirmed, ntpd is deliberately left alone (watchdog may still respawn it), while detect_wan and SkipDBv2 are still attempted. First-error/status preservation remains intact.
+- Added pure policy `service_lifecycle_dependent_stop_allowed()` and GNU89 regression coverage for STOPPED versus FAILED/UNKNOWN/TIMEOUT/CHANGED and invalid values.
+- Checker synchronization is complete: `e086378` updates watchdog/GPIO/HTTPD contracts; `7d34685` adds the policy header to GPIO checker and both workflow filters; `bd992c5` refreshes process/HTTPD source checks; `118a38a` corrects the three `RECORD_SERVICE_STOP` macro occurrences in the process checker.
+
 ### LAN DHCP IAPP restart retry
 
-- Production commit `bb485b672e33aa95a5e75c4809f10a9ea0344602` adds a PID 1 incomplete-action marker after `iappd.sh restart` fails after a LAN DHCP lease commit. Unchanged RENEW retries; marker probe errors conservatively request retry; marker create/clear uses existing locked marker operations.
-- GNU89 + ASan/UBSan policy compile and test passed. The first WAN DHCP callback attempt failed only due a same-line source-checker assumption; `9e7b5038e1fb7968edfa6ee0762734603de69f68` normalizes whitespace. Exact callback #53230337758 PASS; the later exact production-tree callback #53230949179 also PASS.
+- Production commit `bb485b672e33aa95a5e75c4809f10a9ea0344602` adds a PID 1 incomplete-action marker after `iappd.sh restart` fails following a LAN DHCP lease commit. Unchanged RENEW retries; marker probe errors conservatively request retry; marker create/clear uses existing locked marker operations.
+- GNU89 + ASan/UBSan policy compile and test passed. Exact callback #53230337758 and later production-tree callback #53230949179 PASS.
 
-### DHCPv6 IA-PD withdrawal and expiry
+### DHCPv6 IA-PD withdrawal and natural expiry
 
-- `b9340de` fixed accepted-Reply withdrawal: a confirmed clean address miss publishes the empty `lan_addr6` sentinel only inside checked native-DHCPv6 + automatic-LAN mode.
-- `26a609201a11f354bef6295341c0a46e31c3e91a` completes natural valid-lifetime expiry reconciliation: the timer queues a retryable LAN-only callback, preserves DHCPv6 DNS state, fences by interface/generation, retries prefix deletion/callback delivery, and cancels stale work after lease refresh.
-- DHCPv6 IA retry #53228074854 PASS and XY-C1 #53228074826 SUCCESS on `26a6092`.
+- `b9340dee0ced861653c7456e5c8a528171ef425d` fixed accepted-Reply withdrawal: a confirmed clean address miss publishes the empty `lan_addr6` sentinel only inside checked native-DHCPv6 + automatic-LAN mode.
+- `26a609201a11f354bef6295341c0a46e31c3e91a` completes natural valid-lifetime expiry: timer expiry queues a retryable LAN-only callback, preserves DHCPv6 DNS state, fences by interface/generation, retries prefix deletion/callback delivery, and cancels stale work after lease refresh.
+- DHCPv6 IA retry #53228074854, XY-C1 #53228074826 and Process #53228075109 PASS on the relevant source/validation commits. The older follow-up note in `dev_log.md` has been corrected to reflect completion.
 
 ### WAN SYN-cookie and early TCP sysctl error handling
 
-- `3dfee9166c8de6ce8f7318456feb3f47f6e6f3bf` changed WAN startup to use `nvram_get_checked()` + `rc_network_sysctl_parse_syncookies_status()`; malformed, signed, whitespace, out-of-domain, overflow and backend-error values now fail closed before WAN side effects. Checker-only descendants: `e09cfd`, `03d36d6`, `43a31a9`, `5c707a1`, `b526cd2`.
-- Production commit `87a9c635b55405492d6da270ea9ea84e262ee325` fixed early boot TCP tweak error handling. `write_tcp_tweak()` now captures the raw write errno before diagnostics and restores it after logging. `rc_tcp_tweaks_apply()` captures each operation's errno and restores the first raw `-1` cause after attempting later independent writes. New GNU89 regression cases verify first-ENOSPC preservation across a later EIO and EIO fallback when errno is missing.
-- The WAN-route workflow path filters were corrected in `eec865fed1092bc94c05a6c681e0cd008809b7e3`; it adds the new init/TCP policy/test inputs to both push and pull_request filters. This workflow-only commit is the current main head.
+- `3dfee9166c8de6ce8f7318456feb3f47f6e6f3bf` changed WAN startup to use `nvram_get_checked()` + `rc_network_sysctl_parse_syncookies_status()`; malformed, signed, whitespace, out-of-domain, overflow and backend-error values fail closed before WAN side effects.
+- Production commit `87a9c635b55405492d6da270ea9ea84e262ee325` fixed early boot TCP tweak error handling. `write_tcp_tweak()` captures raw write errno before diagnostics; `rc_tcp_tweaks_apply()` preserves the first failure after attempting later independent writes. GNU89 regressions cover first-ENOSPC preservation across later EIO and EIO fallback when errno is absent.
+- `eec865fed1092bc94c05a6c681e0cd008809b7e3` added the new init/TCP policy/test inputs to both WAN-route workflow filters. Exact WAN route #53231096220 PASS.
 
 ## Verification boundary
 
-- Production source SHA `87a9c635b55405492d6da270ea9ea84e262ee325`:
-  - XY-C1 #53230949191 completed SUCCESS: Build XY-C1, TRX verification and artifact upload all PASS. Artifact #18438179967, `XY-C1-firmware-87a9c635b55405492d6da270ea9ea84e262ee325`, 13,101,467 bytes.
-  - Wireless DBDC #53230949258 completed SUCCESS on both boards. JCG-Q10Pro/MT7915 artifact #18438915643 (18,557,294 bytes); JCG-836PRO/MT7615 artifact #18438855749 (21,690,532 bytes). Both Build, binary/TRX verification and artifact upload passed.
-  - WAN DHCP callback #53230949179 PASS. AP/router consumer #53230949494, daemon-readiness #53230949150, WAN teardown #53230949176, miniupnpd #53230949343, USB identity #53230949341, HTTPD #53230949197, DNSMasq #53230949174, firewall startup #53230949122, process inventory #53230949404, XUPnPD #53230949183, storage hotplug #53230949410, process lifecycle #53230949098 and NVRAM transaction audit #53230949127 all PASS.
-  - WAN route #53230949322 initially FAILED at the path-filter contract because the new source/test paths were present only in push filters. This was corrected without changing firmware source in `eec865f`.
-- Workflow-only descendant `eec865fed1092bc94c05a6c681e0cd008809b7e3`:
-  - WAN route #53231096220 PASS, including network sysctl regression, early TCP tweaks regression, WAN VLAN contract and static source checker.
-  - AI handoff documentation #53231096225 PASS; workflow size guard #53231096215 PASS; HTTPD security #53231096218 PASS.
-- Current firmware source tree is L3 VERIFIED on `87a9c63`: XY-C1 Build + TRX + artifact and both DBDC board Build + TRX + artifacts succeeded. `eec865f` changes workflow filters only. Physical router L4 is NOT VERIFIED.
+- Production source SHA `90bebddb1fc6c493583f005caf0896e02d76e11a`:
+  - XY-C1 #53233006623 completed SUCCESS: Build XY-C1, TRX verification and artifact upload all PASS. Artifact #18439511323, `XY-C1-firmware-90bebddb1fc6c493583f005caf0896e02d76e11a`, 13,101,870 bytes.
+  - Wireless DBDC #53233006688 completed SUCCESS on both boards. JCG-Q10Pro/MT7915 Build, binary/TRX verification and upload PASS; artifact #18438354905 (18,557,687 bytes). JCG-836PRO/MT7615 Build, binary/TRX verification and upload PASS; artifact #18439438127 (21,690,370 bytes).
+  - These exact production-source Build/TRX/artifact runs establish firmware L3 for XY-C1 and both DBDC boards. They do not establish hardware L4.
+- Latest checker-only main SHA `118a38aeba0f21ebd67972d0abc31a73f7e20899`:
+  - Process inventory/lifecycle #53233879692 completed SUCCESS. Relevant steps: service lifecycle all-target preflight #17 PASS; watchdog signal notification #72 PASS; firmware-update notification status propagation #133 PASS.
+  - HTTPD security #53233879707, Service lifecycle ESRCH race #53233879754 and LLTD lifecycle #53233879702 completed SUCCESS.
+  - Earlier checker synchronization: watchdog #53233449900 PASS and GPIO #53233449840 PASS on `e086378`; GPIO #53233537196 PASS on `7d34685`; HTTPD #53233673138, AI handoff #53233673162 and workflow-size guard #53233673190 PASS on `bd992c5`.
+- Initial source-SHA runs #53233006649 (Process), #53233006408 (watchdog), #53233006351 (GPIO) and #53233006569 (HTTPD) exposed stale source assertions after the stop-order change; the source itself was not the failing test. The assertion chains were updated atomically and corresponding exact-descendant checks now pass (#53233879692, #53233879707, #53233449900, #53233449840, #53233537196).
+- Physical-router flash/behavior L4 is NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Read live `main` and verify the frozen backup is still `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Do not repeat the DHCPv6 expiry/withdrawal, IAPP retry, strict SYN-cookie parser or early TCP errno fixes; the production source tree has exact-SHA L3 and host/Actions validation.
-3. Continue a distinct P1 network/wireless/router-state or RC/PID 1 lifecycle defect only when a complete caller/state/error path demonstrates it. Trace the transition and cleanup, then add a focused GNU89 regression and source contract.
-4. Keep any new source change atomic, update `main` with expected-SHA and force=false, then inspect exact-head Actions. PENDING never blocks independent work.
-5. L4 remains a physical-router task; never claim it without device evidence.
+1. Read the live `main` and confirm frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; inspect exact-head AI handoff and workflow-size Actions for this documentation checkpoint.
+2. Do not repeat the firmware stop_misc race, DHCPv6 withdrawal/expiry, IAPP retry, strict SYN-cookie parser or early TCP errno fixes; their source and relevant regressions/builds are complete.
+3. Continue with a distinct, proven network/WAN/wireless or RC/PID 1 lifecycle defect. Trace the complete caller/state/error/rollback path before changing code; add focused GNU89 regression coverage and a source contract.
+4. Keep each logical change atomic, update `main` using expected-SHA and force=false, and inspect Actions for the exact resulting SHA. PENDING never blocks independent work.
+5. Never claim physical L4 without device evidence.
 
 ## Mandatory handoff checkpoint
 
