@@ -3692,7 +3692,7 @@ jobs:
           assert "ipv6_init_status=init_ipv6_with_type(nvram_ipv6_type);" not in router_boot
           assert "ipv6_init_status=init_ipv6();" not in router_boot
           assert router_boot.index(ipv6_forwarding_policy) < router_boot.index(ipv6_init_call)
-          assert "Blocking WAN startup: IPv6 is configured disabled but global disable sysctls could not be verified" in rc_source
+          assert "Blocking WAN startup: IPv6 forwarding must remain disabled but initialization could not verify containment" in rc_source
           assert "firewall_startup_status =" in boot
           policy_call = boot.index("firewall_startup_policy_wan_failure_status(")
           status_gate = boot.index("if (firewall_startup_status != 0)", policy_call)
