@@ -6490,17 +6490,6 @@ wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,
 	if (status == 0)
 		status = usb_modem_wan_parse_devnum_status(
 			1, 0, modem_dev_text, &modem_devnum);
-	if (status == 0)
-		status = rc_wan_nvram_copy_value(
-			wan_nvram_transaction_get_callback, &transaction,
-			configured_ifname_key, configured_ifname,
-			sizeof(configured_ifname));
-	if (status == 0)
-		status = rc_wan_nvram_copy_value(
-			wan_nvram_transaction_get_callback, &transaction,
-			ifname_key, configured_transport_ifname,
-			sizeof(configured_transport_ifname));
-
 	interface_index = ppp_ifindex(wan_ifname);
 	is_usbnet = is_usbnet_interface(wan_ifname);
 	if (status == 0 && modem_devnum != 0 &&
@@ -6519,9 +6508,20 @@ wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,
 			modem_unit_id, wan_proto, is_manual);
 
 	if (status == 0 && require_protocol) {
+		/* Revalidate the complete callback identity at lease-handler entry. */
 		status = rc_wan_nvram_copy_value(
 			wan_nvram_transaction_get_callback, &transaction,
-			proto_key, proto_text, sizeof(proto_text));
+			configured_ifname_key, configured_ifname,
+			sizeof(configured_ifname));
+		if (status == 0)
+			status = rc_wan_nvram_copy_value(
+				wan_nvram_transaction_get_callback, &transaction,
+				ifname_key, configured_transport_ifname,
+				sizeof(configured_transport_ifname));
+		if (status == 0)
+			status = rc_wan_nvram_copy_value(
+				wan_nvram_transaction_get_callback, &transaction,
+				proto_key, proto_text, sizeof(proto_text));
 		if (status == 0)
 			status = wan_ipv4_startup_protocol_parse(
 				proto_text, IPV4_WAN_PROTO_PPPOE, IPV4_WAN_PROTO_PPTP,

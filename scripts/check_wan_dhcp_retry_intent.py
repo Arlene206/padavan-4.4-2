@@ -147,6 +147,10 @@ require(
     'snprintf(manual_mode_key,sizeof(manual_mode_key),"wan%d_pppoe_man",unit)' in identity_compact and
     'snprintf(manual_address_key,sizeof(manual_address_key),"wan%d_man_ipaddr",unit)' in identity_compact and
     "if(status==0&&require_protocol)" in identity_compact and
+    identity_compact.index("if(status==0&&require_protocol){") <
+    identity_compact.index("configured_ifname_key,configured_ifname,sizeof(configured_ifname)") <
+    identity_compact.index("ifname_key,configured_transport_ifname,sizeof(configured_transport_ifname)") <
+    identity_compact.index("proto_key,proto_text,sizeof(proto_text)") and
     "if(status==0&&*modem_unit_id==0)status=usb_modem_wan_callback_identity_resolve(" in identity_compact and
     mode_snapshot_address < mode_snapshot_selector < mode_snapshot_selector_read <
     mode_snapshot_selector_parse < mode_snapshot_call < mode_snapshot_close and
