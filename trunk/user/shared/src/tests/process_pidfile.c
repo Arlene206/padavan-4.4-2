@@ -1138,6 +1138,15 @@ test_process_pidfile_identity_set(const char *argv0)
 
 	pidfile_identity_fake_init(&fake, first_pid, process_name, argv0,
 				   first_start_time);
+	/*
+	 * The identity under test is this test process itself. A separate
+	 * non-init entry is needed to prove that the fake /proc view is not
+	 * merely PID 1 plus the scanner's own PID.
+	 */
+	fake.expose_extra_process = 1;
+	pidfile_identity_fake_process_init(&fake.extra_process, first_pid + 1000,
+					   "inventory-witness",
+					   "/usr/bin/inventory-witness", 9999ULL);
 	pidfile_paths[0] = first_path;
 	pidfile_paths[1] = second_path;
 
