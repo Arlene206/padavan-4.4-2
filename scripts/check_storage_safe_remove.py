@@ -3506,11 +3506,14 @@ for signature in (
     "run_itunes_with_enable_state(int service_enabled)",
 ):
     caller = body(storage, signature)
-    publisher = ("storage_media_link_publish_with_target_fd(dest_dir, link_path, "
-                 if signature.startswith("run_dms_") else
-                 "storage_media_link_publish(dest_dir, link_path, ")
-    require(caller.index(publisher + "0, &database_directory_fd)" if signature.startswith("run_dms_") else publisher + "0)") <
-            caller.index(publisher + "1, &database_directory_fd)" if signature.startswith("run_dms_") else publisher + "1)"),
+    caller_compact = "".join(caller.split())
+    if signature.startswith("run_dms_"):
+        first_publish = "storage_media_link_publish_with_target_fd(dest_dir,link_path,0,&database_directory_fd)"
+        fallback_publish = "storage_media_link_publish_with_target_fd(dest_dir,link_path,1,&database_directory_fd)"
+    else:
+        first_publish = "storage_media_link_publish(dest_dir,link_path,0)"
+        fallback_publish = "storage_media_link_publish(dest_dir,link_path,1)"
+    require(caller_compact.index(first_publish) < caller_compact.index(fallback_publish),
             "media database fallback selection changed: " + signature)
 for signature in (
     "run_torrent_with_enable_state(int *started, int service_enabled)",
