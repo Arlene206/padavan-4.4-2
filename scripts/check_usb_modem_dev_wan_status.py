@@ -161,7 +161,10 @@ def main() -> None:
         "usb_modem_wan_parse_devnum_status(",
         "wan_ipv4_startup_protocol_parse(",
         "usb_modem_wan_callback_identity_resolve(",
-        "if (status == 0 && require_protocol && *modem_unit_id == 0)",
+        "if (status == 0 && require_protocol)",
+        "if (status == 0 && *modem_unit_id == 0)",
+        "dhcp_wan_callback_mode_matches(",
+        "dhcp_wan_callback_interface_matches(",
     ):
         require(token in identity, "WAN DHCP identity snapshot missing " + token)
 
