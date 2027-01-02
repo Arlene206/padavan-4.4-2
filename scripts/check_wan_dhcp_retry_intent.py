@@ -114,6 +114,46 @@ def verify_callback(name: str, interface_name: str, marker_prefix: str) -> None:
 verify_callback("udhcpc_bound", "wan_ifname", "prefix")
 verify_callback("udhcpc_viptv_bound", "man_ifname", '"manv_"')
 
+# The udhcpc entry-point check is not sufficient on its own: a callback can
+# pass it, then observe a same-ifname static/PPPoE-MAN reconfiguration when
+# its lease handler takes the later modem/protocol snapshot. Revalidate the
+# dynamic mode before the second transaction closes and before side effects.
+identity_snapshot = function_region("wan_modem_identity_snapshot_status")
+identity_compact = "".join(identity_snapshot.split())
+mode_snapshot_gate = (
+    "if(!dhcp_wan_callback_mode_matches("
+    "proto_text,pppoe_manual_mode,manual_address_valid,0))"
+    "status=ENODEV;"
+)
+mode_snapshot_call = identity_compact.index(mode_snapshot_gate)
+mode_snapshot_address = identity_compact.index(
+    "status=rc_wan_nvram_copy_value("
+    "wan_nvram_transaction_get_callback,&transaction,manual_address_key,"
+    "manual_address,sizeof(manual_address));"
+)
+mode_snapshot_selector = identity_compact.index(
+    "if(status==0&&dhcp_wan_callback_manual_selector_required(proto_text))"
+)
+mode_snapshot_selector_read = identity_compact.index(
+    "manual_mode_key,manual_mode_text,sizeof(manual_mode_text)"
+)
+mode_snapshot_selector_parse = identity_compact.index(
+    "rc_wan_nvram_parse_int_value(manual_mode_text,&pppoe_manual_mode)"
+)
+mode_snapshot_close = identity_compact.index(
+    "api_result=wan_nvram_transaction_end_callback(&transaction);"
+)
+require(
+    'snprintf(manual_mode_key,sizeof(manual_mode_key),"wan%d_pppoe_man",unit)' in identity_compact and
+    'snprintf(manual_address_key,sizeof(manual_address_key),"wan%d_man_ipaddr",unit)' in identity_compact and
+    "if(status==0&&require_protocol&&*modem_unit_id==0)" in identity_compact and
+    mode_snapshot_address < mode_snapshot_selector < mode_snapshot_selector_read <
+    mode_snapshot_selector_parse < mode_snapshot_call < mode_snapshot_close and
+    "dhcp_wan_manual_endpoint_address_is_valid(manual_address)" in identity_compact and
+    "dhcp_wan_callback_manual_selector_required(proto_text)" in identity_compact,
+    "WAN DHCP lease identity revalidates protocol/manual mode and interface address in the same NVRAM transaction",
+)
+
 # An unchanged DHCP lease must still be checked against the *current* LAN
 # subnet. Otherwise a LAN reconfiguration can leave an old WAN/IPTV address
 # overlapping the LAN forever because the renew fast path skips BOUND.

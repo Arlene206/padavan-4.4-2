@@ -1,3 +1,7 @@
+## 2027-01-01 — Revalidate WAN DHCP mode in the lease identity snapshot
+
+- `udhcpc_main()` fenced the detached client against current protocol/manual mode at callback entry, but `udhcpc_bound()` and `udhcpc_renew()` later took a separate modem/protocol snapshot without repeating that mode check. If the same interface changed from DHCP to static (or PPPoE MAN) between those reads, the old callback could still reach lease application using the new configuration.
+- The second identity transaction now also snapshots `wan%d_pppoe_man` and `wan%d_man_ipaddr` and requires the current values to authorize DHCP mode before returning success. Added a regression for unchanged interface identity with a DHCP-to-static transition and a source contract for same-transaction ordering. Exact-SHA WAN DHCP callback Actions pending; no firmware L3 or router L4 claim.
 ## 2027-01-01 — DHCPv6 callback generation update prevents ABA reuse after failed publication
 
 - A failed session-token write previously unlinked the old token when possible. Because a missing token is accepted as generation zero by a future start, a delayed callback carrying generation `1` could wait behind a successful stop, then acquire the lock after a new start recreated generation `1` and be mistaken for the new client's callback.

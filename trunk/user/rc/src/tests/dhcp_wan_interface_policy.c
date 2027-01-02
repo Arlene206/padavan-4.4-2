@@ -182,6 +182,17 @@ test_wan_callback_mode_tracks_current_protocol_and_manual_state(void)
 	assert(!dhcp_wan_callback_mode_matches("dhcp", 0, 0, 2));
 }
 
+/*
+ * Interface identity alone is insufficient: a stale udhcpc may still use
+ * eth0 after the same WAN has been reconfigured from DHCP to static.
+ */
+static void
+test_stale_dhcp_callback_rejects_same_interface_static_reconfiguration(void)
+{
+	assert(dhcp_wan_callback_interface_matches("eth0", "eth0", "eth3"));
+	assert(!dhcp_wan_callback_mode_matches("static", 0, 0, 0));
+}
+
 static void
 test_restore_previous_valid_address(void)
 {
@@ -675,6 +686,7 @@ main(void)
 	test_wan_manual_endpoint_tuple_requires_subnet_host();
 	test_wan_manual_selector_is_pppoe_only();
 	test_wan_callback_mode_tracks_current_protocol_and_manual_state();
+	test_stale_dhcp_callback_rejects_same_interface_static_reconfiguration();
 	test_restore_previous_valid_address();
 	test_restore_previous_legacy_alias_restores_interface();
 	test_restore_previous_first_lease_clears_interface();

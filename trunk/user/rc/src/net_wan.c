@@ -6397,10 +6397,13 @@ wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,
 {
 	struct nvram_transaction transaction;
 	char modem_key[32], ifname_key[64], proto_key[64];
+	char manual_mode_key[32], manual_address_key[32];
 	char modem_dev_text[32], ifname_text[IFNAMSIZ], proto_text[32];
+	char manual_mode_text[16], manual_address[16];
 	int length, api_result, saved_errno, status, end_status;
 	int modem_devnum = 0, interface_index, is_usbnet;
-	int configured_proto = 0, transaction_started = 0;
+	int configured_proto = 0, pppoe_manual_mode = 0;
+	int manual_address_valid, transaction_started = 0;
 
 	if (!wan_ifname || !wan_ifname[0] || unit < 0 ||
 	    (require_protocol != 0 && require_protocol != 1) ||
@@ -6414,6 +6417,8 @@ wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,
 	modem_dev_text[0] = '\0';
 	ifname_text[0] = '\0';
 	proto_text[0] = '\0';
+	manual_mode_text[0] = '\0';
+	manual_address[0] = '\0';
 
 	status = usb_modem_wan_format_nvram_key(unit, modem_key, sizeof(modem_key));
 	if (status != 0)
@@ -6433,6 +6438,26 @@ wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,
 		goto failed;
 	}
 	if ((size_t)length >= sizeof(proto_key)) {
+		status = ENAMETOOLONG;
+		goto failed;
+	}
+	length = snprintf(manual_mode_key, sizeof(manual_mode_key),
+			  "wan%d_pppoe_man", unit);
+	if (length < 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+	if ((size_t)length >= sizeof(manual_mode_key)) {
+		status = ENAMETOOLONG;
+		goto failed;
+	}
+	length = snprintf(manual_address_key, sizeof(manual_address_key),
+			  "wan%d_man_ipaddr", unit);
+	if (length < 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+	if ((size_t)length >= sizeof(manual_address_key)) {
 		status = ENAMETOOLONG;
 		goto failed;
 	}
@@ -6486,6 +6511,37 @@ wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,
 				IPV4_WAN_PROTO_L2TP, IPV4_WAN_PROTO_IPOE_DHCP,
 				IPV4_WAN_PROTO_IPOE_STATIC, 1,
 				modem_unit_id, wan_proto, is_manual);
+
+		/*
+		 * The udhcpc entry-point check is only a launch-time fence. The
+		 * lease handler takes this second identity snapshot immediately
+		 * before side effects, so revalidate DHCP/manual mode inside the
+		 * same transaction as the protocol and modem identity. A WAN can
+		 * keep the same ifname while changing to static or PPPoE MAN.
+		 */
+		if (status == 0)
+			status = rc_wan_nvram_copy_value(
+				wan_nvram_transaction_get_callback, &transaction,
+				manual_address_key, manual_address,
+				sizeof(manual_address));
+		if (status == 0 &&
+		    dhcp_wan_callback_manual_selector_required(proto_text)) {
+			status = rc_wan_nvram_copy_value(
+				wan_nvram_transaction_get_callback, &transaction,
+				manual_mode_key, manual_mode_text,
+				sizeof(manual_mode_text));
+			if (status == 0)
+				status = rc_wan_nvram_parse_int_value(
+					manual_mode_text, &pppoe_manual_mode);
+		}
+		if (status == 0) {
+			manual_address_valid =
+				dhcp_wan_manual_endpoint_address_is_valid(manual_address);
+			if (!dhcp_wan_callback_mode_matches(
+				    proto_text, pppoe_manual_mode,
+				    manual_address_valid, 0))
+				status = ENODEV;
+		}
 	}
 
 	errno = 0;
