@@ -5,6 +5,7 @@
 ------------------------------------------------
 require 'nixio'
 local cjson = require "cjson"
+local dlink_download = dofile("/etc_ro/ss/dlink_download.lua")
 -- these global functions are accessed all the time by the event handler
 -- so caching them is worth the effort
 local tinsert = table.insert
@@ -42,8 +43,9 @@ local function base64Decode(text)
 end
 
 local log = function(...)
-	print(os.date("%Y-%m-%d %H:%M:%S ") .. table.concat({ ... }, " "))
-	os.execute("logger -t 'SS' '" .. table.concat({ ... }, " ") .. "'")
+	local message = table.concat({ ... }, " ")
+	print(os.date("%Y-%m-%d %H:%M:%S ") .. message)
+	os.execute("logger -t 'SS' " .. dlink_download.shell_quote(message))
 end
 -- 分割字符串
 local function split(full, sep)
@@ -393,12 +395,6 @@ local function processData(szType, content)
 	result.switch_enable = switch_enable
 	return result
 end
--- wget
-local function wget(url)
-	local stdout = io.popen('curl -s --connect-timeout 15 --retry 5 "' .. url .. '"')
-	local sresult = stdout:read("*all")
-    return trim(sresult)
-end
 
 local function check_filer(result)
 	do
@@ -415,10 +411,11 @@ end
 	--local execute = function()
 	-- exec
 	local add, del = 0, 0
+	local fetch_failed = false
 	do
 		for k, url in ipairs(subscribe_url) do
-			local raw = wget(url)
-			if #raw > 0 then
+			local raw, fetch_ok = dlink_download.fetch(url)
+			if fetch_ok and raw and #raw > 0 then
 				local nodes, szType
 				local groupHash = md5(url)
 				cache[groupHash] = {}
@@ -494,9 +491,14 @@ end
 				end
 				log('成功解析节点数量: ' ..#nodes)
 			else
-				log(url .. ': 获取内容为空')
+				fetch_failed = true
+				log('订阅地址 #' .. k .. ' 获取失败；保留现有节点')
 			end
 		end
+	end
+	if fetch_failed then
+		log("至少一个订阅地址获取失败，取消本次更新并保留现有节点")
+		return
 	end
 	-- diff
 	do
@@ -507,14 +509,14 @@ end
 		local add, del = 0, 0
 		for line in io.lines("/tmp/dlinkold.txt") do
 		newline = line
-		local olddb = io.popen("dbus get ssconf_basic_json_" ..line)
+		local olddb = io.popen("dbus get " .. dlink_download.shell_quote("ssconf_basic_json_" .. line))
 		local old = olddb:read("*all")
 		--print(#old)
 		if #old > 1 then
 		old = cjson.decode(old)
 				if old.grouphashkey or old.hashkey then -- 没有 hash 的不参与删除
 					if not nodeResult[old.grouphashkey] or not nodeResult[old.grouphashkey][old.hashkey] then
-						io.popen("dbus remove ssconf_basic_json_" ..i)
+						io.popen("dbus remove " .. dlink_download.shell_quote("ssconf_basic_json_" .. line))
 						del = del + 1
 					else
 						local dat = nodeResult[old.grouphashkey][old.hashkey]
@@ -539,7 +541,7 @@ end
 		for k, v in ipairs(nodeResult) do
 			for kk, vv in ipairs(v) do
 				if not vv._ignore then				
-					io.popen("dbus set ssconf_basic_json_" .. ssrindex .. "='" .. cjson.encode(vv) .. "'")
+					io.popen("dbus set " .. dlink_download.shell_quote("ssconf_basic_json_" .. ssrindex .. "=" .. cjson.encode(vv)))
 					ssrindex = ssrindex + 1
 					add = add + 1
 

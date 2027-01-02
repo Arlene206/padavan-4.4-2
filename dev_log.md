@@ -1,3 +1,11 @@
+## 2027-01-02 — Harden Shadowsocks DLink subscription fetch and DBus update path
+
+- Parent main: `a8e81c9ab6e9e5a8efad59da5e31455ce32a00dd`. The subscription URL was interpolated into an `io.popen("curl ...")` command; quote/command-substitution metacharacters could execute shell code. Curl HTTP errors and process failures were ignored, and a failed feed could be absent from the DBus diff, deleting existing nodes.
+- Added a Lua downloader with HTTP(S)-only URL validation, POSIX shell quoting, curl transfer/redirect protocol restrictions and HTTP failure handling. The parser now checks curl's close status, quotes subscription-derived logger/DBus values, aborts all DBus diff/update on any feed failure, and fixes stale-node removal to use the actual DBus key.
+- Added a Lua 5.1 mock-curl regression and dedicated Actions workflow for injection payloads, legacy HTTP compatibility, invalid URL rejection, curl failure and failure-before-diff behavior.
+- Local environment has no Lua interpreter; only local `sh -n` and static source checks can be claimed. Exact-SHA Actions pending. No firmware C changes; L3 not applicable; hardware L4 NOT VERIFIED.
+
+
 ## 2027-01-02 — Harden Shadowsocks GFWList download transport and publication
 
 - Parent main: `c1f4e569928a8847475a99ce3d42d3f76479140c`. Audit found the GFWList updater passed its NVRAM URL unquoted to curl, without HTTPS-only enforcement or HTTP failure handling; redirects were not restricted and the fixed /tmp output was written directly.

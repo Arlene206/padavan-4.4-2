@@ -13,30 +13,30 @@ Before ending a development session or handing work to the next session, perform
 
 ## Current repository state
 
-- Parent main SHA for the current GFWList slice: `c1f4e569928a8847475a99ce3d42d3f76479140c`. Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and is read-only. PR #1 remains closed and unmerged.
-- The rolling log archive remains valid: `docs/dev-log/2027/01/part-103.md` contains the oldest 100 complete records in chronological order (139390 UTF-8 bytes; blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`), indexed by `docs/dev-log/INDEX.md`. Root `dev_log.md` contained 23 dated records at this parent; this update leaves it at 24, below the 120-record rotation threshold.
-- Exact Actions for CHNRoute commit `c1f4e569`: CHNRoute updater #53322809514 PASS; vendor source TLS policy #53322809522 PASS; process inventory #53322809507 PASS; AI handoff docs #53322809590 PASS. The related MiniUPnP and 802.1x checks listed on that SHA also passed.
-- Prior Transmission slice `a69fa4f397636a24dc9a6b59428f515cfeef0be3`: Transmission lifecycle #53321963587 PASS, process inventory #53321963551 PASS, process lifecycle #53321963601 PASS, source TLS #53321963496 PASS, and later AI handoff validation on `c3ebd667` #53322352784 PASS.
-- Firmware validation: XY-C1 #53321377166 on vendor-TLS SHA `bd57c325` completed Build XY-C1, TRX verification and artifact upload successfully. Both DBDC board jobs in #53321377182 remained in cross-build at last poll. XY-C1 #53321963687 on `a69fa4f` remained in Build XY-C1 at last poll. Do not transfer these outcomes to unrelated SHAs or assert L3 for script-only changes.
+- Parent main: `a8e81c9ab6e9e5a8efad59da5e31455ce32a00dd`. Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 is closed and unmerged.
+- Exact-SHA checks on GFWList commit `a8e81c9`: GFWList HTTPS workflow #53323347983 PASS; AI handoff #53323348064 PASS; Process inventory #53323347979 PASS; process lifecycle regression #53323348139 PASS; XY-C1 #53323347980 PASS with Build XY-C1, TRX verification and artifact upload completed on that exact SHA. This is board-specific build evidence for the `a8e81c9` tree; DBDC is not inferred. The GFWList source change itself is script-only, and hardware L4 remains NOT VERIFIED.
+- Previous CHNRoute commit `c1f4e569`: CHNRoute regression #53322809514 PASS; vendor source TLS scanner #53322809522 PASS; process inventory #53322809507 PASS; AI handoff #53322809590 PASS.
+- Rolling history archive `docs/dev-log/2027/01/part-103.md` remains 100 complete oldest records, chronological, 139390 UTF-8 bytes; blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`. Root `dev_log.md` has 24 dated entries.
 
-## Active task — GFWList transport and publication
+## Active task — DLink subscription command and transport safety
 
-- Audit found `trunk/user/shadowsocks/scripts/update_gfwlist.sh` passed NVRAM `ss_gfwlist_url` unquoted to curl, without an HTTPS scheme gate or protocol restriction; curl also lacked `-f`, so HTTP error responses could be consumed as a feed.
-- This slice adds `scripts/gfwlist_download.sh`, requiring a whitespace-free HTTPS URL and pinning both transfer and redirect protocols to HTTPS. Curl uses `-f`; the helper stages to a private same-directory `mktemp` file and only publishes a nonempty response with rename, preserving the last-good output on transport failure.
-- The updater sources the ROMFS-installed helper, quotes the NVRAM URL as one argument, and exits before invoking Lua if retrieval fails. The package Makefile already installs the whole scripts directory into `/usr/bin`.
-- A focused test and workflow cover valid query-string URLs, output paths with spaces, HTTP/FTP/whitespace rejection before curl, HTTPS-only redirect policy, curl failure propagation, last-good preservation and staging cleanup.
+- `trunk/user/shadowsocks/ss/dlink.lua` interpolated the configured subscription URL into a shell command inside double quotes; a quote plus command substitution could execute shell code. Curl lacked `-f` and its process exit status was ignored.
+- Subscription-derived values were also passed to logger/DBus through constructed shell strings. The stale-node removal command used the URL-loop counter `i` instead of the current DBus node key `line`.
+- This slice adds `/etc_ro/ss/dlink_download.lua`: validates HTTP(S) URLs, rejects whitespace/unsupported schemes, shell-quotes the URL as one argument, restricts curl transfer and redirect protocols to HTTP(S), uses `-f`, and checks `io.popen:close()`.
+- `dlink.lua` now uses the helper, quotes logger/DBus arguments, fixes stale-node removal, and aborts before DBus diff/update if any feed fetch fails, preventing a failed subscription from deleting existing nodes.
+- A focused Lua 5.1 + mock-curl regression checks command substitution, HTTPS and legacy HTTP compatibility, invalid URL rejection, curl failure propagation, the failure-before-diff guard and the corrected DBus key.
 
 ## Verification boundary
 
-- Local isolated scratch regression PASS: `sh -n` for updater/helper/test plus `sh tests/gfwlist_download.sh`. This ran against copied source/test content in `/tmp`, not a full repository checkout or firmware build.
-- Exact commit Actions for the GFWList workflow are pending until the new commit is pushed. No firmware C changes; L3 is not applicable to this script-only slice. Hardware L4 remains NOT VERIFIED.
-- CHNRoute exact-SHA host regression, vendor Makefile TLS scanner, Process inventory and AI handoff contract all passed on `c1f4e569`; see Actions #53322809514, #53322809522, #53322809507 and #53322809590.
+- Local environment has no Lua interpreter. Run local `sh -n` and static source checks, but do not claim the dynamic Lua regression locally; the new exact-SHA GitHub Actions job installs Lua 5.1 and runs it.
+- No firmware C changes. Firmware L3 is not applicable to this script/Lua-only slice; hardware L4 remains NOT VERIFIED.
+- Exact-SHA results for the DLink workflow and shared Process/AI-doc jobs must be recorded after publication.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and query exact-SHA push Actions for the GFWList HTTPS workflow; on FAIL, inspect the first causal step/job log and fix it. Also confirm the AI handoff and process inventory workflows on that same commit.
-2. Reconcile pending DBDC #53321377182 and XY-C1 #53321963687; do not wait idly if either is still building. XY-C1 on `bd57c325` completed Build/TRX/artifact upload, but DBDC was pending at the last poll.
-3. Continue the Shadowsocks subscription transport audit: trace `trunk/user/shadowsocks/scripts/update_dlink.sh` into the Lua subscription fetch path, then add a focused transport/argument regression before changing behavior. The generic `scripts/check_source_download_tls.py` still covers top-level package Makefiles only.
+1. Fetch live `main`; query push Actions for the exact DLink commit. On FAIL, inspect the first failing step/job log and fix it atomically.
+2. Reconcile XY-C1 #53323347980 on source `a8e81c9`; do not infer L3 from descendants or partial build status.
+3. Continue the broader Shadowsocks audit only after DLink validation; avoid duplicate audits of GFWList and CHNRoute already closed above.
 
 ## Mandatory handoff checkpoint
 

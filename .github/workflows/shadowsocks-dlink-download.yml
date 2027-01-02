@@ -1,0 +1,32 @@
+name: Shadowsocks DLink subscription download regression
+on:
+  push:
+    paths:
+      - ".github/workflows/shadowsocks-dlink-download.yml"
+      - "trunk/user/shadowsocks/ss/dlink.lua"
+      - "trunk/user/shadowsocks/ss/dlink_download.lua"
+      - "trunk/user/shadowsocks/tests/dlink_download.lua"
+      - "trunk/user/shadowsocks/tests/dlink_download.sh"
+  pull_request:
+    paths:
+      - ".github/workflows/shadowsocks-dlink-download.yml"
+      - "trunk/user/shadowsocks/ss/dlink.lua"
+      - "trunk/user/shadowsocks/ss/dlink_download.lua"
+      - "trunk/user/shadowsocks/tests/dlink_download.lua"
+      - "trunk/user/shadowsocks/tests/dlink_download.sh"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dlink-download:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+      - name: Check DLink test shell syntax
+        run: sh -n trunk/user/shadowsocks/tests/dlink_download.sh
+      - name: Run DLink transport and shell-quoting regression
+        run: sh trunk/user/shadowsocks/tests/dlink_download.sh
