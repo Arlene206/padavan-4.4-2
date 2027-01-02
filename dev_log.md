@@ -1,3 +1,14 @@
+## 2027-01-02 — Narrow auxiliary policy dependencies and align URL snapshot checks
+
+- Parent main: `449b5b063f73c70905c547b2a6035a56b228e26b`; exact Firewall Startup Stability #53249993523 reached the newly added auxiliary policy test, but its GNU89 compile failed under `-Werror=unused-function` because the broad `firewall_filter_policy.h` pulled in unrelated static PPP validators.
+- Moved the two small shared predicates `firewall_unprivileged_port_is_safe()` and `firewall_vts_entry_count_is_safe()` into the already-shared narrow `firewall_filter_entry_policy.h` as `static inline` helpers. The auxiliary snapshot now includes only that narrow header and the remote-listener reader policy, avoiding unrelated filter helpers while preserving call sites and semantics.
+- The prior exact Firewall checker run #53249811697 also exposed stale URL direct-reader assertions: IPv4/IPv6 builders already copy URL enabled/inverse/count from `firewall_filter_shared_snapshot`. Replaced those direct-reader checks with snapshot-field and pre-file ordering checks, retaining the IPv4 lightweight-filter reader contract.
+- Targeted source/workflow consistency checks: PASS. Exact-head Actions for THIS COMMIT: PENDING.
+- Next action: inspect exact-head Firewall run including the new auxiliary GNU89 regression. If it passes, integrate the auxiliary snapshot into the IPv4 NAT/filter and IPv6 filter production builders.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. Firmware L3/L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Add checked auxiliary firewall service snapshot policy
 
 - Parent main: `1836797c5d6ea1ee5966c417de8d0d3d5bb2b041`.

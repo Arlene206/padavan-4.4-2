@@ -166,20 +166,6 @@ firewall_port_number_is_safe(const char *value)
 	return firewall_decimal_value_is_safe(value, 1U, 65535U);
 }
 
-/* UDPXY uses a listening TCP port above 1023 and within the 16-bit port range. */
-static int
-firewall_unprivileged_port_is_safe(int port)
-{
-	return port >= 1024 && port <= 65535;
-}
-
-/* The WebUI permits at most 64 virtual-server entries. */
-static int
-firewall_vts_entry_count_is_safe(int count)
-{
-	return count >= 0 && count <= 64;
-}
-
 /* The Lightweight Filter UI also caps the stored rules at 64 entries. */
 static int
 firewall_lw_entry_count_is_safe(int count)

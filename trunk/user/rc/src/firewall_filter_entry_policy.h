@@ -7,6 +7,20 @@
  * host test does not pull in unrelated static filter helpers.
  */
 
+/* UDPXY service ports must be non-privileged 16-bit TCP ports. */
+static inline int
+firewall_unprivileged_port_is_safe(int port)
+{
+    return port >= 1024 && port <= 65535;
+}
+
+/* The WebUI permits at most 64 virtual-server entries. */
+static inline int
+firewall_vts_entry_count_is_safe(int count)
+{
+    return count >= 0 && count <= 64;
+}
+
 /* The URL filter page allows at most 128 keyword entries. */
 static inline int
 firewall_url_entry_count_is_safe(int count)

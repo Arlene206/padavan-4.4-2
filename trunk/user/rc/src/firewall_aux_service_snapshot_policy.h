@@ -2,7 +2,7 @@
 #define PADAVAN_FIREWALL_AUX_SERVICE_SNAPSHOT_POLICY_H
 #include <errno.h>
 #include <string.h>
-#include "firewall_filter_policy.h"
+#include "firewall_filter_entry_policy.h"
 #include "firewall_remote_listener_snapshot_policy.h"
 struct firewall_aux_service_snapshot {
  int battlenet_enabled,vts_enabled,vts_entry_count;

@@ -1835,8 +1835,14 @@ jobs:
           assert "firewall_url_entry_count_is_safe(129)" in filter_test
           for signature, builder in (("IPv4 filter", ipv4_filter),
                                      ("IPv6 filter", ipv6_filter)):
-              assert "firewall_read_url_entry_count(&i_url_count)" in builder, signature
-              assert builder.index("firewall_read_url_entry_count(&i_url_count)") < builder.index("firewall_open_rule_file("), signature
+              url_snapshot_fields = (
+                  "is_url_enabled = shared_snapshot->url_enabled;",
+                  "is_url_inverse = shared_snapshot->url_inverse;",
+                  "i_url_count = shared_snapshot->url_entry_count;",
+              )
+              for field in url_snapshot_fields:
+                  assert field in builder, (signature, field)
+                  assert builder.index(field) < builder.index("firewall_open_rule_file("), (signature, field)
           url_schedule = body(firewall_source, "timematch_conv(char *mstr,")
           url_schedule_compact = " ".join(url_schedule.split())
           assert url_schedule_compact.count("firewall_read_string_setting_with_presence(") == 2
@@ -1914,21 +1920,22 @@ jobs:
           lw_filter_call = ipv4_filter.index("include_lw_filter(fp, wan_if, logaccept, logdrop,", lw_schedule_pos)
           assert lw_schedule_pos < lw_schedule_abort < lw_filter_call
           assert 'timematch_conv(timematch, "filter_lw_date_x", "filter_lw_time_x")' not in ipv4_filter
-          for signature, checked in (
-              ("ipt_filter_rules(char *man_if", (
-                  'firewall_read_enabled_setting("url_enable_x", &is_url_enabled)',
-                  'firewall_read_enabled_setting("fw_lw_enable_x", &is_lwf_enabled)',
-                  'firewall_read_enabled_setting("url_inv_x", &is_url_inverse)',
-              )),
-              ("ip6t_filter_rules(char *man_if", (
-                  'firewall_read_enabled_setting("url_enable_x", &is_url_enabled)',
-                  'firewall_read_enabled_setting("url_inv_x", &is_url_inverse)',
-              )),
-          ):
+          for signature in ("ipt_filter_rules(char *man_if", "ip6t_filter_rules(char *man_if"):
               filter_builder = body(firewall_source, signature)
-              for gate in checked:
-                  assert gate in filter_builder, signature + ": " + gate
-                  assert filter_builder.index(gate) < filter_builder.index("firewall_open_rule_file(")
+              url_snapshot_fields = (
+                  "is_url_enabled = shared_snapshot->url_enabled;",
+                  "is_url_inverse = shared_snapshot->url_inverse;",
+                  "i_url_count = shared_snapshot->url_entry_count;",
+              )
+              for field in url_snapshot_fields:
+                  assert field in filter_builder, (signature, field)
+                  assert filter_builder.index(field) < filter_builder.index("firewall_open_rule_file("), (signature, field)
+              if signature.startswith("ipt"):
+                  lw_gate = 'firewall_read_enabled_setting("fw_lw_enable_x", &is_lwf_enabled)'
+                  assert lw_gate in filter_builder
+                  assert filter_builder.index(lw_gate) < filter_builder.index("firewall_open_rule_file(")
+              for key in ("url_enable_x", "url_inv_x"):
+                  assert f'firewall_read_enabled_setting("{key}"' not in filter_builder
           assert 'nvram_match("url_enable_x", "1")' not in firewall_source
           assert 'nvram_match("fw_lw_enable_x", "1")' not in firewall_source
           assert 'nvram_match("url_inv_x", "1")' not in firewall_source
