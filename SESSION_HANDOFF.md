@@ -1,3 +1,14 @@
+## 2027-01-01 — Shared firewall policy snapshot continuation
+
+- Current `main`: `276e686106a0135966212f89530826fca83ac36e` — fix(firewall): snapshot shared filter controls across tables.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged).
+- Feature commit `276e686106a0135966212f89530826fca83ac36e`: captures shared URL/MAC/ping/UPnP/multicast/xupnpd settings in one NVRAM transaction and passes the snapshot to IPv4 NAT, IPv4/IPv6 filter, mangle and rp_filter consumers.
+- Regression assets on main: shared snapshot policy header, C regression test, source contract checker and CI compile/run step. Existing VPN and remote-listener checkers were updated for the additional snapshot argument.
+- Source-presence check: PASS — all shared snapshot files and checker are present.
+- Actions for exact current SHA: GitHub Actions Workflow File Size Guard: completed/success (run 53245900968); Firewall Startup Stability Regression: completed/failure (run 53245901001); VPN server lifecycle stability regression: completed/success (run 53245900984); FULLCONENAT lifecycle regression: completed/success (run 53245900926); HTTPD Authentication and Security Regression: completed/success (run 53245900936); Process lifecycle inventory - 276e686106a0135966212f89530826fca83ac36e: completed/success (run 53245900982); WAN route operation status regression: completed/success (run 53245900985); WAN DHCP callback state stability regression: completed/success (run 53245900967); Wireless DBDC production cross-build: in_progress (run 53245901058); XY-C1 Firmware Validation: in_progress (run 53245900986); AP/router mode checked-consumer regression: completed/success (run 53245900992); AI handoff documentation contract: completed/success (run 53245900993); IPv6 service-type checked-read regression: completed/success (run 53245901045); NVRAM transaction boundary audit: in_progress (run 53245900998)
+- Important: the new shared snapshot C test and full firmware compile have not been independently run locally in this session; only Actions can establish their result. Do not mark this slice PASS until the current SHA's firewall job and source-contract jobs are green.
+- Next task: inspect the exact-SHA Actions runs for `276e686106a0135966212f89530826fca83ac36e`; fix any failing compile, sanitizer, or source-contract step. After green, continue auditing remaining settings read by multiple firewall builders (notably Transmission/Aria listener toggles and ports, plus any remaining NAT/filter shared gates) and add a transaction-backed snapshot regression before changing their consumers.
+
 # Cross-session execution mandate
 
 ## Current repository state
