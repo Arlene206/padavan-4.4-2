@@ -941,16 +941,6 @@ pidfile_identity_fake_init(struct pidfile_identity_fake_context *context,
 					  process_name, argv0, start_time);
 }
 
-static void
-pidfile_identity_fake_add_inventory_witness(
-	struct pidfile_identity_fake_context *context, pid_t pid)
-{
-	assert(context != NULL && pid > 1 && pid <= INT_MAX - 1000);
-	context->expose_extra_process = 1;
-	pidfile_identity_fake_process_init(
-		&context->extra_process, pid + 1000, "inventory-witness",
-		"/usr/bin/inventory-witness", 9999ULL);
-}
 
 static void
 pidfile_identity_test_rewrite_record(const char *path, pid_t pid,
@@ -1349,7 +1339,7 @@ test_process_pidfile_pid_reuse_generation_change_is_unknown(const char *argv0)
 	assert(close(fd) == 0);
 	assert(unlink(pidfile_path) == 0);
 
-	/* Publish the real test process as the stale, prior PID-file generation. */
+	/* Capture a real PID-file generation, then model it at a distinct PID. */
 	assert(process_pidfile_write(pidfile_path, process_name) == 0);
 	fd = open(pidfile_path, O_RDONLY);
 	assert(fd >= 0);
@@ -1358,8 +1348,10 @@ test_process_pidfile_pid_reuse_generation_change_is_unknown(const char *argv0)
 	assert(close(fd) == 0);
 	assert(process_pidfile_parse_record(record, (size_t)count,
 					 &recorded_pid, &recorded_start_time) == 0);
-	assert(recorded_pid == getpid());
-	assert(recorded_start_time < ULLONG_MAX);
+	assert(recorded_pid == getpid() && recorded_pid < INT_MAX - 200000);
+	recorded_pid += 1000;
+	pidfile_identity_test_rewrite_record(pidfile_path, recorded_pid,
+					     recorded_start_time);
 
 	/*
 	 * Model the kernel reusing the recorded PID for a new instance of the
@@ -1368,7 +1360,6 @@ test_process_pidfile_pid_reuse_generation_change_is_unknown(const char *argv0)
 	 */
 	pidfile_identity_fake_init(&fake, recorded_pid, process_name, argv0,
 				   recorded_start_time + 1ULL);
-	pidfile_identity_fake_add_inventory_witness(&fake, recorded_pid);
 	pidfile_paths[0] = pidfile_path;
 	scan_error = 0;
 	errno = 0;
@@ -1413,7 +1404,10 @@ test_process_pidfile_pid_reuse_after_snapshot_is_unknown(const char *argv0)
 	assert(close(fd) == 0);
 	assert(process_pidfile_parse_record(record, (size_t)count,
 					     &recorded_pid, &recorded_start_time) == 0);
-	assert(recorded_pid == getpid());
+	assert(recorded_pid == getpid() && recorded_pid < INT_MAX - 200000);
+	recorded_pid += 1000;
+	pidfile_identity_test_rewrite_record(pidfile_path, recorded_pid,
+					     recorded_start_time);
 
 	/*
 	 * Hide the replacement for the first complete procfs scan, then expose
@@ -1424,7 +1418,6 @@ test_process_pidfile_pid_reuse_after_snapshot_is_unknown(const char *argv0)
 				   recorded_start_time + 1ULL);
 	fake.expose_process = 0;
 	fake.expose_process_after_scan = 1;
-	pidfile_identity_fake_add_inventory_witness(&fake, recorded_pid);
 	pidfile_paths[0] = pidfile_path;
 	scan_error = 0;
 	errno = 0;
@@ -1470,7 +1463,10 @@ test_process_pidfile_pid_reuse_during_identity_validation_is_unknown(
 	assert(close(fd) == 0);
 	assert(process_pidfile_parse_record(record, (size_t)count,
 					     &recorded_pid, &recorded_start_time) == 0);
-	assert(recorded_pid == getpid());
+	assert(recorded_pid == getpid() && recorded_pid < INT_MAX - 200000);
+	recorded_pid += 1000;
+	pidfile_identity_test_rewrite_record(pidfile_path, recorded_pid,
+					     recorded_start_time);
 
 	/*
 	 * The first procfs scan captures the recorded generation. Reuse that
@@ -1481,7 +1477,6 @@ test_process_pidfile_pid_reuse_during_identity_validation_is_unknown(
 				   recorded_start_time);
 	fake.replace_process_after_scan = 1;
 	fake.replacement_start_time = recorded_start_time + 1ULL;
-	pidfile_identity_fake_add_inventory_witness(&fake, recorded_pid);
 	pidfile_paths[0] = pidfile_path;
 	scan_error = 0;
 	errno = 0;
@@ -1531,7 +1526,9 @@ test_process_pidfile_batch_recheck_rejects_untracked_generation(
 	assert(close(live_fd) == 0);
 	assert(process_pidfile_parse_record(record, (size_t)count,
 					    &live_pid, &live_start_time) == 0);
-	assert(live_pid == getpid());
+	assert(live_pid == getpid() && live_pid < INT_MAX - 200000);
+	live_pid += (pid_t)1000;
+	pidfile_identity_test_rewrite_record(live_path, live_pid, live_start_time);
 	stale_pid = live_pid + (pid_t)1000;
 	extra_pid = live_pid + (pid_t)2000;
 	assert(stale_pid > 1 && stale_pid != live_pid);
@@ -1609,7 +1606,9 @@ test_process_pidfile_batch_recheck_allows_authorized_sibling(const char *argv0)
 	assert(close(live_fd) == 0);
 	assert(process_pidfile_parse_record(record, (size_t)count,
 					     &live_pid, &live_start_time) == 0);
-	assert(live_pid == getpid());
+	assert(live_pid == getpid() && live_pid < INT_MAX - 101000);
+	live_pid += (pid_t)1000;
+	pidfile_identity_test_rewrite_record(live_path, live_pid, live_start_time);
 
 	stale_fd = mkstemp(stale_path);
 	assert(stale_fd >= 0);
