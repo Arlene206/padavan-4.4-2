@@ -163,6 +163,7 @@ def main() -> None:
         "usb_modem_wan_callback_identity_resolve(",
         "snapshot_mode == USB_MODEM_WAN_IDENTITY_DHCP_CALLBACK",
         "snapshot_mode == USB_MODEM_WAN_IDENTITY_RUNTIME",
+        "if (status == 0)",
         "usb_modem_wan_protocol_snapshot_required(",
         "if (status == 0 && *modem_unit_id == 0)",
         "dhcp_wan_callback_mode_matches(",

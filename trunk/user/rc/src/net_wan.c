@@ -6516,8 +6516,9 @@ wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,
 			IPV4_WAN_PROTO_IPOE_STATIC, 0,
 			modem_unit_id, wan_proto, is_manual);
 
-	status = usb_modem_wan_protocol_snapshot_required(
-		snapshot_mode, *modem_unit_id, &protocol_snapshot_required);
+	if (status == 0)
+		status = usb_modem_wan_protocol_snapshot_required(
+			snapshot_mode, *modem_unit_id, &protocol_snapshot_required);
 
 	if (status == 0 &&
 	    snapshot_mode == USB_MODEM_WAN_IDENTITY_DHCP_CALLBACK) {
