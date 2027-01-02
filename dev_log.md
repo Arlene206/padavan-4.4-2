@@ -1,3 +1,14 @@
+## 2027-01-02 — Align link-restored WAN route contract and handoff headings
+
+- Base main SHA: `372911960b4c4e19688849bddfe7f5e6b2527716`; resulting commit: THIS COMMIT.
+- The preceding test-fixture correction `372911960b4c4e19688849bddfe7f5e6b2527716` fixed the new link-restored snapshot fake backend, callback argument order, character literals and missing-`x_DHCPClient` fallback test. Its WAN DHCP callback Action #53259943236 passed; process lifecycle inventory #53259943239 passed. XY-C1 firmware validation #53259943201 and NVRAM transaction audit #53259943247 were still running at last inspection.
+- AI handoff docs #53259943195 failed on exact SHA `372911...` because `SESSION_HANDOFF.md` used `## Active source slice` and `## Verification`, while `check_ai_handoff_docs.py` requires exact headings `## Active task` and `## Verification boundary`. This commit restores the required headings and updates stale main-SHA/checkpoint information.
+- WAN route Action #53259833249 on product SHA `2d0aeeac28901b276c7f51265310e8cd59d614c5` failed at `scripts/check_wan_dns_read_status.py`: the link-restored contract still required `get_wan_unit_proto_checked_status()` after the source had moved to `wan_ether_link_restore_snapshot_read_with()`. Earlier PPP/route checks passed. This commit changes that checker to assert snapshot, failure, static/manual/USB/WISP/renew ordering and forbids the removed split getters.
+- The source snapshot helper and C tests are unchanged in THIS COMMIT. The corrected GNU89 fixture still requires an exact-head XY-C1 compile/run result; no local checkout/compiler is available, so local tests are NOT RUN.
+- Next: inspect Actions matching this commit, especially WAN route/DNS and AI handoff, then verify XY-C1 GNU89/ASan/UBSan host test and Build/TRX/artifact stages. Fix the first causal failure if any.
+
+---
+
 ## 2027-01-02 — Correct link-restored snapshot host-fixture wiring
 
 - Base main SHA: `2d0aeeac28901b276c7f51265310e8cd59d614c5`; resulting commit: THIS COMMIT.

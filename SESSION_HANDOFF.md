@@ -2,31 +2,36 @@
 
 ## Current repository state
 
-- Live `main` immediately before this checkpoint: `2d0aeeac28901b276c7f51265310e8cd59d614c5`; fetch again before every write.
-- Product commit `2d0aeeac28901b276c7f51265310e8cd59d614c5` added the link-restored WAN DHCP selector snapshot. The current correction changes only its host regression fixture and handoff.
-- This correction fixes literal-escape fake-struct text, missing fake backend selectors/defaults, a duplicate test-adapter argument and double-escaped NUL assertions. It also adds a missing-`x_DHCPClient` test case.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never change. PR #1 remains closed/legacy.
-- Main-only; full blob set + single tree + single commit + non-force expected-SHA ref update. No branches, partial commits or force push.
-- No local checkout/toolchain/router. Local tests NOT RUN; hardware L4 NOT VERIFIED.
+- Live `main` immediately before this checkpoint: `372911960b4c4e19688849bddfe7f5e6b2527716`; fetch it again before every write.
+- Product commit `2d0aeeac28901b276c7f51265310e8cd59d614c5` added the link-restored WAN DHCP selector snapshot. Test-only correction `372911960b4c4e19688849bddfe7f5e6b2527716` repaired its fake NVRAM fixture, adapter signature and escaped character constants, and added the missing-`x_DHCPClient` default case.
+- This follow-up updates the WAN route checker for the new snapshot API and restores the exact mandatory headings required by `scripts/check_ai_handoff_docs.py`; no product C changes.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Never modify it. PR #1 remains closed/legacy.
+- Main-only: one complete blob set + tree + commit, followed by non-forced `update_ref(expected_sha)`. No branches, partial commits or force push.
+- No local checkout, compiler/toolchain or physical router. Local tests NOT RUN; hardware L4 NOT VERIFIED.
 
-## Active source slice
+## Active task
 
-- `notify_on_wan_ether_link_restored()` consumes one transaction snapshot of `wanN_proto`, `x_DHCPClient` and (when dynamically required) `wanN_ifname_t`.
-- Static protocol skips manual/interface reads; disabled manual DHCP skips interface read. Missing `x_DHCPClient` retains the prior exact-match false default. First read error outranks close error; failed output is cleared.
-- The fixture correction fixes the test fake and adapter call. Five original cases plus the new missing-selector case cover snapshot ordering/short-circuit/error behavior. Exact GNU89 sanitizer execution is pending.
+### Link-restored WAN DHCP selector consistency and CI contract repair
 
-## Verification
+- `notify_on_wan_ether_link_restored()` consumes a one-transaction snapshot of `wanN_proto`, `x_DHCPClient` and, only when needed, `wanN_ifname_t`.
+- Static protocol skips unused manual/interface values; disabled manual DHCP skips interface lookup; missing `x_DHCPClient` preserves the previous exact-match false default. First read error outranks transaction-close failure and failed outputs are cleared.
+- The GNU89 fake backend now includes both new selector keys/defaults; the test wrapper argument order and NUL literals are corrected. The new missing-selector regression is registered in `main()`.
+- The present commit only updates the stale WAN route contract and mandatory handoff headings.
 
-- On source SHA `01b868ee43da2904d545d33eddbc78ca89894bc1`: WAN DHCP #53259402419, WAN DNS #53259402209, WAN teardown #53259402528, AI handoff #53259402211, HTTPD #53259402482 and process inventory #53259402443 PASS. USB modem #53259402225 and WAN route #53259402478 failed only stale manual-disconnect assertions, edited in `04cbeed...`.
-- Exact `04cbeed...` push-run query was empty.
-- Product source SHA `2d0aeeac28901b276c7f51265310e8cd59d614c5` and this fixture correction have not yet been validated by exact-head Actions. Do not claim C/Python/firmware success before inspecting steps.
+## Verification boundary
+
+- Exact SHA `372911960b4c4e19688849bddfe7f5e6b2527716`: WAN DHCP callback #53259943236 PASS; process lifecycle inventory #53259943239 PASS; MiniUPnP select-descriptor #53259943240 and SSDP M-SEARCH #53259943238 PASS. AI handoff docs #53259943195 FAIL because two mandatory section headings were not exact; repaired here.
+- XY-C1 Firmware Validation #53259943201 and NVRAM transaction audit #53259943247 were IN_PROGRESS at last inspection. The XY-C1 cross-build job was active; the sanitizer/GNU89 snapshot test result was not yet observed.
+- WAN route #53259833249 failed on earlier product SHA `2d0aeeac28901b276c7f51265310e8cd59d614c5` because its checker still required the removed separate protocol getter; repaired here. AI docs #53259833122 had an earlier equivalent exact-heading failure; current heading fix is re-tested by the next run.
+- On prior source SHA `01b868ee43da2904d545d33eddbc78ca89894bc1`, WAN DHCP #53259402419, WAN DNS #53259402209, WAN teardown #53259402528, HTTPD #53259402482 and process inventory #53259402443 passed; those runs predate the link-restored source change and do not validate it.
+- No local C/Python suite was run. Firmware L3 is not claimed until XY-C1 Build, TRX verification and artifact upload complete; hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and verify frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact-head XY-C1 sanitizer/GNU89 host job and Python source checker; inspect WAN route, USB modem identity and Wireless DBDC. Diagnose the first causal failure.
-3. Confirm XY-C1 and DBDC Build, TRX verification and artifact-upload steps before claiming L3. Recheck only matching `head_sha` runs.
-4. Continue other concrete WAN selector-generation defects only after the host regression compiles and executes. Update this handoff with exact SHAs/tests/CI statuses.
+1. Fetch live `main` and verify frozen backup still equals `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect exact-head WAN route/DNS and AI handoff Actions for this checker/documentation commit. Confirm the snapshot contract and all mandatory headings pass.
+3. Inspect XY-C1 job #53259943201 and its replacement exact-head run: verify the WAN IPv4 startup snapshot test compiles/runs with GNU89 + ASan/UBSan, then verify product Build, TRX validation and artifact upload. Check DBDC/NVRAM audit by exact SHA.
+4. Repair the first causal failure atomically; do not treat PENDING or older-SHA success as validation. After the current slice is green, continue only on a concrete independent WAN selector-generation mismatch.
 
 ## Mandatory handoff checkpoint
 

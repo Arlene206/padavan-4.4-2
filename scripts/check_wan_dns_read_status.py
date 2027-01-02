@@ -1114,12 +1114,37 @@ require(reconnect_read in loss_policy and "modem_config_status!=0" in loss_polic
         "automatic reconnect must not publish modem priority after a checked configuration read error")
 
 link_restored = "".join(body(source, "notify_on_wan_ether_link_restored(void)").split())
-link_proto_read = "status=get_wan_unit_proto_checked_status(unit,&wan_proto)"
-require(link_proto_read in link_restored and
-        "if(status!=0)" in link_restored and
-        "returnstatus;" in link_restored and
-        link_restored.index(link_proto_read) < link_restored.index("renew_udhcpc_wan(unit)"),
-        "link-restored callback must not renew DHCP on unknown WAN protocol")
+link_snapshot_call = "status=wan_ether_link_restore_snapshot_read_with("
+link_failure_gate = "if(status!=0)"
+link_static_gate = "if(snapshot.wan_proto==IPV4_WAN_PROTO_IPOE_STATIC)"
+link_manual_gate = "if(snapshot.manual_dhcp_disabled)"
+link_transport_gate = "if(is_usbnet_interface(snapshot.transport_ifname))"
+link_wisp_check = "get_wan_wisp_active_status("
+link_renew_call = "renew_udhcpc_wan(unit)"
+require(
+    link_snapshot_call in link_restored and
+    link_failure_gate in link_restored and
+    link_static_gate in link_restored and
+    link_manual_gate in link_restored and
+    link_transport_gate in link_restored and
+    link_wisp_check in link_restored and
+    link_renew_call in link_restored and
+    link_restored.index(link_snapshot_call) <
+    link_restored.index(link_failure_gate) <
+    link_restored.index(link_static_gate) <
+    link_restored.index(link_manual_gate) <
+    link_restored.index(link_transport_gate) <
+    link_restored.index(link_wisp_check) <
+    link_restored.index(link_renew_call),
+    "link-restored callback must use one checked selector generation before deciding to renew DHCP",
+)
+for legacy_reader in (
+    "get_wan_unit_proto_checked_status(",
+    "get_nvram_match_checked_status(",
+    "get_wan_unit_value_copy_status(",
+):
+    require(legacy_reader not in link_restored,
+            "link-restored callback must not mix independent selector generations")
 
 deconfig = "".join(body(source, "udhcpc_deconfig(char *wan_ifname, int is_zcip)").split())
 deconfig_proto_read = "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto)"
