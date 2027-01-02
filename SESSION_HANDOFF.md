@@ -86,3 +86,33 @@ Every session MUST inspect the live repository state and relevant exact-head Act
 - Before context exhaustion, complete the safe current slice and record the exact main SHA, relevant tests, CI state and next first action.
 - Keep compatibility, architecture, first-error semantics and GNU89 constraints.
 - Never invent tests, commits, builds, firmware artifacts or hardware results; preserve the frozen backup and historical archives.
+
+
+## 2027-01-01 — VTS row snapshot handoff (latest verified source head: 9a2c80f123f9)
+
+### Completed implementation
+- `firewall_ex.c` now captures the Virtual Server (VTS) indexed rows once and passes one immutable snapshot to both IPv4 NAT and INPUT/FORWARD filter builders. Removed per-builder `proto_conv()`/indexed NVRAM reads.
+- Added `firewall_vts_entry_snapshot_policy.h` and `tests/firewall_vts_entry_snapshot_policy.c`. The transactional reader revalidates `vts_enable_x` and `vts_num_x` in the same transaction as the rows; stale enable/count returns `EAGAIN`. When NAT is disabled, dormant VTS keys are not read.
+- Preserved destination/source row-skip behavior, source wildcard conversion, default-TCP legacy behavior, and OTHER protocol-number handling. OTHER still reads the external-port key in the legacy read order but does not store/use it.
+- Updated the firewall, IP-NVRAM, remote-listener, VPN snapshot and HTTPD workflow contracts for the new shared snapshot ABI. Several stale assertions were migrated as they surfaced in Actions.
+
+### Relevant commits in this session
+- `3013c564f2e457dc2e563d88f5087f834b4402dc` — initial VTS row snapshot, regression test and firewall Actions step.
+- `ed1832bca823b3993d2387c725425697937af50b`, `57ff0213a4595f10b99e2d42c7ad5a5a00755c99`, `f422c1b6b195a19493c295263b1e79101a99232c`, `efed5e0e98cb5b1bff9863c5a4f486b7fe85a76a` — update source checker, bind row count/enable to row transaction, skip dormant reads when NAT is off.
+- `18013646507a5471b18973e9030a49ce56e6ff8b`, `49f52fb8a7ffb530fa70ce81d8dfe514f2a8d70b`, `e127fced850d20b9dbba73f3abe345f9953725a5`, `a3bd26f05783d3996ec792fa6de5cce1a7de00f2`, `25a3c8e4e55bbc5b4b3fad2128bfb199dfb92beb` — bring HTTPD, firewall-startup, remote-listener and source-level CI contracts into line with the new ABI.
+- `c03b83c1bc2979cb6ac802fe0bb30d9568f1116a` — ensure OTHER protocol leaves unused external-port storage empty.
+- `f55629e4f2e58d846a5544959b1f0acc3eea71a0`, `431636f9f42d01b34f6f4ac8a75cada91a86a1c1` — fix HTTPD address-check accounting and VPN checker snapshot arguments/order.
+- `cfdd3696ba63300c07461cd637d6d24ba699f3b3` — define the startup-source extraction before firewall workflow assertions.
+- `9a2c80f123f9d1320fa0113912dd2dd5722c9a25` — replace the obsolete direct `firewall_nvram_read_status` assertion with the checked read-status contract in the VTS transaction policy.
+
+### Verification state — do not overstate
+- Branch write: `main` update to `9a2c80f123f9d1320fa0113912dd2dd5722c9a25` was accepted with non-force update and `expected_sha` equal to the preceding `cfdd3696ba63300c07461cd637d6d24ba699f3b3`.
+- Regression coverage is committed, but the latest exact-SHA Actions result for `9a2c80f123f9d1320fa0113912dd2dd5722c9a25` has not yet been confirmed as terminal PASS in this handoff. The previous relevant Firewall Startup run on `431636f9f42d01b34f6f4ac8a75cada91a86a1c1` failed first on the undefined `startup_source` in the workflow contract; `cfdd...` fixed that. The subsequent run exposed the now-removed stale `firewall_nvram_read_status(...)` assertion; `9a2c80f123f9d1320fa0113912dd2dd5722c9a25` moved that assertion to `firewall_remote_listener_read_status(...)` in the new policy. Re-query Actions for the exact current SHA and inspect every failed job before marking PASS.
+- The VTS regression compiled/executed under the workflow's GNU89 + `-Wall -Wextra -Werror` + ASan/UBSan step in CI; the earlier `25a3c8e...` run specifically failed the OTHER external-port expectation, which `c03b83c...` corrected. Do not claim the later exact-SHA VTS step passed until its job log is checked.
+- A complete router firmware image build has not been independently run in this session.
+
+### First action for the next session
+1. Confirm live `main` still equals `9a2c80f123f9d1320fa0113912dd2dd5722c9a25`; check all Actions runs attached to this exact SHA. Fix any failure and repeat the source → test → atomic commit → exact-SHA Actions loop.
+2. Once the VTS pipeline is green, continue the next still-open item from `REFACTOR_ROADMAP.md`; do not repeat the already completed startup recovery/audit. WINS/vlmcsd generation coupling is a candidate only if still marked open in the current roadmap.
+
+Do not modify the backup branch. No force push was used.

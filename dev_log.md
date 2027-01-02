@@ -657,3 +657,10 @@
 - Local host tests NOT RUN (no checkout); L4 hardware NOT VERIFIED.
 - Next: verify exact-head Wireless checker and docs/size/source workflows, then resume a distinct P1 service lifecycle/network consistency defect.
 
+
+
+## 2027-01-01 — VTS per-entry NVRAM snapshot consistency
+
+Implemented a single immutable VTS row snapshot for IPv4 NAT and filter rule generation. The snapshot transaction rechecks `vts_enable_x` and `vts_num_x` alongside all indexed rows to detect stale auxiliary-snapshot state; it returns `EAGAIN` on gate/count drift and skips dormant VTS reads while NAT is disabled. Added a standalone GNU89 regression for generation pinning, gate/count races, read/close error paths, protocol defaults, source wildcards and OTHER protocol handling. Updated dependent workflow/source checkers as CI failures exposed old assumptions. Latest source SHA: `9a2c80f123f9d1320fa0113912dd2dd5722c9a25`.
+
+Verification caveat: earlier Actions failures were diagnosed and fixed in follow-up atomic commits. The latest exact-SHA Actions result for `9a2c80f123f9d1320fa0113912dd2dd5722c9a25` remains unconfirmed at this handoff point; inspect the exact run/job logs before calling this slice green. No full firmware image build was run.
