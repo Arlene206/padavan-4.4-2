@@ -261,7 +261,7 @@ restart_errno_recorder = (
 )
 assert restart_compact.count(restart_errno_recorder) >= 30
 assert "restart_status=rc_first_service_start_status(" not in restart_compact
-assert restart_compact.count("operation_errno=errno;") == 35
+assert restart_compact.count("operation_errno=errno;") == 36
 assert "restart_errno=rc_service_start_status_with_errno(" not in restart_compact
 assert "rc_service_lifecycle_restore_errno(restart_errno);" in restart_compact
 
