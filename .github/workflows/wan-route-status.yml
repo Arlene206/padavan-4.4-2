@@ -2353,18 +2353,19 @@ jobs:
           assert "action_result = rc_notify_merge_action_result(" in ipv6_case
           assert "action_result, ipv6_restart_status);" in ipv6_case
           assert "if (ipv6_restart_should_publish_type(ipv6_restart_status))" in ipv6_case
-          mode_read = ipv6_case.index("get_ap_mode_status(&is_ap_mode)")
-          mode_error = ipv6_case.index("if (ap_mode_status != 0)", mode_read)
-          mode_error_merge = ipv6_case.index("action_result, ap_mode_status)", mode_error)
-          mode_error_restart = ipv6_case.index("full_restart_ipv6_with_forwarding(nvram_ipv6_type, 0);", mode_error)
-          mode_router_branch = ipv6_case.index("} else {", mode_error_restart)
-          forwarding_policy = ipv6_case.index("ipv6_boot_policy_forwarding_enabled_status(", mode_router_branch)
-          restart_call = ipv6_case.index("full_restart_ipv6_with_forwarding(nvram_ipv6_type, ipv6_forwarding_enabled);", forwarding_policy)
-          restart_merge = ipv6_case.index("action_result, ipv6_restart_status);", restart_call)
-          runtime_read = ipv6_case.index("type_read_status = get_ipv6_type_status(&updated_ipv6_type);")
-          runtime_gate = ipv6_case.index("if (type_read_status == 0)", runtime_read)
-          runtime_publish = ipv6_case.index("nvram_ipv6_type = updated_ipv6_type;", runtime_gate)
-          assert "full_restart_ipv6(" not in ipv6_case
+          ipv6_case_compact = "".join(ipv6_case.split())
+          mode_read = ipv6_case_compact.index("get_ap_mode_status(&is_ap_mode)")
+          mode_error = ipv6_case_compact.index("if(ap_mode_status!=0)", mode_read)
+          mode_error_merge = ipv6_case_compact.index("action_result,ap_mode_status)", mode_error)
+          mode_error_restart = ipv6_case_compact.index("full_restart_ipv6_with_forwarding(nvram_ipv6_type,0);", mode_error)
+          mode_router_branch = ipv6_case_compact.index("}else{", mode_error_restart)
+          forwarding_policy = ipv6_case_compact.index("ipv6_boot_policy_forwarding_enabled_status(", mode_router_branch)
+          restart_call = ipv6_case_compact.index("full_restart_ipv6_with_forwarding(nvram_ipv6_type,ipv6_forwarding_enabled);", forwarding_policy)
+          restart_merge = ipv6_case_compact.index("action_result,ipv6_restart_status);", restart_call)
+          runtime_read = ipv6_case_compact.index("type_read_status=get_ipv6_type_status(&updated_ipv6_type);")
+          runtime_gate = ipv6_case_compact.index("if(type_read_status==0)", runtime_read)
+          runtime_publish = ipv6_case_compact.index("nvram_ipv6_type=updated_ipv6_type;", runtime_gate)
+          assert "full_restart_ipv6(" not in ipv6_case_compact
           assert mode_read < mode_error < mode_error_merge < mode_error_restart < mode_router_branch < forwarding_policy < restart_call < restart_merge < runtime_read < runtime_gate < runtime_publish
           for marker in (
               "check_runtime_type(EBUSY, 0, 1, 0)",
