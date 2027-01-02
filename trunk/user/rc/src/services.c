@@ -80,6 +80,10 @@ static int protected_listeners_ap_boot_runtime_state =
 /* Last fully contained live mode for router-boot listener authorization. */
 static int protected_listeners_runtime_mode_state =
 	FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED;
+#if defined(APP_VLMCSD)
+/* A verified later firewall grant must restore KMS after runtime revocation. */
+static int vlmcsd_runtime_restart_pending;
+#endif
 
 void
 services_set_protected_listeners_boot_policy(int mode_read_status,
@@ -186,6 +190,7 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 	int listener_groups_contained;
 	int remote_restore_status = 0, remote_restore_errno = 0;
 #if defined(APP_VLMCSD)
+	int vlmcsd_restore_start_status = 0, vlmcsd_restore_start_errno = 0;
 	int vlmcsd_dns_refresh_status = 0, vlmcsd_dns_refresh_errno = 0;
 #endif
 	int remote_authorization_status, remote_authorization_errno;
@@ -210,6 +215,10 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 			vpn_server_runtime_restart_pending,
 			remote_runtime_start_allowed);
 	services_set_upnp_runtime_start_allowed(allow_upnp);
+#if defined(APP_VLMCSD)
+	if (!allow_listeners)
+		vlmcsd_runtime_restart_pending = 1;
+#endif
 	errno = 0;
 	stop_status = services_stop_protected_listeners_on_revoke(allow_listeners);
 	stop_errno = errno;
@@ -346,6 +355,46 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 		firewall_startup_policy_runtime_listener_mode_state_after_refresh(
 			checked_mode_read_status, checked_is_ap_mode, allow_listeners,
 			listener_groups_contained);
+#if defined(APP_VLMCSD)
+	/*
+	 * The revocation path stops vlmcsd outside its explicit RC restart
+	 * handler. Once all listener groups are contained and the verified mode
+	 * has been promoted, restore the configured daemon and rebuild DNSMasq.
+	 * Keep the latch set if either operation fails so a later refresh retries.
+	 */
+	if (firewall_startup_policy_protected_listener_restore_required(
+		vlmcsd_runtime_restart_pending,
+		protected_listeners_boot_start_allowed,
+		listener_groups_contained)) {
+		errno = 0;
+		vlmcsd_restore_start_status = start_vlmcsd();
+		vlmcsd_restore_start_errno = errno;
+		if (vlmcsd_restore_start_status != 0)
+			logmessage(LOGNAME,
+				   "KMS listener recovery after firewall authorization grant failed (status=%d, errno=%d); retry remains pending",
+				   vlmcsd_restore_start_status,
+				   vlmcsd_restore_start_errno > 0 ?
+				   vlmcsd_restore_start_errno :
+				   (vlmcsd_restore_start_status > 0 ?
+				    vlmcsd_restore_start_status : EIO));
+		errno = 0;
+		vlmcsd_dns_refresh_status = restart_dhcpd();
+		vlmcsd_dns_refresh_errno = errno;
+		if (vlmcsd_dns_refresh_status != 0)
+			logmessage(LOGNAME,
+				   "DNSMasq KMS discovery refresh after listener recovery failed (status=%d, errno=%d); retry remains pending",
+				   vlmcsd_dns_refresh_status,
+				   vlmcsd_dns_refresh_errno > 0 ?
+				   vlmcsd_dns_refresh_errno :
+				   (vlmcsd_dns_refresh_status > 0 ?
+				    vlmcsd_dns_refresh_status : EIO));
+		vlmcsd_runtime_restart_pending =
+			firewall_startup_policy_protected_listener_restore_pending_after_attempt(
+				vlmcsd_runtime_restart_pending,
+				vlmcsd_restore_start_status,
+				vlmcsd_dns_refresh_status);
+	}
+#endif
 	if (remote_authorization_status != 0) {
 		rc_service_lifecycle_restore_errno(
 			remote_authorization_errno > 0 ?
@@ -368,6 +417,11 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 	} else if (remote_restore_status != 0) {
 		rc_service_lifecycle_restore_errno(remote_restore_errno);
 #if defined(APP_VLMCSD)
+	} else if (vlmcsd_restore_start_status != 0) {
+		rc_service_lifecycle_restore_errno(
+			vlmcsd_restore_start_errno > 0 ? vlmcsd_restore_start_errno :
+			(vlmcsd_restore_start_status > 0 ?
+			 vlmcsd_restore_start_status : EIO));
 	} else if (vlmcsd_dns_refresh_status != 0) {
 		rc_service_lifecycle_restore_errno(
 			vlmcsd_dns_refresh_errno > 0 ? vlmcsd_dns_refresh_errno :
@@ -384,7 +438,9 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 					upnp_stop_status, rc_first_service_start_status(
 						remote_restore_status,
 #if defined(APP_VLMCSD)
-						vlmcsd_dns_refresh_status
+						rc_first_service_start_status(
+							vlmcsd_restore_start_status,
+							vlmcsd_dns_refresh_status)
 #else
 						0
 #endif

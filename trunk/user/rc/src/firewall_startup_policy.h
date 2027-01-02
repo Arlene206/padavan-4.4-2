@@ -487,6 +487,28 @@ firewall_startup_policy_remote_listener_restore_required(
 }
 
 /*
+ * Protected local listeners may be restored only after every containment
+ * group has succeeded and the runtime authorization is a canonical grant.
+ */
+static inline int
+firewall_startup_policy_protected_listener_restore_required(
+	int restart_pending, int runtime_start_allowed,
+	int listener_groups_contained)
+{
+	return restart_pending != 0 && runtime_start_allowed == 1 &&
+		listener_groups_contained == 1;
+}
+
+/* Retry until both daemon recovery and its DNS advertisement have converged. */
+static inline int
+firewall_startup_policy_protected_listener_restore_pending_after_attempt(
+	int restart_pending, int start_status, int dns_refresh_status)
+{
+	return restart_pending != 0 &&
+		(start_status != 0 || dns_refresh_status != 0);
+}
+
+/*
  * Remote VPN listeners require immutable boot WAN/firewall authorization
  * and a currently verified router mode and core firewall.
  */

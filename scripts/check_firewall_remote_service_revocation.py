@@ -662,4 +662,48 @@ assert "test_remote_listener_runtime_recovery_restarts_only_after_grant" in (
     (RC / "tests/firewall_startup_policy.c").read_text()
 )
 
-print("Remote VPN listener runtime firewall/AP revocation, recovery and WAN-mode transition contract: PASS")
+# A runtime revoke stops VLMCSD. A later verified grant must restore it only
+# after the mode state and all listener-group containment gates are promoted.
+protected_restore_policy = compact(
+    body(POLICY, "firewall_startup_policy_protected_listener_restore_required(")
+)
+assert "restart_pending!=0" in protected_restore_policy
+assert "runtime_start_allowed==1" in protected_restore_policy
+assert "listener_groups_contained==1" in protected_restore_policy
+protected_restore_pending_policy = compact(
+    body(POLICY, "firewall_startup_policy_protected_listener_restore_pending_after_attempt(")
+)
+assert "restart_pending!=0" in protected_restore_pending_policy
+assert "start_status!=0||dns_refresh_status!=0" in protected_restore_pending_policy
+
+assert "static int vlmcsd_runtime_restart_pending;" in SERVICES
+revoke_latch = refresh_compact.index(
+    "if(!allow_listeners)vlmcsd_runtime_restart_pending=1;"
+)
+protected_stop = refresh_compact.index(
+    "stop_status=services_stop_protected_listeners_on_revoke(allow_listeners);"
+)
+mode_promote = refresh_compact.index("protected_listeners_runtime_mode_state=")
+local_restore_gate = refresh_compact.index(
+    "firewall_startup_policy_protected_listener_restore_required("
+)
+local_restore_start = refresh_compact.index("vlmcsd_restore_start_status=start_vlmcsd();")
+local_dns_refresh = refresh_compact.index("vlmcsd_dns_refresh_status=restart_dhcpd();", local_restore_start)
+pending_update = refresh_compact.index(
+    "vlmcsd_runtime_restart_pending=firewall_startup_policy_protected_listener_restore_pending_after_attempt("
+)
+assert revoke_latch < protected_stop < mode_promote < local_restore_gate < local_restore_start < local_dns_refresh < pending_update
+assert "if(vlmcsd_restore_start_status!=0)logmessage(" in refresh_compact
+assert "if(vlmcsd_dns_refresh_status!=0)logmessage(" in refresh_compact
+assert "vlmcsd_restore_start_status" in refresh_compact[
+    refresh_compact.index("if (remote_authorization_status != 0)"):
+]
+assert "vlmcsd_dns_refresh_status" in refresh_compact[
+    refresh_compact.index("return rc_first_service_start_status("):
+]
+assert "test_protected_listener_runtime_recovery_requires_grant_and_containment" in startup_test
+assert "test_protected_listener_restore_retries_until_start_and_dns_converge" in startup_test
+assert "test_protected_listener_runtime_recovery_requires_grant_and_containment();" in startup_test
+assert "test_protected_listener_restore_retries_until_start_and_dns_converge();" in startup_test
+
+print("Remote and protected local listener runtime firewall/AP revocation, recovery and WAN-mode transition contract: PASS")

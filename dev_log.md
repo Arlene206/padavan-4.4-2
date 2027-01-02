@@ -1,3 +1,11 @@
+## 2027-01-01 — Restore VLMCSD after runtime firewall authorization returns
+
+- Found a real lifecycle gap in `services_refresh_protected_listeners_runtime_policy()`: a denied firewall/mode refresh stops `vlmcsd` and refreshes DNSMasq, but a later verified authorization grant only restores remote VPN listeners. The protected local service was left stopped indefinitely even when `vlmcsd_enable=1`; its `_VLMCS._tcp` SRV record therefore stayed absent until a separate manual restart/boot.
+- Added a retry latch for the KMS daemon. A later refresh restarts it only after protected/remote/UPnP containment succeeds and the runtime mode state is promoted. DNSMasq is then rebuilt from live process inventory. The latch clears only when both daemon start and DNS refresh succeed; failures preserve the first error and leave recovery pending for a later refresh.
+- Added unit coverage for canonical grant/containment gates and latch retention, plus source integration assertions for revoke → promote → start → DNS refresh → retry ordering. The firewall startup stability workflow is the exact-SHA validation target.
+
+---
+
 ## 2027-01-01 — Tighten WINS/VLMCSD DHCP refresh regression coverage
 
 - Added an explicit stable-WINS-enabled restart case: when `restart_smbd()` restarts Samba while `wins_enable` remains enabled before and after, DNSMasq still must refresh because `nmbd` was restarted. The policy already returns the required refresh; the missing case is now pinned in the C unit test and source checker.

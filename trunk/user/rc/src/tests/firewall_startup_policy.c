@@ -354,6 +354,32 @@ test_remote_listener_runtime_recovery_restarts_only_after_grant(void)
 }
 
 static void
+test_protected_listener_runtime_recovery_requires_grant_and_containment(void)
+{
+	assert(!firewall_startup_policy_protected_listener_restore_required(0, 1, 1));
+	assert(!firewall_startup_policy_protected_listener_restore_required(1, 0, 1));
+	assert(!firewall_startup_policy_protected_listener_restore_required(1, 1, 0));
+	assert(firewall_startup_policy_protected_listener_restore_required(1, 1, 1));
+	assert(firewall_startup_policy_protected_listener_restore_required(2, 1, 1));
+	assert(!firewall_startup_policy_protected_listener_restore_required(2, 2, 1));
+}
+
+static void
+test_protected_listener_restore_retries_until_start_and_dns_converge(void)
+{
+	assert(!firewall_startup_policy_protected_listener_restore_pending_after_attempt(
+		0, EIO, 0));
+	assert(!firewall_startup_policy_protected_listener_restore_pending_after_attempt(
+		1, 0, 0));
+	assert(firewall_startup_policy_protected_listener_restore_pending_after_attempt(
+		1, EIO, 0));
+	assert(firewall_startup_policy_protected_listener_restore_pending_after_attempt(
+		1, 0, EBUSY));
+	assert(firewall_startup_policy_protected_listener_restore_pending_after_attempt(
+		1, -1, EIO));
+}
+
+static void
 test_remote_listener_start_requires_live_router_mode(void)
 {
 	assert(firewall_startup_policy_remote_listener_start_status(1, 0, 0) == 0);
@@ -1084,6 +1110,8 @@ main(void)
 	test_remote_listener_start_requires_live_router_mode();
 	test_remote_listener_authorization_publication_failure_still_requires_revoke();
 	test_remote_listener_runtime_recovery_restarts_only_after_grant();
+	test_protected_listener_runtime_recovery_requires_grant_and_containment();
+	test_protected_listener_restore_retries_until_start_and_dns_converge();
 	test_runtime_listener_mode_promotion_requires_every_group_contained();
 	test_runtime_listener_mode_state_fails_closed_on_noncanonical_grant();
 	test_runtime_listener_mode_state_rejects_noncanonical_containment();
