@@ -2,8 +2,8 @@
 
 ## Current repository state
 
-- Current live `main` before this handoff update: `097e1091112fe460fc89c2a5e224c5d478c9075b`. This update is a new atomic child; retrieve the live ref for its resulting SHA. The roadmap is 129,479 UTF-8 bytes, below the 131,072-byte AI handoff cap.
-- Latest production-source commits: `b621cb748583c026d0ef3505060b10f1af31a9f3` adds boot-time VLMCSD recovery; `b0f36811b7a8052a301e289f684d21d582728153` fixes storage-hotplug WINS selector transition refresh. Later commits `618970e7d81424da2bcea7a0e1f2aba246bdb0f5`, `fa68ca36ab2e76814f2723063160be8864954bd3`, `b95c71495eaeb9c0d7414f408823429e8ec5db6a`, and `916237348db60fa8fa5e9b7393d2e5a5069dd8c2` are checker/workflow/dev-log corrections only.
+- Current live `main` before this handoff update: `b9340dee0ced861653c7456e5c8a528171ef425d`. This update is a new atomic child; retrieve the live ref for its resulting SHA. `REFACTOR_ROADMAP.md` is 129,288 UTF-8 bytes, below the 131,072-byte cap.
+- Latest production-source commits: `b621cb7` adds boot-time VLMCSD recovery; `b0f3681` closes the storage-hotplug WINS selector race; `b9340de` clears stale LAN IPv6 state after an accepted DHCPv6 IA-PD withdrawal. Commits `618970e`, `fa68ca3`, `b95c714`, `9162373`, and `097e109` are workflow/checker/docs corrections.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Historical `work/*` refs remain untouched. Historical PR #1 remains closed/unmerged.
 - No local full firmware checkout/toolchain or physical router is available. Remote Actions can establish host/build L3 only; physical-router L4 remains unverified.
 
@@ -29,6 +29,11 @@
 - Follow-up audit found boot preflight could stop VLMCSD before `start_services_once()` without setting that latch. Commit `b621cb7` applies the same pending-latch policy before both boot and runtime containment; it preserves recovery across unverified boot mode and later canonical grants.
 - Unit tests cover denial, containment, canonical grant and retry-latch semantics. Firewall and DNSMasq workflow runs on the boot recovery series passed.
 
+### DHCPv6 IA-PD withdrawal and LAN address publication
+
+- An accepted DHCPv6 Reply applies IA changes before running the RC callback. When a withdrawn IA-PD left no global address on `br0`, the clean-miss policy previously treated it as a no-op, preserving stale `lan_addr6` that a later LAN restart could re-add. `b9340de` now publishes an explicit empty sentinel; the production NVRAM publisher accepts it only inside its checked native-DHCPv6 + `ip6_lan_auto=1` transaction. The identity regression covers clean-miss clear and clear-error propagation.
+- Exact `WAN IPv6 native route rollback` #53224019266, DHCPv6 IA #53224019255 and IPv6 service-type #53224019349 PASS on `b9340de`. Natural valid-lifetime expiry without a subsequent server Reply remains a distinct follow-up: arrange a retryable LAN-state callback from the IA prefix timer without clearing unrelated DHCPv6 DNS state.
+
 ### Stop-group and firmware-update restoration
 
 - `stop_misc()`, `RECORD_SERVICE_STOP`, `kill_services()` and `firmware_update_restore_misc_services()` were traced; independent stop attempts preserve first error and restore starts remain identity-checked/idempotent.
@@ -39,28 +44,28 @@
 ### Exact-head Actions
 
 - Boot-time VLMCSD source commit `b621cb7`: Firewall Startup Stability `#53221130827` PASS (38 steps); DNSMasq lifecycle `#53221130862` PASS (26); Process lifecycle `#53221131277` PASS; AI handoff `#53221130858` PASS. XY-C1 build `#53221131473` PASS (66 steps, including TRX verification/artifact stage).
-- Storage-hotplug WINS source commit `b0f3681`: Process lifecycle `#53221904953` PASS (162 steps); DBDC `#53221904931` PASS for both JCG-836PRO and JCG-Q10Pro; XY-C1 `#53221904849` remains IN_PROGRESS in `Build XY-C1` (62 successful steps, no failed steps; build job still running).
+- Storage-hotplug WINS source commit `b0f3681`: Process lifecycle `#53221904953`, DBDC `#53221904931` (both JCG-836PRO/JCG-Q10Pro), XY-C1 `#53221904849` and USB hotplug `#53222458221` PASS. Samba `#53222522651` and AI handoff `#53223088314` also PASS.
 - USB storage hotplug run `#53221904894` failed in its inline caller-graph checker because it expected the removed post-state-only WINS selector call. Workflow assertion was updated in `b95c714`; exact rerun `#53222458221` PASS (70 steps).
 - Samba source-checker sequence: run `#53221904887` failed on a stale old helper assertion; `#53222349106` then exposed a wrapped-argument substring assumption. Workflow assertions corrected in `618970e` and `fa68ca3`; standalone checker split-line function marker fixed in `9162373`. Final Samba run `#53222522651` PASS (22 steps).
-- AI handoff validation on `9162373`, run `#53222522667`, PASS (7 steps); current roadmap-cap correction `097e109` also passes AI handoff run `#53223088314` (9 steps). The prior roadmap docs run `#53222841703` correctly failed the 131,072-byte size guard; commit `097e109` compacted completed history and brought the file to 129,479 UTF-8 bytes.
+- Current source checkpoint `b9340de`: WAN IPv6 native rollback `#53224019266`, DHCPv6 IA `#53224019255`, IPv6 service-type `#53224019349`, WAN DHCP callback `#53224019334`, 6rd `#53224019221`, AP/router mode `#53224019236`, WAN IPv6 DNS `#53224019371`, DHCPv6 config durability `#53224019433`, Process lifecycle `#53224019331`, WAN route `#53224019263`, and HTTPD `#53224019187` PASS. NVRAM audit `#53224019249`, XY-C1 `#53224019217`, and both-board DBDC `#53224019293` were still IN_PROGRESS at last poll.
 - Workflow syntax validation for the storage-hotplug workflow on `b95c714`, run `#53222458101`, PASS (5 steps).
 - Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-### Finish the latest XY-C1 target build
+### Reconcile DHCPv6 IA-PD natural prefix expiry
 
-- The only active production-source verification item is XY-C1 run `#53221904849` for storage-hotplug WINS commit `b0f3681`; DBDC and USB hotplug validations now PASS. Recheck the exact job and inspect the first causal step if it fails.
-- Roadmap size contract now passes on `097e109`; AI handoff run `#53223088314` PASS. Continue distinct source work while XY-C1 is running; do not wait on PENDING.
-- Avoid repeating completed GPIO, WAN DHCP-overlap, PID identity, `stop_misc()`, Samba selective-stop and false firmware-WINS-refresh investigations.
+- The `b9340de` Reply-path withdrawal fix is complete and its focused WAN IPv6 identity regression passes. The remaining edge is `iapref_timo()` removing an IA-PD kernel prefix without directly reconciling `lan_addr6`; a later Reply may eventually repair it, but an offline/quiet server can leave stale NVRAM. Design a retryable callback that updates only automatic LAN-prefix state and does not clear unrelated DHCPv6 DNS.
+- Poll exact `b9340de` NVRAM `#53224019249`, XY-C1 `#53224019217` and DBDC `#53224019293`; PENDING does not block the independent timer-callback work.
+- Avoid repeating completed GPIO, WAN DHCP-overlap, PID identity, `stop_misc()`, Samba selective-stop, WINS and Reply-path DHCPv6 withdrawal work.
 
 ## Exact first action for the next GPT
 
 1. Read live `main` and confirm the frozen backup still equals `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact XY-C1 run `#53221904849` for source commit `b0f3681`; DBDC `#53221904931` and USB hotplug `#53222458221` are already PASS.
-3. If XY-C1 fails, inspect its first causal step and log, then fix in a separate atomic source/test commit. If still running, continue an independent source task.
-4. After XY-C1 closes, continue on a distinct confirmed lifecycle issue; keep live WINS/KMS publication tied to verified daemon state and preserve the first errno.
-5. For each slice, update one complete Git tree/commit and move `main` with `force:false` plus the expected parent SHA; verify Actions for that exact SHA.
+2. Poll `b9340de` exact-head NVRAM, XY-C1 and DBDC runs; do not mistake their PENDING state for a failure.
+3. Continue the distinct `iapref_timo()` IA-PD expiry → automatic LAN-address reconciliation path. Keep DHCPv6 DNS untouched, fence the callback by the existing generation/interface contract, and retry callback failures without losing the IA or its cleanup state.
+4. Do not redo the accepted-Reply withdrawal fix in `b9340de`; its exact focused Actions are PASS.
+5. Use one complete tree/commit per logical slice and a non-forced expected-SHA update to `main`.
 
 ## Mandatory handoff checkpoint
 

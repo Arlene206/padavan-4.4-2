@@ -1,3 +1,12 @@
+## 2027-01-02 — Clear accepted DHCPv6 IA-PD withdrawals from LAN address state
+
+- On an accepted DHCPv6 Reply, IA application removes a zero-valid-lifetime/withdrawn prefix before the RC script runs. If no global address remains on `br0`, the callback's clean-miss path previously kept the old automatic `lan_addr6` NVRAM value, allowing a subsequent LAN reload to re-add a withdrawn prefix.
+- Commit `b9340dee0ced861653c7456e5c8a528171ef425d` now publishes an empty sentinel on a clean lookup miss; the NVRAM publisher accepts empty only inside the checked native-DHCPv6 + `ip6_lan_auto=1` transaction. Regression now verifies the clear and reports a failed clear rather than silently succeeding; existing lookup-error fail-closed coverage remains.
+- Exact WAN IPv6 native route rollback `#53224019266`, DHCPv6 IA `#53224019255`, IPv6 service-type `#53224019349`, WAN DHCP callback `#53224019334` and related IPv6/route/security checks passed on this SHA. NVRAM `#53224019249`, XY-C1 `#53224019217` and DBDC `#53224019293` were still pending at the latest poll.
+- Follow-up: natural valid-lifetime expiry in `iapref_timo()` can remove the kernel prefix without an accepted Reply callback. Design a retryable LAN-only callback for that path; do not clear unrelated DHCPv6 DNS.
+
+---
+
 ## 2027-01-02 — Exact-source validation checkpoint
 
 - Storage-hotplug WINS production SHA `b0f3681`: Process #53221904953 PASS, DBDC #53221904931 PASS on both JCG-836PRO/JCG-Q10Pro, and USB hotplug #53222458221 PASS; XY-C1 #53221904849 remains in its Build XY-C1 job with 62 successful steps and no failure.
