@@ -2,37 +2,33 @@
 
 ## Verified repository state
 - Repository: Arlene206/padavan-4.4-2; authorized development branch: `main`.
-- Parent main for the active slice: `72faac6add9ce216736444cdf26b891d8608e6a1`; resulting source/test/build-contract commit: THIS COMMIT. Fetch live `main` before the next write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Startup recovery, branch inventory and active handoff restoration were completed once for this conversation. Do not repeat the broad recovery/audit.
-- Previous production SHA `40653ac05f70d6d32e776fec94e7c3250fe03ace` is fully L3-validated: XY-C1 #53290827701 built and verified TRX/artifact; DBDC #53290827732 built and verified both JCG-836PRO and JCG-Q10Pro TRX/artifacts. Artifacts: XY #18462284099, DBDC #18462952247 and #18463228056. Hardware L4 remains NOT VERIFIED.
+- Current main before this handoff refresh: `49a5620d2c5542d9ea2e5a783ef86dc0395d56dc`. The latest code/test commits in this slice are `3805c1c801693a80c51aedcbac8ee31b2857108f` (BusyBox killall fail-closed fix), `9bbabcd582a36f7e1567d1f0e9792ea6316d5a5e` (FRP atomic snapshot fixture support), and `49a5620d2c5542d9ea2e5a783ef86dc0395d56dc` (snapshot-specific failure diagnostic assertion).
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
+- Startup recovery, branch inventory and active handoff restoration were completed once. Do not repeat the broad recovery/audit.
+- Earlier production SHA `40653ac05f70d6d32e776fec94e7c3250fe03ace` remains fully L3-validated: XY-C1 #53290827701 built and verified TRX/artifact; DBDC #53290827732 built and verified both JCG-836PRO and JCG-Q10Pro TRX/artifacts. Artifacts: XY #18462284099, DBDC #18462952247 and #18463228056. Hardware L4 remains NOT VERIFIED.
 
-## Active implementation slice — BusyBox killall procfs completeness
-- Production paths: `trunk/user/busybox/busybox-1.24.x/procps/kill.c` and `include/procps_pidlist_policy.h`.
-- Defect: `procps_killall_inventory_is_complete()` accepted `matched_self` as an alternative to seeing any independent non-init task. A partial `/proc` view containing PID 1 and killall itself could therefore be incorrectly treated as a complete inventory; self-match is not evidence that other processes are visible.
-- Fix: inventory completeness now requires a distinct non-init PID other than the scanner itself. `matched_self` remains exclusively in `procps_killall_name_result()`, preserving killall's historical self-match success after a complete scan.
-- Regression: `libbb/tests/procps_pidlist_policy.c` proves a self-match cannot establish completeness and separately verifies the final self-match result. `scripts/check_busybox_pidlist_scan.py` enforces the two-argument gate and test.
-- Build wiring: the BusyBox `kill.c` and policy header are explicit XY-C1 firmware inputs and symmetric push/pull_request triggers for the two-board Wireless DBDC firmware build. Added XY detector unit coverage and a DBDC path-filter contract in the BusyBox checker. The dedicated BusyBox procps workflow already tracks the production/header/test/checker paths.
+## Completed source fix — BusyBox killall procfs completeness
+- Commit: `3805c1c801693a80c51aedcbac8ee31b2857108f`.
+- `procps_killall_inventory_is_complete()` no longer accepts `matched_self` as an alternative to an independent non-init PID. A partial `/proc` view containing PID 1 and killall itself can no longer be mistaken for a complete inventory; self-match remains solely in `procps_killall_name_result()`.
+- Added C regression, static source-checker contract, XY-C1 build input/filter and DBDC push/PR build inputs.
+- Exact SHA BusyBox procps regression #53298854351 PASS (GNU89/ASan/UBSan C regression + static checker). The failure is closed by host CI.
 
-## Validation boundary
-- Focused local GNU89/Werror/ASan/UBSan policy harness: PASS. The exact repository Actions job must still compile/run the full checked-in policy regression.
-- The exact resulting main SHA needs push-event validation for:
-  1. BusyBox procps stat/PID-list regression: full `procps_pidlist_policy.c` and `check_busybox_pidlist_scan.py`.
-  2. XY-C1: Build XY-C1 + TRX verification + artifact upload on the same SHA.
-  3. Wireless DBDC: cross-build, TRX verification and artifact upload for both JCG-836PRO and JCG-Q10Pro on the same SHA.
-  4. Process lifecycle inventory and other relevant source-contract suites.
-- Do not claim L3 on this active SHA until XY-C1 and both DBDC board jobs each complete Build + TRX + artifact on that exact SHA. Hardware L4 is separate and NOT VERIFIED.
+## Active follow-up — FRP atomic NVRAM snapshot test fixture
+- Production already reads `frpc_enable` and `frps_enable` in one `nvram get_snapshot_checked -- ...` transaction. The autostart shell regression fixture still only implemented `get_checked`, which skipped FRP dispatch; follow-up commit `9bbabcd582a36f7e1567d1f0e9792ea6316d5a5e` added the two-key snapshot command and an explicit second-key failure case.
+- Exact process run #53299248493 (SHA `9bbabcd...`) then exposed one remaining stale assertion: the test expected the old `NVRAM read failed for frpc_enable` log instead of the production atomic snapshot diagnostic `FRP enable snapshot read failed (status=9)`. Commit `49a5620d2c5542d9ea2e5a783ef86dc0395d56dc` corrected only that assertion. No production FRP source was changed.
+- Exact process-lifecycle run #53299482661 for SHA `49a5620...` is IN_PROGRESS; poll the `Verify optional add-on boot startup status propagation` step and fix any next failure without weakening the production contract. HTTPD #53299482697 PASS; process-lifecycle inventory upload #53299482600 PASS.
+- Firmware source SHA `3805c1...` still has XY-C1 #53298854452 and DBDC #53298854264 in progress at last observation. XY Build/TRX/artifact and both DBDC board cross-build/TRX/artifact gates are not yet complete; do not claim L3. Hardware L4 NOT VERIFIED.
 
-## First tasks for the next GPT
-1. Fetch live `main`, then inspect exact-head push runs for THIS COMMIT. Triage the first failing BusyBox checker/test/build step; do not weaken assertions. Confirm XY-C1 Build/TRX/artifact and both DBDC board Build/TRX/artifact on the same SHA.
-2. Once those gates close, continue a distinct caller-backed P1 service/PID1/process-lifecycle defect; avoid repeating the completed broad procfs inventory audit.
-3. Preserve GNU89 compatibility, first-error/errno semantics, fail-closed/tri-state inventory, PID/start-time identity, and exact build dependency filters.
+## Next tasks
+1. Poll process-lifecycle #53299482661 for exact SHA `49a5620...`; the autostart shell regression must pass, including both `frpc_enable` and `frps_enable` snapshot failures.
+2. Poll XY-C1 #53298854452 and DBDC #53298854264 (both exact head SHA `3805c1...`) through Build, TRX verification and artifact upload. A workflow still IN_PROGRESS is not PASS.
+3. When these gates close, continue a distinct caller-backed P1 service/PID1/process-lifecycle issue; do not repeat the broad startup audit.
 
 ## Verification discipline
-- Match Actions by exact `head_sha` and `push` event; PENDING does not block independent work.
-- Keep each logical fix atomic: complete blobs -> one tree -> one parented commit -> non-force expected-SHA update to `main`.
-- Do not alter the frozen backup; never force-push or use development branches/PRs.
-- Preserve historical continuity below.
+- Match Actions by exact `head_sha` and `push` event.
+- Keep each logical fix atomic: complete blobs -> one base tree -> one parented commit -> non-force expected-SHA update to `main`.
+- Preserve GNU89 compatibility, first-error/errno semantics, fail-closed/tri-state inventory and PID/start-time identity.
+- Do not alter the frozen backup; never force-push or create development branches/PRs.
 
 ## Continuity
 The older handoff material below is historical and is superseded by this current section. Preserve the frozen backup and archives. No force-push; construct complete trees and update `main` with a non-force expected-SHA lease.

@@ -1,3 +1,15 @@
+# 2027-01-02 — Make the FRP autostart fixture honor atomic enable snapshots
+
+- Parent `3805c1c801693a80c51aedcbac8ee31b2857108f`; commit `9bbabcd582a36f7e1567d1f0e9792ea6316d5a5e`.
+- Process-lifecycle run #53298854592 had failed because the shell NVRAM stub only supported `get_checked`, while the production launcher correctly uses `get_snapshot_checked -- frpc_enable frps_enable`. Updated the stub to return the same Base64 framing for all four selector combinations and to fail atomically when either selector read fails. Added an explicit `frps_enable`-read failure assertion.
+- Exact run #53299248493 then reached the fixture test and exposed a second stale expectation for the old single-key log wording; corrected in the subsequent commit `49a5620d2c5542d9ea2e5a783ef86dc0395d56dc`.
+
+# 2027-01-02 — Match the FRP test to the atomic-snapshot failure diagnostic
+
+- Parent `9bbabcd582a36f7e1567d1f0e9792ea6316d5a5e`; commit `49a5620d2c5542d9ea2e5a783ef86dc0395d56dc`.
+- Updated the FRP error test to expect the actual `FRP enable snapshot read failed (status=9)` diagnostic rather than the obsolete individual-key `nvram get_checked` diagnostic. The generic optional-launcher status assertion remains in place.
+- Exact process-lifecycle #53299482661 is IN_PROGRESS on this SHA; HTTPD #53299482697 and process inventory artifact #53299482600 PASS. Final shell-test result pending.
+
 # 2027-01-02 — Require an independent procfs witness for BusyBox killall
 
 - Parent main: `72faac6add9ce216736444cdf26b891d8608e6a1`; resulting commit: THIS COMMIT.
