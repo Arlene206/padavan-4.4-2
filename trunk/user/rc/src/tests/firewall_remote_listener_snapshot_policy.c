@@ -40,6 +40,21 @@ fake_set(struct fake_nvram *fake, int generation,
     fake->generation[generation][index].value = value;
 }
 
+static void
+fake_replace(struct fake_nvram *fake, int generation,
+             const char *name, const char *value)
+{
+    int i;
+
+    for (i = 0; i < fake->setting_count[generation]; ++i) {
+        if (strcmp(fake->generation[generation][i].name, name) == 0) {
+            fake->generation[generation][i].value = value;
+            return;
+        }
+    }
+    assert(0 && "setting to replace was not found");
+}
+
 static int
 fake_begin(void *opaque)
 {
@@ -194,6 +209,55 @@ test_disabled_firewall_keeps_legacy_missing_defaults(void)
 }
 
 static void
+test_empty_sshd_mode_disables_listener(void)
+{
+    struct fake_nvram fake;
+    struct firewall_remote_listener_snapshot snapshot;
+
+    fake_init(&fake);
+    fake_replace(&fake, 0, "sshd_enable", "  ");
+    assert(read_snapshot(&fake, &snapshot) == 0);
+    assert(fake.end_calls == 1 && !fake.active);
+    assert(snapshot.sshd_enabled == 0);
+    assert(snapshot.sshd_wopen == 0 && snapshot.sshd_wport == 0);
+}
+
+static void
+test_invalid_sshd_mode_fails_closed(void)
+{
+    static const char *const invalid_modes[] = {
+        "-1", "3", "1junk", "not-a-number"
+    };
+    unsigned int i;
+
+    for (i = 0; i < sizeof(invalid_modes) / sizeof(invalid_modes[0]); ++i) {
+        struct fake_nvram fake;
+        struct firewall_remote_listener_snapshot snapshot;
+
+        fake_init(&fake);
+        fake_replace(&fake, 0, "sshd_enable", invalid_modes[i]);
+        memset(&snapshot, 0x5a, sizeof(snapshot));
+        assert(read_snapshot(&fake, &snapshot) == EINVAL);
+        assert(fake.end_calls == 1 && !fake.active);
+        assert(snapshot.firewall_enabled == 0);
+        assert(snapshot.sshd_enabled == 0 && snapshot.sshd_wopen == 0);
+    }
+}
+
+static void
+test_open_ssh_backend_modes_remain_enabled(void)
+{
+    struct fake_nvram fake;
+    struct firewall_remote_listener_snapshot snapshot;
+
+    fake_init(&fake);
+    fake_replace(&fake, 0, "sshd_enable", "2");
+    assert(read_snapshot(&fake, &snapshot) == 0);
+    assert(snapshot.sshd_enabled == 1 && snapshot.sshd_wopen == 1);
+    assert(snapshot.sshd_wport == 2222);
+}
+
+static void
 test_read_failures_close_transaction_and_clear_snapshot(void)
 {
     int failure;
@@ -270,6 +334,9 @@ main(void)
 {
     test_all_listener_rules_share_one_generation();
     test_disabled_firewall_keeps_legacy_missing_defaults();
+    test_empty_sshd_mode_disables_listener();
+    test_invalid_sshd_mode_fails_closed();
+    test_open_ssh_backend_modes_remain_enabled();
     test_read_failures_close_transaction_and_clear_snapshot();
     test_begin_and_end_failures_do_not_publish();
     test_first_read_error_survives_close_error();

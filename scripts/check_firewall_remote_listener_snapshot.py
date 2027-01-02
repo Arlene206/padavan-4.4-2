@@ -138,11 +138,19 @@ assert "test_enable_and_count_must_match_the_row_generation" in vts_test
 assert "test_disabled_nat_skips_optional_vts_reads" in vts_test
 assert "firewall_remote_listener_read_status" in policy
 assert "firewall_remote_listener_write_status" in policy
+assert "firewall_remote_listener_read_sshd_enabled(" in policy
+sshd_mode_reader = body(policy, "firewall_remote_listener_read_sshd_enabled(")
+assert "mode < 0 || mode > 2" in sshd_mode_reader
+assert "isspace((unsigned char)*cursor)" in sshd_mode_reader
+assert 'firewall_remote_listener_read_not_zero(\n            get_value, context, "sshd_enable"' not in policy
 assert "end_transaction(context)" in policy
 assert "memset(snapshot, 0, sizeof(*snapshot));" in policy
 for case in (
     "test_all_listener_rules_share_one_generation",
     "test_disabled_firewall_keeps_legacy_missing_defaults",
+    "test_empty_sshd_mode_disables_listener",
+    "test_invalid_sshd_mode_fails_closed",
+    "test_open_ssh_backend_modes_remain_enabled",
     "test_read_failures_close_transaction_and_clear_snapshot",
     "test_begin_and_end_failures_do_not_publish",
     "test_first_read_error_survives_close_error",
