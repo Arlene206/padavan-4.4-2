@@ -236,11 +236,16 @@ assert "vlmcsd_dns_refresh_status" in vlmcsd_boot
 runtime_policy = function_body(
     BOOT_SERVICES, "services_refresh_protected_listeners_runtime_policy("
 )
-assert runtime_policy.index(
+runtime_stop_call = runtime_policy.index(
     "services_stop_protected_listeners_on_revoke(allow_listeners)"
-) < runtime_policy.index("if (!allow_listeners)") < runtime_policy.index(
-    "vlmcsd_dns_refresh_status = restart_dhcpd()"
 )
+runtime_dns_refresh_gate = runtime_policy.index(
+    "if (!allow_listeners) {", runtime_stop_call
+)
+runtime_dns_refresh_call = runtime_policy.index(
+    "vlmcsd_dns_refresh_status = restart_dhcpd()", runtime_dns_refresh_gate
+)
+assert runtime_stop_call < runtime_dns_refresh_gate < runtime_dns_refresh_call
 assert "DNSMasq KMS discovery refresh after listener revocation failed" in runtime_policy
 assert "vlmcsd_dns_refresh_errno" in runtime_policy
 assert "return rc_first_service_start_status(" in runtime_policy

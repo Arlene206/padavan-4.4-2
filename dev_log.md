@@ -1,3 +1,10 @@
+## 2027-01-01 — Align DNSMasq KMS checker with the new recovery latch
+
+- The DNSMasq lifecycle workflow on `027a9bb341fe06266a9753eca2a84c247ad41857` failed at `check_dnsmasq_integer_options.py:239`. Its prior order assertion searched the first `if (!allow_listeners)`, which is now the new pre-stop latch assignment for VLMCSD recovery, rather than the later guarded DNS refresh block.
+- Updated the source contract to anchor the refresh gate after `services_stop_protected_listeners_on_revoke()` and then assert the DHCP refresh call follows that gate. This changes only checker interpretation; runtime ordering remains unchanged. Exact-SHA DNSMasq and firewall workflows must be checked on this commit.
+
+---
+
 ## 2027-01-01 — Fix firewall runtime recovery checker whitespace mismatch
 
 - The exact-SHA Firewall Startup Stability run for `027a9bb341fe06266a9753eca2a84c247ad41857` reached `check_firewall_remote_service_revocation.py` and failed at line 699 before unit-test compilation. The checker had compacted the source text but searched it using a whitespace-preserving token for `if (remote_authorization_status != 0)`.
