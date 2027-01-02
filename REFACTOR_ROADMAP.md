@@ -1,8 +1,9 @@
-## 2027-01-02 — RT3352 scheduled radio wake uses registered DOWN VIF
+## 2027-01-02 — RT3352 scheduled radio wake fallback
 
-- Fixed `mlme_radio_rt_apply()` selecting only an UP VIF in RT3352 MII builds. After a scheduled-off restart, all interfaces may be DOWN; the old selection then returned NULL and prevented manual radio wake. Use the shared selector which prefers UP but falls back to a registered DOWN VIF; no present VIF still fails closed.
-- Production `ef08f6f27d1afdf682ac4d87405fdb0491072e71`; semantic source contract added. Exact Wireless radio-state #53302184331 PASS after its stale assertion was corrected in `f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b`.
-- Exact product-source XY-C1 #53302076143 and DBDC #53302075994 builds were still running at the last poll. L3 remains PENDING; hardware L4 NOT VERIFIED.
+- `mlme_radio_rt_apply()` now prefers an UP VIF but can wake through a registered DOWN VIF after scheduled-off startup; no present VIF still fails closed. This fixes the RT3352 MII wake path.
+- Product `ef08f6f27d1afdf682ac4d87405fdb0491072e71`; caller source contract plus existing GNU89 VIF policy test. Wireless #53302184331 PASS after workflow-only correction `f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b`.
+- XY-C1 #53302076143 and DBDC #53302075994 were pending; L3 not closed, hardware L4 NOT VERIFIED.
+
 
 ## 2027-01-02 — RT3352 guest disable cleans both possible bridge ports
 

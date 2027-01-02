@@ -2,7 +2,7 @@
 
 ## Repository state
 - Repository: Arlene206/padavan-4.4-2; authorized branch: main.
-- Live main at this checkpoint: f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b.
+- Main immediately before this documentation correction: 69828419126fd1e7875c3cdc116da859b0e10431.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
 - Startup recovery, protocol and branch-state verification were completed once this session. Do not repeat the broad audit.
 - This session's production-source commit is `ef08f6f27d1afdf682ac4d87405fdb0491072e71`; the workflow-contract follow-up is `f47168b2fb8b001ecad9e977aadfc8ebb8f9f25b`.
@@ -28,6 +28,7 @@
   - Wireless radio-state #53302184331 PASS; HTTPD security #53302183847 PASS; workflow-size #53302183923 PASS; AI handoff validation #53302184078 PASS.
   - XY-C1 host workflow #53302183894 PASS but intentionally skipped firmware Build/TRX/artifact because this commit changes only workflow text. It is not a firmware L3 result.
 - Do not claim firmware L3 for `ef08f6f` until its own XY-C1 Build + TRX + artifact and both DBDC board build + RC/TRX + artifact all PASS on that same source SHA. Hardware L4 remains NOT VERIFIED.
+- AI handoff run #53302844233 exposed a 175-byte roadmap overage (131247 > 131072); the roadmap entry was compacted in this checkpoint. Recheck the exact documentation-validation run after publication.
 
 ## First task for the next session
 1. Poll exact push runs #53302076143 and #53302075994 for source SHA `ef08f6f27d1afdf682ac4d87405fdb0491072e71`. Confirm XY-C1 Build, TRX verification and artifact upload, plus both DBDC board builds, RC/TRX checks and artifacts. If any fail, inspect the first failing step and fix the cause; do not treat the host-only descendant as a substitute.
