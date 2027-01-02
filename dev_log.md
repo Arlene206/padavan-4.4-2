@@ -1,4 +1,9 @@
-# 2027-01-02 — Align iNIC signal checker with strict MLME flag parsing
+# 2027-01-02 — Update wireless workflow source contracts for strict radio flags
+
+- Wireless radio run `#53311728519` on `1ed7ac123921a338afc3da3ba72c87a4fa4cefe9` failed in step 8, `Compile and verify radio state publication gates`. The GNU89 wireless policy regression itself printed PASS; the later embedded source checker raised `ValueError: substring not found` because it still searched for `wireless_radio_nvram_flag_status()` in the now-strict `manual_change_radio_status()` path.
+- Updated the embedded contracts for manual preflight, manual failed-write readback, MLME state reader, radio-enable reader, and iNIC MII reader to expect the strict binary helper. The generic guest-schedule and notification-policy compatibility assertions remain on the legacy helper.
+- The prior `04b45ca` wireless run failed on the same stale source matcher. This workflow-only repair triggers a fresh exact-SHA wireless run; production code is unchanged.
+
 
 - Exact iNIC signal workflow `#53311639326` on `04b45ca6c84e1ab8244791856f94e524daaab2e2` failed its final source-contract step. Inspection found the stale assertion in `scripts/check_inicd_signals.py` still required `check_inic_mii_rebooted()` to call the legacy truthiness parser. That consumer now intentionally uses the strict binary parser; the checker is updated accordingly. The separate guest-schedule assertion continues to require the legacy parser, preserving its compatibility contract.
 - No production source change in this follow-up. The exact wireless-radio, DBDC and XY-C1 builds for `04b45ca` were still pending/in progress when last queried; this new head must be checked for the iNIC and wireless reruns.

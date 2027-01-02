@@ -1,5 +1,12 @@
 # Session handoff — 2027-01-02
 
+## Latest wireless workflow contract repair — strict helper at all radio-state call sites
+- Parent main: `77dbdfd019d2c384344160c8692eb191909c30fb`. Wireless run `#53311728519` on `1ed7ac123921a338afc3da3ba72c87a4fa4cefe9` failed in the embedded source checker (step 8), not the compiled policy regression: it still searched for the legacy truthiness helper in `manual_change_radio_status()` and raised `ValueError: substring not found`.
+- Updated the embedded workflow assertions for manual preflight/readback, MLME cached state, radio-enabled state and iNIC MLME health check to require the strict binary helper. Guest schedule and notification policy continue to expect the legacy helper.
+- No production C changed in this follow-up. Exact `04b45ca` XY-C1 and DBDC builds were still running when last checked; XY build was at an unrelated later PPPoE-MWAN contract step, while one DBDC board was compiling and the other validating source archive. Exact wireless/iNIC reruns on this new head remain pending.
+- Next: inspect the new wireless workflow plus iNIC source contract rerun, then inspect XY-C1 Build/TRX/artifact and both DBDC board TRX/artifacts. Continue source audit after resolving real failures. Physical router L4 remains NOT VERIFIED.
+
+
 ## Latest workflow contract repair — iNIC strict MLME state
 - Parent main: `1ed7ac123921a338afc3da3ba72c87a4fa4cefe9`. iNIC signal run `#53311639326` failed its final source-contract check because `scripts/check_inicd_signals.py` still expected the old truthiness helper in `check_inic_mii_rebooted()`. The runtime now correctly uses the strict binary helper; updated that assertion. The guest-schedule contract intentionally still expects the legacy parser.
 - No production C changed in this follow-up. Recheck the new iNIC and wireless-radio workflows for their exact head SHA. The prior wireless run was still executing, while DBDC/XY-C1 cross-build/TRX/artifact were in progress; do not claim completion until confirmed.

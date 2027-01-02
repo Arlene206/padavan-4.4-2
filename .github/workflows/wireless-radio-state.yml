@@ -1072,7 +1072,7 @@ jobs:
               "manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)")
           radio_read = radio_manual.index("nvram_get_checked(nvram_key, &nvram_value)")
           radio_policy = radio_manual.index(
-              "wireless_radio_nvram_flag_status(", radio_read
+              "wireless_radio_nvram_binary_flag_status(", radio_read
           )
           radio_target = radio_manual.index(
               "wireless_radio_manual_change_plan_status(", radio_policy
@@ -1100,7 +1100,7 @@ jobs:
           )
           assert radio_read < radio_policy < radio_target < radio_read_error < radio_apply < radio_wait < radio_wait_error < radio_persist < radio_save < radio_save_error < radio_readback < radio_readback_gate < radio_runtime < radio_error_result
           assert "write_failure_errno = errno > 0 ? errno : EIO;" in radio_manual
-          assert "wireless_radio_nvram_flag_status(" in radio_manual[radio_readback:]
+          assert "wireless_radio_nvram_binary_flag_status(" in radio_manual[radio_readback:]
           assert "errno = write_failure_errno;" in radio_manual
           assert "return -write_failure_errno;" in radio_manual
           assert "operation_status = control_radio_wl(radio_on, 1)" in radio_manual
@@ -1189,7 +1189,7 @@ jobs:
           assert radio_apply.index("if (status != 0)") < radio_apply.index("LED_CONTROL(")
           reader = function_body(source, "wireless_mlme_radio_get_power(void *opaque, int *is_on)")
           assert "nvram_get_checked(context->state_name, &state_value)" in reader
-          assert "wireless_radio_nvram_flag_status(" in reader
+          assert "wireless_radio_nvram_binary_flag_status(" in reader
           assert "get_power" in notification_policy and "ops->get_power(context, &previous_on)" in notification_policy
           assert "ops->set_power(context, previous_on)" in notification_policy
           assert "ops->publish_state(context, previous_on)" in notification_policy
@@ -1279,7 +1279,7 @@ jobs:
           enabled_status = function_body(
               source, "wireless_radio_enabled_status(int is_5g, int *enabled)")
           assert "nvram_get_checked(key, &value)" in enabled_status
-          assert "wireless_radio_nvram_flag_status(" in enabled_status
+          assert "wireless_radio_nvram_binary_flag_status(" in enabled_status
           assert "return -status;" in enabled_status
 
           for name in ("control_radio_wl", "control_radio_rt"):
@@ -3314,7 +3314,7 @@ jobs:
           assert "int\ncheck_inic_mii_rebooted(void)" in source
           inic_check_compact = " ".join(inic_check.split())
           radio_read_call = 'api_result = nvram_get_checked("mlme_radio_rt", &radio_value);'
-          radio_parse_call = "radio_read_status = wireless_radio_nvram_flag_status("
+          radio_parse_call = "radio_read_status = wireless_radio_nvram_binary_flag_status("
           radio_error_gate = "if (radio_read_status != 0)"
           disabled_gate = "if (!radio_enabled)"
           radio_context_decl = "wireless_inic_radio_context_t radio_context;"
