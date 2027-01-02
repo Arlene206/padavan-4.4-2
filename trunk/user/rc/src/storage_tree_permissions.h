@@ -207,7 +207,7 @@ storage_tree_permissions_validate(int root_fd)
 		return -1;
 	}
 	result = storage_tree_permissions_walk(pinned_fd, root_status.st_dev,
-					       NULL, 1, 0U);
+					       NULL, 1, 0, 0U);
 	saved_errno = result == 0 ? 0 : (errno ? errno : EIO);
 	if (close(pinned_fd) != 0 && result == 0) {
 		result = -1;
@@ -218,7 +218,7 @@ storage_tree_permissions_validate(int root_fd)
 	return result;
 }
 
-static int
+static inline int
 storage_tree_permissions_validate_other_writable(int root_fd)
 {
 	struct stat root_status;

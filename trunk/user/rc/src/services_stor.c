@@ -34,7 +34,9 @@
 #include <sys/mount.h>
 #include <sys/swap.h>
 #include <net/ethernet.h>
+#if defined (APP_MINIDLNA)
 #include <pwd.h>
+#endif
 
 #ifndef PATH_MAX
 #define PATH_MAX 4096
@@ -86,7 +88,9 @@
 #include "storage_ejected_inventory_policy.h"
 #include "storage_home_link_policy.h"
 #include "storage_media_link_policy.h"
+#if defined (APP_MINIDLNA)
 #include "storage_tree_permissions.h"
+#endif
 #include "storage_nfs_export_policy.h"
 #include "storage_nfs_module_unload_policy.h"
 #include "config_file_sync.h"
@@ -5048,10 +5052,6 @@ storage_media_link_publish_internal(char *dest_dir, char *link_path,
 		goto out;
 	}
 	status = 0;
-	if (target_directory_fd_out) {
-		*target_directory_fd_out = target_directory_fd;
-		target_directory_fd = -1;
-	}
 
 out:
 	if (staged_created && staged_identity_valid &&
@@ -5060,14 +5060,14 @@ out:
 		logmessage("Storage media",
 			   "failed to remove staged storage link %s (status=%d)",
 			   staged_name, errno > 0 ? errno : EIO);
-	if (target_directory_fd >= 0)
-		close(target_directory_fd);
-	if (status != 0 && target_directory_fd_out && *target_directory_fd_out >= 0) {
-		close(*target_directory_fd_out);
-		*target_directory_fd_out = -1;
-	}
 	if (directory_fd >= 0 && close(directory_fd) != 0 && status == 0)
 		status = errno > 0 ? errno : EIO;
+	if (status == 0 && target_directory_fd_out) {
+		*target_directory_fd_out = target_directory_fd;
+		target_directory_fd = -1;
+	}
+	if (target_directory_fd >= 0)
+		close(target_directory_fd);
 	if (status != 0) {
 		errno = status;
 		return status;
@@ -5084,6 +5084,7 @@ storage_media_link_publish(char *dest_dir, char *link_path,
 		dest_dir, link_path, force_first_valid, NULL);
 }
 
+#if defined (APP_MINIDLNA)
 static int
 storage_media_link_publish_with_target_fd(char *dest_dir, char *link_path,
 					  int force_first_valid,
@@ -5096,6 +5097,7 @@ storage_media_link_publish_with_target_fd(char *dest_dir, char *link_path,
 	return storage_media_link_publish_internal(
 		dest_dir, link_path, force_first_valid, target_directory_fd_out);
 }
+#endif
 
 struct storage_rollback_context {
 	const char *daemon;
