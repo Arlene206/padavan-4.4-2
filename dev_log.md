@@ -1,3 +1,7 @@
+## 2027-01-01 — Revalidate WAN ZeroConf mode and interface with lease state
+
+- `zcip_main()` checked the current ZeroConf mode and interface before dispatch, but `zcip_bound()` later captured only the previous `wanx_*` lease tuple. A WAN reconfiguration between those snapshots could leave a detached ZeroConf config callback applying a link-local address to an interface that had already switched mode or identity.
+- `zcip_bound()` now adds the current logical/transport interface, protocol, PPPoE manual selector and manual address to the same NVRAM transaction as the previous ZeroConf lease tuple. It requires the captured mode to remain ZeroConf and the callback interface to remain the configured logical or transport interface before route checks or interface mutation. Added GNU89 policy regression coverage and an ordering source contract. Exact-SHA WAN Actions pending; no hardware L4 claim.
 ## 2027-01-01 — Revalidate WAN DHCP mode in the lease identity snapshot
 
 - `udhcpc_main()` fenced the detached client against current protocol/manual mode at callback entry, but `udhcpc_bound()` and `udhcpc_renew()` later took a separate modem/protocol snapshot without repeating that mode check. If the same interface changed from DHCP to static (or PPPoE MAN) between those reads, the old callback could still reach lease application using the new configuration.

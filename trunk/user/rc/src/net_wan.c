@@ -10866,6 +10866,10 @@ wan_dhcp_nvram_state_publish(
 	const struct dhcp_lease_nvram_value *values, size_t count,
 	int *rollback_status);
 
+static int
+wan_callback_nvram_key(char *key, size_t key_size, int unit,
+		       const char *suffix);
+
 
 
 static int
@@ -11950,14 +11954,20 @@ zcip_bound(char *man_ifname)
 	const char *udhcpc_state;
 	char old_ip[INET_ADDRSTRLEN], old_mask[INET_ADDRSTRLEN];
 	char previous_text[WAN_ZCIP_SNAPSHOT_COUNT][WAN_DHCP_BOUND_SNAPSHOT_VALUE_MAX];
+	char ifname_key[32], ifname_t_key[32], proto_key[32];
+	char manual_mode_key[32], manual_address_key[32];
+	char ifname_text[16], ifname_t_text[16], proto_text[32];
+	char manual_mode_text[16], manual_address[16];
+	char configured_ifname[16], configured_transport_ifname[16];
 	char *zeroconf_mask = "255.255.0.0";
 	size_t i, snapshot_count, previous_snapshot_count;
 	int unit, interface_status, rollback_status, route_setup_status;
 	int interface_failure_errno = 0;
 	int snapshot_status, snapshot_rollback_status, interface_rollback_status;
+	int pppoe_manual_mode = 0, manual_address_valid;
 	struct dhcp_lease_nvram_value snapshot_values[WAN_ZCIP_SNAPSHOT_COUNT];
 	struct nvram_transaction previous_transaction;
-	struct rc_wan_nvram_snapshot_field previous_snapshot_fields[WAN_ZCIP_SNAPSHOT_COUNT];
+	struct rc_wan_nvram_snapshot_field previous_snapshot_fields[WAN_ZCIP_SNAPSHOT_COUNT + 5];
 	struct wan_dhcp_interface_context interface_context;
 
 	snprintf(log_prefix, sizeof(log_prefix), "%s %s Client", "ZeroConf", "WAN");
@@ -11974,7 +11984,42 @@ zcip_bound(char *man_ifname)
 		return EINVAL;
 	}
 
-	/* Capture every field before the new link address can become visible. */
+	/*
+	 * Revalidate the dynamic interface identity in the same snapshot as the
+	 * previous ZeroConf lease. The entrypoint check is only a launch-time
+	 * fence; this config callback may run after a WAN mode/interface change.
+	 */
+	unit = get_wan_unit(man_ifname);
+	snapshot_status = wan_callback_nvram_key(
+		ifname_key, sizeof(ifname_key), unit, "ifname");
+	if (snapshot_status == 0)
+		snapshot_status = wan_callback_nvram_key(
+			ifname_t_key, sizeof(ifname_t_key), unit, "ifname_t");
+	if (snapshot_status == 0)
+		snapshot_status = wan_callback_nvram_key(
+			proto_key, sizeof(proto_key), unit, "proto");
+	if (snapshot_status == 0)
+		snapshot_status = wan_callback_nvram_key(
+			manual_mode_key, sizeof(manual_mode_key), unit, "pppoe_man");
+	if (snapshot_status == 0)
+		snapshot_status = wan_callback_nvram_key(
+			manual_address_key, sizeof(manual_address_key), unit, "man_ipaddr");
+	if (snapshot_status != 0) {
+		logmessage(LOGNAME,
+			   "cannot prepare ZeroConf WAN identity snapshot on %s (status=%d)",
+			   man_ifname, snapshot_status);
+		errno = snapshot_status;
+		return snapshot_status;
+	}
+	ifname_text[0] = '\0';
+	ifname_t_text[0] = '\0';
+	proto_text[0] = '\0';
+	manual_mode_text[0] = '\0';
+	manual_address[0] = '\0';
+	configured_ifname[0] = '\0';
+	configured_transport_ifname[0] = '\0';
+
+	/* Capture every lease and identity field before any interface mutation. */
 	previous_snapshot_count = 0;
 	for (i = 0; i < WAN_ZCIP_SNAPSHOT_COUNT; ++i) {
 		previous_snapshot_fields[previous_snapshot_count].param_name =
@@ -11985,6 +12030,26 @@ zcip_bound(char *man_ifname)
 			sizeof(previous_text[i]);
 		++previous_snapshot_count;
 	}
+	previous_snapshot_fields[previous_snapshot_count].param_name = ifname_key;
+	previous_snapshot_fields[previous_snapshot_count].destination = ifname_text;
+	previous_snapshot_fields[previous_snapshot_count++].destination_size =
+		sizeof(ifname_text);
+	previous_snapshot_fields[previous_snapshot_count].param_name = ifname_t_key;
+	previous_snapshot_fields[previous_snapshot_count].destination = ifname_t_text;
+	previous_snapshot_fields[previous_snapshot_count++].destination_size =
+		sizeof(ifname_t_text);
+	previous_snapshot_fields[previous_snapshot_count].param_name = proto_key;
+	previous_snapshot_fields[previous_snapshot_count].destination = proto_text;
+	previous_snapshot_fields[previous_snapshot_count++].destination_size =
+		sizeof(proto_text);
+	previous_snapshot_fields[previous_snapshot_count].param_name = manual_mode_key;
+	previous_snapshot_fields[previous_snapshot_count].destination = manual_mode_text;
+	previous_snapshot_fields[previous_snapshot_count++].destination_size =
+		sizeof(manual_mode_text);
+	previous_snapshot_fields[previous_snapshot_count].param_name = manual_address_key;
+	previous_snapshot_fields[previous_snapshot_count].destination = manual_address;
+	previous_snapshot_fields[previous_snapshot_count++].destination_size =
+		sizeof(manual_address);
 	snapshot_status = rc_wan_nvram_copy_snapshot(
 		previous_snapshot_fields, (unsigned int)previous_snapshot_count,
 		wan_nvram_transaction_begin_callback,
@@ -11996,6 +12061,40 @@ zcip_bound(char *man_ifname)
 			   udhcpc_state, man_ifname, snapshot_status);
 		return snapshot_status;
 	}
+	if (dhcp_wan_callback_manual_selector_required(proto_text)) {
+		snapshot_status = rc_wan_nvram_parse_int_value(
+			manual_mode_text, &pppoe_manual_mode);
+		if (snapshot_status != 0) {
+			logmessage(LOGNAME,
+				   "cannot parse ZeroConf WAN manual selector on %s (status=%d)",
+				   man_ifname, snapshot_status);
+			errno = snapshot_status;
+			return snapshot_status;
+		}
+	}
+	manual_address_valid =
+		dhcp_wan_manual_endpoint_address_is_valid(manual_address);
+	if (ifname_text[0]) {
+		snapshot_status = wan_ifname_copy(
+			configured_ifname, sizeof(configured_ifname), ifname_text);
+		if (snapshot_status != 0)
+			goto zero_conf_identity_failed;
+	}
+	if (ifname_t_text[0]) {
+		snapshot_status = wan_ifname_copy(
+			configured_transport_ifname,
+			sizeof(configured_transport_ifname), ifname_t_text);
+		if (snapshot_status != 0)
+			goto zero_conf_identity_failed;
+	}
+	if (!dhcp_wan_callback_mode_matches(
+		    proto_text, pppoe_manual_mode, manual_address_valid, 1) ||
+	    !dhcp_wan_callback_interface_matches(
+		    man_ifname, configured_ifname, configured_transport_ifname)) {
+		snapshot_status = ENODEV;
+		goto zero_conf_identity_failed;
+	}
+
 	if (!dhcp_lease_text_fits_buffer(previous_text[WAN_ZCIP_SNAPSHOT_IPADDR], sizeof(old_ip)) ||
 	    !dhcp_lease_text_fits_buffer(previous_text[WAN_ZCIP_SNAPSHOT_NETMASK], sizeof(old_mask))) {
 		logmessage(LOGNAME, "ZeroConf rejected oversized previous WAN address snapshot on %s", man_ifname);
@@ -12077,12 +12176,18 @@ zcip_bound(char *man_ifname)
 		return snapshot_status;
 	}
 
-	unit = get_wan_unit(man_ifname);
 	route_setup_status = man_up_internal(man_ifname, unit, 0, NULL);
 	if (route_setup_status != 0)
 		logmessage(LOGNAME, "ZeroConf address on %s is active but MAN route setup is incomplete (error=%d)", man_ifname, route_setup_status);
 	/* A live link-local address is monitorable; route setup can be retried separately. */
 	return 0;
+
+zero_conf_identity_failed:
+	logmessage(LOGNAME,
+		   "refusing stale ZeroConf WAN callback on %s because current interface identity or mode does not match (status=%d)",
+		   man_ifname, snapshot_status);
+	errno = snapshot_status > 0 ? snapshot_status : EIO;
+	return snapshot_status > 0 ? snapshot_status : EIO;
 }
 
 static int

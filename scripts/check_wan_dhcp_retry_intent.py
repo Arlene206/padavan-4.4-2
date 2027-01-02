@@ -545,6 +545,39 @@ require(
 )
 zero_conf_wan = function_region("zcip_bound")
 zero_conf_iptv = function_region("zcip_viptv_bound")
+zero_conf_wan_compact = "".join(zero_conf_wan.split())
+zero_conf_identity_fields = (
+    "wan_callback_nvram_key(ifname_key,sizeof(ifname_key),unit,\"ifname\")",
+    "wan_callback_nvram_key(ifname_t_key,sizeof(ifname_t_key),unit,\"ifname_t\")",
+    "wan_callback_nvram_key(proto_key,sizeof(proto_key),unit,\"proto\")",
+    "wan_callback_nvram_key(manual_mode_key,sizeof(manual_mode_key),unit,\"pppoe_man\")",
+    "wan_callback_nvram_key(manual_address_key,sizeof(manual_address_key),unit,\"man_ipaddr\")",
+)
+require(
+    all(field in zero_conf_wan_compact for field in zero_conf_identity_fields) and
+    "previous_snapshot_fields[previous_snapshot_count].param_name=ifname_key;" in zero_conf_wan_compact and
+    "previous_snapshot_fields[previous_snapshot_count].param_name=ifname_t_key;" in zero_conf_wan_compact and
+    "previous_snapshot_fields[previous_snapshot_count].param_name=proto_key;" in zero_conf_wan_compact and
+    "previous_snapshot_fields[previous_snapshot_count].param_name=manual_mode_key;" in zero_conf_wan_compact and
+    "previous_snapshot_fields[previous_snapshot_count].param_name=manual_address_key;" in zero_conf_wan_compact and
+    "previous_snapshot_fields,(unsignedint)previous_snapshot_count,wan_nvram_transaction_begin_callback" in zero_conf_wan_compact and
+    "dhcp_wan_callback_mode_matches(proto_text,pppoe_manual_mode,manual_address_valid,1)" in zero_conf_wan_compact and
+    "dhcp_wan_callback_interface_matches(man_ifname,configured_ifname,configured_transport_ifname)" in zero_conf_wan_compact,
+    "ZeroConf WAN validates protocol/manual mode and logical/transport identity in the same lease snapshot",
+)
+identity_snapshot_at = zero_conf_wan_compact.index("rc_wan_nvram_copy_snapshot(")
+identity_mode_at = zero_conf_wan_compact.index(
+    "dhcp_wan_callback_mode_matches(proto_text,pppoe_manual_mode,manual_address_valid,1)"
+)
+identity_interface_at = zero_conf_wan_compact.index(
+    "dhcp_wan_callback_interface_matches(man_ifname,configured_ifname,configured_transport_ifname)"
+)
+identity_apply_at = zero_conf_wan_compact.index("dhcp_wan_interface_apply(")
+require(
+    identity_snapshot_at < identity_mode_at < identity_apply_at and
+    identity_snapshot_at < identity_interface_at < identity_apply_at,
+    "ZeroConf WAN rejects a stale mode/interface before changing the address",
+)
 
 def require_interface_apply_failure_errno(callback_body: str, callback_label: str) -> None:
     compact_body = callback_compact(callback_body)
