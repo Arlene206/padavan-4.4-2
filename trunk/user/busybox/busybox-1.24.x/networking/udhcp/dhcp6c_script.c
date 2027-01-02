@@ -141,6 +141,31 @@ char **fill_envp_client6(struct dhcp6_optinfo *optinfo, const char *ifname)
 	return envp;
 }
 
+char **fill_envp_client6_event(const char *reason, const char *ifname)
+{
+	char **envp, **curr;
+	int saved_errno;
+
+	if (reason == NULL || reason[0] == '\0' ||
+	    ifname == NULL || ifname[0] == '\0') {
+		errno = EINVAL;
+		return NULL;
+	}
+
+	curr = envp = xzalloc(sizeof(char *) * 3);
+	*curr++ = xasprintf("REASON=%s", reason);
+	*curr++ = xasprintf("interface=%s", ifname);
+	if (dhcp6c_script_env_publish(envp, putenv, client6_unsetenv) != 0) {
+		saved_errno = errno ? errno : ENOMEM;
+		for (curr = envp; *curr != NULL; ++curr)
+			free(*curr);
+		free(envp);
+		errno = saved_errno;
+		return NULL;
+	}
+	return envp;
+}
+
 int dhcp6_script(const char *scriptpath, char **envp)
 {
 	char *argv[2];

@@ -69,6 +69,8 @@ struct ia {
 	/* internal parameters for renewal/rebinding */
 	iastate_t state;
 	int cleanup_pending;		/* cleanup retries outlive the IA event */
+	int pd_expiry_callback_pending;	/* LAN reconciliation after delegated prefix expiry */
+	struct dhcp6_timer *pd_expiry_timer;	/* separate from the IA T2 watchdog */
 	int release_pending;		/* retry Release preparation before local cleanup */
 	int release_started;		/* do not enqueue duplicate Release events */
 	struct dhcp6_timer *timer;
@@ -615,6 +617,43 @@ int dhcp6c_ia_has_timerless_release_pending(struct dhcp6_if *ifp)
 	return 0;
 }
 
+static struct dhcp6_timer *pd_expiry_timo(void *arg);
+
+static int run_pd_expiry_callback(struct ia *ia)
+{
+	char **envp;
+	int status;
+
+	if (ia == NULL || ia->ifp == NULL || ia->ifp->ifname == NULL ||
+	    ia->ifp->ifname[0] == '\0' || ia->ifp->scriptpath == NULL ||
+	    ia->ifp->scriptpath[0] == '\0') {
+		errno = EINVAL;
+		return -1;
+	}
+
+	envp = fill_envp_client6_event("LAN_PD_EXPIRE", ia->ifp->ifname);
+	if (envp == NULL)
+		return -1;
+	status = dhcp6_script(ia->ifp->scriptpath, envp);
+	if (status == -2)
+		return 0;
+	if (status != 0) {
+		errno = EIO;
+		return -1;
+	}
+	return 0;
+}
+
+static void schedule_pd_expiry_callback(struct ia *ia)
+{
+	if (ia->pd_expiry_timer != NULL)
+		return;
+	ia->pd_expiry_timer = dhcp6_timer_add(pd_expiry_timo, ia);
+	if (ia->pd_expiry_timer != NULL)
+		dhcp6_timer_set(DHCP6C_IA_CLEANUP_RETRY_DELAY_MS,
+				ia->pd_expiry_timer);
+}
+
 int dhcp6c_ia_has_timerless_prefix_cleanup(struct dhcp6_if *ifp)
 {
 	struct ia_conf *iac;
@@ -625,6 +664,10 @@ int dhcp6c_ia_has_timerless_prefix_cleanup(struct dhcp6_if *ifp)
 		return 0;
 	TAILQ_FOREACH(iac, &ifp->iaconf_list, link) {
 		TAILQ_FOREACH(ia, &iac->iadata, link) {
+			if (dhcp6c_ia_pd_expiry_retry_required(
+			    ia->pd_expiry_callback_pending,
+			    ia->pd_expiry_timer != NULL))
+				return 1;
 			if (ia->ctl == NULL)
 				continue;
 			TAILQ_FOREACH(sp, &ia->ctl->iaprefix_head, link) {
@@ -666,6 +709,15 @@ void dhcp6c_ia_retry_timerless_prefix_cleanup(struct dhcp6_if *ifp)
 				}
 			}
 
+			if (dhcp6c_ia_pd_expiry_retry_required(
+			    ia->pd_expiry_callback_pending,
+			    ia->pd_expiry_timer != NULL)) {
+				if (run_pd_expiry_callback(ia) == 0)
+					ia->pd_expiry_callback_pending = 0;
+				else
+					schedule_pd_expiry_callback(ia);
+			}
+
 			/* Match iapref_timo(): an empty or invalid IA must be freed. */
 			if (ia->ctl == NULL || !pref_isvalid(ia->ctl))
 				(void)remove_ia(ia);
@@ -688,6 +740,19 @@ static int remove_ia(struct ia *ia)
 	if (ia->ctl && pref_cleanup(ia->ctl) != 0)
 		return -1;
 
+	/* Do not discard the IA before the LAN has reconciled the expired PD. */
+	if (ia->pd_expiry_callback_pending) {
+		if (ia->pd_expiry_timer != NULL)
+			return -1;
+		if (run_pd_expiry_callback(ia) != 0) {
+			schedule_pd_expiry_callback(ia);
+			return -1;
+		}
+		ia->pd_expiry_callback_pending = 0;
+	}
+	if (ia->pd_expiry_timer != NULL)
+		dhcp6_timer_remove(&ia->pd_expiry_timer);
+
 	TAILQ_REMOVE(&iac->iadata, ia, link);
 	dhcp6_vbuf_free(&ia->serverid);
 	free(ia->authparam);
@@ -695,6 +760,23 @@ static int remove_ia(struct ia *ia)
 
 	client6_start(ifp);
 	return 0;
+}
+
+static struct dhcp6_timer *pd_expiry_timo(void *arg)
+{
+	struct ia *ia = (struct ia *)arg;
+
+	if (ia->pd_expiry_timer != NULL)
+		dhcp6_timer_remove(&ia->pd_expiry_timer);
+	if (run_pd_expiry_callback(ia) != 0) {
+		schedule_pd_expiry_callback(ia);
+		return ia->pd_expiry_timer;
+	}
+	ia->pd_expiry_callback_pending = 0;
+
+	if (ia->cleanup_pending || ia->ctl == NULL || !pref_isvalid(ia->ctl))
+		(void)remove_ia(ia);
+	return NULL;
 }
 
 static struct dhcp6_timer *ia_timo(void *arg)
@@ -1254,6 +1336,19 @@ static struct dhcp6_timer *iapref_timo(void *arg)
 
 	if (remove_iaprefix(sp, sp->ctl->type) != 0)
 		return NULL;
+
+	if (dhcp6c_ia_pd_expiry_callback_required(
+	    ia->conf->type == D6_OPT_IA_PD, 1) &&
+	    !ia->pd_expiry_callback_pending) {
+		ia->pd_expiry_callback_pending = 1;
+		if (run_pd_expiry_callback(ia) == 0)
+			ia->pd_expiry_callback_pending = 0;
+		else {
+			bb_error_msg("LAN PD expiry callback failed; retrying (errno=%d)",
+				     errno ? errno : EIO);
+			schedule_pd_expiry_callback(ia);
+		}
+	}
 
 	/* Continue release/auth cleanup even when other prefixes remain. */
 	if (ia->cleanup_pending || ia->ctl == NULL || !pref_isvalid(ia->ctl)) {

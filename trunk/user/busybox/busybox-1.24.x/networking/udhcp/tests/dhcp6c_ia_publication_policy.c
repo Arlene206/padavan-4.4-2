@@ -529,6 +529,24 @@ test_prefix_expiry_is_required_for_finite_lifetimes(void)
 }
 
 static void
+test_only_successful_ia_pd_expiry_requests_lan_reconciliation(void)
+{
+	assert(dhcp6c_ia_pd_expiry_callback_required(1, 1));
+	assert(!dhcp6c_ia_pd_expiry_callback_required(1, 0));
+	assert(!dhcp6c_ia_pd_expiry_callback_required(0, 1));
+	assert(!dhcp6c_ia_pd_expiry_callback_required(0, 0));
+}
+
+static void
+test_pd_expiry_callback_without_timer_is_retried_by_event_loop(void)
+{
+	assert(dhcp6c_ia_pd_expiry_retry_required(1, 0));
+	assert(!dhcp6c_ia_pd_expiry_retry_required(1, 1));
+	assert(!dhcp6c_ia_pd_expiry_retry_required(0, 0));
+	assert(!dhcp6c_ia_pd_expiry_retry_required(0, 1));
+}
+
+static void
 test_unowned_ia_na_collision_is_never_claimed_or_removed(void)
 {
 	int address_owned = 0;
@@ -756,6 +774,8 @@ main(void)
 	test_zero_preferred_lifetime_uses_valid_lifetime_for_local_timers();
 	test_preferred_lifetime_uses_monotonic_elapsed_time();
 	test_prefix_expiry_is_required_for_finite_lifetimes();
+	test_only_successful_ia_pd_expiry_requests_lan_reconciliation();
+	test_pd_expiry_callback_without_timer_is_retried_by_event_loop();
 	test_preferred_lifetime_greater_than_valid_is_discarded();
 	test_failed_address_removal_is_retained_and_retried();
 	test_multiple_pd_cleanup_failures_preserve_first_error();

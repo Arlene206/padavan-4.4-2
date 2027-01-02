@@ -165,6 +165,7 @@ int ifaddrconf(ifaddrconf_cmd_t, const char *ifname, struct in6_addr *,
 
 /* dhcp6c_script.c */
 char **fill_envp_client6(struct dhcp6_optinfo *optinfo, const char *ifname);
+char **fill_envp_client6_event(const char *reason, const char *ifname);
 char **fill_envp_relay6(struct dhcp6_optinfo *optinfo, const char *clientaddr);
 int dhcp6_script(const char *scriptpath, char **envp);
 

@@ -2718,6 +2718,7 @@ int dhcp6c_main(int argc, char **argv)
 	char *dns6_new;
 	char addr6s[INET6_ADDRSTRLEN + 5];
 	const char *callback_generation, *expected_ifname, *callback_ifname;
+	const char *callback_reason;
 
 	(void)argc;
 	(void)argv;
@@ -2807,8 +2808,12 @@ int dhcp6c_main(int argc, char **argv)
 		}
 		return 0;
 	}
+	callback_reason = getenv("REASON");
 	lan6_auto = callback_snapshot.lan6_auto;
-	dns6_auto = callback_snapshot.dns6_auto;
+	/* A natural PD expiry carries no replacement DNS lease. */
+	dns6_auto = (callback_reason != NULL &&
+		     strcmp(callback_reason, "LAN_PD_EXPIRE") == 0) ?
+			0 : callback_snapshot.dns6_auto;
 
 	if (lan6_auto) {
 		lan_addr_status = wan6_identity_publish_lan_addr6(

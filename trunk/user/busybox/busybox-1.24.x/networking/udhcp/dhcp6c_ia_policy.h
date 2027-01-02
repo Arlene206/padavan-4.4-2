@@ -332,6 +332,20 @@ dhcp6c_ia_prefix_expiry_timer_required(unsigned long valid_lifetime,
 {
 	return valid_lifetime != 0UL && valid_lifetime != infinite_lifetime;
 }
+
+/* Publish LAN address changes only after a delegated prefix was removed. */
+static inline int
+dhcp6c_ia_pd_expiry_callback_required(int is_pd, int prefix_removed)
+{
+	return is_pd && prefix_removed;
+}
+
+/* Event-loop fallback covers a failed callback whose watchdog could not persist. */
+static inline int
+dhcp6c_ia_pd_expiry_retry_required(int callback_pending, int timer_present)
+{
+	return callback_pending && !timer_present;
+}
 /* EINTR only wakes the event loop; other select failures require shutdown. */
 static inline int
 dhcp6c_ia_select_failure_requires_shutdown(int select_result, int interrupted)

@@ -53,6 +53,8 @@ def function_body(source, signature):
 
 ia = read(BASE + "dhcp6c_ia.c")
 client = read(BASE + "dhcp6c.c")
+script_runner = read(BASE + "dhcp6c_script.c")
+wan6_source = read("trunk/user/rc/src/net_wan6.c")
 select_fd_policy = read(BASE + "udhcp_select_fd_policy.h")
 socket = read(BASE + "dhcp6c_socket.c")
 header = read(BASE + "dhcp6c.h")
@@ -1171,5 +1173,54 @@ invalid_command = socket_compact.index("default:errno=EINVAL;return-1;", command
 socket_open = socket_compact.index("errno=0;sk=socket(PF_INET6", invalid_command)
 assert command_switch < invalid_command < socket_open
 
+
+# Natural IA_PD prefix expiry must reconcile automatic LAN address state.
+assert "int pd_expiry_callback_pending;" in ia
+assert "struct dhcp6_timer *pd_expiry_timer;" in ia
+assert "dhcp6c_ia_pd_expiry_callback_required" in policy
+assert "dhcp6c_ia_pd_expiry_retry_required" in policy
+pd_expiry_callback = function_body(ia, "static int run_pd_expiry_callback(struct ia *ia)")
+assert "fill_envp_client6_event(\"LAN_PD_EXPIRE\", ia->ifp->ifname)" in pd_expiry_callback
+assert "dhcp6_script(ia->ifp->scriptpath, envp)" in pd_expiry_callback
+assert "if (ia->ifp->scriptpath == NULL" in pd_expiry_callback
+schedule_pd_expiry = function_body(ia, "static void schedule_pd_expiry_callback(struct ia *ia)")
+assert "dhcp6_timer_add(pd_expiry_timo, ia)" in schedule_pd_expiry
+assert "DHCP6C_IA_CLEANUP_RETRY_DELAY_MS" in schedule_pd_expiry
+pd_expiry_timer = function_body(ia, "static struct dhcp6_timer *pd_expiry_timo(void *arg)")
+assert "dhcp6_timer_remove(&ia->pd_expiry_timer)" in pd_expiry_timer
+assert "run_pd_expiry_callback(ia)" in pd_expiry_timer
+assert "ia->pd_expiry_callback_pending = 0;" in pd_expiry_timer
+remove_ia_expiry = function_body(ia, "static int remove_ia(struct ia *ia)")
+cleanup_done = remove_ia_expiry.index("pref_cleanup(ia->ctl)")
+expiry_gate = remove_ia_expiry.index("if (ia->pd_expiry_callback_pending)")
+free_ia = remove_ia_expiry.index("TAILQ_REMOVE(&iac->iadata, ia, link)")
+assert cleanup_done < expiry_gate < free_ia
+assert "if (ia->pd_expiry_timer != NULL)\n\t\t\treturn -1;" in remove_ia_expiry
+prefix_timeout = function_body(ia, "static struct dhcp6_timer *iapref_timo(void *arg)")
+remove_prefix = prefix_timeout.index("remove_iaprefix(sp, sp->ctl->type)")
+expiry_required = prefix_timeout.index("dhcp6c_ia_pd_expiry_callback_required(")
+expiry_publish = prefix_timeout.index("run_pd_expiry_callback(ia)", expiry_required)
+assert remove_prefix < expiry_required < expiry_publish
+assert "ia->conf->type == D6_OPT_IA_PD" in prefix_timeout
+assert "schedule_pd_expiry_callback(ia);" in prefix_timeout
+assert "pd_expiry_callback_pending" in ia[ia.index("struct ia {"):ia.index("struct iactl {")]
+timerless_scan = function_body(ia, "int dhcp6c_ia_has_timerless_prefix_cleanup(struct dhcp6_if *ifp)")
+timerless_retry = function_body(ia, "void dhcp6c_ia_retry_timerless_prefix_cleanup(struct dhcp6_if *ifp)")
+assert "dhcp6c_ia_pd_expiry_retry_required" in timerless_scan
+assert "run_pd_expiry_callback(ia)" in timerless_retry
+assert "schedule_pd_expiry_callback(ia)" in timerless_retry
+event_builder = function_body(script_runner, "char **fill_envp_client6_event(")
+assert 'xasprintf("REASON=%s", reason)' in event_builder
+assert 'xasprintf("interface=%s", ifname)' in event_builder
+assert "dhcp6c_script_env_publish(envp, putenv, client6_unsetenv)" in event_builder
+assert "for (curr = envp; *curr != NULL; ++curr)" in event_builder
+wan6_callback = function_body(wan6_source, "int dhcp6c_main(int argc, char **argv)")
+assert 'strcmp(callback_reason, "LAN_PD_EXPIRE") == 0' in wan6_callback
+assert "dns6_auto = (callback_reason != NULL" in wan6_callback
+assert "if (dns6_auto)" in wan6_callback
+assert "lan6_auto = callback_snapshot.lan6_auto;" in wan6_callback
+assert "fill_envp_client6_event(const char *reason, const char *ifname);" in header
+assert "test_only_successful_ia_pd_expiry_requests_lan_reconciliation" in test
+assert "test_pd_expiry_callback_without_timer_is_retried_by_event_loop" in test
 
 print("DHCPv6 IA, required packet-info and config-cleanup source contracts: PASS")
