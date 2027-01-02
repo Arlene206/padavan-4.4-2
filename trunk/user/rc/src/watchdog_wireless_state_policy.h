@@ -102,6 +102,20 @@ watchdog_wireless_schedule_config_error_tag(int status)
 }
 
 /*
+ * Only parse failures after a successful checked read describe malformed
+ * persisted guest-enable data. Keep backend/read errors (including a raw
+ * ENAMETOOLONG) retryable; the checked string reader tags stored-value
+ * truncation before this helper is called.
+ */
+static inline int
+watchdog_wireless_guest_enable_status(int value_read_status, int parse_status)
+{
+	if (value_read_status != 0)
+		return value_read_status;
+	return watchdog_wireless_schedule_config_error_tag(parse_status);
+}
+
+/*
  * Only tagged schedule-data errors request fail-closed OFF. Raw errno values
  * from transaction, backend and clock operations remain retryable UNKNOWN.
  */

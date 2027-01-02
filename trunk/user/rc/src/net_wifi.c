@@ -2882,6 +2882,7 @@ wireless_watchdog_schedule_snapshot_status(int is_5g, int *enabled_state,
 	int radio_read_status = 0, radio_schedule_status = 0;
 	int radio_schedule_allowed = 0;
 	int guest_read_attempted = 0, guest_read_status = 0;
+	int guest_parse_status = 0;
 	int guest_schedule_status = 0, guest_schedule_allowed = 0;
 	int transaction_end_status = 0, time_status = 0;
 	int weekday = 0, hour = 0, minute = 0;
@@ -2971,12 +2972,14 @@ wireless_watchdog_schedule_snapshot_status(int is_5g, int *enabled_state,
 	if (radio_read_status == 0 && radio_enabled &&
 	    radio_schedule_status == 0 && radio_schedule_allowed) {
 		guest_read_attempted = 1;
-		guest_read_status = rc_wan_nvram_copy_value(
-			wireless_apcli_snapshot_get, &transaction, guest_enabled_key,
-			guest_enabled_value, sizeof(guest_enabled_value));
+		guest_read_status = wireless_watchdog_schedule_read_value(
+			&transaction, guest_enabled_key, guest_enabled_value,
+			sizeof(guest_enabled_value));
 		if (guest_read_status == 0)
-			guest_read_status = wireless_radio_nvram_flag_status(
+			guest_parse_status = wireless_radio_nvram_flag_status(
 				1, 0, guest_enabled_value, &guest_enabled);
+		guest_read_status = watchdog_wireless_guest_enable_status(
+			guest_read_status, guest_parse_status);
 		if (guest_read_status == 0 && guest_enabled) {
 			guest_schedule_status = wireless_watchdog_schedule_read_value(
 				&transaction, guest_date_key, guest_date, sizeof(guest_date));

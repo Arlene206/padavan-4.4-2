@@ -213,6 +213,20 @@ static void test_transaction_enametoolong_preserves_wireless_cache(void)
 	assert(requested == 1 && changed == 0);
 }
 
+static void test_guest_enable_flag_errors_keep_their_origin(void)
+{
+	/* A raw read error is transient, even when errno matches truncation. */
+	assert(watchdog_wireless_guest_enable_status(EIO, 0) == EIO);
+	assert(watchdog_wireless_guest_enable_status(ENAMETOOLONG, 0) ==
+	       ENAMETOOLONG);
+
+	/* Checked-copy overflow and malformed parsed values fail closed. */
+	assert(watchdog_wireless_guest_enable_status(-ENAMETOOLONG, 0) ==
+	       -ENAMETOOLONG);
+	assert(watchdog_wireless_guest_enable_status(0, EINVAL) == -EINVAL);
+	assert(watchdog_wireless_guest_enable_status(0, EIO) == EIO);
+}
+
 static void test_time_conversion_overflow_preserves_cached_state(void)
 {
 	int requested = 0, changed = 1;
@@ -271,6 +285,7 @@ int main(void)
 	test_invalid_schedule_config_requests_fail_closed_off();
 	test_transaction_einval_preserves_wireless_cache();
 	test_transaction_enametoolong_preserves_wireless_cache();
+	test_guest_enable_flag_errors_keep_their_origin();
 	test_time_conversion_overflow_preserves_cached_state();
 	puts("watchdog wireless tri-state cache policy: PASS");
 	return 0;
