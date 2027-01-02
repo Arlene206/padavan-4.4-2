@@ -80,7 +80,7 @@ jobs:
           # These lower-level runners consume a checked enable snapshot;
           # their public wrappers perform the one fallible NVRAM read.
           for signature, service, process_probe, support_probe, link_mutation, support_first in (
-              ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "dms", "process_state=is_dms_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)", False),
+              ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "dms", "process_state=is_dms_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish_with_target_fd(dest_dir,link_path,0,&database_directory_fd)", False),
               ("run_itunes_with_enable_state(int service_enabled)", "itunes", "process_state=is_itunes_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)", False),
               ("run_torrent_with_enable_state(int *started, int service_enabled)", "torrent", "process_state=is_torrent_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)", True),
               ("run_aria_with_enable_state(int *started, int service_enabled)", "aria", "process_state=is_aria_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)", True),
@@ -116,7 +116,10 @@ jobs:
                             "run_aria_with_enable_state(int *started, int service_enabled)"):
               media_start = body(source, signature)
               media_compact = "".join(media_start.split())
-              assert "storage_media_link_publish(dest_dir,link_path,0)" in media_compact
+              expected_link_mutation = ("storage_media_link_publish_with_target_fd(dest_dir,link_path,0,&database_directory_fd)"
+                                         if signature.startswith("run_dms_") else
+                                         "storage_media_link_publish(dest_dir,link_path,0)")
+              assert expected_link_mutation in media_compact
               assert "unlink(link_path)" not in media_start
               assert "create_mp_link_status(dest_dir,link_path,0)" not in media_compact
           # Public Aria, Firefly and Transmission entry points share the

@@ -105,10 +105,10 @@ jobs:
           force_gate = rescan_compact.index("if(!force_rescan)")
           rescan_at = rescan_compact.index(rescan_read_compact)
           failure_gate = rescan_compact.index("if(config_status!=0)", rescan_at)
-          link_mutation = rescan_compact.index("storage_media_link_publish(dest_dir,link_path,0)")
+          link_mutation = rescan_compact.index("storage_media_link_publish_with_target_fd(dest_dir,link_path,0,&database_directory_fd)")
           assert force_gate < rescan_at < failure_gate < link_mutation
           assert "unlink(link_path)" not in daemon_start
-          assert "storage_media_link_publish(dest_dir,link_path,1)" in rescan_compact
+          assert "storage_media_link_publish_with_target_fd(dest_dir,link_path,1,&database_directory_fd)" in rescan_compact
           assert "cannot read database rescan mode; aborting daemon start" in daemon_start
           assert "if (force_rescan || db_rescan_mode == 2)" in daemon_start
           # The public entry point checks the NVRAM flag once before it
@@ -130,7 +130,7 @@ jobs:
           assert "cannot read MiniDLNA server identity; aborting daemon start" in daemon_start
           assert "invalid MiniDLNA server identity; aborting daemon start" in daemon_start
           assert 'nvram_safe_get("il0macaddr")' not in rescan_compact
-          assert "minidlna_argv[4] = ether_etoa3(mac_bin, mac_str);" in daemon_start
+          assert "minidlna_argv[10] = ether_etoa3(mac_bin, mac_str);" in daemon_start
           for getter in ('nvram_get_int("dlna_disc")', 'nvram_get_int("dlna_root")',
                          'nvram_get_int("dlna_sort")', 'nvram_safe_get("dlna_src1")',
                          'nvram_safe_get("dlna_src2")', 'nvram_safe_get("dlna_src3")'):
@@ -173,7 +173,7 @@ jobs:
               'storage_daemon_binary_support_status("/usr/bin/minidlnad",&binary_supported)'
           )
           link_mutation = daemon_start_compact.index(
-              "storage_media_link_publish(dest_dir,link_path,0)"
+              "storage_media_link_publish_with_target_fd(dest_dir,link_path,0,&database_directory_fd)"
           )
           config_publish = daemon_start_compact.index(
               "update_minidlna_conf(link_path,conf_path)"

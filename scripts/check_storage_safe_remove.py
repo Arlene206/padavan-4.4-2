@@ -1657,10 +1657,12 @@ require('minidlna_config_printf(stream, "user=%s\\n", "nobody")' in minidlna_wri
         "MiniDLNA must drop root to nobody and disallow links escaping configured media roots")
 
 minidlna_start = body(storage, "run_dms_with_enable_state(")
+minidlna_prepare = body(storage, "storage_minidlna_prepare_database_directory(")
 require("storage_media_link_publish_with_target_fd" in minidlna_start and
         "storage_minidlna_prepare_database_directory" in minidlna_start and
-        "storage_tree_permissions_validate" in minidlna_start and
-        "storage_tree_permissions_apply" in minidlna_start and
+        "storage_tree_permissions_validate" in minidlna_prepare and
+        "storage_tree_permissions_apply" in minidlna_prepare and
+        "storage_tree_permissions_validate_other_writable" in minidlna_prepare and
         '"/sbin/start-stop-daemon"' in minidlna_start and
         '"-c", "nobody"' in minidlna_start and
         '"/usr/bin/minidlnad"' in minidlna_start,
@@ -3493,16 +3495,22 @@ for signature in media_helper_signatures:
     require(adapter_declaration < storage.index(signature),
             "mount-link status adapter must be declared before " + signature)
     caller = body(storage, signature)
-    require("storage_media_link_publish(" in caller and "link_status" in caller and
-            "return link_status;" in caller and "create_mp_link(" not in caller,
+    require(("storage_media_link_publish_with_target_fd(" in caller
+             if signature.startswith("run_dms_") else
+             "storage_media_link_publish(" in caller) and
+            "link_status" in caller and "return link_status;" in caller and
+            "create_mp_link(" not in caller,
             "media helper must use a status-returning mount-link publisher: " + signature)
 for signature in (
     "run_dms_with_enable_state(int force_rescan, int service_enabled)",
     "run_itunes_with_enable_state(int service_enabled)",
 ):
     caller = body(storage, signature)
-    require(caller.index("storage_media_link_publish(dest_dir, link_path, 0)") <
-            caller.index("storage_media_link_publish(dest_dir, link_path, 1)"),
+    publisher = ("storage_media_link_publish_with_target_fd(dest_dir, link_path, "
+                 if signature.startswith("run_dms_") else
+                 "storage_media_link_publish(dest_dir, link_path, ")
+    require(caller.index(publisher + "0, &database_directory_fd)" if signature.startswith("run_dms_") else publisher + "0)") <
+            caller.index(publisher + "1, &database_directory_fd)" if signature.startswith("run_dms_") else publisher + "1)"),
             "media database fallback selection changed: " + signature)
 for signature in (
     "run_torrent_with_enable_state(int *started, int service_enabled)",
@@ -3515,7 +3523,7 @@ for signature in (
             "unlink(link_path)" not in caller,
             "download daemon must publish a staged mount link without deleting the live path")
 
-media_publish = body(storage, "storage_media_link_publish(")
+media_publish = body(storage, "storage_media_link_publish_internal(")
 media_publish_compact = "".join(media_publish.split())
 require("storage_media_link_pair_status(dest_dir,link_path)" in media_publish_compact and
         "force_first_valid!=0&&force_first_valid!=1" in media_publish_compact and
@@ -3523,7 +3531,7 @@ require("storage_media_link_pair_status(dest_dir,link_path)" in media_publish_co
         "fstat(directory_fd,&parent_info)" in media_publish_compact and
         "storage_media_link_parent_status(" in media_publish and
         "storage_media_link_destination_at_status(directory_fd,target_name)" in media_publish_compact and
-        "create_mp_link_at(dest_dir,directory_fd,staged_name,force_first_valid)" in media_publish_compact and
+        "create_mp_link_at_with_target_fd(dest_dir,directory_fd,staged_name,force_first_valid," in media_publish_compact and
         "storage_media_link_publish_staged_at(directory_fd,staged_name,target_name,&staged_info)" in media_publish_compact and
         "config_file_sync_fd(directory_fd)" in media_publish_compact and
         media_publish_compact.index("storage_media_link_publish_staged_at(") <
