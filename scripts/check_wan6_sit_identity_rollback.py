@@ -276,15 +276,27 @@ teardown_transaction = teardown_reader.index("rc_wan_nvram_copy_snapshot(")
 assert teardown_fields < teardown_ifname < teardown_transaction
 assert "wan%d_ifname6" in teardown_reader
 assert "ipv6_service_type_parse_value_status(" in teardown_reader
-wan_down = function_body(SOURCE, "int wan6_down(")
+wan_down = function_body(
+    SOURCE, "static int" + chr(10) + "wan6_down_internal("
+)
 wan_down_compact = "".join(wan_down.split())
-teardown_snapshot_call = wan_down_compact.index(
+stop_client = wan_down_compact.index("stop_status=stop_dhcp6c();")
+callback_snapshot = wan_down_compact.index(
     "wan6_teardown_config_snapshot_read_with("
 )
-teardown_service = wan_down_compact.index("ipv6_type=teardown_snapshot.ipv6_type")
-teardown_previous_ifname = wan_down_compact.index(
-    "previous_ifname=teardown_snapshot.previous_ifname"
+callback_owner_check = wan_down_compact.index(
+    "wan6_teardown_callback_owner_matches("
 )
+teardown_snapshot_call = wan_down_compact.index(
+    "wan6_teardown_config_snapshot_read_with(", stop_client
+)
+teardown_service = wan_down_compact.index(
+    "ipv6_type=teardown_snapshot.ipv6_type", teardown_snapshot_call
+)
+teardown_previous_ifname = wan_down_compact.index(
+    "previous_ifname=teardown_snapshot.previous_ifname", teardown_service
+)
+assert callback_snapshot < callback_owner_check < stop_client < teardown_snapshot_call
 assert teardown_snapshot_call < teardown_service < teardown_previous_ifname
 assert "get_ipv6_type_status(" not in wan_down
 assert 'get_wan_unit_value_copy_status(unit,"ifname6"' not in wan_down_compact

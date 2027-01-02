@@ -1803,7 +1803,7 @@ assert "unit, &snapshot" in sit_compat
 native_start = body(NET_WAN6_SOURCE, "int wan6_up(char *wan_ifname, int unit)")
 assert "start_sit_tunnel_with_snapshot(" in native_start
 assert "start_sit_tunnel(ipv6_type" not in native_start
-wan6_down = body(NET_WAN6_SOURCE, "int wan6_down(char *wan_ifname, int unit)")
+wan6_down = body(NET_WAN6_SOURCE, "static int" + chr(10) + "wan6_down_internal(")
 stop_sit = body(NET_WAN6_SOURCE, "int stop_sit_tunnel(void)")
 assert "doSystem(" not in NET_WAN6_SOURCE
 for marker in (
