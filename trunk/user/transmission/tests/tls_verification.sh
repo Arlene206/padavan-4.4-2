@@ -3,6 +3,7 @@ set -eu
 
 TEST_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 SCRIPT="$TEST_DIR/../transmission.sh"
+MAKEFILE="$TEST_DIR/../Makefile"
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/transmission-tls.XXXXXX")
 trap 'rm -rf "$TMP_DIR"' 0
 trap 'exit 1' HUP INT TERM
@@ -12,6 +13,15 @@ fail()
     echo "Transmission tracker TLS verification regression: FAIL: $*" >&2
     exit 1
 }
+
+# Source archives and tracker connections must both keep TLS certificate verification enabled.
+if grep -Fq -- '--no-check-certificate' "$MAKEFILE"; then
+    fail "Transmission source download disables TLS certificate validation"
+fi
+grep -Fq 'SRC_URL = https://' "$MAKEFILE" ||
+    fail "Transmission source archive is not fetched over HTTPS"
+grep -Fq 'wget -t5 --timeout=20 -O $(SRC_NAME).tar.xz $(SRC_URL);' "$MAKEFILE" ||
+    fail "Transmission source download does not use certificate-verified wget"
 
 # The launcher must not enable Transmission's explicit TLS verification bypass.
 if grep -Eq '^[[:space:]]*(export[[:space:]]+)?TR_CURL_SSL_NO_VERIFY[[:space:]]*=' "$SCRIPT"; then
@@ -29,4 +39,4 @@ sed '/^transmission_start_fail()/,$d' "$SCRIPT" > "$TMP_DIR/launcher-header.sh"
     [ "${TR_CURL_SSL_NO_VERIFY+x}" != x ]
 ) || fail "launcher inherited TR_CURL_SSL_NO_VERIFY and disabled tracker verification"
 
-echo "Transmission tracker TLS certificate verification default: PASS"
+echo "Transmission source download and tracker TLS certificate verification: PASS"
