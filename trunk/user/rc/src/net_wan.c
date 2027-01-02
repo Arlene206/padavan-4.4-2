@@ -101,6 +101,9 @@ wan_viptv_callback_interface_status(const char *callback_ifname,
 				    int required_mode);
 
 static int
+wan_interface_callback_status(const char *callback_ifname, int required_mode);
+
+static int
 wan_sethostname_status(const char *name, size_t length)
 {
 	if (sethostname(name, length) == 0)
@@ -10505,12 +10508,28 @@ has_wan_gw4(void)
 static int
 udhcpc_deconfig(char *wan_ifname, int is_zcip)
 {
+	int identity_status;
 	int unit, wan_proto = 0, is_man, proto_status = 0;
 	int interface_status = 0, reset_man_address = 0;
 	int conntrack_status = 0;
 	int cleanup_status, callback_status;
 	int first_failure_errno = 0;
 	char log_prefix[32], *udhcpc_state;
+
+	/*
+	 * The applet entrypoint guard can become stale while a detached DHCP
+	 * client is being drained. Revalidate the current WAN mode and interface
+	 * before clearing its address, routes, conntrack or lease state.
+	 */
+	identity_status = wan_interface_callback_status(wan_ifname, is_zcip);
+	if (identity_status != 0) {
+		logmessage(LOGNAME,
+			   "refusing stale %s WAN deconfig on %s (status=%d)",
+			   is_zcip ? "ZeroConf" : "DHCP",
+			   wan_ifname ? wan_ifname : "", identity_status);
+		errno = identity_status;
+		return identity_status;
+	}
 
 	unit = get_wan_unit(wan_ifname);
 	proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);

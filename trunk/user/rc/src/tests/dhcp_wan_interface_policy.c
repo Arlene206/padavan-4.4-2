@@ -75,6 +75,18 @@ test_dhcp_callback_requires_current_wan_interface_identity(void)
 }
 
 static void
+test_wan_deconfig_rejects_reconfigured_protocol_on_same_interface(void)
+{
+	/* A detached callback's interface can still match after mode changes. */
+	assert(dhcp_wan_callback_interface_matches("eth0", "eth0", "eth3"));
+	assert(!dhcp_wan_callback_mode_matches("static", 0, 0, 0));
+	assert(!dhcp_wan_callback_mode_matches("static", 0, 0, 1));
+	assert(dhcp_wan_callback_mode_matches("dhcp", 0, 0, 0));
+	assert(dhcp_wan_callback_mode_matches("pppoe", 2, 1, 1));
+	assert(!dhcp_wan_callback_mode_matches("pppoe", 2, 1, 0));
+}
+
+static void
 test_iptv_callback_requires_published_interface_identity(void)
 {
 	assert(dhcp_viptv_callback_interface_matches("eth3.35", "eth3.35"));
@@ -720,6 +732,7 @@ main(void)
 {
 	test_dhcp_entrypoint_rejects_missing_interface_environment();
 	test_dhcp_callback_requires_current_wan_interface_identity();
+	test_wan_deconfig_rejects_reconfigured_protocol_on_same_interface();
 	test_iptv_callback_requires_published_interface_identity();
 	test_iptv_callback_requires_current_dynamic_mode();
 	test_viptv_deconfig_rechecks_identity_before_destructive_cleanup();

@@ -114,6 +114,36 @@ def verify_callback(name: str, interface_name: str, marker_prefix: str) -> None:
 verify_callback("udhcpc_bound", "wan_ifname", "prefix")
 verify_callback("udhcpc_viptv_bound", "man_ifname", '"manv_"')
 
+# The main applet entrypoint check is not enough for teardown: a config
+# change can happen while the callback is queued for execution. Revalidate
+# the current WAN protocol/manual mode and interface before any deconfig
+# operation that can remove the current owner's address or routes.
+deconfig_body = function_region("udhcpc_deconfig")
+deconfig_compact = "".join(deconfig_body.split())
+deconfig_guard = deconfig_compact.index(
+    "identity_status=wan_interface_callback_status(wan_ifname,is_zcip);"
+)
+deconfig_reject = deconfig_compact.index(
+    "if(identity_status!=0){", deconfig_guard
+)
+deconfig_return = deconfig_compact.index(
+    "returnidentity_status;", deconfig_reject
+)
+deconfig_first_mutation = deconfig_compact.index(
+    'interface_status=ifconfig(wan_ifname,IFUP,"0.0.0.0",NULL);'
+)
+deconfig_route_cleanup = min(
+    deconfig_compact.index("man_down_internal(wan_ifname,unit,reset_man_address);"),
+    deconfig_compact.index("wan_down_internal(wan_ifname,unit,0,0);"),
+)
+require(
+    deconfig_guard < deconfig_reject < deconfig_return <
+    deconfig_first_mutation < deconfig_route_cleanup and
+    "wan_interface_callback_status(wan_ifname,is_zcip)" in deconfig_compact,
+    "WAN DHCP/ZeroConf deconfig revalidates the required current mode and interface before address/route cleanup",
+)
+
+
 # The udhcpc entry-point check is not sufficient on its own: a callback can
 # pass it, then observe a same-ifname static/PPPoE-MAN reconfiguration when
 # its lease handler takes the later modem/protocol snapshot. Revalidate the
