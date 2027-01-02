@@ -4932,6 +4932,20 @@ init_router(void)
 		}
 	}
 
+	/*
+	 * Do not start any router services after the firewall rejected WAN
+	 * startup unless forwarding is confirmed disabled. A degraded return
+	 * would otherwise let PID 1 publish router-ready state with forwarding
+	 * still enabled and the restrictive firewall unavailable.
+	 */
+	if (firewall_forwarding_disable_status != 0) {
+		logmessage(LOGNAME,
+			   "Router initialization stopped: forwarding containment after firewall rejection failed (status=%d)",
+			   firewall_forwarding_disable_status);
+		return init_router_result_require_firewall_containment(
+			INIT_ROUTER_RESULT_READY, firewall_forwarding_disable_status);
+	}
+
 	services_set_protected_listeners_boot_policy(
 		ap_mode_status, is_ap_mode, firewall_startup_status);
 	boot_scripts_start_allowed =
