@@ -288,12 +288,15 @@ assert "firewall_remote_listener_read_enabled(" in VTS_ROW_POLICY
 assert "firewall_remote_listener_read_integer(" in VTS_ROW_POLICY
 assert "actual_count != entry_count" in VTS_ROW_POLICY
 assert "actual_enabled != expected_enabled" in VTS_ROW_POLICY
+assert "settings_available" in VTS_ROW_POLICY
+assert "if (!settings_available)" in VTS_ROW_POLICY
 assert "firewall_vts_lport_read_status(" in VTS_ROW_POLICY
 assert "firewall_vts_entry_source_range_parse(" in VTS_ROW_POLICY
 assert "firewall_vts_entry_port_range_is_safe(" in VTS_ROW_POLICY
 for marker in (
     "test_rows_and_count_share_one_nvram_generation",
     "test_enable_and_count_must_match_the_row_generation",
+    "test_disabled_nat_skips_optional_vts_reads",
     "test_source_wildcards_and_empty_source_compatibility",
     "test_invalid_destination_and_source_preserve_row_skip",
     "test_missing_and_unknown_protocol_default_to_tcp",

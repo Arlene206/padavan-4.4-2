@@ -192,7 +192,7 @@ firewall_vts_entry_snapshot_read(
     firewall_remote_listener_transaction_fn begin_transaction,
     firewall_remote_listener_get_fn get_value,
     firewall_remote_listener_transaction_fn end_transaction,
-    void *context, int expected_enabled, int entry_count,
+    void *context, int settings_available, int expected_enabled, int entry_count,
     struct firewall_vts_entry_snapshot *snapshot)
 {
     struct firewall_vts_entry_snapshot candidate;
@@ -201,12 +201,18 @@ firewall_vts_entry_snapshot_read(
         return EINVAL;
     memset(snapshot, 0, sizeof(*snapshot));
     if (!begin_transaction || !get_value || !end_transaction ||
+        (settings_available != 0 && settings_available != 1) ||
         (expected_enabled != 0 && expected_enabled != 1) ||
         entry_count < 0 || entry_count > FIREWALL_VTS_ENTRY_MAX ||
+        (!settings_available && (expected_enabled || entry_count != 0)) ||
         (!expected_enabled && entry_count != 0))
         return EINVAL;
 
     memset(&candidate, 0, sizeof(candidate));
+    /* VTS is not consumed when NAT is disabled; do not read dormant keys. */
+    if (!settings_available)
+        return 0;
+
     errno = 0;
     api_result = begin_transaction(context);
     saved_errno = errno;

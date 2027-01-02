@@ -131,12 +131,13 @@ fake_init(struct fake_nvram *fake)
 }
 
 static int
-read_snapshot(struct fake_nvram *fake, int expected_enabled, int count,
+read_snapshot(struct fake_nvram *fake, int settings_available,
+              int expected_enabled, int count,
               struct firewall_vts_entry_snapshot *snapshot)
 {
     return firewall_vts_entry_snapshot_read(
         fake_begin, fake_get, fake_end, fake,
-        expected_enabled, count, snapshot);
+        settings_available, expected_enabled, count, snapshot);
 }
 
 static void
@@ -151,7 +152,7 @@ test_rows_and_count_share_one_nvram_generation(void)
     int i;
 
     fake_init(&fake);
-    assert(read_snapshot(&fake, 1, 1, &snapshot) == 0);
+    assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == 0);
     assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
     assert(fake.read_calls == 7 && fake.current_generation == 1);
     for (i = 0; i < 7; ++i)
@@ -174,18 +175,18 @@ test_enable_and_count_must_match_the_row_generation(void)
 
     fake_init(&fake);
     fake.current_generation = 1;
-    assert(read_snapshot(&fake, 1, 1, &snapshot) == EAGAIN);
+    assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == EAGAIN);
     assert(fake.read_calls == 1 && fake.end_calls == 1);
     assert(snapshot.entry_count == 0 && !snapshot.entries[0].active);
 
     fake_init(&fake);
     fake.generation[0][1].value = "2";
-    assert(read_snapshot(&fake, 1, 1, &snapshot) == EAGAIN);
+    assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == EAGAIN);
     assert(fake.read_calls == 2 && fake.end_calls == 1);
     assert(snapshot.entry_count == 0 && !snapshot.entries[0].active);
 
     fake_init(&fake);
-    assert(read_snapshot(&fake, 0, 0, &snapshot) == EAGAIN);
+    assert(read_snapshot(&fake, 1, 0, 0, &snapshot) == EAGAIN);
     assert(fake.read_calls == 1 && fake.end_calls == 1);
     assert(snapshot.entry_count == 0);
 }
@@ -218,12 +219,12 @@ test_invalid_destination_and_source_preserve_row_skip(void)
 
     fake_init(&fake);
     fake.generation[0][2].value = "not-an-ip";
-    assert(read_snapshot(&fake, 1, 1, &snapshot) == 0);
+    assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == 0);
     assert(fake.read_calls == 3 && !snapshot.entries[0].active);
 
     fake_init(&fake);
     fake.generation[0][3].value = "192.168.1.*junk";
-    assert(read_snapshot(&fake, 1, 1, &snapshot) == 0);
+    assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == 0);
     assert(fake.read_calls == 4 && !snapshot.entries[0].active);
 }
 
@@ -239,7 +240,7 @@ test_missing_and_unknown_protocol_default_to_tcp(void)
     fake_set(&fake, 0, "vts_num_x", "1");
     fake_set(&fake, 0, "vts_ipaddr_x0", "10.0.0.2");
     fake_set(&fake, 0, "vts_port_x0", "443");
-    assert(read_snapshot(&fake, 1, 1, &snapshot) == 0);
+    assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == 0);
     assert(fake.read_calls == 7 && fake.end_calls == 1);
     assert(snapshot.entries[0].active);
     assert(snapshot.entries[0].protocol == FIREWALL_VTS_ENTRY_TCP);
@@ -248,7 +249,7 @@ test_missing_and_unknown_protocol_default_to_tcp(void)
     fake_init(&fake);
     fake.generation[0][4].value = "unknown-legacy-token";
     fake.generation[0][6].value = "";
-    assert(read_snapshot(&fake, 1, 1, &snapshot) == 0);
+    assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == 0);
     assert(snapshot.entries[0].active);
     assert(snapshot.entries[0].protocol == FIREWALL_VTS_ENTRY_TCP);
     assert(!snapshot.entries[0].has_translation_port);
@@ -268,7 +269,7 @@ test_other_protocol_uses_protocol_number_without_port_validation(void)
     fake_set(&fake, 0, "vts_proto_x0", "OTHER");
     fake_set(&fake, 0, "vts_port_x0", "legacy-unused-value");
     fake_set(&fake, 0, "vts_protono_x0", "0");
-    assert(read_snapshot(&fake, 1, 1, &snapshot) == 0);
+    assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == 0);
     assert(fake.read_calls == 7 && fake.end_calls == 1);
     assert(snapshot.entries[0].active);
     assert(snapshot.entries[0].protocol == FIREWALL_VTS_ENTRY_OTHER);
@@ -282,7 +283,7 @@ test_other_protocol_uses_protocol_number_without_port_validation(void)
     fake_set(&fake, 0, "vts_ipaddr_x0", "10.0.0.9");
     fake_set(&fake, 0, "vts_proto_x0", "OTHER");
     fake_set(&fake, 0, "vts_protono_x0", "256");
-    assert(read_snapshot(&fake, 1, 1, &snapshot) == 0);
+    assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == 0);
     assert(fake.read_calls == 7 && fake.end_calls == 1);
     assert(!snapshot.entries[0].active);
 }
@@ -298,17 +299,17 @@ test_missing_port_and_invalid_translation_skip_tcp_row(void)
     fake_set(&fake, 0, "vts_enable_x", "1");
     fake_set(&fake, 0, "vts_num_x", "1");
     fake_set(&fake, 0, "vts_ipaddr_x0", "10.0.0.2");
-    assert(read_snapshot(&fake, 1, 1, &snapshot) == 0);
+    assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == 0);
     assert(!snapshot.entries[0].active);
 
     fake_init(&fake);
     fake.generation[0][6].value = "70000";
-    assert(read_snapshot(&fake, 1, 1, &snapshot) == 0);
+    assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == 0);
     assert(!snapshot.entries[0].active);
 
     fake_init(&fake);
     fake.generation[0][5].value = "invalid";
-    assert(read_snapshot(&fake, 1, 1, &snapshot) == 0);
+    assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == 0);
     assert(!snapshot.entries[0].active);
 }
 
@@ -325,7 +326,7 @@ test_each_checked_read_failure_closes_and_discards(void)
         fake.fail_read_at = i;
         fake.read_errno = EACCES;
         memset(&snapshot, 0x5a, sizeof(snapshot));
-        assert(read_snapshot(&fake, 1, 1, &snapshot) == EACCES);
+        assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == EACCES);
         assert(fake.end_calls == 1 && !fake.active);
         assert(snapshot.entry_count == 0 && !snapshot.entries[0].active);
     }
@@ -339,20 +340,33 @@ test_begin_close_and_first_error_precedence(void)
 
     fake_init(&fake);
     fake.begin_errno = EBUSY;
-    assert(read_snapshot(&fake, 1, 1, &snapshot) == EBUSY);
+    assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == EBUSY);
     assert(fake.read_calls == 0 && fake.end_calls == 0);
 
     fake_init(&fake);
     fake.end_errno = EIO;
-    assert(read_snapshot(&fake, 1, 1, &snapshot) == EIO);
+    assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == EIO);
     assert(fake.end_calls == 1 && snapshot.entry_count == 0);
 
     fake_init(&fake);
     fake.fail_read_at = 0;
     fake.read_errno = EACCES;
     fake.end_errno = EIO;
-    assert(read_snapshot(&fake, 1, 1, &snapshot) == EACCES);
+    assert(read_snapshot(&fake, 1, 1, 1, &snapshot) == EACCES);
     assert(fake.end_calls == 1 && snapshot.entry_count == 0);
+}
+
+static void
+test_disabled_nat_skips_optional_vts_reads(void)
+{
+    struct fake_nvram fake;
+    struct firewall_vts_entry_snapshot snapshot;
+
+    memset(&fake, 0, sizeof(fake));
+    fake.fail_read_at = 0;
+    assert(read_snapshot(&fake, 0, 0, 0, &snapshot) == 0);
+    assert(fake.begin_calls == 0 && fake.read_calls == 0 && fake.end_calls == 0);
+    assert(snapshot.entry_count == 0);
 }
 
 static void
@@ -363,17 +377,17 @@ test_zero_and_out_of_range_entry_counts(void)
 
     fake_init(&fake);
     fake.generation[0][0].value = "0";
-    assert(read_snapshot(&fake, 0, 0, &snapshot) == 0);
+    assert(read_snapshot(&fake, 1, 0, 0, &snapshot) == 0);
     assert(fake.begin_calls == 1 && fake.read_calls == 1 && fake.end_calls == 1);
     assert(snapshot.entry_count == 0);
 
     fake_init(&fake);
     fake.generation[0][1].value = "0";
-    assert(read_snapshot(&fake, 1, 0, &snapshot) == 0);
+    assert(read_snapshot(&fake, 1, 1, 0, &snapshot) == 0);
     assert(fake.begin_calls == 1 && fake.read_calls == 2 && fake.end_calls == 1);
     assert(snapshot.entry_count == 0);
 
-    assert(read_snapshot(&fake, 1, 65, &snapshot) == EINVAL);
+    assert(read_snapshot(&fake, 1, 1, 65, &snapshot) == EINVAL);
     assert(fake.begin_calls == 1 && fake.read_calls == 2);
 }
 
@@ -389,6 +403,7 @@ main(void)
     test_missing_port_and_invalid_translation_skip_tcp_row();
     test_each_checked_read_failure_closes_and_discards();
     test_begin_close_and_first_error_precedence();
+    test_disabled_nat_skips_optional_vts_reads();
     test_zero_and_out_of_range_entry_counts();
 
     puts("Firewall VTS per-entry NVRAM snapshot: PASS");

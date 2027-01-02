@@ -4761,6 +4761,7 @@ start_firewall_ex_locked(void)
 		firewall_nvram_transaction_get,
 		firewall_nvram_transaction_end,
 		&vts_entry_transaction,
+		is_nat_enabled,
 		aux_service_snapshot.vts_enabled,
 		aux_service_snapshot.vts_entry_count,
 		&vts_entry_snapshot);
