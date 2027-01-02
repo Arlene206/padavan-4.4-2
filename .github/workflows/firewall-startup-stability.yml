@@ -54,7 +54,9 @@ on:
       - "trunk/user/rc/src/firewall_nat_dmz_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_wan_ipv4_snapshot_policy.h"
+      - "trunk/user/rc/src/firewall_remote_listener_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c"
+      - "trunk/user/rc/src/tests/firewall_remote_listener_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
       - "trunk/user/rc/src/firewall_module_table_policy.h"
@@ -86,6 +88,7 @@ on:
       - "trunk/user/rc/src/rc.h"
       - "scripts/check_modem_wan_start_status.py"
       - "scripts/check_firewall_ip_nvram_status.py"
+      - "scripts/check_firewall_remote_listener_snapshot.py"
       - "scripts/check_firewall_remote_service_revocation.py"
       - "scripts/check_firewall_autostart_gate.py"
       - "scripts/check_rc_service_alias_dispatch.py"
@@ -153,7 +156,9 @@ on:
       - "trunk/user/rc/src/firewall_nat_dmz_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firewall_nat_dmz_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_wan_ipv4_snapshot_policy.h"
+      - "trunk/user/rc/src/firewall_remote_listener_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firewall_wan_ipv4_snapshot_policy.c"
+      - "trunk/user/rc/src/tests/firewall_remote_listener_snapshot_policy.c"
       - "trunk/user/rc/src/firewall_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/firewall_lifecycle_lock.c"
       - "trunk/user/rc/src/firewall_module_table_policy.h"
@@ -185,6 +190,7 @@ on:
       - "trunk/user/rc/src/rc.h"
       - "scripts/check_modem_wan_start_status.py"
       - "scripts/check_firewall_ip_nvram_status.py"
+      - "scripts/check_firewall_remote_listener_snapshot.py"
       - "scripts/check_firewall_remote_service_revocation.py"
       - "scripts/check_firewall_autostart_gate.py"
       - "scripts/check_rc_service_alias_dispatch.py"
@@ -394,6 +400,14 @@ jobs:
           assert "test_oversized_fields_fail_and_discard_the_tuple();" in test
           assert "test_invalid_pppoe_man_selector_is_rejected_when_used();" in test
           PY
+      - name: Compile and run firewall remote-listener NVRAM snapshot regression
+        run: |
+          set -eu
+          cc -DAPP_SSHD -DAPP_FTPD -DSUPPORT_HTTPS -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src trunk/user/rc/src/tests/firewall_remote_listener_snapshot_policy.c -o "$RUNNER_TEMP/firewall-remote-listener-snapshot"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/firewall-remote-listener-snapshot"
+          python3 scripts/check_firewall_remote_listener_snapshot.py
+          python3 -m py_compile scripts/check_firewall_remote_listener_snapshot.py
+
       - name: Verify inbound listeners remain closed when router firewall is unverified
         run: |
           python3 - <<'PY'
@@ -1390,9 +1404,6 @@ jobs:
           assert 'nvram_get_int("vpnc_ov_cnat")' not in ipv4_filter
           inverted_gates = (
               'firewall_read_not_zero_setting("misc_ping_x", &is_ping_enabled)',
-              'firewall_read_not_zero_setting("udpxy_enable_x", &is_udpxy_enabled)',
-              'firewall_read_not_zero_setting("sshd_enable", &is_sshd_enabled)',
-              'firewall_read_not_zero_setting("enable_ftp", &is_ftp_enabled)',
               'firewall_read_not_zero_setting("upnp_enable_x", &is_upnp_enabled)',
               'firewall_read_not_zero_setting("xupnpd_enable_x", &is_xupnpd_enabled)',
           )
@@ -1433,26 +1444,28 @@ jobs:
               assert nat_builder.index(gate) < nat_builder.index("firewall_open_rule_file("), gate
           nat_inverted = (
               'firewall_read_not_zero_setting("upnp_enable_x", &is_upnp_enabled)',
-              'firewall_read_not_zero_setting("sshd_enable", &is_sshd_enabled)',
-              'firewall_read_not_zero_setting("enable_ftp", &is_ftp_enabled)',
           )
           for gate in nat_inverted:
               assert gate in nat_builder, gate
               assert nat_builder.index(gate) < nat_builder.index("firewall_open_rule_file("), gate
-          nat_listener_reads = (
-              'firewall_read_integer_setting("http_proto", 0, &i_http_proto)',
-              'firewall_read_integer_setting("misc_httpport_x", 0, &i_misc_httpport)',
-              'firewall_read_integer_setting("http_lanport", 0, &i_http_lanport)',
-              'firewall_read_integer_setting("https_wport", 0, &i_https_wport)',
-              'firewall_read_integer_setting("https_lport", 0, &i_https_lport)',
-              'firewall_read_integer_setting("sshd_wport", 0, &i_sshd_wport)',
-              'firewall_read_integer_setting("ftpd_wport", 0, &i_ftpd_wport)',
-              'firewall_read_integer_setting("udpxy_enable_x", 0, &i_udpxy_port)',
-              'firewall_read_integer_setting("udpxy_wport", 0, &i_udpxy_wport)',
+          shared_remote_listener_fields = (
+              "firewall_enabled", "http_proto", "misc_http_enabled",
+              "misc_http_port", "http_lan_port", "https_wopen", "https_wport",
+              "https_lport", "sshd_enabled", "sshd_wopen", "sshd_wport",
+              "ftpd_enabled", "ftpd_wopen", "ftpd_wport", "udpxy_enabled",
+              "udpxy_wopen", "udpxy_port", "udpxy_wport",
           )
-          for gate in nat_listener_reads:
-              assert gate in nat_builder, gate
-              assert nat_builder.index(gate) < nat_builder.index("firewall_open_rule_file("), gate
+          for field in shared_remote_listener_fields:
+              if field != "udpxy_enabled":
+                  assert f"remote_snapshot->{field}" in nat_builder, field
+          for key in ("fw_enable_x", "http_proto", "misc_http_x", "misc_httpport_x",
+                      "http_lanport", "https_wopen", "https_wport", "https_lport",
+                      "sshd_enable", "sshd_wopen", "sshd_wport", "enable_ftp",
+                      "ftpd_wopen", "ftpd_wport", "udpxy_enable_x",
+                      "udpxy_wopen", "udpxy_wport"):
+              assert f'firewall_read_enabled_setting("{key}"' not in nat_builder, key
+              assert f'firewall_read_not_zero_setting("{key}"' not in nat_builder, key
+              assert f'firewall_read_integer_setting("{key}"' not in nat_builder, key
           for key in ("http_proto", "misc_httpport_x", "http_lanport", "https_wport",
                       "https_lport", "sshd_wport", "ftpd_wport", "udpxy_enable_x", "udpxy_wport"):
               assert f'nvram_get_int("{key}")' not in nat_builder
@@ -1524,9 +1537,24 @@ jobs:
               'firewall_read_integer_setting("aria_pport", 0, &i_aria_pport)',
               'firewall_read_integer_setting("aria_rport", 0, &i_aria_rport)',
           )
+          shared_remote_listener_fields = (
+              "firewall_enabled", "http_proto", "misc_http_enabled",
+              "misc_http_port", "http_lan_port", "https_wopen", "https_wport",
+              "https_lport", "sshd_enabled", "sshd_wopen", "sshd_wport",
+              "ftpd_enabled", "ftpd_wopen", "ftpd_wport", "udpxy_enabled",
+              "udpxy_wopen", "udpxy_port", "udpxy_wport",
+          )
           for signature, builder in (("ipt_filter_rules(char *man_if", ipv4_filter),
                                       ("ip6t_filter_rules(char *man_if", ipv6_filter)):
-              for gate in listener_flags + listener_ports:
+              if signature.startswith("ipt_"):
+                  for field in shared_remote_listener_fields:
+                      assert f"remote_snapshot->{field}" in builder, (signature, field)
+                  current_flags = listener_flags[5:]
+                  current_ports = listener_ports[9:]
+              else:
+                  current_flags = listener_flags
+                  current_ports = listener_ports
+              for gate in current_flags + current_ports:
                   assert gate in builder, (signature, gate)
                   assert builder.index(gate) < builder.index("firewall_open_rule_file("), (signature, gate)
               for key in ("misc_http_x", "https_wopen", "sshd_wopen", "ftpd_wopen",
@@ -1719,6 +1747,8 @@ jobs:
                   enabled_gate = "is_fw_enabled != 0 && is_fw_enabled != 1"
                   assert enabled_gate in filter_builder
                   assert filter_builder.index(enabled_gate) < filter_builder.index("firewall_open_rule_file(")
+              elif signature.startswith("ipt_"):
+                  assert "remote_snapshot->firewall_enabled" in filter_builder, signature
               else:
                   enabled_gate = 'firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled)'
                   assert enabled_gate in filter_builder, signature
@@ -1933,27 +1963,26 @@ jobs:
           rp_filter_source = body(firewall_source, "start_firewall_ex_locked(void)")
           rp_match_gates = (
               'firewall_read_match_setting("mr_enable_x", "1", 0,',
-              'firewall_read_match_setting("udpxy_enable_x", "0", 0,',
               'firewall_read_match_setting("xupnpd_enable_x", "0",',
           )
           for gate in rp_match_gates:
               assert gate in rp_filter_source
               assert rp_filter_source.index(gate) < rp_filter_source.index('set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)')
+          assert "is_udpxy_disabled = !remote_listener_snapshot.udpxy_enabled;" in rp_filter_source
+          assert rp_filter_source.index("firewall_remote_listener_snapshot_read(") < rp_filter_source.index('set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)')
           assert 'nvram_match("mr_enable_x", "1") || nvram_invmatch("udpxy_enable_x", "0")' not in rp_filter_source
           assert "test_rp_filter_feature_switches_keep_legacy_defaults_and_fail_closed" in firewall_nvram_test
 
           # Remote-listener publication and port snapshots must share checked toggles.
           nat_builder = body(firewall_source, "ipt_nat_rules(char *man_if")
-          listener_gates = (
-              'firewall_read_enabled_setting("misc_http_x", &is_misc_http_enabled)',
-              'firewall_read_enabled_setting("https_wopen", &is_https_wopen)',
-              'firewall_read_enabled_setting("sshd_wopen", &is_sshd_wopen)',
-              'firewall_read_enabled_setting("ftpd_wopen", &is_ftpd_wopen)',
-              'firewall_read_enabled_setting("udpxy_wopen", &is_udpxy_wopen)',
-          )
-          for gate in listener_gates:
-              assert gate in nat_builder
-              assert nat_builder.index(gate) < nat_builder.index("firewall_open_rule_file(")
+          for field in ("firewall_enabled", "misc_http_enabled", "https_wopen",
+                         "sshd_enabled", "sshd_wopen", "ftpd_enabled", "ftpd_wopen",
+                         "udpxy_wopen"):
+              assert f"remote_snapshot->{field}" in nat_builder
+          for key in ("misc_http_x", "https_wopen", "sshd_enable", "sshd_wopen",
+                      "enable_ftp", "ftpd_wopen", "udpxy_enable_x", "udpxy_wopen"):
+              assert f'firewall_read_enabled_setting("{key}"' not in nat_builder
+              assert f'firewall_read_not_zero_setting("{key}"' not in nat_builder
           for old_gate in (
               'nvram_match("misc_http_x", "1")',
               'nvram_match("https_wopen", "1")',
@@ -2090,10 +2119,10 @@ jobs:
           assert 'firewall_read_enabled_setting("wan_nat_x"' not in ipv4_filter_builder
           assert "firewall_ipv4_address_is_safe(dmz_ip)" in nat_builder
           assert "firewall_ipv4_address_is_safe(dmz_ip)" in ipv4_filter_builder
-          assert "int use_man, int wan_proto, int is_nat_enabled, const char *dmz_ip)" in firewall_source_compact
-          assert "int tcp_mss_need, int is_nat_enabled, const char *dmz_ip)" in firewall_source_compact
-          assert "i_use_man, wan_proto, is_nat_enabled, dmz_ip);" in firewall_source_compact
-          assert "i_tcp_mss, is_nat_enabled, dmz_ip);" in firewall_source_compact
+          assert "int use_man, int wan_proto, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const char *dmz_ip)" in firewall_source_compact
+          assert "int tcp_mss_need, int is_nat_enabled, const struct firewall_remote_listener_snapshot *remote_snapshot, const char *dmz_ip)" in firewall_source_compact
+          assert "i_use_man, wan_proto, is_nat_enabled, &remote_listener_snapshot, dmz_ip);" in firewall_source_compact
+          assert "i_tcp_mss, is_nat_enabled, &remote_listener_snapshot, dmz_ip);" in firewall_source_compact
           assert "test_optional_ipv4_copy_preserves_present_and_missing_values" in firewall_nvram_test
           assert "test_optional_ipv4_copy_fails_closed_on_backend_and_invalid_results" in firewall_nvram_test
           assert "test_optional_ipv4_copy_disables_oversized_values" in firewall_nvram_test
