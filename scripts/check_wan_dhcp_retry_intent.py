@@ -264,22 +264,27 @@ wan_start_end = source.index("\nint start_udhcpc_viptv(", wan_start_begin)
 wan_start = source[wan_start_begin:wan_start_end]
 require(
     '"wan%d_hostname"' in wan_start and '"wan%d_vci"' in wan_start and
-    '"dr_enable_x"' in wan_start and
+    '"dr_enable_x"' in wan_start and '"ip6_service"' in wan_start and
     "rc_wan_udhcpc_option_snapshot_read_with(" in wan_start and
     "option_snapshot.hostname" in wan_start and
     "option_snapshot.vendor_class" in wan_start and
     "option_snapshot.request_dynamic_routes" in wan_start and
+    "option_snapshot.request_6rd_options" in wan_start and
+    "get_ipv6_type_status(" not in wan_start and
     "get_wan_unit_value_copy_status(" not in wan_start and
     "get_nvram_match_checked_status(" not in wan_start,
-    "WAN udhcpc startup uses one transactional hostname/VCI/dynamic-route option snapshot",
+    "WAN udhcpc startup uses one transactional hostname/VCI/routes/6rd service snapshot",
 )
 require(
     "rc_wan_udhcpc_option_snapshot_read_with(" in WAN_NVRAM_POLICY and
+    "request_6rd_options" in WAN_NVRAM_POLICY and
     "test_transactional_udhcpc_start_options_snapshot()" in WAN_NVRAM_TEST and
+    "test_transactional_udhcpc_ipv4_only_snapshot_skips_ipv6_selector();" in WAN_NVRAM_TEST and
+    "test_transactional_udhcpc_unknown_ipv6_service_skips_6rd_options();" in WAN_NVRAM_TEST and
     "fake.read_error = EACCES;" in WAN_NVRAM_TEST and
     "fake.end_error = EIO;" in WAN_NVRAM_TEST and
-    "for (missing_at = 0; missing_at < 3; ++missing_at)" in WAN_NVRAM_TEST,
-    "WAN DHCP option snapshot has missing-key, per-key read-failure and transaction-close regressions",
+    "for (missing_at = 0; missing_at < 4; ++missing_at)" in WAN_NVRAM_TEST,
+    "WAN DHCP option snapshot has IPv6-selector, missing-key, per-key read-failure and transaction-close regressions",
 )
 
 # BOUND snapshots trim route text before storing it, while DHCP RENEW permits a
