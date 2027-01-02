@@ -485,6 +485,7 @@ paths = (
     "trunk/user/rc/src/tests/gpio_btn_timing_policy.c",
     "trunk/user/rc/src/rc.c",
     "trunk/user/rc/src/rc.h",
+    "trunk/user/rc/src/service_lifecycle_policy.h",
     "trunk/user/rc/src/services.c",
     "trunk/user/rc/src/Makefile",
     "trunk/user/rc/Makefile",
