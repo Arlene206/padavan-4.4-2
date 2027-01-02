@@ -1,3 +1,10 @@
+## 2027-01-02 — Correct Samba inline checker for wrapped WINS reads
+
+- Exact Samba run `#53222173744` on `618970e7d81424da2bcea7a0e1f2aba246bdb0f5` failed at Python line 593 with `ValueError: substring not found`. The inline checker expected the pre/post `samba_read_boolean_status()` calls on one physical line, but the C source correctly wraps the arguments across lines.
+- Changed the order markers to the stable assignment/call prefixes (`wins_before_read_status = samba_read_boolean_status(` and `wins_after_read_status = samba_read_boolean_status(`) while keeping the before → run_samba → after → policy → DHCP notification ordering assertions. Checker-only change.
+
+---
+
 ## 2027-01-02 — Align Samba workflow contract with storage WINS snapshots
 
 - Exact Samba configuration stability run `#53221904887` on `b0f36811b7a8052a301e289f684d21d582728153` failed in its inline source contract because `.github/workflows/samba-share-stability.yml` still searched for the removed post-state-only `samba_wins_dhcp_refresh_required()` call.

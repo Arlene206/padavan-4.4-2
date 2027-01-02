@@ -808,9 +808,9 @@ jobs:
           nmbd_refresh_gate = start_stor_apps.index(
               "samba_nmbd_dhcp_refresh_required(")
           wins_before_read = start_stor_apps.index(
-              'samba_read_boolean_status("wins_enable", 1, &wins_before_enabled)')
+              "wins_before_read_status = samba_read_boolean_status(")
           wins_after_read = start_stor_apps.index(
-              'samba_read_boolean_status("wins_enable", 1, &wins_after_enabled)')
+              "wins_after_read_status = samba_read_boolean_status(")
           wins_refresh_gate = start_stor_apps.index(
               "samba_wins_dhcp_refresh_required_for_restart(")
           start_stor_apps_compact = "".join(start_stor_apps.split())
