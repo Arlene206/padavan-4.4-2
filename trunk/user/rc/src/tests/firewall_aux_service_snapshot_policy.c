@@ -42,13 +42,13 @@ static void fake_init(struct fake_nvram *f){
  memset(f,0,sizeof(*f));f->fail_read_at=-1;
  fake_set(f,0,"sp_battle_ips","1");fake_set(f,0,"vts_enable_x","1");fake_set(f,0,"vts_num_x","4");
  fake_set(f,0,"trmd_enable","1");fake_set(f,0,"trmd_pport","0");fake_set(f,0,"trmd_ropen","1");fake_set(f,0,"trmd_rport","70000");
- fake_set(f,0,"aria_enable","1");fake_set(f,0,"aria_pport","6800");fake_set(f,0,"aria_ropen","1");fake_set(f,0,"aria_rport","6801");
+ fake_set(f,0,"aria_enable","1");fake_set(f,0,"aria_pport","0");fake_set(f,0,"aria_ropen","1");fake_set(f,0,"aria_rport","70000");
  fake_set(f,1,"sp_battle_ips","0");fake_set(f,1,"vts_enable_x","0");fake_set(f,1,"vts_num_x","0");
  fake_set(f,1,"trmd_enable","0");fake_set(f,1,"trmd_pport","10000");fake_set(f,1,"trmd_ropen","0");fake_set(f,1,"trmd_rport","10001");
  fake_set(f,1,"aria_enable","0");fake_set(f,1,"aria_pport","10002");fake_set(f,1,"aria_ropen","0");fake_set(f,1,"aria_rport","10003");
 }
 static int read_snapshot(struct fake_nvram *f,int nat,int fw,int ts,int as,struct firewall_aux_service_snapshot *s){
- return firewall_aux_service_snapshot_read(fake_begin,fake_get,fake_end,f,nat,fw,ts,as,9091,51413,6800,6801,s);
+ return firewall_aux_service_snapshot_read(fake_begin,fake_get,fake_end,f,nat,fw,ts,as,51413,9091,16888,6800,s);
 }
 static void test_generation_and_fallbacks(void){
  static const char *keys[]={"sp_battle_ips","vts_enable_x","vts_num_x","trmd_enable","trmd_pport","trmd_ropen","trmd_rport","aria_enable","aria_pport","aria_ropen","aria_rport"};
@@ -56,8 +56,8 @@ static void test_generation_and_fallbacks(void){
  assert(read_snapshot(&f,1,1,1,1,&s)==0);assert(f.begin_calls==1&&f.end_calls==1&&f.read_calls==11&&!f.active&&f.current_generation==1);
  for(i=0;i<11;++i)assert(!strcmp(f.names[i],keys[i]));
  assert(s.battlenet_enabled&&s.vts_enabled&&s.vts_entry_count==4);
- assert(s.trmd_supported&&s.trmd_enabled&&s.trmd_port==9091&&s.trmd_remote_open&&s.trmd_remote_port==51413);
- assert(s.aria_supported&&s.aria_enabled&&s.aria_port==6800&&s.aria_remote_open&&s.aria_remote_port==6801);
+ assert(s.trmd_supported&&s.trmd_enabled&&s.trmd_port==51413&&s.trmd_remote_open&&s.trmd_remote_port==9091);
+ assert(s.aria_supported&&s.aria_enabled&&s.aria_port==16888&&s.aria_remote_open&&s.aria_remote_port==6800);
 }
 static void test_disabled_gates_skip_dependent_reads(void){
  struct fake_nvram f;struct firewall_aux_service_snapshot s;fake_init(&f);
@@ -105,9 +105,9 @@ static void test_first_error_wins_over_close_error(void){
 }
 static void test_invalid_args_do_not_begin(void){
  struct fake_nvram f;struct firewall_aux_service_snapshot s;fake_init(&f);
- assert(firewall_aux_service_snapshot_read(NULL,fake_get,fake_end,&f,1,1,1,1,9091,51413,6800,6801,&s)==EINVAL);
+ assert(firewall_aux_service_snapshot_read(NULL,fake_get,fake_end,&f,1,1,1,1,51413,9091,16888,6800,&s)==EINVAL);
  assert(firewall_aux_service_snapshot_read(fake_begin,fake_get,fake_end,&f,2,1,1,1,9091,51413,6800,6801,&s)==EINVAL);
- assert(firewall_aux_service_snapshot_read(fake_begin,fake_get,fake_end,&f,1,1,1,1,80,51413,6800,6801,&s)==EINVAL);
+ assert(firewall_aux_service_snapshot_read(fake_begin,fake_get,fake_end,&f,1,1,1,1,80,9091,16888,6800,&s)==EINVAL);
  assert(firewall_aux_service_snapshot_read(fake_begin,fake_get,fake_end,&f,1,1,1,1,9091,51413,6800,6801,NULL)==EINVAL);
  assert(f.begin_calls==0);
 }

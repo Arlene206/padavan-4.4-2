@@ -1,9 +1,8 @@
-## 2027-01-02 — Fix auxiliary snapshot test indentation warnings
+## 2027-01-02 — Correct auxiliary service port fallback vectors
 
-- Parent main: `1ef09376465387d1983a272c514ff123a6147560`.
-- Exact Firewall #53250151678 ran every earlier snapshot regression successfully; the new auxiliary-service test failed to compile on two misleading-indentation warnings in the fake NVRAM getter. The conditions and following returns/assignments are now placed on separate lines.
-- The URL source checker in this parent already verifies `url_enabled`, `url_inverse` and `url_entry_count` from the shared snapshot before rule-file creation, retaining the IPv4 lightweight-filter reader requirement.
-- Exact-head Actions for THIS COMMIT: PENDING. Next action: verify the new auxiliary GNU89/ASan/UBSan test; after it passes, integrate the snapshot into the IPv4 NAT/filter and IPv6 filter builders.
+- Parent main: `e4f43e89542a346052750a200bdd4355f8cce421`.
+- Code review against the actual firewall constants corrected the test's fallback expectations: Transmission primary/remote are `51413/9091`; Aria2 primary/remote are `16888/6800`. The Aria fixture now supplies invalid ports to cover both fallbacks.
+- Exact-head Actions for THIS COMMIT: PENDING. Next action: verify the auxiliary GNU89/ASan/UBSan regression, then integrate the policy into IPv4 NAT/filter and IPv6 filter.
 - Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
 
 # Cross-session execution mandate

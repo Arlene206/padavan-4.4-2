@@ -1,3 +1,14 @@
+## 2027-01-02 — Correct auxiliary service port fallback vectors
+
+- Parent main: `e4f43e89542a346052750a200bdd4355f8cce421`.
+- Review of the production constants found the first auxiliary regression draft had reversed Transmission's listening/remote defaults and used incorrect Aria defaults. Correct Padavan defaults are Transmission `51413/9091` and Aria2 `16888/6800`.
+- Corrected the policy test's default arguments and assertions. Both Aria stored ports are now deliberately invalid in the fixture, verifying the helper restores the correct configured defaults rather than merely accepting valid stored values.
+- Targeted consistency check against `firewall_ex.c` constants: PASS. Exact-head Actions for THIS COMMIT: PENDING.
+- Next action: verify exact GNU89/ASan/UBSan regression; then wire the coherent snapshot to all rule builders.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged. L3/L4 NOT VERIFIED.
+
+---
+
 ## 2027-01-02 — Fix auxiliary snapshot test indentation warnings
 
 - Parent main: `1ef09376465387d1983a272c514ff123a6147560`; exact Firewall Startup Stability #53250151678 passed the preceding host snapshot suites, then the new auxiliary-service regression failed under `-Werror=misleading-indentation` on two compact fake-getter statements.
