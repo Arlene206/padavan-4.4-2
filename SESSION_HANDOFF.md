@@ -1,14 +1,14 @@
-## 2027-01-02 会话接力（最新工作状态）
+## 2027-01-02 会话接力（vendor source-download TLS policy）
 
-- main 基线：`8233fa85ca7a5920e5454f9bed3df8740f9a9596`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，只读；PR #1 关闭未合并。
-- `1ab4fe4` 的 Transmission exact-SHA #53320599572 暴露 GNU tar 对空 member listing 返回成功；后续 `8233fa8` 已在生产 helper 引入完整 listing 暂存文件及非空检查，但其 exact-SHA #53320854703 又被过期的 TLS source checker 拦截（期待旧的 tar 命令形式）。本提交同步 checker，并补充合法零成员 tar fixture 与 listing 临时文件清理断言。
-- `1ab4fe4` 的 AI handoff #53320599675 因 roadmap UTF-8 大小 131800 > 131072 FAIL；本提交压缩三个已关闭历史段，保留源 SHA 与 L3 artifact 证据。以上两个 exact-SHA 工作流需在本提交后重新核验。
-- `8233fa8` exact XY-C1 #53320854674 最近查询仍 IN_PROGRESS；Process inventory #53320854804 PASS。此前 `1ab4fe4` 的 HTTPD、MiniUPnP options/select/text/NFQUEUE/UDP/header、workflow-size 与 inventory 均 PASS。
-- SoftEther staging #53318840043、inventory #53318840045 PASS；APCLI、FRP、DHCPv6 ABA、PPP stale-down、RT3352 radio wake 与 guest bridge 的已完成状态见下方历史记录，不要重复审计。
-- 本切片只改 Transmission 下载脚本测试与文档；无固件生产 C 改动，L3 不适用，硬件 L4 NOT VERIFIED。没有本地 checkout，不声称本地脚本执行。
+- 本切片父提交：`5adb1bf96a95c97d1592120768805996bb653d87`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，只读；PR #1 关闭未合并。
+- 审计 115 个 `trunk/user` 顶层目录的 Makefile，发现 3proxy, dogcom, dosfstools, e2fsprogs, gdut-drcom, lrzsz, minidlna, minieap, mtd-utils, nano, ntfs-3g, strongswan, trojan, vlmcsd, wireguard-tools, xTun and zerotier 共 17 个包的 HTTPS 源码下载显式传入 `--no-check-certificate`。本切片仅移除该证书校验绕过参数，保留原 HTTPS URL、重试/超时和输出路径。
+- 新增 `scripts/check_source_download_tls.py`、stdlib 单元测试及 `.github/workflows/source-download-tls.yml`；对顶层包 Makefile 统一检测 wget `--no-check-certificate`、下载命令 `--insecure` 与 curl `-k`，并由文件路径过滤触发。之前 SoftEther/Transmission 下载器已移除绕过，本策略也覆盖这两者。
+- Transmission 下载器空 tar listing 问题：`1ab4fe4` exact run #53320599572 首次失败，`8233fa8` 增加完整 member listing + 非空判定，`5adb1bf` 同步 TLS source checker 并增加零成员 tar regression。#53321108507 Transmission、#53321108469 AI handoff、#53321108472 Process inventory、#53321108529 XY-C1 最近查询均为 IN_PROGRESS/QUEUED；不要写成 PASS。
+- 锁目录修复：AdGuardHome `efe5b1b` + executable-mode correction `6b3818e`；RWFS2UBI `297df41`；MTD `40bdef1`。AdGuardHome identity/PID1 回归曾分别 PASS；RWFS/MTD storage exact run #53319607683 与 XY-C1 #53319607738 仍需复核。XY-C1 旧代码 SHA `2d735b4` Build/TRX/artifact 已完成，但不能替代后续源码。
+- 不重复 FRP 跨字段 snapshot、五个 APCLI selector、SoftEther TLS 或 Transmission archive integrity 审计；细节在下方历史记录。没有本地 repo checkout，不声称本地测试/编译。本切片只改包 Makefile 和 host checker/workflow，固件 L3 不适用；物理 L4 NOT VERIFIED。
 
 ### 下一项
-先检查本提交 exact-SHA Transmission process identity、AI handoff、XY-C1 与 process inventory。若 source test 或文档大小仍失败，读取首个失败日志并修复；通过后继续下一个未闭合 roadmap 缺陷。不要重做 FRP/APCLI/SoftEther 审计。
+检查本次 source-download TLS workflow 的 exact-SHA 单测与全包扫描，并检查同 SHA 的 XY-C1 / Process inventory；如发现未处理包，先审查其 URL/命令再修复。随后复核 #53319607683 的 RWFS/MTD regression 与 #53319607738 的 XY-C1 Build/TRX/artifact。硬件 L4 保持未验证。
 
 # Session handoff — 2027-01-02
 

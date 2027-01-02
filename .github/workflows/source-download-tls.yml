@@ -1,0 +1,28 @@
+name: Vendor source download TLS policy
+
+on:
+  push:
+    paths:
+      - ".github/workflows/source-download-tls.yml"
+      - "scripts/check_source_download_tls.py"
+      - "scripts/tests/test_source_download_tls.py"
+      - "trunk/user/**/Makefile"
+  pull_request:
+    paths:
+      - ".github/workflows/source-download-tls.yml"
+      - "scripts/check_source_download_tls.py"
+      - "scripts/tests/test_source_download_tls.py"
+      - "trunk/user/**/Makefile"
+
+permissions:
+  contents: read
+
+jobs:
+  source-download-tls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test source-download TLS policy checker
+        run: python3 scripts/tests/test_source_download_tls.py
+      - name: Audit package Makefiles for disabled TLS verification
+        run: python3 scripts/check_source_download_tls.py

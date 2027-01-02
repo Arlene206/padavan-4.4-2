@@ -12,7 +12,7 @@ all: download_test extract_test config_test
 
 download_test:
 	( if [ ! -f $(THISDIR)/$(SRC_NAME).tar.bz2 ]; then \
-		wget -t5 --timeout=20 --no-check-certificate $(URL_PATH); \
+		wget -t5 --timeout=20  $(URL_PATH); \
 	fi )
 
 extract_test:

@@ -7,7 +7,7 @@ all: download_test extract_test
 
 download_test: 
 	( if [ ! -f $(THISDIR)/$(SRC_NAME).zip ]; then \
-		wget -t5 --timeout=20 --no-check-certificate -O $(SRC_NAME).zip $(SRC_URL); \
+		wget -t5 --timeout=20  -O $(SRC_NAME).zip $(SRC_URL); \
 	fi )
 
 extract_test:

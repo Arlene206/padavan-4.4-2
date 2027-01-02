@@ -1,3 +1,9 @@
+# 2027-01-02 — Enforce TLS verification for package source downloads
+
+- A top-level `trunk/user` Makefile audit found 17 packages disabling HTTPS certificate validation with `wget --no-check-certificate`. Removed only that bypass flag; retained each source URL and existing wget retry/timeout behavior.
+- Added a standard-library checker, unit tests, and a focused GitHub Actions workflow. The checker audits every direct package Makefile for wget `--no-check-certificate`, `--insecure`, and curl `-k`.
+- Exact-SHA checks pending. No firmware C source changed; no local repository checkout/build is claimed; physical-router L4 is NOT VERIFIED.
+
 # 2027-01-02 — Pin non-empty Transmission tar validation in tests
 
 - Parent main `8233fa85ca7a5920e5454f9bed3df8740f9a9596` added a full tar member-list temporary file and rejects zero-byte listings. The exact Transmission run #53320854703 then failed only because `tls_verification.sh` still expected the prior `tar -tJf "$temporary_archive"` command.
