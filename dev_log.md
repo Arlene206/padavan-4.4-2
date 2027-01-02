@@ -1,3 +1,10 @@
+## 2027-01-02 — Remove redundant over-escaped NFS checker clause
+
+- Parent main: `eed880f4b59059318e68dd912c55933201f7eadc`. The USB checker update #53328058751 was queued against the source-contract fix and exposed a redundant extra check with over-escaped quote characters in the Python literal. The older adjacent assertion already rejects the original spaced `strncmp(fsmode, "ro", 2)` shortcut; the additional compacted assertion added no coverage and would compare against literal backslashes.
+- Removed that redundant condition. The substantive compacted contract still requires the exact mount-access helper call, fail-closed `parse_error`, mountpoint formatter before its formatted write, records mountpoint error preservation, and forbids raw `mpname` emission. No production C changes.
+- The USB Actions job for the parent commit was still pending when inspected; this follow-up will trigger a fresh exact-head run. Hardware L4 NOT VERIFIED.
+
+
 ## 2027-01-02 — Align USB storage source contract with escaped NFS exports
 
 - Parent main: `ee2b5a803e6ab613318bbf104136b0432cc0989a`. USB storage hotplug run #53327379895 failed only in `Verify checked storage eject and firmware persistence gates`; every preceding executable regression, including BusyBox ash, Optware, NFS lifecycle and storage hotplug tests, passed.

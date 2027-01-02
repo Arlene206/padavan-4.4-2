@@ -3523,7 +3523,6 @@ nfs_mountpoint_format_call = (
 nfs_mountpoint_write = 'fprintf(fp,"%s\\t",exports_mountpoint)'
 nfs_raw_mountpoint_write = 'fprintf(fp,"%s\\t",mpname)'
 require(nfs_mount_access_call in nfs_exports_writer_compact and
-        "strncmp(fsmode,\\"ro\\",2)" not in nfs_exports_writer_compact and
         "parse_error=1;" in nfs_exports_writer_compact,
         "NFS exports must reject unknown mount access flags before publication")
 require(nfs_mountpoint_format_call in nfs_exports_writer_compact and

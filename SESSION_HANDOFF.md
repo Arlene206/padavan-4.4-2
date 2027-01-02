@@ -13,29 +13,28 @@ Before ending a development session or handing work to the next session, perform
 
 ## Current repository state
 
-- Parent main SHA for the USB storage/NFS source-contract correction: `ee2b5a803e6ab613318bbf104136b0432cc0989a`; this is the next atomic main-only update. Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and read-only. PR #1 remains closed and unmerged.
-- Immutable archive `docs/dev-log/2027/01/part-103.md` remains 100 oldest records (139390 bytes; blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`). Root `dev_log.md` has 31 dated records at parent main; this entry adds record 32, below the 120-record and 384 KiB rotation thresholds.
-- Exact parent SHA `ee2b5a803e6ab613318bbf104136b0432cc0989a` Actions: NFS daemon lifecycle #53327379437 PASS; Samba share stability #53327379385 PASS; libdisk share-list #53327379236 PASS; Process inventory/fail-closed #53327379830 PASS; NVRAM transaction audit #53327379807 PASS; AI handoff documentation #53327379302 PASS.
-- Exact parent USB storage run #53327379895 FAILED only in `Verify checked storage eject and firmware persistence gates`. All prior executable steps passed, including the NFS daemon lifecycle check, but the aggregate checker still required the obsolete raw `fprintf(fp, "%s\\t", mpname)` output. Production NFS now formats to `exports_mountpoint`; this child updates that stale source contract.
-- Parent XY-C1 #53327379278 and Wireless DBDC #53327379238 remained IN_PROGRESS at the latest observation. They must be checked against their exact parent SHA and do not validate this new checker commit. Hardware L4 NOT VERIFIED.
-- Recent source commits `ccb67bc4` (NFS octal escape formatting), `ee2b5a80` (Samba pre-scan mount validation) and their test/checker descendants are on main.
+- Parent main for this checker-cleanup follow-up: `eed880f4b59059318e68dd912c55933201f7eadc`; frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and read-only.
+- Parent exact-SHA USB #53328058751, XY-C1 #53328058715 and 802.1x #53328058732 status at last observation: `USB storage hotplug stability regression` #53328058751 IN_PROGRESS; `XY-C1 Firmware Validation` #53328058715 IN_PROGRESS; `802.1x event-loop, descriptor and RADIUS safety` #53328058732 IN_PROGRESS. This child must be checked independently.
+- Root `dev_log.md` had 32 dated records at parent main; this entry adds record 33, below rotation thresholds. Immutable archive `docs/dev-log/2027/01/part-103.md` remains 100 oldest records (139390 bytes; blob `c4f3b629180e3fbcf13f7467fb84273630e0fde2`).
+- NFS #53327379437, Samba #53327379385, libdisk #53327379236, Process #53327379830, NVRAM #53327379807 and AI handoff #53327379302 passed on prior production/source ancestor `ee2b5a80`. USB #53327379895 failed at its last aggregate source check due the stale raw-`mpname` assertion; commit `eed880f` updated that contract.
+- Hardware L4 NOT VERIFIED.
 
-## Active task — Repair stale USB hotplug checker after NFS export hardening
+## Active task — Clean up redundant NFS source assertion in USB checker
 
-- Exact parent USB run #53327379895 passed every executable regression preceding its final aggregate source audit. The failure was in `scripts/check_storage_safe_remove.py`: it still required the pre-hardening raw NFS export writer to emit `mpname`.
-- Production `write_nfsd_exports()` now validates mount access mode, formats the mountpoint with `storage_nfs_export_format_mountpoint()`, then writes `exports_mountpoint`. Raw `mpname` emission is intentionally removed.
-- This slice changes the checker to use whitespace-compacted function source and assert the required order (mount access check → path formatting → formatted write), presence of fail-closed error handling, and absence of raw path output. Existing `storage-hotplug-stability.yml` push and pull_request filters already include `scripts/check_storage_safe_remove.py`; this does not require a workflow edit.
+- The source contract now compacts `write_nfsd_exports()` and requires mount-access validation, `storage_nfs_export_format_mountpoint()`, a write of `exports_mountpoint` after formatting, mountpoint error capture, and absence of raw `mpname` output.
+- An added compacted `strncmp` absence check duplicated the adjacent legacy check but contained an over-escaped Python literal. Remove the duplicate rather than keep a fragile assertion. The original exact source check remains and the new semantic export formatting checks remain intact.
+- No production code changes in this follow-up.
 
 ## Verification boundary
 
-- Exact parent USB Actions #53327379895: all compile/runtime steps and all earlier static source checks PASS; final aggregate script FAIL at line 3518 because it looked for the obsolete raw `fprintf(fp, "%s\\t", mpname)` string. The failing job log was inspected.
-- No local checkout execution is claimed. Exact-child USB Actions must re-run the full script and all preceding storage regressions. Exact-child XY-C1 Build, TRX verification and artifact upload are required because production source is already changed in the ancestor tree; they must be proven on one exact production SHA. Hardware L4 remains NOT VERIFIED.
+- Parent `eed880f` checker update was only just pushed; the USB, XY-C1 and 802.1x Actions were IN_PROGRESS at last check. This small child removes the redundant incorrectly escaped clause before relying on its result.
+- No local Python execution or firmware build is claimed. Exact-child USB workflow must execute `check_storage_safe_remove.py`; exact production-source ancestor already has NFS/Samba/libdisk/Process/NVRAM and AI PASS, but L3 still needs exact-SHA Build/TRX/artifact evidence. Hardware L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, backup and exact-child push Actions. Confirm USB storage hotplug stability now passes the aggregate source audit; inspect the first failing step/log if it does not.
-2. Check whether parent XY-C1 #53327379278 and Wireless DBDC #53327379238 completed. Record Build XY-C1, TRX validation, artifact upload and both DBDC board builds/TRX/artifacts separately against their exact parent SHA; they do not certify the checker child unless production-source tree ancestry is identical and documented.
-3. Continue the next distinct P2 storage publication/durability issue only after this checker correction is validated. Keep backup frozen; hardware L4 NOT VERIFIED.
+1. Fetch exact-head Actions for this child. Confirm `USB storage hotplug stability regression` completes the aggregate source audit; inspect the first failure and log if it does not. Check XY-C1 and relevant DBDC Build/TRX/artifact state separately.
+2. If green, continue a distinct P2 privileged-storage durability/rollback audit; do not repeat NFS exports or Samba pre-scan guards.
+3. Keep backup branch frozen. Hardware L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
