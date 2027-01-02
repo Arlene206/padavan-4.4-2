@@ -1950,7 +1950,7 @@ for test_name in ("test_native_static_address_pair_is_snapshotted_atomically",
     require(test_name in snapshot_tests and test_name + "();" in snapshot_tests,
             "WAN IPv6 startup snapshot regression is not registered: " + test_name)
 # IPv6 teardown must not substitute a fallback interface when the previous identity read failed.
-wan6_down_body = body(wan6_source, "int wan6_down(char *wan_ifname, int unit)")
+wan6_down_body = body(wan6_source, "static int" + chr(10) + "wan6_down_internal(")
 wan6_down_compact = "".join(wan6_down_body.split())
 teardown_snapshot_read = wan6_down_compact.index(
     "wan6_teardown_config_snapshot_read_with(")

@@ -1562,7 +1562,7 @@ jobs:
           assert "clear_if_neigh6(wan_ifname)" not in native_failure
           assert "clear_if_addr6(wan_ifname)" not in native_failure
           assert native_failure.index("wan6_native_route_rollback(") < native_failure.index("if (address_added)")
-          wan6_down = body(wan6_source, "int wan6_down(char *wan_ifname, int unit)")
+          wan6_down = body(wan6_source, "static int" + chr(10) + "wan6_down_internal(")
           wan6_down_compact = "".join(wan6_down.split())
           teardown_snapshot_read = wan6_down_compact.index(
               "wan6_teardown_config_snapshot_read_with(")
@@ -1964,7 +1964,7 @@ jobs:
           assert "test_dev_full_reports_buffered_close_failure" in file_write_test
 
           ipv6_down = body(ppp_source, "ipv6down_main(int argc, char **argv)")
-          down_start = ipv6_down.index("ipv6_status = wan6_down(ppp_ifname, unit);")
+          down_start = ipv6_down.index("ipv6_status = wan6_down_for_ppp_callback(ppp_ifname, unit);")
           down_unlock = ipv6_down.index("ppp_wan_session_state_unlock(callback_fd)", down_start)
           down_return = ipv6_down.index("return ipv6_status;", down_unlock)
           assert down_start < down_unlock < down_return
