@@ -110,9 +110,28 @@ require("forward_stop_status = set_ipv4_forward(0);" in shutdown
         "shutdown must include forwarding disable in persistence gate")
 
 disable_helper = body(FIREWALL, "firewall_disable_forwarding(const char *operation)")
-require("next_status = set_ipv4_forward(0);" in disable_helper
-        and 'next_status = set_interface_conf_int("ipv6", "all", "forwarding", 0);' in disable_helper,
-        "rollback helper must capture IPv4 and IPv6 forwarding disable failures")
+ipv4_rollback_call = disable_helper.index("next_status = set_ipv4_forward(0);")
+ipv4_rollback_errno = disable_helper.index("next_errno = errno;", ipv4_rollback_call)
+ipv4_rollback_normalize = disable_helper.index(
+    "next_status = rc_service_start_status_with_errno(",
+    ipv4_rollback_errno,
+)
+ipv6_rollback_match = re.search(
+    r'next_status\s*=\s*set_interface_conf_int\s*\(\s*"ipv6"\s*,\s*"all"\s*,\s*"forwarding"\s*,\s*0\s*\)\s*;',
+    disable_helper,
+)
+require(ipv6_rollback_match is not None,
+        "rollback helper must capture IPv6 forwarding disable result")
+ipv6_rollback_errno = disable_helper.index("next_errno = errno;", ipv6_rollback_match.start())
+ipv6_rollback_normalize = disable_helper.index(
+    "next_status = rc_service_start_status_with_errno(",
+    ipv6_rollback_errno,
+)
+require(
+    ipv4_rollback_call < ipv4_rollback_errno < ipv4_rollback_normalize
+    < ipv6_rollback_match.start() < ipv6_rollback_errno < ipv6_rollback_normalize,
+    "rollback helper must capture/normalize both forwarding sysctl errors before aggregation",
+)
 apply = body(FIREWALL, "firewall_apply_core_restore(const char *operation")
 require("forward_status = firewall_disable_forwarding(" in apply
         and "result = rc_first_service_start_status(result, forward_status);" in apply,

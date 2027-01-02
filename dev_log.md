@@ -1,3 +1,11 @@
+# 2027-01-02 — Preserve forwarding-disable errno during firewall rollback
+
+- Parent main SHA: `486b8dc51d5d414eb95da679170301bedc751238`; resulting commit: THIS COMMIT.
+- The PID 1 firewall-rejection path already captures and normalizes IPv4/IPv6 forwarding-disable errno, but follow-up review found the shared runtime firewall rollback/recovery helper still aggregated the raw IPv6 sysctl result. A `-1` write failure could therefore be reported/restored as generic EIO.
+- `firewall_disable_forwarding()` now clears stale errno, captures the operation errno and normalizes both IPv4 and IPv6 forwarding-disable results through `rc_service_start_status_with_errno()` before logging and first-error aggregation. The existing IPv4 policy also returns positive errno for raw `-1`.
+- Extended `check_forwarding_control_status.py` to enforce this order for both rollback writes. The existing service-start errno regression covers the shared normalizer; the checker runs in Firewall Startup Stability CI.
+- Exact SHA `486b8dc...`: Firewall Startup #53283089520 was running; IPv6 service-type #53283089498, WAN route #53283089858, XY-C1 #53283089534, DBDC #53283089441, HTTPD #53283089846 and handoff docs #53283089547 were queued. The IPv4 policy regression passed locally under GNU89/Werror/ASan/UBSan. Exact-SHA CI for THIS COMMIT must be checked; no local MIPS or hardware L4 claim.
+
 # 2027-01-02 — Preserve forwarding-disable errno after firewall startup rejection
 
 - Parent main SHA: `6ec24bf92a228bb97b590c6661679b6d490854b1`; resulting commit: THIS COMMIT.

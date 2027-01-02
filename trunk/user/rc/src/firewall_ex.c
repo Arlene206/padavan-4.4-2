@@ -657,16 +657,24 @@ firewall_read_mac_filter_settings(int *mode, int *drop_enabled)
 static int
 firewall_disable_forwarding(const char *operation)
 {
-	int status = 0, next_status;
+	int status = 0, next_status, next_errno;
 
+	errno = 0;
 	next_status = set_ipv4_forward(0);
+	next_errno = errno;
+	next_status = rc_service_start_status_with_errno(
+		0, next_status, next_errno);
 	if (next_status != 0) {
 		logmessage(LOGNAME, "%s: failed to disable IPv4 forwarding (status=%d)",
 			   operation, next_status);
 		status = rc_first_service_start_status(status, next_status);
 	}
 #if defined (USE_IPV6)
+	errno = 0;
 	next_status = set_interface_conf_int("ipv6", "all", "forwarding", 0);
+	next_errno = errno;
+	next_status = rc_service_start_status_with_errno(
+		0, next_status, next_errno);
 	if (next_status != 0) {
 		logmessage(LOGNAME, "%s: failed to disable IPv6 forwarding (status=%d)",
 			   operation, next_status);
